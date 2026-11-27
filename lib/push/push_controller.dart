@@ -63,6 +63,7 @@ class PushController {
     required this.transport,
     required this.notifications,
     required this.visibleChat,
+    this.visibleTerminal,
     bool Function()? inForeground,
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now,
@@ -75,6 +76,10 @@ class PushController {
   /// The chat on screen (its approvals show in the chat, not as a
   /// notification); null when none is.
   final String? Function() visibleChat;
+
+  /// The tmux session of the terminal tab on screen (a command that ends
+  /// there needs no notification); null when none is.
+  final String? Function()? visibleTerminal;
   final DateTime Function() _now;
 
   /// Whether a message arrives with the app in front (the phone: FCM hands
@@ -130,6 +135,7 @@ class PushController {
               now: _now(),
               foreground: foreground,
               visibleChat: foreground ? visibleChat() : null,
+              visibleTerminal: foreground ? visibleTerminal?.call() : null,
             ),
           );
         }),

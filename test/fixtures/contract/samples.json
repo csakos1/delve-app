@@ -1,6 +1,41 @@
 {
   "_note": "Generated from delve-backend serializers (decision 176); keys must equal contract.json.",
   "shapes": {
+    "job": {
+      "id": "482350-1795819180-1",
+      "command": "flutter test",
+      "session": "delve-1",
+      "window": "0",
+      "terminal": "tmux",
+      "tty": "pts/3",
+      "cwd": "~/delve-app",
+      "started_at": "2026-10-19T21:37:45.123456+00:00",
+      "done": null,
+      "total": null,
+      "note": null,
+      "progress_at": null,
+      "eta_at": null
+    },
+    "job_progress": {
+      "id": "51233-1795819300-4",
+      "command": "./qbench.sh --models all",
+      "session": null,
+      "window": null,
+      "terminal": "kitty",
+      "tty": "pts/8",
+      "cwd": "~/bench",
+      "started_at": "2026-10-19T20:59:00.123456+00:00",
+      "done": 37.0,
+      "total": 120.0,
+      "note": "qwen38 q6",
+      "progress_at": "2026-10-19T21:38:55.123456+00:00",
+      "eta_at": "2026-10-19T23:08:38.595678+00:00"
+    },
+    "jobs_settings": {
+      "show_after_s": 15,
+      "notify_after_s": 20,
+      "command_in_push": true
+    },
     "inbox_item": {
       "id": "approval:apr_3c9d1e2f",
       "kind": "approval",
@@ -6043,6 +6078,10 @@
       "open": 5,
       "updated_at": "2026-10-19T21:39:00.123456+00:00"
     },
+    "jobs.updated": {
+      "running": 2,
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "error": {
       "code": "thinking_route_not_applied",
       "ref_id": "run_8e4b1c2d3a4f5e6b",
@@ -6052,7 +6091,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 24,
+      "api_revision": 25,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -6067,7 +6106,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 24,
+      "api_revision": 25,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -6075,7 +6114,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 24,
+      "api_revision": 25,
       "revision": null,
       "hermes": null,
       "hermes_version": null,
@@ -6150,7 +6189,8 @@
         "brief": false,
         "watches": true,
         "system": true,
-        "news": false
+        "news": false,
+        "terminal": true
       }
     }
   }

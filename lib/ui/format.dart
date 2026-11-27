@@ -77,6 +77,19 @@ String signedCm(double v) {
   return '0';
 }
 
+/// A threshold of the running commands: `20 s`, `2 min`.
+String jobsAfterText(int seconds) =>
+    seconds < 60 || seconds % 60 != 0 ? '$seconds s' : '${seconds ~/ 60} min';
+
+/// A run time as a clock: `0:07`, `2:14`, `1:02:05`.
+String runClock(Duration d) {
+  final s = d.isNegative ? 0 : d.inSeconds;
+  String two(int n) => n.toString().padLeft(2, '0');
+  final h = s ~/ 3600;
+  final m = (s % 3600) ~/ 60;
+  return h > 0 ? '$h:${two(m)}:${two(s % 60)}' : '$m:${two(s % 60)}';
+}
+
 /// An uptime: `3 d 20 h`, `5 h 12 min`, `12 min`, `< 1 min`.
 String uptimeText(Duration d) {
   if (d.inMinutes < 1) return '< 1 min';

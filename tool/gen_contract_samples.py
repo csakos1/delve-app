@@ -21,6 +21,8 @@ from delve.watches import item_out, watch_out
 from delve.db.models import NewsItem, NewsSource, NewsTopic
 from delve import news as nw
 from delve.inbox import item_out as inbox_item
+from delve.jobs import Job, job_out
+from delve.jobs import settings_out as jobs_settings_out
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -241,7 +243,20 @@ in_schedule = inbox_item("schedule_failed", missed_sched.id, missed_sched.update
     title=missed_sched.name, source=missed_sched.last_error, schedule=schedule_out(missed_sched))
 in_cleared = inbox_item("watch_hit", cleared_hit.id, cleared_hit.judged_at, title=cleared_hit.title,
     source=watch.name, hit=item_out(cleared_hit))
+# T6: GET /api/v1/jobs - a command in a tab of the app, one in a terminal of the desktop
+# that reports its progress
+job = Job(id="482350-1795819180-1", command="flutter test", session="delve-1", window="0",
+    terminal="tmux", tty="pts/3", cwd="~/delve-app", started=(t0 - timedelta(seconds=75)).timestamp(),
+    seen=t0.timestamp())
+job_progress = Job(id="51233-1795819300-4", command="./qbench.sh --models all", session=None,
+    window=None, terminal="kitty", tty="pts/8", cwd="~/bench",
+    started=(t0 - timedelta(minutes=40)).timestamp(), seen=t0.timestamp(), done=37.0, total=120.0,
+    note="qwen38 q6", progress_at=(t0 - timedelta(seconds=5)).timestamp(), first_done=1.0,
+    first_at=(t0 - timedelta(minutes=39)).timestamp())
 shapes = {
+    "job": job_out(job),
+    "job_progress": job_out(job_progress),
+    "jobs_settings": jobs_settings_out(None),
     "inbox_item": in_approval,
     "inbox_item_hit": in_hit,
     "inbox_item_story": in_story,
@@ -348,6 +363,7 @@ events = {
     "watch.item": item_out(hit),
     "news.updated": {"new": 3, "texts": 1, "updated_at": t0.isoformat()},
     "inbox.updated": {"open": 5, "updated_at": t0.isoformat()},
+    "jobs.updated": {"running": 2, "updated_at": t0.isoformat()},
     "error": {"code": "thinking_route_not_applied", "ref_id": run.run_id, "message": "The thinking run did not use the thinking provider."},
 }
 for k, v in events.items():
@@ -366,7 +382,7 @@ connection = {
     # GET/PATCH /api/v1/devices/me (api/devices.py _device_out; no shared serializer)
     "device_me": {"id": "4f1c2b3a-9d8e-4f7a-8b6c-5d4e3f2a1b0c", "name": "pixel", "created_at": t0.isoformat(),
                   "last_seen_at": (t0 + timedelta(minutes=1)).isoformat(), "fcm": True, "push": True,
-                  "notify": {"approvals": True, "run_done": False, "water": False, "brief": False, "watches": True, "system": True, "news": False}},
+                  "notify": {"approvals": True, "run_done": False, "water": False, "brief": False, "watches": True, "system": True, "news": False, "terminal": True}},
 }
 out = {"_note": "Generated from delve-backend serializers (decision 176); keys must equal contract.json.",
        "shapes": shapes, "events": events, "connection": connection}

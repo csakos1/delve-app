@@ -262,6 +262,24 @@ reached over Tailscale only.
   a block selected nothing before – and Ctrl+C copies the selection; the head is never
   selected. The desktop composer keeps at least 16 from the panes beside it, however narrow
   the content pane is (`ReadingColumn.room`).
+- Running commands (T6, backend API 25 – `kJobsRevision`; nothing of it with an older
+  server): the commands of the desktop's terminals that the shell hook reports
+  (delve-infra `shell/delve-term.zsh`). **The Dashboard** has a “Running” card while
+  something runs (`lib/ui/widgets/jobs_ui.dart`, `lib/app/jobs.dart`; on the phone
+  under the water level, on the desktop under News): the command (mono; “A command” when its text
+  stayed on the desktop), where it runs (the tmux session, else the terminal and its tty,
+  and the directory), the run time counting, and – when the command reports it with
+  `delve-progress` – a bar, “37 / 120”, the time left and its note. The list is read over
+  REST (`GET /jobs`) on `jobs.updated`, once a minute and with the Dashboard's refresh;
+  nothing is stored. **The phone** is told when a command that ran long enough ends (push
+  kind `terminal`, the “Terminal” channel, default importance): “✓ Finished in 2:14” /
+  “✗ Exit 1 after 2:14”, the command, where it ran. Shown in the foreground too, except
+  when the Terminal is on screen, unlocked, with that session's tab in front; a tap opens
+  the Terminal and brings the session's tab forward when one is open. The desktop app
+  never gets this push (the backend sends it to phones only). **Settings → Notifications**:
+  “Finished commands” (this phone, `notify.terminal`), and the server's three settings for
+  every device – notify after (10 s – 10 min), the command's text in the notification, and
+  after how long a running command is listed.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share

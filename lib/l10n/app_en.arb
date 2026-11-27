@@ -4673,5 +4673,92 @@
   "inboxBlockSwitch": "Model switch",
   "inboxBlockSchedule": "Schedule",
   "schedulesMissed": "Missed its last time",
-  "schedulesMissedWhy": "Missed its last time: the desktop was off or the server was not running."
+  "schedulesMissedWhy": "Missed its last time: the desktop was off or the server was not running.",
+  "notifyChannelTerminal": "Terminal",
+  "notifyChannelTerminalDesc": "Commands that finished in the desktop's terminals",
+  "notifyTerminalDone": "✓ Finished in {time}",
+  "@notifyTerminalDone": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyTerminalFailed": "✗ Exit {code} after {time}",
+  "@notifyTerminalFailed": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNotifyTerminal": "Finished commands",
+  "settingsNotifyTerminalSub": "When a command in a terminal of the desktop ends after {after} or more",
+  "@settingsNotifyTerminalSub": {
+    "placeholders": {
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsJobsNotifyAfter": "Notify after",
+  "settingsJobsNotifyAfterSub": "{after}: shorter commands end without a notification",
+  "@settingsJobsNotifyAfterSub": {
+    "placeholders": {
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsJobsCommand": "Command in the notification",
+  "settingsJobsCommandSub": "Off: only that a command ended, where and how",
+  "settingsJobsShowAfter": "On the Dashboard after",
+  "settingsJobsShowAfterSub": "{after}: a running command is listed once it ran this long",
+  "@settingsJobsShowAfterSub": {
+    "placeholders": {
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "jobsTitle": "Running",
+  "jobsRunning": "{n, plural, =1{1 command} other{{n} commands}}",
+  "@jobsRunning": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "jobsMore": "{n, plural, =1{and 1 more} other{and {n} more}}",
+  "@jobsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "jobsNoCommand": "A command (its text stayed on the desktop)",
+  "jobsCount": "{done} / {total}",
+  "@jobsCount": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "jobsLeft": "about {time} left",
+  "@jobsLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

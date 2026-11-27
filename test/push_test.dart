@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:delve/api/rest_client.dart';
+import 'package:delve/app/jobs.dart';
 import 'package:delve/data/credentials.dart';
 import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/push/background.dart';
@@ -12,6 +13,7 @@ import 'package:delve/push/push_transport.dart';
 import 'package:delve/ui/format.dart';
 import 'package:delve/ui/widgets/status_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_server.dart';
@@ -786,6 +788,246 @@ void main() {
       expect(n.shown, isEmpty);
       await handlePush(briefData(), n, now: now);
       expect(n.shown.single.title, startsWith('Morning brief'));
+    });
+  });
+
+  group('terminal (T6)', () {
+    Map<String, Object?> terminalData({
+      String code = '0',
+      String command = 'flutter test',
+      String session = 'delve-1',
+      String note = '',
+    }) => {
+      'kind': 'terminal',
+      'id': '482350-1795819180-1',
+      'exit_code': code,
+      'duration_s': '134',
+      'command': command,
+      'session': session,
+      'window': session.isEmpty ? '' : '0',
+      'terminal': session.isEmpty ? 'kitty' : 'tmux',
+      'tty': 'pts/3',
+      'cwd': '~/delve-app',
+      'note': note,
+      'ended_at': '2026-11-27T22:40:04+00:00',
+    };
+
+    TerminalPush parse(Map<String, Object?> data) =>
+        PushMessage.parse(data)! as TerminalPush;
+
+    test('parses; empty fields are null; broken ones are ignored', () {
+      final p = parse(terminalData());
+      expect(
+        (p.id, p.exitCode, p.duration, p.ok),
+        ('482350-1795819180-1', 0, const Duration(seconds: 134), true),
+      );
+      expect(
+        (p.command, p.session, p.window, p.cwd, p.note, p.place),
+        ('flutter test', 'delve-1', '0', '~/delve-app', null, 'delve-1'),
+      );
+      final plain = parse(terminalData(code: '1', command: '', session: ''));
+      expect((plain.ok, plain.command, plain.session), (false, null, null));
+      expect(plain.place, 'kitty · pts/3');
+      expect(PushMessage.parse({...terminalData(), 'exit_code': 'x'}), isNull);
+      expect(PushMessage.parse({...terminalData()}..remove('id')), isNull);
+      expect(
+        PushMessage.parse({...terminalData()}..remove('duration_s')),
+        isNull,
+      );
+    });
+
+    test('how it ended and how long it took; the command; where', () {
+      final s = terminalNotification(l, parse(terminalData()));
+      expect(s.channel, NotifyChannel.terminal);
+      expect(s.id, notificationId('terminal:482350-1795819180-1'));
+      expect(s.title, '✓ Finished in 2:14');
+      expect(s.body, 'flutter test\ndelve-1 · ~/delve-app');
+      expect(s.actions.map((a) => (a.id, a.opensApp)), [
+        (NotifyActions.open, true),
+      ]);
+      final target = PushTarget.decode(s.payload)!;
+      expect((target.kind, target.session), ('terminal', 'delve-1'));
+
+      final failed = terminalNotification(
+        l,
+        parse(terminalData(code: '1', note: 'qwen38 q6')),
+      );
+      expect(failed.title, '✗ Exit 1 after 2:14');
+      expect(failed.body, 'flutter test\ndelve-1 · ~/delve-app · qwen38 q6');
+      // without the command's text (typed with a space, or switched off)
+      // and outside tmux
+      final bare = terminalNotification(
+        l,
+        parse(terminalData(command: '', session: '')),
+      );
+      expect(bare.body, 'kitty · pts/3 · ~/delve-app');
+      expect(PushTarget.decode(bare.payload)!.session, isNull);
+      expect(
+        (runClock(const Duration(seconds: 7)), runClock(Duration.zero)),
+        ('0:07', '0:00'),
+      );
+      expect(
+        runClock(const Duration(hours: 1, minutes: 2, seconds: 5)),
+        '1:02:05',
+      );
+      expect(
+        (jobsAfterText(20), jobsAfterText(120), jobsAfterText(90)),
+        ('20 s', '2 min', '90 s'),
+      );
+    });
+
+    test('shown in the foreground too – not for the tab on screen', () async {
+      final n = FakeNotifications();
+      await handlePush(terminalData(), n, now: now);
+      await handlePush(terminalData(), n, now: now, foreground: true);
+      await handlePush(
+        terminalData(),
+        n,
+        now: now,
+        foreground: true,
+        visibleTerminal: 'delve-2',
+      );
+      expect(n.shown, hasLength(3));
+      await handlePush(
+        terminalData(),
+        n,
+        now: now,
+        foreground: true,
+        visibleTerminal: 'delve-1',
+      );
+      // a command outside tmux is never the tab on screen
+      await handlePush(
+        terminalData(session: ''),
+        n,
+        now: now,
+        foreground: true,
+        visibleTerminal: 'delve-1',
+      );
+      expect(n.shown, hasLength(4));
+    });
+
+    testWidgets('Settings → Notifications: the switch and the thresholds', (
+      t,
+    ) async {
+      final env = await pumpDelve(
+        t,
+        push: const PushState(available: true, permitted: true),
+        before: (env) async {
+          env.server
+            ..json('GET', '/api/v1/meta', {
+              ...FakeServer.meta,
+              'api_revision': 25,
+            })
+            ..json('GET', '/api/v1/inbox', FakeServer.sample('inbox'))
+            ..json('GET', '/api/v1/jobs', {
+              'data': <Object?>[],
+              'updated_at': null,
+            })
+            ..json(
+              'GET',
+              '/api/v1/jobs/settings',
+              FakeServer.sample('jobs_settings'),
+            );
+        },
+      );
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Settings'));
+      await t.pumpAndSettle();
+      final terminal = find.byKey(const Key('settings.notify.terminal'));
+      await t.ensureVisible(terminal);
+      await t.pumpAndSettle();
+      // on unless turned off (the fake's device has no such key)
+      expect(t.widget<Switch>(terminal).value, isTrue);
+      expect(
+        find.text(
+          'When a command in a terminal of the desktop ends after 20 s or more',
+        ),
+        findsOneWidget,
+      );
+      final command = find.byKey(const Key('settings.jobs.command'));
+      expect(t.widget<Switch>(command).value, isTrue);
+
+      env.server.on('PATCH', '/api/v1/jobs/settings', (r) {
+        final next = {
+          ...FakeServer.sample('jobs_settings'),
+          ...(r.data! as Map<String, Object?>),
+        };
+        env.server.json('GET', '/api/v1/jobs/settings', next);
+        return FakeReply(200, next);
+      });
+      final after = find.byKey(const Key('settings.jobs.notifyAfter'));
+      await t.ensureVisible(after);
+      await t.pumpAndSettle();
+      await t.tap(after);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('settings.jobs.after.60')));
+      await t.pumpAndSettle();
+      final patch = env.server.requests.lastWhere((r) => r.method == 'PATCH');
+      expect(patch.uri.path, '/api/v1/jobs/settings');
+      expect(patch.data, {'notify_after_s': 60});
+      expect(
+        find.text('1 min: shorter commands end without a notification'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Dashboard: the running commands and their progress', (
+      t,
+    ) async {
+      final started = DateTime.now().toUtc().subtract(
+        const Duration(seconds: 75),
+      );
+      final first = {
+        ...FakeServer.sample('job'),
+        'started_at': started.toIso8601String(),
+      };
+      final second = FakeServer.sample('job_progress');
+      final env = await pumpDelve(
+        t,
+        before: (env) async {
+          env.server
+            ..json('GET', '/api/v1/meta', {
+              ...FakeServer.meta,
+              'api_revision': 25,
+            })
+            ..json('GET', '/api/v1/inbox', FakeServer.sample('inbox'))
+            ..json('GET', '/api/v1/jobs', {
+              'data': [first, second],
+              'updated_at': null,
+            });
+        },
+      );
+      await t.tap(find.text('Dashboard'));
+      await t.pumpAndSettle();
+      final card = find.byKey(const Key('dashboard.jobs'));
+      await t.ensureVisible(card);
+      await t.pumpAndSettle();
+      Finder inCard(Finder what) => find.descendant(of: card, matching: what);
+      expect(inCard(find.text('Running')), findsOneWidget);
+      expect(find.text('2 commands'), findsOneWidget);
+      expect(find.text('flutter test'), findsOneWidget);
+      expect(find.text('delve-1 · ~/delve-app'), findsOneWidget);
+      expect(find.text('kitty · pts/8 · ~/bench'), findsOneWidget);
+      // only the one that reports its progress has a bar and a line
+      expect(inCard(find.byType(LinearProgressIndicator)), findsOneWidget);
+      expect(find.text('37 / 120 · qwen38 q6'), findsOneWidget);
+      final time = t.widget<Text>(
+        find.byKey(Key('dashboard.jobs.time.${first['id']}')),
+      );
+      expect(time.data, startsWith('1:1'));
+
+      // the list is read again when the server says it changed: the first
+      // command ended
+      env.server.json('GET', '/api/v1/jobs', {
+        'data': [second],
+        'updated_at': null,
+      });
+      final container = ProviderScope.containerOf(t.element(card));
+      unawaited(container.read(jobsProvider.notifier).refresh());
+      await t.pumpAndSettle();
+      expect(find.text('1 command'), findsOneWidget);
+      expect(find.text('flutter test'), findsNothing);
     });
   });
 

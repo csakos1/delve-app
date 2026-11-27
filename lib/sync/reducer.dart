@@ -25,6 +25,9 @@ class ReduceOutcome {
 
   /// `inbox.updated` in order (nothing stored).
   final List<InboxUpdated> inbox = [];
+
+  /// `jobs.updated` in order (nothing stored).
+  final List<JobsUpdated> jobs = [];
   final List<ServerError> errors = [];
   final List<UnknownEvent> unknown = [];
 }
@@ -272,6 +275,8 @@ class EventReducer {
         outcome.news.add(news);
       case final InboxUpdated inbox:
         outcome.inbox.add(inbox);
+      case final JobsUpdated jobs:
+        outcome.jobs.add(jobs);
 
       case final ServerError error:
         outcome.errors.add(error);

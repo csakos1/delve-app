@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../api/api_error.dart';
 import '../../api/models/models.dart';
+import '../../app/jobs.dart';
 import '../../app/layout.dart';
 import '../../app/news.dart';
 import '../../app/platform.dart';
@@ -452,6 +453,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
         watches: key == 'watches' ? value : null,
         system: key == 'system' ? value : null,
         news: key == 'news' ? value : null,
+        terminal: key == 'terminal' ? value : null,
       );
       ref.invalidate(deviceInfoProvider);
       await ref.read(deviceInfoProvider.future);
@@ -469,12 +471,91 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     }
   }
 
+  /// The server's settings for running commands (T6): the same for every
+  /// device. [key] marks the row as busy until the server answered.
+  Future<void> _setJobs(
+    String key, {
+    int? showAfterS,
+    int? notifyAfterS,
+    bool? commandInPush,
+  }) async {
+    final api = ref.read(apiProvider);
+    if (api == null) return;
+    setState(() => _pending[key] = commandInPush ?? true);
+    try {
+      await api.patchJobsSettings(
+        showAfterS: showAfterS,
+        notifyAfterS: notifyAfterS,
+        commandInPush: commandInPush,
+      );
+      ref.invalidate(jobsSettingsProvider);
+      await ref.read(jobsSettingsProvider.future);
+    } on Object catch (e) {
+      if (mounted) {
+        final l = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l.settingsNotifySaveFailed(apiErrorText(l, e))),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pending.remove(key));
+    }
+  }
+
+  /// One of [kJobsAfterChoices] (null: left as it was).
+  Future<int?> _pickSeconds(String title, int current) => showDialog<int>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text(title),
+      children: [
+        for (final s in kJobsAfterChoices)
+          SimpleDialogOption(
+            key: Key('settings.jobs.after.$s'),
+            onPressed: () => Navigator.of(ctx).pop(s),
+            child: Row(
+              children: [
+                Expanded(child: Text(jobsAfterText(s))),
+                if (s == current)
+                  SymbolIcon(
+                    DelveIcons.check,
+                    size: DelveTokens.iconMd,
+                    color: ctx.colors.primary,
+                  ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// Asks for another threshold and saves it when it changed.
+  Future<void> _changeAfter(
+    String key,
+    String title,
+    int current, {
+    required bool notify,
+  }) async {
+    final s = await _pickSeconds(title, current);
+    if (s == null || s == current || !mounted) return;
+    await _setJobs(
+      key,
+      notifyAfterS: notify ? s : null,
+      showAfterS: notify ? null : s,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final device = widget.device.value;
     final push = ref.watch(pushStateProvider).value ?? const PushState();
     final notify = device?.notify;
+    // running commands (T6): nothing with a server that has no such list;
+    // the push itself only on a phone (the desktop never gets it)
+    final jobs = ref.watch(jobsSettingsProvider).value;
+    final phone = ref.watch(platformCapsProvider).push;
     // the daily limit when News settings were opened in this run
     final newsMax = ref.watch(
       newsConfigProvider.select((c) => c.settings?.pushMax),
@@ -591,6 +672,79 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           l.settingsNotifySystemSub,
           notify?.system,
         ),
+        if (jobs != null) ...[
+          if (phone)
+            row(
+              'terminal',
+              DelveIcons.terminal,
+              l.settingsNotifyTerminal,
+              l.settingsNotifyTerminalSub(jobsAfterText(jobs.notifyAfterS)),
+              notify?.terminal,
+            ),
+          InkWell(
+            key: const Key('settings.jobs.notifyAfter'),
+            onTap: _pending.containsKey('jobs.notify')
+                ? null
+                : () => unawaited(
+                    _changeAfter(
+                      'jobs.notify',
+                      l.settingsJobsNotifyAfter,
+                      jobs.notifyAfterS,
+                      notify: true,
+                    ),
+                  ),
+            child: _Item(
+              icon: DelveIcons.hourglass,
+              title: l.settingsJobsNotifyAfter,
+              subtitle: l.settingsJobsNotifyAfterSub(
+                jobsAfterText(jobs.notifyAfterS),
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: _pending.containsKey('jobs.command')
+                ? null
+                : () => unawaited(
+                    _setJobs(
+                      'jobs.command',
+                      commandInPush: !jobs.commandInPush,
+                    ),
+                  ),
+            child: _Item(
+              icon: DelveIcons.quote,
+              title: l.settingsJobsCommand,
+              subtitle: l.settingsJobsCommandSub,
+              trailing: Switch(
+                key: const Key('settings.jobs.command'),
+                value: _pending['jobs.command'] ?? jobs.commandInPush,
+                onChanged: _pending.containsKey('jobs.command')
+                    ? null
+                    : (v) =>
+                          unawaited(_setJobs('jobs.command', commandInPush: v)),
+              ),
+            ),
+          ),
+          InkWell(
+            key: const Key('settings.jobs.showAfter'),
+            onTap: _pending.containsKey('jobs.show')
+                ? null
+                : () => unawaited(
+                    _changeAfter(
+                      'jobs.show',
+                      l.settingsJobsShowAfter,
+                      jobs.showAfterS,
+                      notify: false,
+                    ),
+                  ),
+            child: _Item(
+              icon: DelveIcons.dashboard,
+              title: l.settingsJobsShowAfter,
+              subtitle: l.settingsJobsShowAfterSub(
+                jobsAfterText(jobs.showAfterS),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

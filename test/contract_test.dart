@@ -95,6 +95,8 @@ void main() {
           'news_settings': (j) => NewsSettings.fromJson(j).toJson(),
           'inbox_item': (j) => InboxItem.fromJson(j).toJson(),
           'inbox': (j) => Inbox.fromJson(j).toJson(),
+          'job': (j) => Job.fromJson(j).toJson(),
+          'jobs_settings': (j) => JobsSettings.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -208,6 +210,39 @@ void main() {
         obj(sampleEvents['inbox.updated']),
       );
       expect((ev as InboxUpdated).open, 5);
+    });
+
+    test('running commands keep their values', () {
+      final job = Job.fromJson(obj(sampleShapes['job']));
+      expect(
+        (job.command, job.session, job.place, job.cwd),
+        ('flutter test', 'delve-1', 'delve-1', '~/delve-app'),
+      );
+      expect(job.startedAt.isUtc, isTrue);
+      expect((job.done, job.fraction, job.etaAt), (null, null, null));
+      final far = Job.fromJson(obj(sampleShapes['job_progress']));
+      expect((far.session, far.place), (null, 'kitty · pts/8'));
+      expect((far.done, far.total, far.note), (37.0, 120.0, 'qwen38 q6'));
+      expect(far.fraction, closeTo(37 / 120, 0.0001));
+      expect(far.etaAt!.isAfter(far.progressAt!), isTrue);
+      final settings = JobsSettings.fromJson(
+        obj(sampleShapes['jobs_settings']),
+      );
+      expect(
+        (settings.showAfterS, settings.notifyAfterS, settings.commandInPush),
+        (15, 20, true),
+      );
+      final view = JobsView.fromJson({
+        'data': [sampleShapes['job'], sampleShapes['job_progress']],
+        'updated_at': null,
+      });
+      expect((view.jobs.length, view.updatedAt), (2, null));
+      final ev = ServerEvent.fromData(
+        'jobs.updated',
+        1,
+        obj(sampleEvents['jobs.updated']),
+      );
+      expect((ev as JobsUpdated).running, 2);
     });
 
     test('nested approval of a tool step has the approval keys', () {

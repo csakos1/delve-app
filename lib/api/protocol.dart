@@ -13,6 +13,10 @@ const int kScheduleRunsRevision = 22;
 /// the desktop shows no Inbox.
 const int kInboxRevision = 23;
 
+/// The revision that has the running commands (`GET /jobs`, the `terminal`
+/// push, T6); with an older server the app shows nothing of them.
+const int kJobsRevision = 25;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -109,6 +113,13 @@ abstract final class ApiRoutes {
   static const inbox = ('GET', '/api/v1/inbox');
   static const inboxDone = ('POST', '/api/v1/inbox/done');
   static const inboxUndo = ('POST', '/api/v1/inbox/undo');
+
+  /// Running commands (T6, API 25): the list and its settings. [deskJobs]
+  /// is the shell hook's (the desktop agent's token), never called here.
+  static const deskJobs = ('POST', '/api/v1/desk/jobs');
+  static const jobs = ('GET', '/api/v1/jobs');
+  static const jobsSettings = ('GET', '/api/v1/jobs/settings');
+  static const patchJobsSettings = ('PATCH', '/api/v1/jobs/settings');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -172,6 +183,10 @@ abstract final class ApiRoutes {
     inbox,
     inboxDone,
     inboxUndo,
+    deskJobs,
+    jobs,
+    jobsSettings,
+    patchJobsSettings,
     ws,
   ];
 

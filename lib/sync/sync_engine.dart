@@ -166,6 +166,11 @@ class SyncEngine {
   /// `inbox.updated` events (I0): an item was cleared or brought back.
   Stream<InboxUpdated> get inboxUpdates => _inboxController.stream;
 
+  final _jobsController = StreamController<JobsUpdated>.broadcast();
+
+  /// `jobs.updated` events (T6): the running commands changed.
+  Stream<JobsUpdated> get jobsUpdates => _jobsController.stream;
+
   final _pushController = StreamController<Map<String, Object?>>.broadcast();
 
   /// `push` frames: a push's data on this socket (the desktop app, L3).
@@ -300,6 +305,7 @@ class SyncEngine {
     await _watchController.close();
     await _newsController.close();
     await _inboxController.close();
+    await _jobsController.close();
     await _pushController.close();
   }
 
@@ -650,6 +656,9 @@ class SyncEngine {
           }
           for (final inbox in outcome.inbox) {
             _inboxController.add(inbox);
+          }
+          for (final jobs in outcome.jobs) {
+            _jobsController.add(jobs);
           }
         }
         for (final err in outcome.errors) {

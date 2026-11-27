@@ -6303,4 +6303,90 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get schedulesMissedWhy =>
       'Missed its last time: the desktop was off or the server was not running.';
+
+  @override
+  String get notifyChannelTerminal => 'Terminal';
+
+  @override
+  String get notifyChannelTerminalDesc =>
+      'Commands that finished in the desktop\'s terminals';
+
+  @override
+  String notifyTerminalDone(String time) {
+    return '✓ Finished in $time';
+  }
+
+  @override
+  String notifyTerminalFailed(int code, String time) {
+    return '✗ Exit $code after $time';
+  }
+
+  @override
+  String get settingsNotifyTerminal => 'Finished commands';
+
+  @override
+  String settingsNotifyTerminalSub(String after) {
+    return 'When a command in a terminal of the desktop ends after $after or more';
+  }
+
+  @override
+  String get settingsJobsNotifyAfter => 'Notify after';
+
+  @override
+  String settingsJobsNotifyAfterSub(String after) {
+    return '$after: shorter commands end without a notification';
+  }
+
+  @override
+  String get settingsJobsCommand => 'Command in the notification';
+
+  @override
+  String get settingsJobsCommandSub =>
+      'Off: only that a command ended, where and how';
+
+  @override
+  String get settingsJobsShowAfter => 'On the Dashboard after';
+
+  @override
+  String settingsJobsShowAfterSub(String after) {
+    return '$after: a running command is listed once it ran this long';
+  }
+
+  @override
+  String get jobsTitle => 'Running';
+
+  @override
+  String jobsRunning(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n commands',
+      one: '1 command',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String jobsMore(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'and $n more',
+      one: 'and 1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get jobsNoCommand => 'A command (its text stayed on the desktop)';
+
+  @override
+  String jobsCount(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String jobsLeft(String time) {
+    return 'about $time left';
+  }
 }

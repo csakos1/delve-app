@@ -141,6 +141,29 @@ sealed class PushMessage {
           why: text('why'),
           sources: int.tryParse(s('sources') ?? '') ?? 1,
         );
+      case 'terminal':
+        final id = s('id');
+        final code = int.tryParse(s('exit_code') ?? '');
+        final seconds = int.tryParse(s('duration_s') ?? '');
+        if (id == null || id.isEmpty || code == null || seconds == null) {
+          return null;
+        }
+        String? text(String key) => switch (s(key)) {
+          null || '' => null,
+          final v => v,
+        };
+        return TerminalPush(
+          id: id,
+          exitCode: code,
+          duration: Duration(seconds: seconds),
+          command: text('command'),
+          session: text('session'),
+          window: text('window'),
+          terminal: text('terminal'),
+          tty: text('tty'),
+          cwd: text('cwd'),
+          note: text('note'),
+        );
       case 'run_done':
         final conversationId = s('conversation_id');
         final runId = s('run_id');
@@ -336,6 +359,51 @@ final class NewsPush extends PushMessage {
   final int sources;
 }
 
+/// A command in one of the desktop's terminals ended (T6, API 25) after
+/// running for a while. Empty fields are null.
+final class TerminalPush extends PushMessage {
+  const TerminalPush({
+    required this.id,
+    required this.exitCode,
+    required this.duration,
+    this.command,
+    this.session,
+    this.window,
+    this.terminal,
+    this.tty,
+    this.cwd,
+    this.note,
+  });
+
+  /// The hook's name for this run of the command.
+  final String id;
+  final int exitCode;
+  final Duration duration;
+
+  /// The start of the command (at most 120 characters); null when it was
+  /// typed with a leading space or the push carries no command texts.
+  final String? command;
+
+  /// The tmux session (null outside tmux): a terminal tab of the app when
+  /// one is open for it.
+  final String? session;
+  final String? window;
+
+  /// `tmux`, or the emulator outside it (`kitty`, `ssh`).
+  final String? terminal;
+  final String? tty;
+  final String? cwd;
+
+  /// The command's last progress note.
+  final String? note;
+
+  bool get ok => exitCode == 0;
+
+  /// Where it ran, as shown: the tmux session, else the terminal and tty.
+  String get place =>
+      session ?? [terminal, tty].whereType<String>().join(' · ');
+}
+
 /// Notification id for a key (request id, run id): FNV-1a, positive 31 bit.
 /// Stable across isolates and app starts, so the background handler can
 /// replace or remove what another isolate showed.
@@ -357,6 +425,7 @@ class PushTarget {
     this.slug,
     this.url,
     this.item,
+    this.session,
   });
 
   static PushTarget? decode(String? payload) {
@@ -370,13 +439,15 @@ class PushTarget {
       final slug = j['slug'];
       final url = j['url'];
       final item = j['item'];
+      final session = j['session'];
       if (kind is! String) return null;
       // a watch's notification needs its watch, a story's its story, a
-      // chat's its chat; a card's opens the dashboard, a system one System
+      // chat's its chat; a card's opens the dashboard, a system one System,
+      // a command's the Terminal (its tab, when it names one)
       final ok = switch (kind) {
         'watch' => slug is String,
         'news' => item is int,
-        'card' || 'system' => true,
+        'card' || 'system' || 'terminal' => true,
         _ => conv is String,
       };
       if (!ok) return null;
@@ -387,13 +458,14 @@ class PushTarget {
         slug: slug is String ? slug : null,
         url: url is String ? url : null,
         item: item is int ? item : null,
+        session: session is String ? session : null,
       );
     } on FormatException {
       return null;
     }
   }
 
-  /// `approval`, `run_done`, `card`, `watch`, `system` or `news`.
+  /// `approval`, `run_done`, `card`, `watch`, `system`, `news` or `terminal`.
   final String kind;
 
   /// null for a card, a watch and a system notification.
@@ -407,6 +479,10 @@ class PushTarget {
   /// A story's notification: the story (`news_items.id`).
   final int? item;
 
+  /// A finished command's notification: its tmux session (null outside
+  /// tmux).
+  final String? session;
+
   String encode() => jsonEncode({
     'kind': kind,
     'conversation_id': ?conversationId,
@@ -414,5 +490,6 @@ class PushTarget {
     'slug': ?slug,
     'url': ?url,
     'item': ?item,
+    'session': ?session,
   });
 }

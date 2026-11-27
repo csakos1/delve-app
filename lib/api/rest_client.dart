@@ -121,6 +121,7 @@ class DelveApi {
     bool? watches,
     bool? system,
     bool? news,
+    bool? terminal,
   }) async => _parse(
     await _json(
       ApiRoutes.patchDevice,
@@ -133,6 +134,7 @@ class DelveApi {
           'watches': ?watches,
           'system': ?system,
           'news': ?news,
+          'terminal': ?terminal,
         },
       },
     ),
@@ -662,6 +664,34 @@ class DelveApi {
   Future<Inbox> inboxUndo(String id) async => _parse(
     await _json(ApiRoutes.inboxUndo, body: {'id': id}),
     Inbox.fromJson,
+  );
+
+  // --- running commands (T6, API 25) --------------------------------------
+
+  /// The commands running in the desktop's terminals for a while, the
+  /// oldest first.
+  Future<JobsView> jobs() async =>
+      _parse(await _json(ApiRoutes.jobs), JobsView.fromJson);
+
+  Future<JobsSettings> jobsSettings() async =>
+      _parse(await _json(ApiRoutes.jobsSettings), JobsSettings.fromJson);
+
+  /// When a running command shows, when its end is pushed (seconds,
+  /// 10 – 600), and whether the push carries its text.
+  Future<JobsSettings> patchJobsSettings({
+    int? showAfterS,
+    int? notifyAfterS,
+    bool? commandInPush,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.patchJobsSettings,
+      body: {
+        'show_after_s': ?showAfterS,
+        'notify_after_s': ?notifyAfterS,
+        'command_in_push': ?commandInPush,
+      },
+    ),
+    JobsSettings.fromJson,
   );
 
   // --- attachments (B6) ---------------------------------------------------

@@ -4,8 +4,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/platform.dart';
+import '../app/router.dart';
 import '../app/session.dart';
 import '../sync/sync_providers.dart';
+import '../terminal/terminal_providers.dart';
 import 'local_notifications.dart';
 import 'push_controller.dart';
 import 'push_transport.dart';
@@ -53,12 +55,29 @@ final pushControllerProvider = Provider<PushController?>((ref) {
     transport: ref.watch(pushTransportProvider),
     notifications: notifications,
     visibleChat: () => ref.read(syncEngineProvider)?.focus,
+    visibleTerminal: () => visibleTerminalSession(ref),
     inForeground: phone ? null : () => false,
   );
   ref.onDispose(() => unawaited(controller.dispose()));
   unawaited(controller.start());
   return controller;
 });
+
+/// The tmux session of the terminal tab the reader is looking at: the
+/// Terminal is the page on screen, unlocked, with a tab in front. null
+/// otherwise.
+String? visibleTerminalSession(Ref ref) {
+  final String at;
+  try {
+    at = ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+  } on Object {
+    return null; // no page yet
+  }
+  if (at != Routes.terminal) return null;
+  final service = ref.read(terminalServiceProvider);
+  if (service.lock.locked) return null;
+  return service.current?.session;
+}
 
 /// Settings → Notifications: can this phone get pushes, are they allowed.
 final pushStateProvider = StreamProvider<PushState>((ref) async* {

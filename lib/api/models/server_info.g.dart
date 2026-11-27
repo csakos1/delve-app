@@ -135,6 +135,7 @@ _NotifySettings _$NotifySettingsFromJson(Map<String, dynamic> json) =>
       watches: json['watches'] as bool? ?? true,
       system: json['system'] as bool? ?? true,
       news: json['news'] as bool? ?? false,
+      terminal: json['terminal'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$NotifySettingsToJson(_NotifySettings instance) =>
@@ -146,4 +147,5 @@ Map<String, dynamic> _$NotifySettingsToJson(_NotifySettings instance) =>
       'watches': instance.watches,
       'system': instance.system,
       'news': instance.news,
+      'terminal': instance.terminal,
     };

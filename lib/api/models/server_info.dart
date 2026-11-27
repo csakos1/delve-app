@@ -111,6 +111,9 @@ abstract class NotifySettings with _$NotifySettings {
 
     /// A must-read story (N2); off until switched on.
     @Default(false) bool news,
+
+    /// A command in a terminal ended (T6, API 25); on unless turned off.
+    @Default(true) bool terminal,
   }) = _NotifySettings;
 
   factory NotifySettings.fromJson(Map<String, Object?> json) =>

@@ -129,6 +129,7 @@ sealed class ServerEvent extends IncomingFrame {
     'watch.item',
     'news.updated',
     'inbox.updated',
+    'jobs.updated',
     'error',
   };
 
@@ -248,6 +249,7 @@ sealed class ServerEvent extends IncomingFrame {
       texts: _int(d, 'texts'),
     ),
     'inbox.updated' => InboxUpdated(seq, open: _int(d, 'open')),
+    'jobs.updated' => JobsUpdated(seq, running: _int(d, 'running')),
     'error' => ServerError(
       seq,
       code: _str(d, 'code'),
@@ -525,6 +527,14 @@ final class NewsUpdated extends ServerEvent {
 final class InboxUpdated extends ServerEvent {
   const InboxUpdated(super.seq, {required this.open});
   final int open;
+}
+
+/// The commands running in the desktop's terminals changed (T6): one
+/// appeared, ended or said how far it is; [running] are shown now. The list
+/// itself is read over REST – the event carries nothing of a command.
+final class JobsUpdated extends ServerEvent {
+  const JobsUpdated(super.seq, {required this.running});
+  final int running;
 }
 
 final class UnknownEvent extends ServerEvent {

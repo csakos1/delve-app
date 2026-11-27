@@ -9872,6 +9872,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Missed its last time: the desktop was off or the server was not running.'**
   String get schedulesMissedWhy;
+
+  /// No description provided for @notifyChannelTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get notifyChannelTerminal;
+
+  /// No description provided for @notifyChannelTerminalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands that finished in the desktop\'s terminals'**
+  String get notifyChannelTerminalDesc;
+
+  /// No description provided for @notifyTerminalDone.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Finished in {time}'**
+  String notifyTerminalDone(String time);
+
+  /// No description provided for @notifyTerminalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'✗ Exit {code} after {time}'**
+  String notifyTerminalFailed(int code, String time);
+
+  /// No description provided for @settingsNotifyTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished commands'**
+  String get settingsNotifyTerminal;
+
+  /// No description provided for @settingsNotifyTerminalSub.
+  ///
+  /// In en, this message translates to:
+  /// **'When a command in a terminal of the desktop ends after {after} or more'**
+  String settingsNotifyTerminalSub(String after);
+
+  /// No description provided for @settingsJobsNotifyAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify after'**
+  String get settingsJobsNotifyAfter;
+
+  /// No description provided for @settingsJobsNotifyAfterSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{after}: shorter commands end without a notification'**
+  String settingsJobsNotifyAfterSub(String after);
+
+  /// No description provided for @settingsJobsCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command in the notification'**
+  String get settingsJobsCommand;
+
+  /// No description provided for @settingsJobsCommandSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: only that a command ended, where and how'**
+  String get settingsJobsCommandSub;
+
+  /// No description provided for @settingsJobsShowAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'On the Dashboard after'**
+  String get settingsJobsShowAfter;
+
+  /// No description provided for @settingsJobsShowAfterSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{after}: a running command is listed once it ran this long'**
+  String settingsJobsShowAfterSub(String after);
+
+  /// No description provided for @jobsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get jobsTitle;
+
+  /// No description provided for @jobsRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 command} other{{n} commands}}'**
+  String jobsRunning(int n);
+
+  /// No description provided for @jobsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{and 1 more} other{and {n} more}}'**
+  String jobsMore(int n);
+
+  /// No description provided for @jobsNoCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'A command (its text stayed on the desktop)'**
+  String get jobsNoCommand;
+
+  /// No description provided for @jobsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total}'**
+  String jobsCount(String done, String total);
+
+  /// No description provided for @jobsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'about {time} left'**
+  String jobsLeft(String time);
 }
 
 class _AppLocalizationsDelegate

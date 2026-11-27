@@ -137,6 +137,10 @@ class LocalNotifications implements PhoneNotifications {
         l.notifyChannelSystemDesc,
       ),
       NotifyChannel.news => (l.notifyChannelNews, l.notifyChannelNewsDesc),
+      NotifyChannel.terminal => (
+        l.notifyChannelTerminal,
+        l.notifyChannelTerminalDesc,
+      ),
     };
     final android = AndroidNotificationDetails(
       spec.channel.name,

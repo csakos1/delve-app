@@ -4,8 +4,9 @@ import '../ui/format.dart';
 import 'push_message.dart';
 
 /// The Android notification channels (design 18, 21e).
-/// `news`: must-read stories (N2c), default importance.
-enum NotifyChannel { approvals, runs, cards, watches, system, news }
+/// `news`: must-read stories (N2c), default importance. `terminal`: a
+/// command that ended (T6), default importance.
+enum NotifyChannel { approvals, runs, cards, watches, system, news, terminal }
 
 /// Action ids on a notification.
 abstract final class NotifyActions {
@@ -227,6 +228,24 @@ NotificationSpec modelSwitchNotification(
   payload: const PushTarget(kind: 'system').encode(),
   actions: [NotifyAction(NotifyActions.open, l.notifyOpen, opensApp: true)],
 );
+
+/// “✓ Finished in 2:14” / “✗ Exit 1 after 2:14”; the command (when the push
+/// carries it), then where it ran – “delve-1 · ~/delve-app” – and its last
+/// progress note. One per command; Open leads to the Terminal.
+NotificationSpec terminalNotification(AppLocalizations l, TerminalPush p) {
+  final took = runClock(p.duration);
+  final where = [if (p.place.isNotEmpty) p.place, ?p.cwd, ?p.note].join(' · ');
+  return NotificationSpec(
+    id: notificationId('terminal:${p.id}'),
+    channel: NotifyChannel.terminal,
+    title: p.ok
+        ? l.notifyTerminalDone(took)
+        : l.notifyTerminalFailed(p.exitCode, took),
+    body: [?p.command, if (where.isNotEmpty) where].join('\n'),
+    payload: PushTarget(kind: 'terminal', session: p.session).encode(),
+    actions: [NotifyAction(NotifyActions.open, l.notifyOpen, opensApp: true)],
+  );
+}
 
 NotificationSpec waterNotification(AppLocalizations l, WaterPush p) {
   final parts = [

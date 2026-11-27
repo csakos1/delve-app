@@ -58,12 +58,15 @@ void notificationActionBackground(NotificationResponse response) {
 /// One push: show, replace or remove its notification. [visibleChat] is the
 /// chat on screen (foreground): its approvals show in the chat, not here.
 /// [foreground]: a finished run is visible in the app, no notification.
+/// [visibleTerminal] is the tmux session of the terminal tab on screen
+/// (foreground): its commands end before the reader's eyes.
 Future<void> handlePush(
   Map<String, Object?> data,
   Notifications notifications, {
   required DateTime now,
   bool foreground = false,
   String? visibleChat,
+  String? visibleTerminal,
 }) async {
   final l = lookupAppLocalizations(const Locale('en'));
   switch (PushMessage.parse(data)) {
@@ -91,6 +94,10 @@ Future<void> handlePush(
     case final NewsPush p:
       // also in the foreground: a must-read is rare and wanted
       await notifications.show(newsNotification(l, p));
+    case final TerminalPush p:
+      // also in the foreground, unless its own tab is the one on screen
+      final watched = visibleTerminal != null && visibleTerminal == p.session;
+      if (!watched) await notifications.show(terminalNotification(l, p));
     case null:
       break;
   }

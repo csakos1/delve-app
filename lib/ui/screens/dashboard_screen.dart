@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../api/models/models.dart';
 import '../../app/dashboard.dart';
 import '../../app/inbox.dart';
+import '../../app/jobs.dart';
 import '../../app/layout.dart';
 import '../../app/news.dart';
 import '../../app/router.dart';
@@ -25,6 +26,7 @@ import '../schedule_text.dart';
 import '../widgets/chart_paint.dart';
 import '../widgets/clipboard_ui.dart';
 import '../widgets/connection_ui.dart';
+import '../widgets/jobs_ui.dart';
 import '../widgets/model_ui.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -65,6 +67,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     unawaited(_refreshSystem());
     unawaited(_refreshWatches());
     unawaited(_refreshNews());
+    unawaited(_refreshJobs());
     // the Inbox block is the desktop's (L2e)
     if (DesktopLayout.of(context)) unawaited(_refreshInbox());
     final service = ref.read(dashboardServiceProvider);
@@ -96,6 +99,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       await ref.read(newsProvider.notifier).refresh();
     } on Object {
       // kept in NewsView.error
+    }
+  }
+
+  /// The running commands keep what they had when this fails.
+  Future<void> _refreshJobs() async {
+    try {
+      await ref.read(jobsProvider.notifier).refresh();
+    } on Object {
+      // kept in JobsState.error
     }
   }
 
@@ -170,6 +182,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(height: DelveTokens.space4),
             const ClipboardQuickRow(),
             water,
+            const JobsCard(),
             const BriefCard(),
             const NewsCard(),
             const WatchesCard(),
@@ -197,25 +210,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     const news = NewsCard();
     const watches = WatchesCard();
     const system = SystemCard();
+    // under News; nothing while no command runs
+    const jobs = JobsCard();
     final List<List<Widget>> columns = switch (dashboardColumns(
       MediaQuery.sizeOf(context).width,
     )) {
       1 => [
-        [water, brief, inbox, news, watches, system],
+        [water, brief, inbox, news, jobs, watches, system],
       ],
       2 => [
         [water, system],
-        [brief, inbox, news, watches],
+        [brief, inbox, news, jobs, watches],
       ],
       3 => [
         [water, system],
         [brief, inbox, watches],
-        [news],
+        [news, jobs],
       ],
       _ => [
         [water],
         [brief, inbox, watches],
-        [news],
+        [news, jobs],
         [system],
       ],
     };

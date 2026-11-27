@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/router.dart';
 import '../l10n/app_localizations.dart';
+import '../terminal/terminal_providers.dart';
 import '../ui/format.dart';
 import '../ui/links.dart';
 import 'push_controller.dart';
@@ -52,6 +53,7 @@ class _PushHostState extends ConsumerState<PushHost> {
     // chat's the chat, a card's the dashboard, a failed model switch System
     String place(PushTarget t) => switch ((t.slug, t.conversationId)) {
       _ when t.kind == 'system' => Routes.system,
+      _ when t.kind == 'terminal' => Routes.terminal,
       _ when t.kind == 'news' => switch (t.item) {
         final item? => Routes.newsStory(item),
         null => Routes.news,
@@ -62,6 +64,7 @@ class _PushHostState extends ConsumerState<PushHost> {
     };
     switch (event) {
       case PushOpen(:final target):
+        if (target.kind == 'terminal') _frontTab(target.session);
         router.go(place(target));
       case PushOpenLink(:final target):
         final uri = Uri.tryParse(target.url ?? '');
@@ -93,6 +96,23 @@ class _PushHostState extends ConsumerState<PushHost> {
           SnackBar(content: Text(l.approvalFailed(apiErrorText(l, error)))),
         );
     }
+  }
+
+  /// A finished command's notification: its session's tab comes to the
+  /// front when the Terminal has one open for it (a command of another
+  /// terminal opens the Terminal as it was).
+  void _frontTab(String? session) {
+    if (session == null) return;
+    final service = ref.read(terminalServiceProvider);
+    unawaited(() async {
+      try {
+        await service.load();
+      } on Object {
+        return; // the Terminal says what is wrong
+      }
+      final i = service.tabs.indexWhere((t) => t.session == session);
+      if (i >= 0) service.select(i);
+    }());
   }
 
   @override
