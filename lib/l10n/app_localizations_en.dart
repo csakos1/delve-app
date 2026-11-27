@@ -508,6 +508,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatLinkCopied => 'Link copied';
 
   @override
+  String get chatCodeCopy => 'Copy code';
+
+  @override
+  String get chatCodeLabel => 'code';
+
+  @override
   String get chatNotConnected => 'not connected to the server';
 
   @override

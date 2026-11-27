@@ -321,6 +321,8 @@
   },
   "chatCopied": "Copied",
   "chatLinkCopied": "Link copied",
+  "chatCodeCopy": "Copy code",
+  "chatCodeLabel": "code",
   "chatNotConnected": "not connected to the server",
   "chatNoAnswer": "the server did not answer",
   "chatStopFailed": "Couldn't stop: {reason}",

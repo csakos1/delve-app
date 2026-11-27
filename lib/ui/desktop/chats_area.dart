@@ -107,18 +107,26 @@ class ChatsPlaceholder extends StatelessWidget {
           const SizedBox(height: DelveTokens.space3),
           Text(l.desktopChatsEmpty, style: context.text.titleMedium),
           const SizedBox(height: DelveTokens.space1),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                l.desktopChatsEmptySub,
-                style: context.text.bodyMedium!.copyWith(
-                  color: cs.onSurfaceVariant,
+          // a narrow content pane: the line wraps beside the key, it does
+          // not run out of the pane
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    l.desktopChatsEmptySub,
+                    key: const Key('chats.placeholder.sub'),
+                    style: context.text.bodyMedium!.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: DelveTokens.space2),
-              KeyCap(l.desktopKeyNewChat),
-            ],
+                const SizedBox(width: DelveTokens.space2),
+                KeyCap(l.desktopKeyNewChat),
+              ],
+            ),
           ),
         ],
       ),

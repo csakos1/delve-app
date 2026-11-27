@@ -713,11 +713,19 @@ class InspectorFrame extends StatelessWidget {
 
 /// The content's reading column (design 27): in the desktop layout at most
 /// 720 wide (760 from a 1920 window) plus the list's 16 dp gutters, centred
-/// in the pane; on the phone the child as it is.
+/// in the pane; on the phone the child as it is. [room] is the free width on
+/// each side of it – the composer keeps a gutter of its own when there is
+/// none (a pane narrower than the column).
 class ReadingColumn extends StatelessWidget {
   const ReadingColumn({super.key, required this.child});
 
   final Widget child;
+
+  /// The free width on each side of the column around [context]; infinite
+  /// outside one.
+  static double room(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_ReadingRoom>()?.room ??
+      double.infinity;
 
   @override
   Widget build(BuildContext context) {
@@ -728,16 +736,31 @@ class ReadingColumn extends StatelessWidget {
             : DelveDesktop.readingColumn) +
         2 * DelveTokens.space4;
     return LayoutBuilder(
-      builder: (context, box) => Center(
-        child: SizedBox(
-          key: const Key('readingColumn'),
-          width: math.min(box.maxWidth, column),
-          height: box.maxHeight,
-          child: child,
-        ),
-      ),
+      builder: (context, box) {
+        final width = math.min(box.maxWidth, column);
+        return _ReadingRoom(
+          room: (box.maxWidth - width) / 2,
+          child: Center(
+            child: SizedBox(
+              key: const Key('readingColumn'),
+              width: width,
+              height: box.maxHeight,
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
+}
+
+class _ReadingRoom extends InheritedWidget {
+  const _ReadingRoom({required this.room, required super.child});
+
+  final double room;
+
+  @override
+  bool updateShouldNotify(_ReadingRoom old) => old.room != room;
 }
 
 /// A key in a key cap (tooltips, buttons with a shortcut): mono 10.5,

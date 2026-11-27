@@ -6,10 +6,12 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
+import 'code_block.dart';
 
 /// Assistant text as Markdown in the chat's type roles: body in bodyLarge,
 /// inline code in mono at 0.88 em on surface-2, code blocks in a surface-1
-/// well. Links are copied (the app opens no browser).
+/// well with a head – the language and a copy button ([CodeBlock]). Links
+/// are copied (the app opens no browser).
 class DelveMarkdown extends StatelessWidget {
   const DelveMarkdown({super.key, required this.data});
 
@@ -80,12 +82,19 @@ class DelveMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sheet = styleSheet(context);
     return MarkdownBody(
       data: data,
+      builders: {
+        'pre': CodeBlockBuilder(
+          codeStyle: sheet.code!.copyWith(backgroundColor: Colors.transparent),
+          padding: sheet.codeblockPadding!,
+        ),
+      },
       // in the desktop's selection area the area selects (one selection
       // across messages); elsewhere each block its own
       selectable: SelectionContainer.maybeOf(context) == null,
-      styleSheet: styleSheet(context),
+      styleSheet: sheet,
       onTapLink: (text, href, title) {
         if (href == null) return;
         unawaited(Clipboard.setData(ClipboardData(text: href)));

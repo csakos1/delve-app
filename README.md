@@ -255,6 +255,13 @@ reached over Tailscale only.
   (no article came, backend API 24) says so (“AI summary · from the feed's excerpt”), and a
   text that is another publisher's article of the same story names it in the reader. On the
   desktop a right click keeps the menu.
+- Code blocks of an answer (`lib/ui/chat/code_block.dart`): a head with the language
+  (` ```bash ` – “code” without one) and a copy button (a tick for 2 s), the code under it,
+  scrolled sideways when a line is long. In the desktop chat's selection area the code is a
+  selection region of its own – the area does not reach into a sideways scroll, so a drag in
+  a block selected nothing before – and Ctrl+C copies the selection; the head is never
+  selected. The desktop composer keeps at least 16 from the panes beside it, however narrow
+  the content pane is (`ReadingColumn.room`).
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share

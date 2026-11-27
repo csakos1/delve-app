@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import '../../attachments/composer_attachments.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/pane_focus.dart' show PaneEntry;
+import '../desktop/panes.dart' show ReadingColumn;
 import '../widgets/page_scaffolds.dart';
 import 'attachments.dart';
 
@@ -230,11 +232,16 @@ class _ComposerState extends State<Composer> {
       );
     }
 
+    // the desktop: at least 16 from the panes on either side, however narrow
+    // the content pane is (the reading column's own room counts)
+    final gutter = desktop
+        ? math.max(0.0, DelveTokens.space4 - ReadingColumn.room(context))
+        : 0.0;
     // edge-to-edge (main.dart): keep clear of the system navigation bar; with
     // the keyboard open the inset is 0 (the keyboard already pushes us up)
     return Padding(
       padding: desktop
-          ? const EdgeInsets.only(bottom: DelveDesktop.composerBottom)
+          ? EdgeInsets.fromLTRB(gutter, 0, gutter, DelveDesktop.composerBottom)
           : EdgeInsets.fromLTRB(
               DelveTokens.space3,
               0,
@@ -274,6 +281,7 @@ class _ComposerState extends State<Composer> {
               ),
             ),
           Container(
+            key: const Key('composer.box'),
             // the desktop (L2b2): as high as its content – no empty half
             constraints: BoxConstraints(
               minHeight: desktop ? 0 : DelveTokens.composerMin,

@@ -964,6 +964,18 @@ abstract class AppLocalizations {
   /// **'Link copied'**
   String get chatLinkCopied;
 
+  /// No description provided for @chatCodeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get chatCodeCopy;
+
+  /// No description provided for @chatCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'code'**
+  String get chatCodeLabel;
+
   /// No description provided for @chatNotConnected.
   ///
   /// In en, this message translates to:

@@ -937,6 +937,25 @@ void main() {
       expect(send.bottom - field.top, lessThan(DelveTokens.composerMin - 10));
     });
 
+    for (final width in [1440.0, 1000.0]) {
+      testWidgets('$width: the composer keeps 16 from the panes beside it', (
+        t,
+      ) async {
+        await pumpDelve(
+          t,
+          caps: _linux,
+          window: Size(width, 900),
+          before: seedFinished,
+        );
+        await t.tap(find.byKey(const Key('chats.row')).first);
+        await t.pumpAndSettle();
+        final pane = t.getRect(find.byKey(const Key('pane.content')));
+        final box = t.getRect(find.byKey(const Key('composer.box')));
+        expect(box.left - pane.left, greaterThanOrEqualTo(16 - 0.5));
+        expect(pane.right - box.right, greaterThanOrEqualTo(16 - 0.5));
+      });
+    }
+
     testWidgets('J / K open the next / previous chat, E archives the open '
         'one, Ctrl+Z brings it back', (t) async {
       final env = await pumpDelve(
