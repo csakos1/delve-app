@@ -394,7 +394,8 @@ test/
 tool/
   gen_contract_samples.py    regenerates samples.json with the backend serializers
   android-setup.py           one-off Android project settings
-  linux-setup.py             one-off Linux runner settings (title, no header bar on Hyprland)
+  linux-setup.py             one-off Linux runner settings (title, no header bar on Hyprland,
+                             one instance)
   linux-install.py           installs the Linux release build for the user: the bundle, a
                              launcher entry and the icon; an update; --uninstall
   ws-record.py               records WebSocket conversations with a backend
@@ -477,6 +478,12 @@ the Android icon's paths on its background). The entry is named after the window
 (`APPLICATION_ID` in `linux/CMakeLists.txt`): that is how the compositor, a task bar and the
 notification daemon find the icon. An update copies the new bundle next to the old one and
 swaps them, so a running Delve keeps working and stays the old version until it is restarted.
+**One instance:** starting Delve while it runs opens no second window – the running one comes
+to the front (the runner is a unique `GApplication`; a second launch only activates the first
+and exits, and under Hyprland also focuses the window by its class, since the compositor may
+refuse an activation without a token). Two windows were two sockets of one device and every
+desktop notification twice. After an update the launcher therefore still shows the old,
+running version: quit it first.
 Nothing starts with the session and nothing sits in a tray; there is no `delve` on the `PATH`
 either (that name is the backend's CLI) – start it from the launcher, with
 `gtk-launch hu.csakos.delve` or as `~/.local/opt/delve/delve`. `--uninstall` removes the three

@@ -22,6 +22,13 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  // One instance (Delve): a second launch activates this one - its window
+  // comes to the front, no second window and no second engine.
+  GList* open = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (open != nullptr) {
+    gtk_window_present(GTK_WINDOW(open->data));
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -98,6 +105,15 @@ static gboolean my_application_local_command_line(GApplication* application,
   }
 
   g_application_activate(application);
+  // One instance (Delve): this was a second launch, the running one has been
+  // told to show its window. A Wayland compositor may refuse that without an
+  // activation token (Hyprland marks the window urgent instead), so under
+  // Hyprland the window is focused by its class; errors do not matter.
+  if (g_application_get_is_remote(application) &&
+      g_getenv("HYPRLAND_INSTANCE_SIGNATURE") != nullptr) {
+    g_spawn_command_line_async(
+        "hyprctl dispatch focuswindow class:^(" APPLICATION_ID ")$", nullptr);
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -148,5 +164,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
 }
