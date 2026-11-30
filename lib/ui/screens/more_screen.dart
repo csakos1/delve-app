@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/layout.dart';
+import '../../app/machine.dart';
 import '../../app/platform.dart';
 import '../../app/router.dart';
 import '../../l10n/app_localizations.dart';
@@ -12,6 +13,7 @@ import '../widgets/page_scaffolds.dart';
 /// The sub-pages reachable from More.
 enum MorePage {
   system('system', DelveIcons.system, Routes.system),
+  machine('machine', DelveIcons.machine, Routes.machine),
   schedules('schedules', DelveIcons.schedules, Routes.schedules),
   watches('watches', DelveIcons.watches, Routes.watches),
   news('news', NewsIcons.news, Routes.news),
@@ -34,6 +36,7 @@ enum MorePage {
 
   String title(AppLocalizations l) => switch (this) {
     MorePage.system => l.moreSystem,
+    MorePage.machine => l.moreMachine,
     MorePage.schedules => l.moreSchedules,
     MorePage.watches => l.moreWatches,
     MorePage.news => l.newsTitle,
@@ -47,6 +50,7 @@ enum MorePage {
 
   String subtitle(AppLocalizations l) => switch (this) {
     MorePage.system => l.moreSystemSub,
+    MorePage.machine => l.moreMachineSub,
     MorePage.schedules => l.moreSchedulesSub,
     MorePage.watches => l.moreWatchesSub,
     MorePage.news => l.moreNewsSub,
@@ -59,16 +63,21 @@ enum MorePage {
   };
 
   /// Whether More lists it: the desktop's clipboard only with the desktop
-  /// tools (it goes over SSH), Mirroring only on the phone.
-  bool shown({required PlatformCaps caps, required bool desktopTools}) =>
-      switch (this) {
-        MorePage.clipboard => desktopTools,
-        MorePage.mirroring => caps.notificationMirror,
-        _ => true,
-      };
+  /// tools (it goes over SSH), Mirroring only on the phone, Machine only
+  /// with a server that has the machine's state (API 26).
+  bool shown({
+    required PlatformCaps caps,
+    required bool desktopTools,
+    bool machine = true,
+  }) => switch (this) {
+    MorePage.clipboard => desktopTools,
+    MorePage.mirroring => caps.notificationMirror,
+    MorePage.machine => machine,
+    _ => true,
+  };
 }
 
-/// 13-0 More — System, Schedules, Watches, News, Clipboard, Mirroring, About me,
+/// 13-0 More — System, Machine, Schedules, Watches, News, Clipboard, Mirroring, About me,
 /// Observability, Settings, Archived chats.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
@@ -78,13 +87,14 @@ class MoreScreen extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final caps = ref.watch(platformCapsProvider);
     final tools = ref.watch(desktopToolsProvider);
+    final machine = ref.watch(machineSupportedProvider);
     return TopLevelPage(
       title: l.navMore,
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: DelveTokens.space2),
         children: [
           for (final page in MorePage.values)
-            if (page.shown(caps: caps, desktopTools: tools))
+            if (page.shown(caps: caps, desktopTools: tools, machine: machine))
               ListTile(
                 minTileHeight: DelveTokens.listRow - DelveTokens.space4,
                 leading: SymbolIcon(page.icon),

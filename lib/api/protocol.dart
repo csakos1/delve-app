@@ -17,6 +17,11 @@ const int kInboxRevision = 23;
 /// push, T6); with an older server the app shows nothing of them.
 const int kJobsRevision = 25;
 
+/// The revision that has the machine's own state (`GET /machine`, C1): its
+/// units, disks and the journal's errors, and the brief's `machine` part;
+/// with an older server the app shows nothing of it.
+const int kMachineRevision = 26;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -120,6 +125,13 @@ abstract final class ApiRoutes {
   static const jobs = ('GET', '/api/v1/jobs');
   static const jobsSettings = ('GET', '/api/v1/jobs/settings');
   static const patchJobsSettings = ('PATCH', '/api/v1/jobs/settings');
+
+  /// The machine's state (C1, API 26): units, disks and the journal's
+  /// errors with a verdict each; the errors grouped by where they came
+  /// from; the last lines of one watched or failed unit.
+  static const machine = ('GET', '/api/v1/machine');
+  static const machineErrors = ('GET', '/api/v1/machine/errors');
+  static const machineLogs = ('GET', '/api/v1/machine/logs');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -187,6 +199,9 @@ abstract final class ApiRoutes {
     jobs,
     jobsSettings,
     patchJobsSettings,
+    machine,
+    machineErrors,
+    machineLogs,
     ws,
   ];
 

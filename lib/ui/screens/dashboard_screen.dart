@@ -9,6 +9,7 @@ import '../../app/dashboard.dart';
 import '../../app/inbox.dart';
 import '../../app/jobs.dart';
 import '../../app/layout.dart';
+import '../../app/machine.dart';
 import '../../app/news.dart';
 import '../../app/router.dart';
 import '../../app/system.dart';
@@ -27,6 +28,7 @@ import '../widgets/chart_paint.dart';
 import '../widgets/clipboard_ui.dart';
 import '../widgets/connection_ui.dart';
 import '../widgets/jobs_ui.dart';
+import '../widgets/machine_ui.dart';
 import '../widgets/model_ui.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -37,8 +39,8 @@ import '../widgets/water_chart.dart';
 
 /// 12 Dashboard: connection, the clipboard's two buttons (DA1), the Lake
 /// Balaton water level with its week (B2),
-/// the morning brief (B4), the watches' newest hits (W3) and the System card
-/// (B3).
+/// the morning brief (B4), the watches' newest hits (W3), the System card
+/// (B3) and the Machine card (C1).
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -68,6 +70,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     unawaited(_refreshWatches());
     unawaited(_refreshNews());
     unawaited(_refreshJobs());
+    unawaited(_refreshMachine());
     // the Inbox block is the desktop's (L2e)
     if (DesktopLayout.of(context)) unawaited(_refreshInbox());
     final service = ref.read(dashboardServiceProvider);
@@ -108,6 +111,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       await ref.read(jobsProvider.notifier).refresh();
     } on Object {
       // kept in JobsState.error
+    }
+  }
+
+  /// The Machine card shows its own failure (what the server has now; a
+  /// fresh reading is the Machine screen's).
+  Future<void> _refreshMachine() async {
+    try {
+      await ref.read(machineProvider.notifier).refresh();
+    } on Object {
+      // kept in MachineView.error
     }
   }
 
@@ -188,6 +201,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const WatchesCard(),
             const SizedBox(height: DelveTokens.space3),
             const SystemCard(),
+            const MachineCard(),
           ],
         ),
       ),
@@ -210,20 +224,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     const news = NewsCard();
     const watches = WatchesCard();
     const system = SystemCard();
+    // under System; nothing with a server that has no such view
+    const machine = MachineCard();
     // under News; nothing while no command runs
     const jobs = JobsCard();
     final List<List<Widget>> columns = switch (dashboardColumns(
       MediaQuery.sizeOf(context).width,
     )) {
       1 => [
-        [water, brief, inbox, news, jobs, watches, system],
+        [water, brief, inbox, news, jobs, watches, system, machine],
       ],
       2 => [
-        [water, system],
+        [water, system, machine],
         [brief, inbox, news, jobs, watches],
       ],
       3 => [
-        [water, system],
+        [water, system, machine],
         [brief, inbox, watches],
         [news, jobs],
       ],
@@ -231,7 +247,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         [water],
         [brief, inbox, watches],
         [news, jobs],
-        [system],
+        [system, machine],
       ],
     };
     return Material(
@@ -720,6 +736,7 @@ class BriefCard extends ConsumerWidget {
                 label: l.dashBriefLastBoot,
                 value: DateFormat('EEE d MMM HH:mm').format(booted.toLocal()),
               ),
+            if (b.machine case final m?) ..._machineRows(context, l, m),
             if (firstIncident != null) ...[
               const SizedBox(height: DelveTokens.space2),
               StatusBanner(
@@ -747,6 +764,45 @@ class BriefCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// What the brief says of the machine (C1, API 26): its verdict, how full
+/// the root file system was, the day's errors, and by name what was not
+/// running, what had failed and which disks need attention.
+List<Widget> _machineRows(
+  BuildContext context,
+  AppLocalizations l,
+  BriefMachine m,
+) {
+  final names = context.text.bodyMedium!.copyWith(
+    color: context.colors.onSurfaceVariant,
+  );
+  final lines = [
+    if (m.unitsDown.isNotEmpty) l.dashBriefUnitsDown(m.unitsDown.join(', ')),
+    if (m.unitsFailed.isNotEmpty)
+      l.dashBriefUnitsFailed(m.unitsFailed.join(', ')),
+    if (m.disks.isNotEmpty)
+      l.dashBriefDisks([for (final d in m.disks) d.name].join(', ')),
+  ];
+  return [
+    InfoRow(
+      label: l.moreMachine,
+      trailing: machineStatus(
+        l,
+        MachineState.of(m.state),
+        key: const Key('brief.machine'),
+      ),
+    ),
+    if (m.rootUsedPct case final pct?)
+      InfoRow(label: l.dashBriefRoot, value: '${pctText(pct)} %'),
+    if (m.errors24h case final n?)
+      InfoRow(label: l.machineErrors24h, value: '$n'),
+    for (final (i, line) in lines.indexed)
+      Padding(
+        padding: const EdgeInsets.only(top: DelveTokens.space1),
+        child: Text(line, key: Key('brief.machine.line.$i'), style: names),
+      ),
+  ];
 }
 
 /// The three figures of the brief side by side in a recessed well.

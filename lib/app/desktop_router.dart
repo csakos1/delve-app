@@ -28,6 +28,7 @@ import '../ui/screens/file_preview_screen.dart';
 import '../ui/screens/files_screen.dart';
 import '../ui/screens/general_chat_screen.dart';
 import '../ui/screens/general_settings_screen.dart';
+import '../ui/screens/machine_screen.dart';
 import '../ui/screens/more_screen.dart';
 import '../ui/screens/news_settings_screen.dart';
 import '../ui/screens/news_story_screen.dart';
@@ -91,6 +92,7 @@ GoRouter buildDesktopRouter({
     MorePage.settings => const SettingsScreen(),
     MorePage.archived => const ArchivedChatsScreen(),
     MorePage.system => const SystemScreen(),
+    MorePage.machine => const MachineScreen(),
     // a shell of its own (SchedulesArea, L2c2b)
     MorePage.schedules => const SchedulesPlaceholder(),
     MorePage.observability => const ObservabilityScreen(),

@@ -97,6 +97,18 @@ void main() {
           'inbox': (j) => Inbox.fromJson(j).toJson(),
           'job': (j) => Job.fromJson(j).toJson(),
           'jobs_settings': (j) => JobsSettings.fromJson(j).toJson(),
+          'machine': (j) => Machine.fromJson(j).toJson(),
+          'machine_scope': (j) => MachineScope.fromJson(j).toJson(),
+          'machine_unit': (j) => MachineUnit.fromJson(j).toJson(),
+          'machine_failed_unit': (j) => MachineFailedUnit.fromJson(j).toJson(),
+          'machine_filesystem': (j) => MachineFilesystem.fromJson(j).toJson(),
+          'machine_disk': (j) => MachineDisk.fromJson(j).toJson(),
+          'machine_error_top': (j) => MachineErrorTop.fromJson(j).toJson(),
+          'machine_errors': (j) => MachineErrors.fromJson(j).toJson(),
+          'machine_error': (j) => MachineError.fromJson(j).toJson(),
+          'machine_log': (j) => MachineLog.fromJson(j).toJson(),
+          'machine_log_line': (j) => MachineLogLine.fromJson(j).toJson(),
+          'brief_disk': (j) => BriefDisk.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -245,6 +257,103 @@ void main() {
       expect((ev as JobsUpdated).running, 2);
     });
 
+    test('the machine view keeps its values', () {
+      final m = Machine.fromJson(obj(sampleShapes['machine']));
+      expect(
+        (m.state, m.units.state, m.disks.state),
+        (MachineState.warn, MachineState.warn, MachineState.warn),
+      );
+      expect(m.checkedAt!.isUtc, isTrue);
+      // units: a failed one nobody watches, six watched ones that run
+      expect((m.units.failed, m.units.down, m.units.error), (1, 0, null));
+      expect((m.units.watched, m.units.running), (6, 6));
+      expect(m.units.scopes.map((s) => s.scope), [
+        'system',
+        'operator',
+        'agent',
+      ]);
+      final system = m.units.scopes.first;
+      expect(system.unwatchedFailed.single.unit, 'delve-failtest.service');
+      final backend = system.watched.first;
+      expect(
+        (backend.unit, backend.word, backend.restarts, backend.state),
+        ('delve-backend.service', 'running', 0, MachineState.ok),
+      );
+      expect(backend.since!.isUtc, isTrue);
+      expect(system.watched[1].restarts, isNull); // a socket has none
+      // disks: the root is nearly full; two drives nobody uses need attention
+      final root = m.disks.root!;
+      expect(
+        (root.mount, root.fstype, root.usedPct, root.state),
+        ('/', 'btrfs', 93.7, MachineState.warn),
+      );
+      expect(root.reasons, ['space_low']);
+      expect(root.mounts, ['/', '/home', '/var/log']);
+      expect((root.btrfs!.errors, root.btrfs!.dataTotal), (0, 786227343360.0));
+      expect(m.disks.filesystems.last.btrfs, isNull);
+      expect(m.disks.unusedAttention, 2);
+      expect(m.disks.smartAt!.isUtc, isTrue);
+      final byName = {for (final d in m.disks.disks) d.name: d};
+      expect(byName.keys, ['nvme1n1', 'nvme2n1', 'sda', 'sdb']);
+      final dead = byName['nvme1n1']!;
+      expect(
+        (dead.state, dead.mounted, dead.sizeBytes),
+        (MachineState.alert, false, null),
+      );
+      expect(dead.reasons, ['dead']);
+      expect(dead.smart!.error, startsWith('Smartctl open device'));
+      final sda = MachineDisk.fromJson(obj(sampleShapes['machine_disk']));
+      expect((sda.name, sda.model), ('sda', 'ST4000VN006-3CW104'));
+      expect(sda.reasons, [
+        'pending_sectors',
+        'uncorrectable',
+        'reallocated',
+        'read_errors',
+      ]);
+      expect(
+        (sda.smart!.passed, sda.smart!.reallocated, sda.smart!.pending),
+        (true, 1208, 376),
+      );
+      expect((sda.rotational, sda.smart!.rotationRpm), (true, 5400));
+      expect(byName['nvme2n1']!.mounted, isTrue);
+      // errors: counted in the view, listed by source on their own route
+      expect(
+        (m.errors.entries, m.errors.sources, m.errors.truncated),
+        (8, 3, false),
+      );
+      expect(m.errors.top.map((t) => (t.source, t.count)), [
+        ('bluetooth.service', 5),
+        ('pipewire-pulse.service', 2),
+        ('hermes-gateway.service', 1),
+      ]);
+      final errors = MachineErrors.fromJson(
+        obj(sampleShapes['machine_errors']),
+      );
+      expect((errors.entries, errors.groups.length), (8, 3));
+      final first = errors.groups.first;
+      expect(
+        (first.scope, first.source, first.count, first.priority),
+        ('system', 'bluetooth.service', 5, 3),
+      );
+      expect(first.lastMessage, contains('Hands-Free'));
+      expect(first.lastAt!.isUtc, isTrue);
+      final log = MachineLog.fromJson(obj(sampleShapes['machine_log']));
+      expect((log.scope, log.unit), ('system', 'delve-backend.service'));
+      expect(log.lines.map((l) => (l.priority, l.message)).last, (
+        4,
+        'second line',
+      ));
+      // a verdict this build does not know is unknown, never ok
+      expect(MachineState.of('on fire'), MachineState.unknown);
+      expect(MachineState.of(null), MachineState.unknown);
+      final ev = ServerEvent.fromData(
+        'machine.updated',
+        1,
+        obj(sampleEvents['machine.updated']),
+      );
+      expect((ev as MachineUpdated).state, 'warn');
+    });
+
     test('nested approval of a tool step has the approval keys', () {
       final step = ToolStep.fromJson(obj(sampleShapes['tool_step']));
       expect(step.approval, isNotNull);
@@ -365,6 +474,22 @@ void main() {
       expect((b.water!.levelCm, b.water!.trendCm24h), (98.0, -2.0));
       expect((b.llamaState, b.hermesState), ('running', 'degraded'));
       expect(b.missing, isEmpty);
+      // C1: the machine's share - names and counts
+      final bm = b.machine!;
+      expect((bm.state, bm.rootUsedPct, bm.errors24h), ('warn', 93.7, 8));
+      expect(bm.unitsDown, isEmpty);
+      expect(bm.unitsFailed, ['delve-failtest.service']);
+      expect(bm.disks.map((d) => (d.name, d.state, d.mounted)), [
+        ('nvme1n1', 'alert', false),
+        ('sda', 'alert', false),
+      ]);
+      expect(bm.disks.last.reasons, contains('pending_sectors'));
+      expect(bm.errorSources.first, 'bluetooth.service');
+      // a brief of an older server has none
+      expect(
+        Brief.fromJson({...card.payload}..remove('machine')).machine,
+        isNull,
+      );
     });
 
     test('the stats view keeps its values', () {

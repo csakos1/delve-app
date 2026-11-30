@@ -15,6 +15,7 @@ import '../ui/screens/files_screen.dart';
 import '../ui/screens/folder_picker_screen.dart';
 import '../ui/screens/general_chat_screen.dart';
 import '../ui/screens/general_settings_screen.dart';
+import '../ui/screens/machine_screen.dart';
 import '../ui/screens/mirror_screen.dart';
 import '../ui/screens/more_screen.dart';
 import '../ui/screens/news_screen.dart';
@@ -78,6 +79,10 @@ abstract final class Routes {
   /// 24: a General chat (on this phone).
   static String generalChat(String id) => '/chats/g/${Uri.encodeComponent(id)}';
   static const system = '/more/system';
+
+  /// The machine's own state (C1): from the Dashboard's Machine card and
+  /// from More.
+  static const machine = '/more/machine';
   static const schedules = '/more/schedules';
   static const newSchedule = '/more/schedules/new';
   static String editSchedule(String id) =>
@@ -299,6 +304,7 @@ GoRouter buildRouter({
                         MorePage.settings => const SettingsScreen(),
                         MorePage.archived => const ArchivedChatsScreen(),
                         MorePage.system => const SystemScreen(),
+                        MorePage.machine => const MachineScreen(),
                         MorePage.schedules => const SchedulesScreen(),
                         MorePage.observability => const ObservabilityScreen(),
                         MorePage.watches => const WatchesScreen(),

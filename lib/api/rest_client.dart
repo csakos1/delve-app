@@ -6,6 +6,10 @@ import 'api_error.dart';
 import 'models/models.dart';
 import 'protocol.dart';
 
+/// How long a fresh machine view or a unit's log may take: the server asks
+/// the desktop's helper first (its own limits are 30 – 35 s).
+const Duration _machineFreshTimeout = Duration(seconds: 60);
+
 /// REST client for one server. Every failure is an [ApiError]; a 401 on an
 /// authenticated call also triggers [onUnauthorized] (the session drops the
 /// token and goes back to pairing).
@@ -692,6 +696,45 @@ class DelveApi {
       },
     ),
     JobsSettings.fromJson,
+  );
+
+  // --- the machine's state (C1, API 26) ------------------------------------
+
+  /// Units, disks and the journal's errors with a verdict each. [fresh]:
+  /// the server asks the desktop again before it answers (slower – the
+  /// journal of a noisy day takes a while).
+  Future<Machine> machine({bool fresh = false}) async => _parse(
+    await _json(
+      ApiRoutes.machine,
+      query: {if (fresh) 'fresh': true},
+      receiveTimeout: fresh ? _machineFreshTimeout : null,
+    ),
+    Machine.fromJson,
+  );
+
+  /// The journal's errors of the last day, grouped by where they came
+  /// from, each with its last message.
+  Future<MachineErrors> machineErrors({bool fresh = false}) async => _parse(
+    await _json(
+      ApiRoutes.machineErrors,
+      query: {if (fresh) 'fresh': true},
+      receiveTimeout: fresh ? _machineFreshTimeout : null,
+    ),
+    MachineErrors.fromJson,
+  );
+
+  /// The last lines of a watched or failed unit's journal; 404
+  /// `unit_not_found` for any other unit.
+  Future<MachineLog> machineLog({
+    required String scope,
+    required String unit,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.machineLogs,
+      query: {'scope': scope, 'unit': unit},
+      receiveTimeout: _machineFreshTimeout,
+    ),
+    MachineLog.fromJson,
   );
 
   // --- attachments (B6) ---------------------------------------------------

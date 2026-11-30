@@ -9980,6 +9980,528 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'about {time} left'**
   String jobsLeft(String time);
+
+  /// No description provided for @moreMachine.
+  ///
+  /// In en, this message translates to:
+  /// **'Machine'**
+  String get moreMachine;
+
+  /// No description provided for @moreMachineSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Services, disks, errors'**
+  String get moreMachineSub;
+
+  /// No description provided for @machineServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get machineServices;
+
+  /// No description provided for @machineDisks.
+  ///
+  /// In en, this message translates to:
+  /// **'Disks'**
+  String get machineDisks;
+
+  /// No description provided for @machineErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors'**
+  String get machineErrors;
+
+  /// No description provided for @machineErrors24h.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors (24 h)'**
+  String get machineErrors24h;
+
+  /// No description provided for @machineStateOk.
+  ///
+  /// In en, this message translates to:
+  /// **'ok'**
+  String get machineStateOk;
+
+  /// No description provided for @machineStateWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'warning'**
+  String get machineStateWarn;
+
+  /// No description provided for @machineStateAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'alert'**
+  String get machineStateAlert;
+
+  /// No description provided for @machineStateUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'unknown'**
+  String get machineStateUnknown;
+
+  /// No description provided for @machineLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the machine\'s state: {reason}'**
+  String machineLoadFailed(String reason);
+
+  /// No description provided for @machineUnitsRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{running} of {total} running'**
+  String machineUnitsRunning(int running, int total);
+
+  /// No description provided for @machineUnitsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} failed'**
+  String machineUnitsFailed(int n);
+
+  /// No description provided for @machineNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'not available'**
+  String get machineNotAvailable;
+
+  /// No description provided for @machineUsedPct.
+  ///
+  /// In en, this message translates to:
+  /// **'{pct} % used'**
+  String machineUsedPct(String pct);
+
+  /// No description provided for @machineUnusedAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 unused disk needs attention} other{{n} unused disks need attention}}'**
+  String machineUnusedAttention(int n);
+
+  /// No description provided for @machineSmartRead.
+  ///
+  /// In en, this message translates to:
+  /// **'SMART read {time}'**
+  String machineSmartRead(String time);
+
+  /// No description provided for @machineScopeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get machineScopeSystem;
+
+  /// No description provided for @machineScopeOperator.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop user'**
+  String get machineScopeOperator;
+
+  /// No description provided for @machineScopeAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get machineScopeAgent;
+
+  /// No description provided for @machineScopeNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer: {reason}'**
+  String machineScopeNoAnswer(String reason);
+
+  /// No description provided for @machineHelperUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The desktop\'s helper does not answer'**
+  String get machineHelperUnavailable;
+
+  /// No description provided for @machineHelperOld.
+  ///
+  /// In en, this message translates to:
+  /// **'The desktop\'s helper is too old for this'**
+  String get machineHelperOld;
+
+  /// No description provided for @machineNoUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'No watched units'**
+  String get machineNoUnits;
+
+  /// No description provided for @machineFailedWord.
+  ///
+  /// In en, this message translates to:
+  /// **'failed'**
+  String get machineFailedWord;
+
+  /// No description provided for @machineRestarts.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 restart} other{{n} restarts}}'**
+  String machineRestarts(int n);
+
+  /// No description provided for @machineFilesystems.
+  ///
+  /// In en, this message translates to:
+  /// **'File systems'**
+  String get machineFilesystems;
+
+  /// No description provided for @machineDrives.
+  ///
+  /// In en, this message translates to:
+  /// **'Drives'**
+  String get machineDrives;
+
+  /// No description provided for @machineFsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} of {size}'**
+  String machineFsUsed(String used, String size);
+
+  /// No description provided for @machineFsFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free'**
+  String machineFsFree(String free);
+
+  /// No description provided for @machineFsAlso.
+  ///
+  /// In en, this message translates to:
+  /// **'also {mounts}'**
+  String machineFsAlso(String mounts);
+
+  /// No description provided for @machineBtrfsData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get machineBtrfsData;
+
+  /// No description provided for @machineBtrfsMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata'**
+  String get machineBtrfsMetadata;
+
+  /// No description provided for @machineBtrfsUnallocated.
+  ///
+  /// In en, this message translates to:
+  /// **'Unallocated'**
+  String get machineBtrfsUnallocated;
+
+  /// No description provided for @machineBtrfsErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Error counters'**
+  String get machineBtrfsErrors;
+
+  /// No description provided for @machineDiskInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'in use'**
+  String get machineDiskInUse;
+
+  /// No description provided for @machineDiskUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'not mounted'**
+  String get machineDiskUnused;
+
+  /// No description provided for @machineDiskAsleep.
+  ///
+  /// In en, this message translates to:
+  /// **'asleep'**
+  String get machineDiskAsleep;
+
+  /// No description provided for @machineReasonDead.
+  ///
+  /// In en, this message translates to:
+  /// **'The kernel gave up on it'**
+  String get machineReasonDead;
+
+  /// No description provided for @machineReasonSmartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'SMART check failed'**
+  String get machineReasonSmartFailed;
+
+  /// No description provided for @machineReasonCriticalWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical warning'**
+  String get machineReasonCriticalWarning;
+
+  /// No description provided for @machineReasonSpareLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Spare blocks below the threshold'**
+  String get machineReasonSpareLow;
+
+  /// No description provided for @machineReasonWornOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Worn out'**
+  String get machineReasonWornOut;
+
+  /// No description provided for @machineReasonPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending sectors'**
+  String get machineReasonPending;
+
+  /// No description provided for @machineReasonUncorrectable.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncorrectable sectors'**
+  String get machineReasonUncorrectable;
+
+  /// No description provided for @machineReasonReallocated.
+  ///
+  /// In en, this message translates to:
+  /// **'Reallocated sectors'**
+  String get machineReasonReallocated;
+
+  /// No description provided for @machineReasonReadErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Read errors'**
+  String get machineReasonReadErrors;
+
+  /// No description provided for @machineReasonWearHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Wear above 90 %'**
+  String get machineReasonWearHigh;
+
+  /// No description provided for @machineReasonHot.
+  ///
+  /// In en, this message translates to:
+  /// **'Hot'**
+  String get machineReasonHot;
+
+  /// No description provided for @machineReasonUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'SMART could not be read'**
+  String get machineReasonUnreadable;
+
+  /// No description provided for @machineReasonNoSmart.
+  ///
+  /// In en, this message translates to:
+  /// **'No SMART data'**
+  String get machineReasonNoSmart;
+
+  /// No description provided for @machineReasonSpaceLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearly full'**
+  String get machineReasonSpaceLow;
+
+  /// No description provided for @machineReasonSpaceCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost no space left'**
+  String get machineReasonSpaceCritical;
+
+  /// No description provided for @machineReasonBtrfsErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'btrfs error counters above zero'**
+  String get machineReasonBtrfsErrors;
+
+  /// No description provided for @machineReasonMetadataLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata nearly full'**
+  String get machineReasonMetadataLow;
+
+  /// No description provided for @machineSmartModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get machineSmartModel;
+
+  /// No description provided for @machineSmartFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'Firmware'**
+  String get machineSmartFirmware;
+
+  /// No description provided for @machineSmartSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get machineSmartSize;
+
+  /// No description provided for @machineSmartTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get machineSmartTemp;
+
+  /// No description provided for @machineSmartCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'SMART check'**
+  String get machineSmartCheck;
+
+  /// No description provided for @machineSmartPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'passed'**
+  String get machineSmartPassed;
+
+  /// No description provided for @machineSmartPowerOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Power-on time'**
+  String get machineSmartPowerOn;
+
+  /// No description provided for @machineSmartCycles.
+  ///
+  /// In en, this message translates to:
+  /// **'Power cycles'**
+  String get machineSmartCycles;
+
+  /// No description provided for @machineSmartWear.
+  ///
+  /// In en, this message translates to:
+  /// **'Wear'**
+  String get machineSmartWear;
+
+  /// No description provided for @machineSmartSpare.
+  ///
+  /// In en, this message translates to:
+  /// **'Spare'**
+  String get machineSmartSpare;
+
+  /// No description provided for @machineSmartMediaErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Media errors'**
+  String get machineSmartMediaErrors;
+
+  /// No description provided for @machineSmartErrorLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Error log entries'**
+  String get machineSmartErrorLog;
+
+  /// No description provided for @machineSmartUnsafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsafe shutdowns'**
+  String get machineSmartUnsafe;
+
+  /// No description provided for @machineSmartReallocated.
+  ///
+  /// In en, this message translates to:
+  /// **'Reallocated sectors'**
+  String get machineSmartReallocated;
+
+  /// No description provided for @machineSmartPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending sectors'**
+  String get machineSmartPending;
+
+  /// No description provided for @machineSmartOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline uncorrectable'**
+  String get machineSmartOffline;
+
+  /// No description provided for @machineSmartReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported uncorrectable'**
+  String get machineSmartReported;
+
+  /// No description provided for @machineSmartCrc.
+  ///
+  /// In en, this message translates to:
+  /// **'CRC errors'**
+  String get machineSmartCrc;
+
+  /// No description provided for @machineSmartRpm.
+  ///
+  /// In en, this message translates to:
+  /// **'{rpm} rpm'**
+  String machineSmartRpm(int rpm);
+
+  /// No description provided for @machineErrorsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =0{No errors in the last 24 hours} =1{1 entry in the last 24 hours} other{{n} entries in the last 24 hours}}'**
+  String machineErrorsSummary(int n);
+
+  /// No description provided for @machineErrorsTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'The day had more than could be read; the newest are counted'**
+  String get machineErrorsTruncated;
+
+  /// No description provided for @machineErrorsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the errors: {reason}'**
+  String machineErrorsLoadFailed(String reason);
+
+  /// No description provided for @machineErrorTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} ×'**
+  String machineErrorTimes(int n);
+
+  /// No description provided for @machineLastMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Last message'**
+  String get machineLastMessage;
+
+  /// No description provided for @machineOpenLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Open log'**
+  String get machineOpenLog;
+
+  /// No description provided for @machineLogWatchedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The log opens for watched and failed units only.'**
+  String get machineLogWatchedOnly;
+
+  /// No description provided for @machineLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lines'**
+  String get machineLogEmpty;
+
+  /// No description provided for @machineLogFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the log: {reason}'**
+  String machineLogFailed(String reason);
+
+  /// No description provided for @dashBriefRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root file system'**
+  String get dashBriefRoot;
+
+  /// No description provided for @dashBriefUnitsDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not running: {units}'**
+  String dashBriefUnitsDown(String units);
+
+  /// No description provided for @dashBriefUnitsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed: {units}'**
+  String dashBriefUnitsFailed(String units);
+
+  /// No description provided for @dashBriefDisks.
+  ///
+  /// In en, this message translates to:
+  /// **'Disks that need attention: {disks}'**
+  String dashBriefDisks(String disks);
 }
 
 class _AppLocalizationsDelegate

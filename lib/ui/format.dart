@@ -149,3 +149,20 @@ String byteSize(int bytes) {
   final mb = kb / 1024;
   return '${mb < 10 ? mb.toStringAsFixed(1) : mb.round()} MB';
 }
+
+/// A disk's or file system's size, decimal like the label on the drive:
+/// `512 MB`, `63 GB`, `2.1 GB`, `4.0 TB`.
+String diskSize(num bytes) {
+  String short(double v) => v < 10 ? v.toStringAsFixed(1) : '${v.round()}';
+  final gb = bytes / 1e9;
+  if (gb < 1) return '${(bytes / 1e6).round()} MB';
+  if (gb < 1000) return '${short(gb)} GB';
+  return '${(gb / 1000).toStringAsFixed(gb < 10000 ? 2 : 1)} TB';
+}
+
+/// A fill in percent with one decimal, without a trailing `.0`: `93.7`,
+/// `24`.
+String pctText(double pct) {
+  final t = pct.toStringAsFixed(1);
+  return t.endsWith('.0') ? t.substring(0, t.length - 2) : t;
+}

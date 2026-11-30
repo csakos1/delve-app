@@ -28,6 +28,9 @@ class ReduceOutcome {
 
   /// `jobs.updated` in order (nothing stored).
   final List<JobsUpdated> jobs = [];
+
+  /// `machine.updated` in order (nothing stored).
+  final List<MachineUpdated> machine = [];
   final List<ServerError> errors = [];
   final List<UnknownEvent> unknown = [];
 }
@@ -277,6 +280,8 @@ class EventReducer {
         outcome.inbox.add(inbox);
       case final JobsUpdated jobs:
         outcome.jobs.add(jobs);
+      case final MachineUpdated machine:
+        outcome.machine.add(machine);
 
       case final ServerError error:
         outcome.errors.add(error);

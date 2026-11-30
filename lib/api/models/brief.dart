@@ -5,7 +5,8 @@ part 'brief.g.dart';
 
 /// The `payload` of a `brief` card (B4): written by the backend each morning
 /// without the model. A source it could not read is null and named in
-/// [missing] (`host`, `incidents`, `updates`, `water`, `system`).
+/// [missing] (`host`, `incidents`, `updates`, `water`, `system`,
+/// `machine`).
 @freezed
 abstract class Brief with _$Brief {
   const factory Brief({
@@ -24,6 +25,10 @@ abstract class Brief with _$Brief {
 
     /// Written this long after its time: the desktop was off then (N74).
     int? lateByS,
+
+    /// The machine's own state (C1, API 26); null from an older server and
+    /// when the desktop's helper did not answer.
+    BriefMachine? machine,
   }) = _Brief;
 
   factory Brief.fromJson(Map<String, Object?> json) => _$BriefFromJson(json);
@@ -60,4 +65,44 @@ abstract class BriefWater with _$BriefWater {
 
   factory BriefWater.fromJson(Map<String, Object?> json) =>
       _$BriefWaterFromJson(json);
+}
+
+/// What the brief says of the machine (C1): the verdict (`ok`, `unknown`,
+/// `warn`, `alert`), names and counts – never journal text.
+@freezed
+abstract class BriefMachine with _$BriefMachine {
+  const factory BriefMachine({
+    required String state,
+
+    /// Watched units that were not running.
+    @Default(<String>[]) List<String> unitsDown,
+
+    /// Failed units nobody watches.
+    @Default(<String>[]) List<String> unitsFailed,
+    double? rootUsedPct,
+
+    /// The disks that need attention, mounted or not.
+    @Default(<BriefDisk>[]) List<BriefDisk> disks,
+    @JsonKey(name: 'errors_24h') int? errors24h,
+    @Default(<String>[]) List<String> errorSources,
+  }) = _BriefMachine;
+
+  factory BriefMachine.fromJson(Map<String, Object?> json) =>
+      _$BriefMachineFromJson(json);
+}
+
+/// `brief_disk` shape: a disk the brief names, with why (`machine_disk`'s
+/// reasons).
+@freezed
+abstract class BriefDisk with _$BriefDisk {
+  const factory BriefDisk({
+    @Default('') String name,
+    required String state,
+    String? model,
+    @Default(false) bool mounted,
+    @Default(<String>[]) List<String> reasons,
+  }) = _BriefDisk;
+
+  factory BriefDisk.fromJson(Map<String, Object?> json) =>
+      _$BriefDiskFromJson(json);
 }

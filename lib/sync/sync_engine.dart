@@ -171,6 +171,11 @@ class SyncEngine {
   /// `jobs.updated` events (T6): the running commands changed.
   Stream<JobsUpdated> get jobsUpdates => _jobsController.stream;
 
+  final _machineController = StreamController<MachineUpdated>.broadcast();
+
+  /// `machine.updated` events (C1): the machine's picture changed.
+  Stream<MachineUpdated> get machineUpdates => _machineController.stream;
+
   final _pushController = StreamController<Map<String, Object?>>.broadcast();
 
   /// `push` frames: a push's data on this socket (the desktop app, L3).
@@ -306,6 +311,7 @@ class SyncEngine {
     await _newsController.close();
     await _inboxController.close();
     await _jobsController.close();
+    await _machineController.close();
     await _pushController.close();
   }
 
@@ -659,6 +665,9 @@ class SyncEngine {
           }
           for (final jobs in outcome.jobs) {
             _jobsController.add(jobs);
+          }
+          for (final machine in outcome.machine) {
+            _machineController.add(machine);
           }
         }
         for (final err in outcome.errors) {

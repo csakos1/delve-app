@@ -4760,5 +4760,231 @@
         "type": "String"
       }
     }
+  },
+  "moreMachine": "Machine",
+  "moreMachineSub": "Services, disks, errors",
+  "machineServices": "Services",
+  "machineDisks": "Disks",
+  "machineErrors": "Errors",
+  "machineErrors24h": "Errors (24 h)",
+  "machineStateOk": "ok",
+  "machineStateWarn": "warning",
+  "machineStateAlert": "alert",
+  "machineStateUnknown": "unknown",
+  "machineLoadFailed": "Couldn't load the machine's state: {reason}",
+  "@machineLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "machineUnitsRunning": "{running} of {total} running",
+  "@machineUnitsRunning": {
+    "placeholders": {
+      "running": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "machineUnitsFailed": "{n} failed",
+  "@machineUnitsFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "machineNotAvailable": "not available",
+  "machineUsedPct": "{pct} % used",
+  "@machineUsedPct": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "machineUnusedAttention": "{n, plural, =1{1 unused disk needs attention} other{{n} unused disks need attention}}",
+  "@machineUnusedAttention": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "machineSmartRead": "SMART read {time}",
+  "@machineSmartRead": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "machineScopeSystem": "System",
+  "machineScopeOperator": "Desktop user",
+  "machineScopeAgent": "Agent",
+  "machineScopeNoAnswer": "No answer: {reason}",
+  "@machineScopeNoAnswer": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "machineHelperUnavailable": "The desktop's helper does not answer",
+  "machineHelperOld": "The desktop's helper is too old for this",
+  "machineNoUnits": "No watched units",
+  "machineFailedWord": "failed",
+  "machineRestarts": "{n, plural, =1{1 restart} other{{n} restarts}}",
+  "@machineRestarts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "machineFilesystems": "File systems",
+  "machineDrives": "Drives",
+  "machineFsUsed": "{used} of {size}",
+  "@machineFsUsed": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "machineFsFree": "{free} free",
+  "@machineFsFree": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "machineFsAlso": "also {mounts}",
+  "@machineFsAlso": {
+    "placeholders": {
+      "mounts": {
+        "type": "String"
+      }
+    }
+  },
+  "machineBtrfsData": "Data",
+  "machineBtrfsMetadata": "Metadata",
+  "machineBtrfsUnallocated": "Unallocated",
+  "machineBtrfsErrors": "Error counters",
+  "machineDiskInUse": "in use",
+  "machineDiskUnused": "not mounted",
+  "machineDiskAsleep": "asleep",
+  "machineReasonDead": "The kernel gave up on it",
+  "machineReasonSmartFailed": "SMART check failed",
+  "machineReasonCriticalWarning": "Critical warning",
+  "machineReasonSpareLow": "Spare blocks below the threshold",
+  "machineReasonWornOut": "Worn out",
+  "machineReasonPending": "Pending sectors",
+  "machineReasonUncorrectable": "Uncorrectable sectors",
+  "machineReasonReallocated": "Reallocated sectors",
+  "machineReasonReadErrors": "Read errors",
+  "machineReasonWearHigh": "Wear above 90 %",
+  "machineReasonHot": "Hot",
+  "machineReasonUnreadable": "SMART could not be read",
+  "machineReasonNoSmart": "No SMART data",
+  "machineReasonSpaceLow": "Nearly full",
+  "machineReasonSpaceCritical": "Almost no space left",
+  "machineReasonBtrfsErrors": "btrfs error counters above zero",
+  "machineReasonMetadataLow": "Metadata nearly full",
+  "machineSmartModel": "Model",
+  "machineSmartFirmware": "Firmware",
+  "machineSmartSize": "Size",
+  "machineSmartTemp": "Temperature",
+  "machineSmartCheck": "SMART check",
+  "machineSmartPassed": "passed",
+  "machineSmartPowerOn": "Power-on time",
+  "machineSmartCycles": "Power cycles",
+  "machineSmartWear": "Wear",
+  "machineSmartSpare": "Spare",
+  "machineSmartMediaErrors": "Media errors",
+  "machineSmartErrorLog": "Error log entries",
+  "machineSmartUnsafe": "Unsafe shutdowns",
+  "machineSmartReallocated": "Reallocated sectors",
+  "machineSmartPending": "Pending sectors",
+  "machineSmartOffline": "Offline uncorrectable",
+  "machineSmartReported": "Reported uncorrectable",
+  "machineSmartCrc": "CRC errors",
+  "machineSmartRpm": "{rpm} rpm",
+  "@machineSmartRpm": {
+    "placeholders": {
+      "rpm": {
+        "type": "int"
+      }
+    }
+  },
+  "machineErrorsSummary": "{n, plural, =0{No errors in the last 24 hours} =1{1 entry in the last 24 hours} other{{n} entries in the last 24 hours}}",
+  "@machineErrorsSummary": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "machineErrorsTruncated": "The day had more than could be read; the newest are counted",
+  "machineErrorsLoadFailed": "Couldn't load the errors: {reason}",
+  "@machineErrorsLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "machineErrorTimes": "{n} ×",
+  "@machineErrorTimes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "machineLastMessage": "Last message",
+  "machineOpenLog": "Open log",
+  "machineLogWatchedOnly": "The log opens for watched and failed units only.",
+  "machineLogEmpty": "No lines",
+  "machineLogFailed": "Couldn't load the log: {reason}",
+  "@machineLogFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "dashBriefRoot": "Root file system",
+  "dashBriefUnitsDown": "Not running: {units}",
+  "@dashBriefUnitsDown": {
+    "placeholders": {
+      "units": {
+        "type": "String"
+      }
+    }
+  },
+  "dashBriefUnitsFailed": "Failed: {units}",
+  "@dashBriefUnitsFailed": {
+    "placeholders": {
+      "units": {
+        "type": "String"
+      }
+    }
+  },
+  "dashBriefDisks": "Disks that need attention: {disks}",
+  "@dashBriefDisks": {
+    "placeholders": {
+      "disks": {
+        "type": "String"
+      }
+    }
   }
 }

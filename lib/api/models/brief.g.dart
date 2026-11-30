@@ -31,6 +31,9 @@ _Brief _$BriefFromJson(Map<String, dynamic> json) => _Brief(
       (json['missing'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const <String>[],
   lateByS: (json['late_by_s'] as num?)?.toInt(),
+  machine: json['machine'] == null
+      ? null
+      : BriefMachine.fromJson(json['machine'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$BriefToJson(_Brief instance) => <String, dynamic>{
@@ -46,6 +49,7 @@ Map<String, dynamic> _$BriefToJson(_Brief instance) => <String, dynamic>{
   'hermes_state': instance.hermesState,
   'missing': instance.missing,
   'late_by_s': instance.lateByS,
+  'machine': instance.machine?.toJson(),
 };
 
 _BriefIncident _$BriefIncidentFromJson(Map<String, dynamic> json) =>
@@ -83,4 +87,61 @@ Map<String, dynamic> _$BriefWaterToJson(_BriefWater instance) =>
       'trend_cm_24h': instance.trendCm24h,
       'lake_avg_trend_cm_24h': instance.lakeAvgTrendCm24h,
       'measured_at': instance.measuredAt,
+    };
+
+_BriefMachine _$BriefMachineFromJson(Map<String, dynamic> json) =>
+    _BriefMachine(
+      state: json['state'] as String,
+      unitsDown:
+          (json['units_down'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      unitsFailed:
+          (json['units_failed'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      rootUsedPct: (json['root_used_pct'] as num?)?.toDouble(),
+      disks:
+          (json['disks'] as List<dynamic>?)
+              ?.map((e) => BriefDisk.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const <BriefDisk>[],
+      errors24h: (json['errors_24h'] as num?)?.toInt(),
+      errorSources:
+          (json['error_sources'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+    );
+
+Map<String, dynamic> _$BriefMachineToJson(_BriefMachine instance) =>
+    <String, dynamic>{
+      'state': instance.state,
+      'units_down': instance.unitsDown,
+      'units_failed': instance.unitsFailed,
+      'root_used_pct': instance.rootUsedPct,
+      'disks': instance.disks.map((e) => e.toJson()).toList(),
+      'errors_24h': instance.errors24h,
+      'error_sources': instance.errorSources,
+    };
+
+_BriefDisk _$BriefDiskFromJson(Map<String, dynamic> json) => _BriefDisk(
+  name: json['name'] as String? ?? '',
+  state: json['state'] as String,
+  model: json['model'] as String?,
+  mounted: json['mounted'] as bool? ?? false,
+  reasons:
+      (json['reasons'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+);
+
+Map<String, dynamic> _$BriefDiskToJson(_BriefDisk instance) =>
+    <String, dynamic>{
+      'name': instance.name,
+      'state': instance.state,
+      'model': instance.model,
+      'mounted': instance.mounted,
+      'reasons': instance.reasons,
     };

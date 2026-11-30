@@ -325,6 +325,7 @@ abstract final class DelveIcons {
   static const IconData approvals = Symbols.gpp_maybe_rounded;
   static const IconData more = Symbols.more_horiz_rounded;
   static const IconData system = Symbols.memory_rounded;
+  static const IconData machine = Symbols.monitor_heart_rounded;
   static const IconData schedules = Symbols.schedule_rounded;
   static const IconData observability = Symbols.monitoring_rounded;
   static const IconData settings = Symbols.settings_rounded;

@@ -130,6 +130,7 @@ sealed class ServerEvent extends IncomingFrame {
     'news.updated',
     'inbox.updated',
     'jobs.updated',
+    'machine.updated',
     'error',
   };
 
@@ -250,6 +251,7 @@ sealed class ServerEvent extends IncomingFrame {
     ),
     'inbox.updated' => InboxUpdated(seq, open: _int(d, 'open')),
     'jobs.updated' => JobsUpdated(seq, running: _int(d, 'running')),
+    'machine.updated' => MachineUpdated(seq, state: _str(d, 'state')),
     'error' => ServerError(
       seq,
       code: _str(d, 'code'),
@@ -535,6 +537,15 @@ final class InboxUpdated extends ServerEvent {
 final class JobsUpdated extends ServerEvent {
   const JobsUpdated(super.seq, {required this.running});
   final int running;
+}
+
+/// The machine's picture changed (C1): a verdict, a count, a file system's
+/// whole percent, a disk's reasons or the number of errors. [state] is the
+/// machine's verdict (`ok`, `unknown`, `warn`, `alert`); the view itself is
+/// read over REST.
+final class MachineUpdated extends ServerEvent {
+  const MachineUpdated(super.seq, {required this.state});
+  final String state;
 }
 
 final class UnknownEvent extends ServerEvent {

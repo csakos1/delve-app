@@ -23,6 +23,7 @@ from delve import news as nw
 from delve.inbox import item_out as inbox_item
 from delve.jobs import Job, job_out
 from delve.jobs import settings_out as jobs_settings_out
+from delve import machine as mc
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -96,6 +97,22 @@ system_stopped = system_out(Parts(checked_at=t0, hermes_ok=True, hermes_version=
     known_slots=1, intent="stopped", queued_runs=2, presets=presets,
     gpus=[{**gpus[0], "mem_used_mib": 1266}, {**gpus[1], "mem_used_mib": 15}]))
 
+# C1: GET /api/v1/machine - the helper's answers of delve-backend's tests (taken from a real
+# desktop): a unit nobody watches has failed, the root file system is nearly full, one disk
+# is dead and one has bad sectors - neither holds a mounted file system
+helper = json.loads(Path("tests/fixtures/system/helper-responses.json").read_text())
+m_units = json.loads(json.dumps(helper["units.status/ok"]))
+m_units["scopes"][0]["failed"] = [{"unit": "delve-failtest.service", "sub": "failed",
+                                   "description": "/usr/bin/false"}]
+m_disks = json.loads(json.dumps(helper["disk.status/ok"]))
+m_disks["filesystems"][0].update(used_bytes=932737949696, avail_bytes=62900000000, used_pct=93.7)
+m_at = t0.timestamp()
+machine_view = mc.machine_out(mc.units_out(m_units, None, m_at - 20),
+    mc.disks_out(m_disks, None, m_at - 140), mc.errors_out(helper["journal.errors/ok"], None, m_at - 140))
+machine_errors = mc.errors_out(helper["journal.errors/ok"], None, m_at - 140, groups=True)
+machine_log = mc.log_out(helper["journal.tail/ok"])
+m_sda = next(d for d in machine_view["disks"]["disks"] if d["name"] == "sda")
+
 # B4: schedules and the morning brief
 brief_sched = Schedule(id=uuid.UUID("7c1e9d2a-4b3f-4e5a-9c8d-1f2e3a4b5c6d"), kind="brief",
     name="Morning brief", cron="30 7 * * *", prompt=None, conversation_mode="new",
@@ -114,7 +131,7 @@ brief = brief_payload(now=t0, host={"uptime_s": 275400, "booted_at": 1792443359}
     incidents=[{"id": "98de85_009110dce5cf", "state": "detected", "job": "98de85fe6a1f",
                 "error": "Script exited with code 2 stderr: cron_failtest: simulated parse_failed",
                 "last_seen": "2026-10-19T21:35:16.146881+02:00"}],
-    updates=updates_card, water=card, system=system_running)
+    updates=updates_card, water=card, system=system_running, machine=machine_view)
 brief_card = Card(id="3e69fb78e25c4d45bfdbe18b3e3da170", v=1, type="brief", severity="warn",
     ts=t0, origin="backend", session_id=None, payload=brief, received_at=t0)
 
@@ -254,6 +271,18 @@ job_progress = Job(id="51233-1795819300-4", command="./qbench.sh --models all", 
     note="qwen38 q6", progress_at=(t0 - timedelta(seconds=5)).timestamp(), first_done=1.0,
     first_at=(t0 - timedelta(minutes=39)).timestamp())
 shapes = {
+    "machine": machine_view,
+    "machine_scope": machine_view["units"]["scopes"][0],
+    "machine_unit": machine_view["units"]["scopes"][0]["watched"][0],
+    "machine_failed_unit": machine_view["units"]["scopes"][0]["failed"][0],
+    "machine_filesystem": machine_view["disks"]["filesystems"][0],
+    "machine_disk": m_sda,
+    "machine_error_top": machine_view["errors"]["top"][0],
+    "machine_errors": machine_errors,
+    "machine_error": machine_errors["data"][0],
+    "machine_log": machine_log,
+    "machine_log_line": machine_log["lines"][0],
+    "brief_disk": brief["machine"]["disks"][0],
     "job": job_out(job),
     "job_progress": job_out(job_progress),
     "jobs_settings": jobs_settings_out(None),
@@ -364,6 +393,7 @@ events = {
     "news.updated": {"new": 3, "texts": 1, "updated_at": t0.isoformat()},
     "inbox.updated": {"open": 5, "updated_at": t0.isoformat()},
     "jobs.updated": {"running": 2, "updated_at": t0.isoformat()},
+    "machine.updated": {"state": "warn", "updated_at": t0.isoformat()},
     "error": {"code": "thinking_route_not_applied", "ref_id": run.run_id, "message": "The thinking run did not use the thinking provider."},
 }
 for k, v in events.items():

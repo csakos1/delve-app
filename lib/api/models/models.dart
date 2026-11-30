@@ -5,6 +5,7 @@ export 'brief.dart';
 export 'conversation.dart';
 export 'inbox.dart';
 export 'jobs.dart';
+export 'machine.dart';
 export 'message.dart';
 export 'mirror.dart';
 export 'news.dart';

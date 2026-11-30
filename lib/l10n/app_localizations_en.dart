@@ -6389,4 +6389,325 @@ class AppLocalizationsEn extends AppLocalizations {
   String jobsLeft(String time) {
     return 'about $time left';
   }
+
+  @override
+  String get moreMachine => 'Machine';
+
+  @override
+  String get moreMachineSub => 'Services, disks, errors';
+
+  @override
+  String get machineServices => 'Services';
+
+  @override
+  String get machineDisks => 'Disks';
+
+  @override
+  String get machineErrors => 'Errors';
+
+  @override
+  String get machineErrors24h => 'Errors (24 h)';
+
+  @override
+  String get machineStateOk => 'ok';
+
+  @override
+  String get machineStateWarn => 'warning';
+
+  @override
+  String get machineStateAlert => 'alert';
+
+  @override
+  String get machineStateUnknown => 'unknown';
+
+  @override
+  String machineLoadFailed(String reason) {
+    return 'Couldn\'t load the machine\'s state: $reason';
+  }
+
+  @override
+  String machineUnitsRunning(int running, int total) {
+    return '$running of $total running';
+  }
+
+  @override
+  String machineUnitsFailed(int n) {
+    return '$n failed';
+  }
+
+  @override
+  String get machineNotAvailable => 'not available';
+
+  @override
+  String machineUsedPct(String pct) {
+    return '$pct % used';
+  }
+
+  @override
+  String machineUnusedAttention(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n unused disks need attention',
+      one: '1 unused disk needs attention',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String machineSmartRead(String time) {
+    return 'SMART read $time';
+  }
+
+  @override
+  String get machineScopeSystem => 'System';
+
+  @override
+  String get machineScopeOperator => 'Desktop user';
+
+  @override
+  String get machineScopeAgent => 'Agent';
+
+  @override
+  String machineScopeNoAnswer(String reason) {
+    return 'No answer: $reason';
+  }
+
+  @override
+  String get machineHelperUnavailable =>
+      'The desktop\'s helper does not answer';
+
+  @override
+  String get machineHelperOld => 'The desktop\'s helper is too old for this';
+
+  @override
+  String get machineNoUnits => 'No watched units';
+
+  @override
+  String get machineFailedWord => 'failed';
+
+  @override
+  String machineRestarts(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n restarts',
+      one: '1 restart',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get machineFilesystems => 'File systems';
+
+  @override
+  String get machineDrives => 'Drives';
+
+  @override
+  String machineFsUsed(String used, String size) {
+    return '$used of $size';
+  }
+
+  @override
+  String machineFsFree(String free) {
+    return '$free free';
+  }
+
+  @override
+  String machineFsAlso(String mounts) {
+    return 'also $mounts';
+  }
+
+  @override
+  String get machineBtrfsData => 'Data';
+
+  @override
+  String get machineBtrfsMetadata => 'Metadata';
+
+  @override
+  String get machineBtrfsUnallocated => 'Unallocated';
+
+  @override
+  String get machineBtrfsErrors => 'Error counters';
+
+  @override
+  String get machineDiskInUse => 'in use';
+
+  @override
+  String get machineDiskUnused => 'not mounted';
+
+  @override
+  String get machineDiskAsleep => 'asleep';
+
+  @override
+  String get machineReasonDead => 'The kernel gave up on it';
+
+  @override
+  String get machineReasonSmartFailed => 'SMART check failed';
+
+  @override
+  String get machineReasonCriticalWarning => 'Critical warning';
+
+  @override
+  String get machineReasonSpareLow => 'Spare blocks below the threshold';
+
+  @override
+  String get machineReasonWornOut => 'Worn out';
+
+  @override
+  String get machineReasonPending => 'Pending sectors';
+
+  @override
+  String get machineReasonUncorrectable => 'Uncorrectable sectors';
+
+  @override
+  String get machineReasonReallocated => 'Reallocated sectors';
+
+  @override
+  String get machineReasonReadErrors => 'Read errors';
+
+  @override
+  String get machineReasonWearHigh => 'Wear above 90 %';
+
+  @override
+  String get machineReasonHot => 'Hot';
+
+  @override
+  String get machineReasonUnreadable => 'SMART could not be read';
+
+  @override
+  String get machineReasonNoSmart => 'No SMART data';
+
+  @override
+  String get machineReasonSpaceLow => 'Nearly full';
+
+  @override
+  String get machineReasonSpaceCritical => 'Almost no space left';
+
+  @override
+  String get machineReasonBtrfsErrors => 'btrfs error counters above zero';
+
+  @override
+  String get machineReasonMetadataLow => 'Metadata nearly full';
+
+  @override
+  String get machineSmartModel => 'Model';
+
+  @override
+  String get machineSmartFirmware => 'Firmware';
+
+  @override
+  String get machineSmartSize => 'Size';
+
+  @override
+  String get machineSmartTemp => 'Temperature';
+
+  @override
+  String get machineSmartCheck => 'SMART check';
+
+  @override
+  String get machineSmartPassed => 'passed';
+
+  @override
+  String get machineSmartPowerOn => 'Power-on time';
+
+  @override
+  String get machineSmartCycles => 'Power cycles';
+
+  @override
+  String get machineSmartWear => 'Wear';
+
+  @override
+  String get machineSmartSpare => 'Spare';
+
+  @override
+  String get machineSmartMediaErrors => 'Media errors';
+
+  @override
+  String get machineSmartErrorLog => 'Error log entries';
+
+  @override
+  String get machineSmartUnsafe => 'Unsafe shutdowns';
+
+  @override
+  String get machineSmartReallocated => 'Reallocated sectors';
+
+  @override
+  String get machineSmartPending => 'Pending sectors';
+
+  @override
+  String get machineSmartOffline => 'Offline uncorrectable';
+
+  @override
+  String get machineSmartReported => 'Reported uncorrectable';
+
+  @override
+  String get machineSmartCrc => 'CRC errors';
+
+  @override
+  String machineSmartRpm(int rpm) {
+    return '$rpm rpm';
+  }
+
+  @override
+  String machineErrorsSummary(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n entries in the last 24 hours',
+      one: '1 entry in the last 24 hours',
+      zero: 'No errors in the last 24 hours',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get machineErrorsTruncated =>
+      'The day had more than could be read; the newest are counted';
+
+  @override
+  String machineErrorsLoadFailed(String reason) {
+    return 'Couldn\'t load the errors: $reason';
+  }
+
+  @override
+  String machineErrorTimes(int n) {
+    return '$n ×';
+  }
+
+  @override
+  String get machineLastMessage => 'Last message';
+
+  @override
+  String get machineOpenLog => 'Open log';
+
+  @override
+  String get machineLogWatchedOnly =>
+      'The log opens for watched and failed units only.';
+
+  @override
+  String get machineLogEmpty => 'No lines';
+
+  @override
+  String machineLogFailed(String reason) {
+    return 'Couldn\'t load the log: $reason';
+  }
+
+  @override
+  String get dashBriefRoot => 'Root file system';
+
+  @override
+  String dashBriefUnitsDown(String units) {
+    return 'Not running: $units';
+  }
+
+  @override
+  String dashBriefUnitsFailed(String units) {
+    return 'Failed: $units';
+  }
+
+  @override
+  String dashBriefDisks(String disks) {
+    return 'Disks that need attention: $disks';
+  }
 }

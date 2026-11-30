@@ -1,6 +1,548 @@
 {
   "_note": "Generated from delve-backend serializers (decision 176); keys must equal contract.json.",
   "shapes": {
+    "machine": {
+      "checked_at": "2026-10-19T21:38:40.123456+00:00",
+      "state": "warn",
+      "units": {
+        "state": "warn",
+        "checked_at": "2026-10-19T21:38:40.123456+00:00",
+        "error": null,
+        "failed": 1,
+        "down": 0,
+        "scopes": [
+          {
+            "scope": "system",
+            "error": null,
+            "state": "warn",
+            "failed": [
+              {
+                "unit": "delve-failtest.service",
+                "sub": "failed",
+                "description": "/usr/bin/false"
+              }
+            ],
+            "watched": [
+              {
+                "unit": "delve-backend.service",
+                "load": "loaded",
+                "active": "active",
+                "sub": "running",
+                "result": "success",
+                "since": "2026-11-27T22:37:52+00:00",
+                "restarts": 0,
+                "state": "ok"
+              },
+              {
+                "unit": "delve-helper.socket",
+                "load": "loaded",
+                "active": "active",
+                "sub": "listening",
+                "result": "success",
+                "since": "2026-11-24T07:20:05+00:00",
+                "restarts": null,
+                "state": "ok"
+              },
+              {
+                "unit": "postgresql.service",
+                "load": "loaded",
+                "active": "active",
+                "sub": "running",
+                "result": "success",
+                "since": "2026-11-24T07:20:10+00:00",
+                "restarts": 0,
+                "state": "ok"
+              },
+              {
+                "unit": "sshd.service",
+                "load": "loaded",
+                "active": "active",
+                "sub": "running",
+                "result": "success",
+                "since": "2026-11-24T07:20:06+00:00",
+                "restarts": 0,
+                "state": "ok"
+              }
+            ]
+          },
+          {
+            "scope": "operator",
+            "error": null,
+            "state": "ok",
+            "failed": [],
+            "watched": [
+              {
+                "unit": "llama-server.service",
+                "load": "loaded",
+                "active": "active",
+                "sub": "running",
+                "result": "success",
+                "since": "2026-11-29T22:56:35+00:00",
+                "restarts": 0,
+                "state": "ok"
+              }
+            ]
+          },
+          {
+            "scope": "agent",
+            "error": null,
+            "state": "ok",
+            "failed": [],
+            "watched": [
+              {
+                "unit": "hermes-gateway.service",
+                "load": "loaded",
+                "active": "active",
+                "sub": "running",
+                "result": "success",
+                "since": "2026-11-24T07:21:42+00:00",
+                "restarts": 0,
+                "state": "ok"
+              }
+            ]
+          }
+        ]
+      },
+      "disks": {
+        "state": "warn",
+        "checked_at": "2026-10-19T21:36:40.123456+00:00",
+        "error": null,
+        "smart_at": "2026-11-29T23:08:07+00:00",
+        "unused_attention": 2,
+        "filesystems": [
+          {
+            "source": "/dev/nvme2n1p2",
+            "mount": "/",
+            "mounts": [
+              "/",
+              "/home",
+              "/var/log"
+            ],
+            "fstype": "btrfs",
+            "size_bytes": 999130075136,
+            "used_bytes": 932737949696,
+            "avail_bytes": 62900000000,
+            "used_pct": 93.7,
+            "btrfs": {
+              "data": {
+                "used_bytes": 725074931712,
+                "total_bytes": 786227343360
+              },
+              "metadata": {
+                "used_bytes": 3972448256,
+                "total_bytes": 5368709120
+              },
+              "unallocated_bytes": 202148539904,
+              "errors": 0
+            },
+            "state": "warn",
+            "reasons": [
+              "space_low"
+            ]
+          },
+          {
+            "source": "/dev/nvme2n1p1",
+            "mount": "/boot",
+            "mounts": [
+              "/boot"
+            ],
+            "fstype": "vfat",
+            "size_bytes": 1071624192,
+            "used_bytes": 252887040,
+            "avail_bytes": 818737152,
+            "used_pct": 23.6,
+            "btrfs": null,
+            "state": "ok",
+            "reasons": []
+          }
+        ],
+        "disks": [
+          {
+            "name": "nvme1n1",
+            "model": "KINGSTON SNV3S1000G",
+            "transport": "nvme",
+            "rotational": false,
+            "size_bytes": null,
+            "mounted": false,
+            "temp_c": null,
+            "state": "alert",
+            "reasons": [
+              "dead"
+            ],
+            "smart": {
+              "checked_at": "2026-11-29T23:08:07+00:00",
+              "standby": false,
+              "passed": null,
+              "temp_c": null,
+              "power_on_hours": null,
+              "power_cycles": null,
+              "percent_used": null,
+              "spare_pct": null,
+              "spare_threshold_pct": null,
+              "critical_warning": null,
+              "media_errors": null,
+              "error_log_entries": null,
+              "unsafe_shutdowns": null,
+              "reallocated": null,
+              "pending": null,
+              "offline_uncorrectable": null,
+              "reported_uncorrectable": null,
+              "crc_errors": null,
+              "firmware": null,
+              "rotation_rpm": null,
+              "error": "Smartctl open device: /dev/nvme1 failed: Resource temporarily unavailable"
+            }
+          },
+          {
+            "name": "nvme2n1",
+            "model": "KINGSTON SNV3S1000G",
+            "transport": "nvme",
+            "rotational": false,
+            "size_bytes": 1000204886016,
+            "mounted": true,
+            "temp_c": 45.9,
+            "state": "ok",
+            "reasons": [],
+            "smart": {
+              "checked_at": "2026-11-29T23:08:07+00:00",
+              "standby": false,
+              "passed": true,
+              "temp_c": 46,
+              "power_on_hours": 353,
+              "power_cycles": 40,
+              "percent_used": 1,
+              "spare_pct": 100,
+              "spare_threshold_pct": 10,
+              "critical_warning": 0,
+              "media_errors": 0,
+              "error_log_entries": 0,
+              "unsafe_shutdowns": 6,
+              "reallocated": null,
+              "pending": null,
+              "offline_uncorrectable": null,
+              "reported_uncorrectable": null,
+              "crc_errors": null,
+              "firmware": "P3BR0A27",
+              "rotation_rpm": null,
+              "error": null
+            }
+          },
+          {
+            "name": "sda",
+            "model": "ST4000VN006-3CW104",
+            "transport": "sata",
+            "rotational": true,
+            "size_bytes": 4000787030016,
+            "mounted": false,
+            "temp_c": 36,
+            "state": "alert",
+            "reasons": [
+              "pending_sectors",
+              "uncorrectable",
+              "reallocated",
+              "read_errors"
+            ],
+            "smart": {
+              "checked_at": "2026-11-29T23:08:07+00:00",
+              "standby": false,
+              "passed": true,
+              "temp_c": 36,
+              "power_on_hours": 24342,
+              "power_cycles": 65,
+              "percent_used": null,
+              "spare_pct": null,
+              "spare_threshold_pct": null,
+              "critical_warning": null,
+              "media_errors": null,
+              "error_log_entries": null,
+              "unsafe_shutdowns": null,
+              "reallocated": 1208,
+              "pending": 376,
+              "offline_uncorrectable": 376,
+              "reported_uncorrectable": 174,
+              "crc_errors": 0,
+              "firmware": "SC60",
+              "rotation_rpm": 5400,
+              "error": null
+            }
+          },
+          {
+            "name": "sdb",
+            "model": "Samsung SSD 840 Series",
+            "transport": "sata",
+            "rotational": false,
+            "size_bytes": 250059350016,
+            "mounted": false,
+            "temp_c": 35,
+            "state": "ok",
+            "reasons": [],
+            "smart": {
+              "checked_at": "2026-11-29T23:08:07+00:00",
+              "standby": false,
+              "passed": true,
+              "temp_c": 35,
+              "power_on_hours": 17025,
+              "power_cycles": 4348,
+              "percent_used": 4,
+              "spare_pct": null,
+              "spare_threshold_pct": null,
+              "critical_warning": null,
+              "media_errors": null,
+              "error_log_entries": null,
+              "unsafe_shutdowns": null,
+              "reallocated": 0,
+              "pending": null,
+              "offline_uncorrectable": null,
+              "reported_uncorrectable": 0,
+              "crc_errors": 0,
+              "firmware": "DXT09B0Q",
+              "rotation_rpm": 0,
+              "error": null
+            }
+          }
+        ]
+      },
+      "errors": {
+        "checked_at": "2026-10-19T21:36:40.123456+00:00",
+        "error": null,
+        "hours": 24,
+        "entries": 8,
+        "sources": 3,
+        "truncated": false,
+        "top": [
+          {
+            "scope": "system",
+            "source": "bluetooth.service",
+            "count": 5
+          },
+          {
+            "scope": "operator",
+            "source": "pipewire-pulse.service",
+            "count": 2
+          },
+          {
+            "scope": "agent",
+            "source": "hermes-gateway.service",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "machine_scope": {
+      "scope": "system",
+      "error": null,
+      "state": "warn",
+      "failed": [
+        {
+          "unit": "delve-failtest.service",
+          "sub": "failed",
+          "description": "/usr/bin/false"
+        }
+      ],
+      "watched": [
+        {
+          "unit": "delve-backend.service",
+          "load": "loaded",
+          "active": "active",
+          "sub": "running",
+          "result": "success",
+          "since": "2026-11-27T22:37:52+00:00",
+          "restarts": 0,
+          "state": "ok"
+        },
+        {
+          "unit": "delve-helper.socket",
+          "load": "loaded",
+          "active": "active",
+          "sub": "listening",
+          "result": "success",
+          "since": "2026-11-24T07:20:05+00:00",
+          "restarts": null,
+          "state": "ok"
+        },
+        {
+          "unit": "postgresql.service",
+          "load": "loaded",
+          "active": "active",
+          "sub": "running",
+          "result": "success",
+          "since": "2026-11-24T07:20:10+00:00",
+          "restarts": 0,
+          "state": "ok"
+        },
+        {
+          "unit": "sshd.service",
+          "load": "loaded",
+          "active": "active",
+          "sub": "running",
+          "result": "success",
+          "since": "2026-11-24T07:20:06+00:00",
+          "restarts": 0,
+          "state": "ok"
+        }
+      ]
+    },
+    "machine_unit": {
+      "unit": "delve-backend.service",
+      "load": "loaded",
+      "active": "active",
+      "sub": "running",
+      "result": "success",
+      "since": "2026-11-27T22:37:52+00:00",
+      "restarts": 0,
+      "state": "ok"
+    },
+    "machine_failed_unit": {
+      "unit": "delve-failtest.service",
+      "sub": "failed",
+      "description": "/usr/bin/false"
+    },
+    "machine_filesystem": {
+      "source": "/dev/nvme2n1p2",
+      "mount": "/",
+      "mounts": [
+        "/",
+        "/home",
+        "/var/log"
+      ],
+      "fstype": "btrfs",
+      "size_bytes": 999130075136,
+      "used_bytes": 932737949696,
+      "avail_bytes": 62900000000,
+      "used_pct": 93.7,
+      "btrfs": {
+        "data": {
+          "used_bytes": 725074931712,
+          "total_bytes": 786227343360
+        },
+        "metadata": {
+          "used_bytes": 3972448256,
+          "total_bytes": 5368709120
+        },
+        "unallocated_bytes": 202148539904,
+        "errors": 0
+      },
+      "state": "warn",
+      "reasons": [
+        "space_low"
+      ]
+    },
+    "machine_disk": {
+      "name": "sda",
+      "model": "ST4000VN006-3CW104",
+      "transport": "sata",
+      "rotational": true,
+      "size_bytes": 4000787030016,
+      "mounted": false,
+      "temp_c": 36,
+      "state": "alert",
+      "reasons": [
+        "pending_sectors",
+        "uncorrectable",
+        "reallocated",
+        "read_errors"
+      ],
+      "smart": {
+        "checked_at": "2026-11-29T23:08:07+00:00",
+        "standby": false,
+        "passed": true,
+        "temp_c": 36,
+        "power_on_hours": 24342,
+        "power_cycles": 65,
+        "percent_used": null,
+        "spare_pct": null,
+        "spare_threshold_pct": null,
+        "critical_warning": null,
+        "media_errors": null,
+        "error_log_entries": null,
+        "unsafe_shutdowns": null,
+        "reallocated": 1208,
+        "pending": 376,
+        "offline_uncorrectable": 376,
+        "reported_uncorrectable": 174,
+        "crc_errors": 0,
+        "firmware": "SC60",
+        "rotation_rpm": 5400,
+        "error": null
+      }
+    },
+    "machine_error_top": {
+      "scope": "system",
+      "source": "bluetooth.service",
+      "count": 5
+    },
+    "machine_errors": {
+      "checked_at": "2026-10-19T21:36:40.123456+00:00",
+      "error": null,
+      "hours": 24,
+      "entries": 8,
+      "sources": 3,
+      "truncated": false,
+      "data": [
+        {
+          "scope": "system",
+          "source": "bluetooth.service",
+          "count": 5,
+          "priority": 3,
+          "last_at": "2026-11-29T21:13:32+00:00",
+          "last_message": "src/profile.c:ext_io_disconnected() Unable to get io data for Hands-Free Voice gateway: getpeername: Transport endpoint is not connected (107)"
+        },
+        {
+          "scope": "operator",
+          "source": "pipewire-pulse.service",
+          "count": 2,
+          "priority": 3,
+          "last_at": "2026-11-29T14:11:02+00:00",
+          "last_message": "mod.protocol-pulse: 0x55f6ed4e8f60: card 105 port 0 profiles inconsistent (1 < 3)"
+        },
+        {
+          "scope": "agent",
+          "source": "hermes-gateway.service",
+          "count": 1,
+          "priority": 3,
+          "last_at": "2026-11-29T12:10:00+00:00",
+          "last_message": "agent : command not allowed ; PWD=/home/agent ; USER=root ; COMMAND=/usr/bin/docker ps"
+        }
+      ]
+    },
+    "machine_error": {
+      "scope": "system",
+      "source": "bluetooth.service",
+      "count": 5,
+      "priority": 3,
+      "last_at": "2026-11-29T21:13:32+00:00",
+      "last_message": "src/profile.c:ext_io_disconnected() Unable to get io data for Hands-Free Voice gateway: getpeername: Transport endpoint is not connected (107)"
+    },
+    "machine_log": {
+      "scope": "system",
+      "unit": "delve-backend.service",
+      "lines": [
+        {
+          "at": "2026-11-29T23:05:51+00:00",
+          "priority": 6,
+          "message": "{\"level\": \"INFO\", \"msg\": \"startup\"}"
+        },
+        {
+          "at": "2026-11-29T23:05:52+00:00",
+          "priority": 4,
+          "message": "second line"
+        }
+      ]
+    },
+    "machine_log_line": {
+      "at": "2026-11-29T23:05:51+00:00",
+      "priority": 6,
+      "message": "{\"level\": \"INFO\", \"msg\": \"startup\"}"
+    },
+    "brief_disk": {
+      "name": "nvme1n1",
+      "model": "KINGSTON SNV3S1000G",
+      "state": "alert",
+      "mounted": false,
+      "reasons": [
+        "dead"
+      ]
+    },
     "job": {
       "id": "482350-1795819180-1",
       "command": "flutter test",
@@ -1294,6 +1836,43 @@
       },
       "llama_state": "running",
       "hermes_state": "degraded",
+      "machine": {
+        "state": "warn",
+        "units_down": [],
+        "units_failed": [
+          "delve-failtest.service"
+        ],
+        "root_used_pct": 93.7,
+        "disks": [
+          {
+            "name": "nvme1n1",
+            "model": "KINGSTON SNV3S1000G",
+            "state": "alert",
+            "mounted": false,
+            "reasons": [
+              "dead"
+            ]
+          },
+          {
+            "name": "sda",
+            "model": "ST4000VN006-3CW104",
+            "state": "alert",
+            "mounted": false,
+            "reasons": [
+              "pending_sectors",
+              "uncorrectable",
+              "reallocated",
+              "read_errors"
+            ]
+          }
+        ],
+        "errors_24h": 8,
+        "error_sources": [
+          "bluetooth.service",
+          "pipewire-pulse.service",
+          "hermes-gateway.service"
+        ]
+      },
       "missing": [],
       "late_by_s": null
     },
@@ -1337,6 +1916,43 @@
         },
         "llama_state": "running",
         "hermes_state": "degraded",
+        "machine": {
+          "state": "warn",
+          "units_down": [],
+          "units_failed": [
+            "delve-failtest.service"
+          ],
+          "root_used_pct": 93.7,
+          "disks": [
+            {
+              "name": "nvme1n1",
+              "model": "KINGSTON SNV3S1000G",
+              "state": "alert",
+              "mounted": false,
+              "reasons": [
+                "dead"
+              ]
+            },
+            {
+              "name": "sda",
+              "model": "ST4000VN006-3CW104",
+              "state": "alert",
+              "mounted": false,
+              "reasons": [
+                "pending_sectors",
+                "uncorrectable",
+                "reallocated",
+                "read_errors"
+              ]
+            }
+          ],
+          "errors_24h": 8,
+          "error_sources": [
+            "bluetooth.service",
+            "pipewire-pulse.service",
+            "hermes-gateway.service"
+          ]
+        },
         "missing": [],
         "late_by_s": null
       },
@@ -6082,6 +6698,10 @@
       "running": 2,
       "updated_at": "2026-10-19T21:39:00.123456+00:00"
     },
+    "machine.updated": {
+      "state": "warn",
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "error": {
       "code": "thinking_route_not_applied",
       "ref_id": "run_8e4b1c2d3a4f5e6b",
@@ -6091,7 +6711,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 25,
+      "api_revision": 26,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -6106,7 +6726,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 25,
+      "api_revision": 26,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -6114,7 +6734,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 25,
+      "api_revision": 26,
       "revision": null,
       "hermes": null,
       "hermes_version": null,
