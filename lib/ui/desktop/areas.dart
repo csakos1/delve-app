@@ -12,7 +12,8 @@ import '../widgets/page_scaffolds.dart';
 /// and Ctrl+1 leave it out otherwise. Machine (C1) likewise only with a
 /// server that has the machine's state (API 26, `machineSupportedProvider`);
 /// it has no digit – the rail and the palette lead there. The Timeline (C2)
-/// is a page of the Machine area: the rail's Machine is selected on it.
+/// is an area of its own under it, only with a server that has the timeline
+/// (API 27, `timelineSupportedProvider`), without a digit as well.
 enum DesktopArea {
   inbox(DelveIcons.inbox, Routes.inbox, digit: '1'),
   chats(DelveIcons.chats, Routes.chats, digit: '2'),
@@ -23,6 +24,7 @@ enum DesktopArea {
   schedules(DelveIcons.schedules, Routes.schedules, digit: '7'),
   system(DelveIcons.system, Routes.system, digit: '8'),
   machine(DelveIcons.machine, Routes.machine),
+  timeline(DelveIcons.history, Routes.timeline),
   observability(DelveIcons.observability, Routes.observability),
   terminal(DelveIcons.terminal, Routes.terminal, digit: '9', tool: true),
   files(DelveIcons.files, Routes.files, digit: '0', tool: true),
@@ -36,8 +38,8 @@ enum DesktopArea {
   /// Where the rail item goes (the area's first page).
   final String route;
 
-  /// Ctrl+digit, if the area has one (Machine, Observability and About me
-  /// are in the rail and the palette only, Settings is Ctrl+,).
+  /// Ctrl+digit, if the area has one (Machine, Timeline, Observability and
+  /// About me are in the rail and the palette only, Settings is Ctrl+,).
   final String? digit;
 
   /// Terminal and Files: only with the desktop tools.
@@ -48,7 +50,7 @@ enum DesktopArea {
   static const List<List<DesktopArea>> groups = [
     [inbox, chats, approvals],
     [dashboard, news, watches, schedules],
-    [system, machine, observability],
+    [system, machine, timeline, observability],
     [terminal, files],
   ];
   static const List<DesktopArea> foot = [about, settings];
@@ -63,6 +65,7 @@ enum DesktopArea {
     schedules => l.moreSchedules,
     system => l.moreSystem,
     machine => l.moreMachine,
+    timeline => l.timelineTitle,
     observability => l.moreObservability,
     terminal => l.navTerminal,
     files => l.navFiles,
@@ -85,7 +88,6 @@ enum DesktopArea {
     bool under(String route) => path == route || path.startsWith('$route/');
     if (under(Routes.approvals)) return approvals;
     if (under(Routes.chats) || under(Routes.archived)) return chats;
-    if (under(Routes.timeline)) return machine;
     for (final area in values) {
       if (area != chats && area != approvals && under(area.route)) {
         return area;

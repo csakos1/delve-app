@@ -8,6 +8,7 @@ import '../../app/inbox.dart';
 import '../../app/machine.dart';
 import '../../app/platform.dart';
 import '../../app/providers.dart';
+import '../../app/timeline.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/delve_mark.dart';
@@ -41,6 +42,8 @@ class DesktopRail extends ConsumerWidget {
     final inbox = inboxOn ? ref.watch(inboxProvider) : null;
     // Machine only with a server that has the machine's state (API 26)
     final machineOn = ref.watch(machineSupportedProvider);
+    // Timeline only with a server that has the timeline (API 27)
+    final timelineOn = ref.watch(timelineSupportedProvider);
     final selected = DesktopArea.of(location);
     final groups = [
       for (final g in DesktopArea.groups)
@@ -48,7 +51,8 @@ class DesktopRail extends ConsumerWidget {
           for (final a in g)
             if ((!a.tool || tools) &&
                 (a != DesktopArea.inbox || inboxOn) &&
-                (a != DesktopArea.machine || machineOn))
+                (a != DesktopArea.machine || machineOn) &&
+                (a != DesktopArea.timeline || timelineOn))
               a,
         ],
     ].where((g) => g.isNotEmpty).toList();

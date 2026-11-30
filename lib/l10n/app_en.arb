@@ -4815,6 +4815,16 @@
       }
     }
   },
+  "machineUnusedDisks": "Unused disks",
+  "machineNeedAttention": "{n, plural, =1{1 needs attention} other{{n} need attention}}",
+  "@machineNeedAttention": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "machineOpenTimeline": "Open the Timeline",
   "machineSmartRead": "SMART read {time}",
   "@machineSmartRead": {
     "placeholders": {

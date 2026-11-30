@@ -266,7 +266,7 @@ reached over Tailscale only.
   server): the commands of the desktop's terminals that the shell hook reports
   (delve-infra `shell/delve-term.zsh`). **The Dashboard** has a “Running” card while
   something runs (`lib/ui/widgets/jobs_ui.dart`, `lib/app/jobs.dart`; on the phone
-  under the water level, on the desktop under News): the command (mono; “A command” when its text
+  under the water level, on the desktop under the Machine card): the command (mono; “A command” when its text
   stayed on the desktop), where it runs (the tmux session, else the terminal and its tty,
   and the directory), the run time counting, and – when the command reports it with
   `delve-progress` – a bar, “37 / 120”, the time left and its note. The list is read over
@@ -284,7 +284,7 @@ reached over Tailscale only.
   older server): the desktop's units, disks and the journal's errors, as the backend reads
   them through the helper and judges them (`ok`, `warn`, `alert`, `unknown` – the app only
   shows the verdicts). **The Dashboard** has a “Machine” card (`lib/ui/widgets/machine_ui.dart`,
-  `lib/app/machine.dart`; on the phone under the Morning brief, on the desktop under System): the machine's
+  `lib/app/machine.dart`; under the Morning brief on the phone and on the desktop): the machine's
   verdict, “6 of 6 running · 1 failed”, how full the root file system is, the day's errors,
   and the disks that need attention without being in use. A tap opens **Machine**
   (`lib/ui/screens/machine_screen.dart`, also in More): *Services* – per systemd manager
@@ -307,15 +307,22 @@ reached over Tailscale only.
   llama-server and who, failed runs, missed schedules, pacman transactions, the agent's
   cron incidents. The backend writes each row's title and subtitle, so a kind this build
   does not know still shows (with its category's icon). **Timeline**
-  (`lib/ui/screens/timeline_screen.dart`, `lib/app/timeline.dart`; from the Machine
-  screen's header and from More) lists them newest first, a card per day, with chips for
+  (`lib/ui/screens/timeline_screen.dart`, `lib/app/timeline.dart`; from the Timeline row
+  of the Machine card and of the Machine screen's summary, and from More) lists them
+  newest first, a card per day, with chips for
   one category (System, Llama, Runs, Packages, Incidents) and “Show older” for the next
   page (`GET /timeline?limit=&before=&category=`). A transaction's row opens its packages
   with their versions (`GET /timeline/{id}` – the list has only the counts), a failed
   run's row its chat. The first page is read again on `timeline.updated`; what was read
-  of the older pages stays. The Machine card on the Dashboard ends with the newest row.
-  On the desktop the Timeline is a page of the Machine area (the rail's Machine stays
-  selected; in the palette as “Timeline”) and the packages are a dialog. Nothing is stored.
+  of the older pages stays. While a transaction's packages are on their way the sheet
+  shows a placeholder per package (the counts say how many), so it opens as tall as it
+  stays. The Machine card on the Dashboard and the Machine screen's summary end with a
+  row of their own under a hairline (`MachineTimelineRow` in a `FootedCard`), two lines
+  and no icon: “Timeline” with a chevron (and “warning” or “alert” before it when the
+  newest row is one), under it the newest row's title – in that colour then – and its time.
+  It opens the Timeline, the rest of the card the Machine screen. On the desktop the
+  Timeline is an area of the rail (under Machine, no Ctrl+digit; in the palette too, only
+  with a server that has it) and the packages are a dialog. Nothing is stored.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
@@ -657,7 +664,7 @@ that was answered (here or anywhere) says how it ended in its row for 1.5 s befo
 goes. The count shows in three more places, always the same number: the status bar's
 “N open” (left group, after the connection; a click opens the Inbox; absent at zero, and in a
 window under 900 px while the approvals segment is there), and the Dashboard's Inbox block
-(`inbox_block.dart`) under the Morning brief – the three newest items the “Needs approval”
+(`inbox_block.dart`) under News – the three newest items the “Needs approval”
 card does not show as 32 px rows (icon, the kind's word in an 86 px column, the gist in one
 line, the time; a row opens its item, the header the Inbox), then “+ N more · the N approvals
 are in the card above”; with nothing open one line, “Nothing needs you · last cleared HH:mm”.

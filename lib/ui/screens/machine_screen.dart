@@ -8,7 +8,6 @@ import '../../api/api_error.dart';
 import '../../api/models/models.dart';
 import '../../app/layout.dart';
 import '../../app/machine.dart';
-import '../../app/router.dart';
 import '../../app/timeline.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
@@ -26,8 +25,8 @@ import '../widgets/system_ui.dart';
 /// (a day of the journal by source). A unit's row opens the last lines of
 /// its journal. Opened from the Dashboard's Machine card and from More;
 /// pulling down (the header's button on the desktop) makes the server ask
-/// the desktop again. The header's clock opens the Timeline (C2) with a
-/// server that has it.
+/// the desktop again. The summary's last line is the way to the Timeline
+/// (C2) with a server that has it.
 class MachineScreen extends ConsumerStatefulWidget {
   const MachineScreen({super.key});
 
@@ -55,6 +54,9 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
   Future<void> _refresh({bool quiet = false, bool fresh = true}) async {
     try {
       await ref.read(machineProvider.notifier).refresh(fresh: fresh);
+      // the summary's last line: the newest row of the timeline (C2), which
+      // read itself when the screen opened
+      if (fresh) unawaited(ref.read(timelineLatestProvider.notifier).refresh());
     } on Object catch (e) {
       if (quiet || !mounted) return;
       final l = AppLocalizations.of(context);
@@ -126,21 +128,10 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
         ),
       ),
     };
-    final timeline = ref.watch(timelineSupportedProvider);
     if (desktop) {
       return DesktopPage(
         title: l.moreMachine,
         actions: [
-          if (timeline)
-            IconButton(
-              key: const Key('machine.timeline'),
-              tooltip: l.timelineTitle,
-              onPressed: () => context.open(Routes.timeline),
-              icon: const SymbolIcon(
-                DelveIcons.history,
-                size: DelveDesktop.iconButtonIcon,
-              ),
-            ),
           DesktopRefreshButton(
             buttonKey: const Key('machine.refresh'),
             onPressed: () => unawaited(_refresh()),
@@ -152,13 +143,6 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
     return SubPage(
       title: l.moreMachine,
       actions: [
-        if (timeline)
-          IconButton(
-            key: const Key('machine.timeline'),
-            tooltip: l.timelineTitle,
-            onPressed: () => context.open(Routes.timeline),
-            icon: const SymbolIcon(DelveIcons.history),
-          ),
         IconButton(
           key: const Key('machine.refresh'),
           tooltip: l.retry,
@@ -202,19 +186,23 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
 
 /// The machine's verdict in a line: “Machine · warning”, when it was read,
 /// and – when there are any – the disks that need attention without being
-/// in use.
-class _Summary extends StatelessWidget {
+/// in use. Its footer is the Timeline's row (C2, only with a server that
+/// has the timeline): what happened last, and a press opens the Timeline.
+class _Summary extends ConsumerWidget {
   const _Summary({required this.machine});
 
   final Machine machine;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final at = machine.checkedAt;
     final unused = machine.disks.unusedAttention;
-    return SurfaceCard(
+    return FootedCard(
       key: const Key('machine.summary'),
+      footer: ref.watch(timelineSupportedProvider)
+          ? const MachineTimelineRow(name: 'machine.timeline')
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -15,6 +15,7 @@ import '../desktop/layers.dart';
 import '../format.dart';
 import '../general/general_widgets.dart';
 import '../widgets/page_scaffolds.dart';
+import '../widgets/skeleton.dart';
 import '../widgets/status_ui.dart';
 import '../widgets/system_ui.dart';
 
@@ -92,7 +93,8 @@ List<(DateTime, List<TimelineEvent>)> timelineDays(List<TimelineEvent> events) {
 /// what an app asked of llama-server, failed runs, missed schedules, package
 /// transactions, the agent's cron incidents. The chips narrow it to one
 /// category. A transaction's row opens its packages, a failed run's its
-/// chat. Opened from the Machine screen and from More.
+/// chat. Opened from the Timeline row of the Machine card and of the
+/// Machine screen and from More; in the desktop layout an area of the rail.
 class TimelineScreen extends ConsumerStatefulWidget {
   const TimelineScreen({super.key});
 
@@ -248,15 +250,6 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       return DesktopPage(
         title: l.timelineTitle,
         actions: [
-          IconButton(
-            key: const Key('timeline.machine'),
-            tooltip: l.moreMachine,
-            onPressed: () => context.open(Routes.machine),
-            icon: const SymbolIcon(
-              DelveIcons.machine,
-              size: DelveDesktop.iconButtonIcon,
-            ),
-          ),
           DesktopRefreshButton(
             buttonKey: const Key('timeline.refresh'),
             onPressed: () => unawaited(_refresh()),
@@ -504,6 +497,8 @@ Future<void> showTimelinePackages(BuildContext context, TimelineEvent event) {
 /// A transaction whole: what it did, the command, then every package with
 /// its versions (read from the server when the sheet opens – the list has
 /// only the counts), and how many warnings and `.pacnew` files it left.
+/// While the packages are on their way a placeholder stands for each of
+/// them (the counts say how many), so the sheet opens as tall as it stays.
 class TimelinePackagesSheet extends ConsumerWidget {
   const TimelinePackagesSheet({super.key, required this.event});
 
@@ -542,96 +537,156 @@ class TimelinePackagesSheet extends ConsumerWidget {
           style: muted,
         ),
       ),
-      _ => const Padding(
-        padding: EdgeInsets.symmetric(vertical: DelveTokens.space6),
-        child: Center(child: CircularProgressIndicator()),
+      // as many lines as there will be: no room is taken that is given back
+      _ => SkeletonPulse(
+        key: const Key('timeline.packages.loading'),
+        child: ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: tx.total.clamp(1, _ghostLines).toInt(),
+          itemBuilder: (context, i) => _PackageGhost(wide: i.isEven),
+        ),
       ),
     };
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            DelveTokens.space4,
-            DelveTokens.space2,
-            DelveTokens.space2,
-            DelveTokens.space4,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          event.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.text.titleLarge,
-                        ),
-                        Text(
-                          clockTime(event.at, DateTime.now()),
-                          style: context.text.labelMedium!.copyWith(
-                            color: cs.onSurfaceVariant,
+    // what is left of a difference (no package named, a failure) eases in
+    return AnimatedSize(
+      duration: DelveTokens.short,
+      curve: DelveTokens.shortCurve,
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DelveTokens.space4,
+              DelveTokens.space2,
+              DelveTokens.space2,
+              DelveTokens.space4,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            event.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.titleLarge,
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('timeline.sheet.close'),
-                    tooltip: l.close,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const SymbolIcon(DelveIcons.close),
-                  ),
-                ],
-              ),
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: DelveTokens.space2),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (tx.command case final c? when c.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            top: DelveTokens.space2,
-                          ),
-                          child: SelectableText(
-                            c,
-                            key: const Key('timeline.packages.command'),
-                            style: DelveText.monoSmall.copyWith(
+                          Text(
+                            clockTime(event.at, DateTime.now()),
+                            style: context.text.labelMedium!.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
                           ),
-                        ),
-                      if (notes.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            top: DelveTokens.space2,
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('timeline.sheet.close'),
+                      tooltip: l.close,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const SymbolIcon(DelveIcons.close),
+                    ),
+                  ],
+                ),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: DelveTokens.space2),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (tx.command case final c? when c.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: DelveTokens.space2,
+                            ),
+                            child: SelectableText(
+                              c,
+                              key: const Key('timeline.packages.command'),
+                              style: DelveText.monoSmall.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
                           ),
-                          child: Text(
-                            notes.join(' · '),
-                            key: const Key('timeline.packages.notes'),
-                            style: muted,
+                        if (notes.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: DelveTokens.space2,
+                            ),
+                            child: Text(
+                              notes.join(' · '),
+                              key: const Key('timeline.packages.notes'),
+                              style: muted,
+                            ),
                           ),
-                        ),
-                      const SizedBox(height: DelveTokens.space2),
-                      Flexible(child: body),
-                    ],
+                        const SizedBox(height: DelveTokens.space2),
+                        Flexible(child: body),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// More placeholders than a screen holds are not built.
+const int _ghostLines = 40;
+
+/// A package's line before it is known: two blocks where the name and the
+/// versions will be, as tall as the texts they stand for at any text size.
+class _PackageGhost extends StatelessWidget {
+  const _PackageGhost({required this.wide});
+
+  /// Every other line is longer, as names are.
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    // the text gives the line its height, the block is what shows
+    Widget line(TextStyle style, double width, {required bool strong}) => Stack(
+      alignment: Alignment.centerLeft,
+      children: [
+        ExcludeSemantics(
+          child: Opacity(opacity: 0, child: Text('0', style: style)),
+        ),
+        // on the sheet's and on the dialog's surface alike
+        Container(
+          width: width,
+          height: 10,
+          decoration: BoxDecoration(
+            color: cs.onSurface.withValues(alpha: strong ? 0.12 : 0.07),
+            borderRadius: BorderRadius.circular(DelveTokens.rxs),
+          ),
+        ),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: DelveTokens.space2),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          line(DelveText.mono, wide ? 150 : 110, strong: true),
+          line(context.text.labelMedium!, wide ? 210 : 180, strong: false),
+        ],
       ),
     );
   }

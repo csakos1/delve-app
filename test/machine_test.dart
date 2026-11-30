@@ -85,10 +85,25 @@ void main() {
         ),
         findsOneWidget,
       );
+      // a line like the others, with its own verdict
+      final unused = find.byKey(const Key('dashboard.machine.unused'));
       expect(
-        inCard(find.text('2 unused disks need attention')),
+        find.descendant(of: unused, matching: find.text('Unused disks')),
         findsOneWidget,
       );
+      expect(
+        find.descendant(of: unused, matching: find.text('2 need attention')),
+        findsOneWidget,
+      );
+      expect(status('unused.state').kind, StatusKind.warn);
+      expect(
+        t.getTopLeft(unused).dy,
+        lessThan(
+          t.getTopLeft(find.byKey(const Key('dashboard.machine.errors'))).dy,
+        ),
+      );
+      // no Timeline row with a server that has no timeline
+      expect(find.byKey(const Key('dashboard.machine.timeline')), findsNothing);
       // what the server has now, not a fresh reading
       final asked = env.server.requests.lastWhere(
         (r) => r.uri.path == '/api/v1/machine',
@@ -445,9 +460,8 @@ void main() {
     });
   });
 
-  testWidgets('the desktop: the card under System, the page in the content', (
-    t,
-  ) async {
+  testWidgets('the desktop: the card in the brief\'s column, the page in the '
+      'content', (t) async {
     Future<void> frames() async {
       for (var i = 0; i < 10; i++) {
         await t.pump(const Duration(milliseconds: 50));
@@ -466,9 +480,12 @@ void main() {
     await frames();
     final card = find.byKey(const Key('dashboard.machine'));
     expect(card, findsOneWidget);
+    // three columns: Water and System | the brief, Machine, what runs |
+    // News, the Inbox block, the Watches
     final system = find.byKey(const Key('dashboard.system'));
-    expect(t.getTopLeft(card).dx, t.getTopLeft(system).dx);
-    expect(t.getTopLeft(card).dy, greaterThan(t.getBottomLeft(system).dy));
+    final inbox = find.byKey(const Key('dashboard.inbox'));
+    expect(t.getTopLeft(card).dx, greaterThan(t.getTopLeft(system).dx));
+    expect(t.getTopLeft(card).dx, lessThan(t.getTopLeft(inbox).dx));
     await t.ensureVisible(card);
     await frames();
     await t.tap(card);

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:delve/api/models/models.dart';
 import 'package:delve/app/platform.dart';
+import 'package:delve/app/router.dart';
 import 'package:delve/app/timeline.dart';
 import 'package:delve/l10n/app_localizations.dart';
+import 'package:delve/ui/desktop/areas.dart';
 import 'package:delve/ui/screens/machine_screen.dart';
 import 'package:delve/ui/screens/timeline_screen.dart';
 import 'package:delve/ui/widgets/page_scaffolds.dart';
@@ -229,6 +231,8 @@ void main() {
       await t.pumpAndSettle();
       final sheet = find.byType(TimelinePackagesSheet);
       expect(sheet, findsOneWidget);
+      // the placeholders are gone with the answer
+      expect(find.byKey(const Key('timeline.packages.loading')), findsNothing);
       expect(env.server.calls, contains('GET /api/v1/timeline/191'));
       Finder inSheet(Finder f) => find.descendant(of: sheet, matching: f);
       expect(inSheet(find.text('3 upgraded, 1 installed')), findsOneWidget);
@@ -313,7 +317,9 @@ void main() {
   });
 
   group('beside the machine', () {
-    testWidgets('the Machine card ends with what happened last', (t) async {
+    testWidgets('the Machine card ends with the Timeline\'s row: what '
+        'happened last; the row opens the Timeline, the card the Machine '
+        'screen', (t) async {
       final env = await pumpDelve(
         t,
         before: (env) async => serveTimeline(env.server),
@@ -323,16 +329,51 @@ void main() {
       final card = find.byKey(const Key('dashboard.machine'));
       await t.scrollUntilVisible(card, 200);
       await t.pumpAndSettle();
-      final line = t.widget<Text>(
-        find.byKey(const Key('dashboard.machine.event')),
+      final row = find.byKey(const Key('dashboard.machine.timeline'));
+      expect(find.descendant(of: card, matching: row), findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('Timeline')),
+        findsOneWidget,
       );
-      expect(line.data, endsWith(' · Reasoner 32B · Q5 did not load'));
+      final line = t.widget<Text>(
+        find.byKey(const Key('dashboard.machine.timeline.event')),
+      );
+      expect(line.data, 'Reasoner 32B · Q5 did not load');
+      // no icon before the word; the trouble is a word on the right, and
+      // the time is under it, beside what happened
+      expect(
+        find.descendant(of: row, matching: find.byType(SymbolIcon)),
+        findsOneWidget,
+      );
+      final word = find.byKey(const Key('dashboard.machine.timeline.state'));
+      final time = find.byKey(const Key('dashboard.machine.timeline.time'));
+      expect(word, findsOneWidget);
+      expect(t.getTopLeft(time).dy, greaterThan(t.getBottomLeft(word).dy));
+      expect(line.style!.color, isNot(t.widget<Text>(time).style!.color));
       expect(
         env.server.requests
             .where((r) => r.uri.path == '/api/v1/timeline')
             .map((r) => r.uri.queryParameters),
         contains(equals({'limit': '1'})),
       );
+
+      await t.ensureVisible(row);
+      await t.pumpAndSettle();
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(find.byType(TimelineScreen), findsOneWidget);
+      expect(find.byType(MachineScreen), findsNothing);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.byType(TimelineScreen), findsNothing);
+
+      // the rest of the card is still the Machine screen's
+      await t.ensureVisible(card);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('dashboard.machine.state')));
+      await t.pumpAndSettle();
+      expect(find.byType(MachineScreen), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
 
     testWidgets('the Machine screen leads to the Timeline', (t) async {
@@ -342,7 +383,20 @@ void main() {
       await t.tap(find.text('Machine'));
       await t.pumpAndSettle();
       expect(find.byType(MachineScreen), findsOneWidget);
-      await t.tap(find.byKey(const Key('machine.timeline')));
+      // the summary's footer: what happened last, and the way there
+      final row = find.byKey(const Key('machine.timeline'));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('machine.summary')),
+          matching: row,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        t.widget<Text>(find.byKey(const Key('machine.timeline.event'))).data,
+        'Reasoner 32B · Q5 did not load',
+      );
+      await t.tap(row);
       await t.pumpAndSettle();
       expect(find.byType(TimelineScreen), findsOneWidget);
       expect(find.byKey(const Key('timeline.event.200')), findsOneWidget);
@@ -360,7 +414,7 @@ void main() {
         200,
       );
       await t.pumpAndSettle();
-      expect(find.byKey(const Key('dashboard.machine.event')), findsNothing);
+      expect(find.byKey(const Key('dashboard.machine.timeline')), findsNothing);
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
       expect(find.text('Machine'), findsOneWidget);
@@ -372,8 +426,9 @@ void main() {
     });
   });
 
-  testWidgets('the desktop: a page of the Machine area, the packages in a '
-      'dialog', (t) async {
+  testWidgets('the desktop: an area of the rail, the packages in a dialog', (
+    t,
+  ) async {
     Future<void> frames() async {
       for (var i = 0; i < 10; i++) {
         await t.pump(const Duration(milliseconds: 50));
@@ -388,13 +443,26 @@ void main() {
       before: (env) async => serveTimeline(env.server),
     );
     await frames();
+    // under Machine in the rail
+    final rail = find.byKey(const Key('rail.timeline'));
+    expect(rail, findsOneWidget);
+    expect(
+      t.getTopLeft(rail).dy,
+      greaterThan(t.getTopLeft(find.byKey(const Key('rail.machine'))).dy),
+    );
+    expect(
+      t.getTopLeft(rail).dy,
+      lessThan(t.getTopLeft(find.byKey(const Key('rail.observability'))).dy),
+    );
     await t.tap(find.byKey(const Key('rail.machine')));
     await frames();
     expect(find.byType(MachineScreen), findsOneWidget);
+    // the summary's row leads there as well
     await t.tap(find.byKey(const Key('machine.timeline')));
     await frames();
     expect(find.byType(TimelineScreen), findsOneWidget);
     expect(find.byType(MachineScreen), findsNothing);
+    expect(DesktopArea.of(Routes.timeline), DesktopArea.timeline);
     expect(find.byKey(const Key('timeline.event.200')), findsOneWidget);
     // one column of the detail width, the filters above it
     expect(
@@ -411,10 +479,14 @@ void main() {
     await t.tap(find.byKey(const Key('timeline.sheet.close')));
     await frames();
     expect(find.byType(TimelinePackagesSheet), findsNothing);
-    // and back to the machine's state
-    await t.tap(find.byKey(const Key('timeline.machine')));
+    // the rail goes between the two
+    await t.tap(find.byKey(const Key('rail.machine')));
     await frames();
     expect(find.byType(MachineScreen), findsOneWidget);
     expect(find.byType(TimelineScreen), findsNothing);
+    await t.tap(rail);
+    await frames();
+    expect(find.byType(TimelineScreen), findsOneWidget);
+    expect(find.byType(MachineScreen), findsNothing);
   });
 }

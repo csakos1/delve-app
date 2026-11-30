@@ -6455,6 +6455,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get machineUnusedDisks => 'Unused disks';
+
+  @override
+  String machineNeedAttention(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n need attention',
+      one: '1 needs attention',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get machineOpenTimeline => 'Open the Timeline';
+
+  @override
   String machineSmartRead(String time) {
     return 'SMART read $time';
   }

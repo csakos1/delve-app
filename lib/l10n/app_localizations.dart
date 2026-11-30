@@ -10077,6 +10077,24 @@ abstract class AppLocalizations {
   /// **'{n, plural, =1{1 unused disk needs attention} other{{n} unused disks need attention}}'**
   String machineUnusedAttention(int n);
 
+  /// No description provided for @machineUnusedDisks.
+  ///
+  /// In en, this message translates to:
+  /// **'Unused disks'**
+  String get machineUnusedDisks;
+
+  /// No description provided for @machineNeedAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 needs attention} other{{n} need attention}}'**
+  String machineNeedAttention(int n);
+
+  /// No description provided for @machineOpenTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the Timeline'**
+  String get machineOpenTimeline;
+
   /// No description provided for @machineSmartRead.
   ///
   /// In en, this message translates to:

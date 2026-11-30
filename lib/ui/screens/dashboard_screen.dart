@@ -214,7 +214,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   /// The desktop's Dashboard (design 27W-4a): the 66 px header with the
   /// date, “Needs approval” over the cards, the cards in 1 – 4 columns in a
-  /// page of at most 1840 – the Inbox block under the Morning brief. Ctrl+R
+  /// page of at most 1840 – Machine and what runs under the Morning brief,
+  /// the Inbox block under News, the Watches last there. Ctrl+R
   /// and the header's button refresh it; no pull-to-refresh, no connection
   /// pill (the status bar has it).
   Widget _desktop(BuildContext context, AppLocalizations l, Widget water) {
@@ -223,35 +224,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final muted = context.delve.textMuted;
     final updated = _updated;
     const brief = BriefCard();
-    // under the brief; nothing with a server that has no Inbox
-    const inbox = InboxBlock();
+    // under the brief; nothing with a server that has no such view
+    const machine = MachineCard();
+    // under Machine; nothing while no command runs
+    const jobs = JobsCard();
     const news = NewsCard();
+    // under News; nothing with a server that has no Inbox
+    const inbox = InboxBlock();
     const watches = WatchesCard();
     const system = SystemCard();
-    // under System; nothing with a server that has no such view
-    const machine = MachineCard();
-    // under News; nothing while no command runs
-    const jobs = JobsCard();
     final List<List<Widget>> columns = switch (dashboardColumns(
       MediaQuery.sizeOf(context).width,
     )) {
       1 => [
-        [water, brief, inbox, news, jobs, watches, system, machine],
+        [water, brief, machine, jobs, news, inbox, watches, system],
       ],
       2 => [
-        [water, system, machine],
-        [brief, inbox, news, jobs, watches],
+        [water, system],
+        [brief, machine, jobs, news, inbox, watches],
       ],
       3 => [
-        [water, system, machine],
-        [brief, inbox, watches],
-        [news, jobs],
+        [water, system],
+        [brief, machine, jobs],
+        [news, inbox, watches],
       ],
       _ => [
         [water],
-        [brief, inbox, watches],
-        [news, jobs],
-        [system, machine],
+        [brief, machine, jobs],
+        [news, inbox, watches],
+        [system],
       ],
     };
     return Material(
