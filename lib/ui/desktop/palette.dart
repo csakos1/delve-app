@@ -11,6 +11,7 @@ import '../../api/models/models.dart';
 import '../../app/approvals.dart';
 import '../../app/chat_list.dart';
 import '../../app/inbox.dart';
+import '../../app/machine.dart';
 import '../../app/news.dart';
 import '../../app/platform.dart';
 import '../../app/router.dart';
@@ -497,14 +498,18 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
   };
 
   /// The areas (Terminal and Files with the tools on), each as it was
-  /// left; Observability and About me have no other key.
+  /// left; Machine (with a server that has it), Observability and About me
+  /// have no other key.
   List<PaletteEntry> _areas(AppLocalizations l, PaletteGroup group) {
     final tools = ref.watch(desktopToolsProvider);
     final inbox = ref.watch(inboxSupportedProvider);
+    final machine = ref.watch(machineSupportedProvider);
     final places = ref.read(desktopPlacesProvider);
     return [
       for (final a in DesktopArea.values)
-        if ((!a.tool || tools) && (a != DesktopArea.inbox || inbox))
+        if ((!a.tool || tools) &&
+            (a != DesktopArea.inbox || inbox) &&
+            (a != DesktopArea.machine || machine))
           PaletteEntry(
             id: 'area.${a.name}',
             group: group,

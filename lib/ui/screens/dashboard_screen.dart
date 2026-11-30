@@ -197,11 +197,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             water,
             const JobsCard(),
             const BriefCard(),
+            // under the brief (the brief itself says nothing of the machine)
+            const MachineCard(),
             const NewsCard(),
             const WatchesCard(),
             const SizedBox(height: DelveTokens.space3),
             const SystemCard(),
-            const MachineCard(),
           ],
         ),
       ),
@@ -736,7 +737,6 @@ class BriefCard extends ConsumerWidget {
                 label: l.dashBriefLastBoot,
                 value: DateFormat('EEE d MMM HH:mm').format(booted.toLocal()),
               ),
-            if (b.machine case final m?) ..._machineRows(context, l, m),
             if (firstIncident != null) ...[
               const SizedBox(height: DelveTokens.space2),
               StatusBanner(
@@ -764,45 +764,6 @@ class BriefCard extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// What the brief says of the machine (C1, API 26): its verdict, how full
-/// the root file system was, the day's errors, and by name what was not
-/// running, what had failed and which disks need attention.
-List<Widget> _machineRows(
-  BuildContext context,
-  AppLocalizations l,
-  BriefMachine m,
-) {
-  final names = context.text.bodyMedium!.copyWith(
-    color: context.colors.onSurfaceVariant,
-  );
-  final lines = [
-    if (m.unitsDown.isNotEmpty) l.dashBriefUnitsDown(m.unitsDown.join(', ')),
-    if (m.unitsFailed.isNotEmpty)
-      l.dashBriefUnitsFailed(m.unitsFailed.join(', ')),
-    if (m.disks.isNotEmpty)
-      l.dashBriefDisks([for (final d in m.disks) d.name].join(', ')),
-  ];
-  return [
-    InfoRow(
-      label: l.moreMachine,
-      trailing: machineStatus(
-        l,
-        MachineState.of(m.state),
-        key: const Key('brief.machine'),
-      ),
-    ),
-    if (m.rootUsedPct case final pct?)
-      InfoRow(label: l.dashBriefRoot, value: '${pctText(pct)} %'),
-    if (m.errors24h case final n?)
-      InfoRow(label: l.machineErrors24h, value: '$n'),
-    for (final (i, line) in lines.indexed)
-      Padding(
-        padding: const EdgeInsets.only(top: DelveTokens.space1),
-        child: Text(line, key: Key('brief.machine.line.$i'), style: names),
-      ),
-  ];
 }
 
 /// The three figures of the brief side by side in a recessed well.

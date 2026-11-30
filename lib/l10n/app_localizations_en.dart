@@ -6692,22 +6692,4 @@ class AppLocalizationsEn extends AppLocalizations {
   String machineLogFailed(String reason) {
     return 'Couldn\'t load the log: $reason';
   }
-
-  @override
-  String get dashBriefRoot => 'Root file system';
-
-  @override
-  String dashBriefUnitsDown(String units) {
-    return 'Not running: $units';
-  }
-
-  @override
-  String dashBriefUnitsFailed(String units) {
-    return 'Failed: $units';
-  }
-
-  @override
-  String dashBriefDisks(String disks) {
-    return 'Disks that need attention: $disks';
-  }
 }

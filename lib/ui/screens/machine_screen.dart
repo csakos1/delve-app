@@ -11,6 +11,7 @@ import '../../app/machine.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
+import '../desktop/layers.dart';
 import '../format.dart';
 import '../widgets/machine_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -780,21 +781,39 @@ class _Sheet extends StatelessWidget {
   }
 }
 
-Future<void> _showSheet(BuildContext context, Widget sheet) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: DelveDesktop.detailColumn),
+/// A bottom sheet on the phone; in the desktop layout a dialog (27
+/// “Layers”), [width] wide – Esc or a click outside closes it.
+Future<void> _showSheet(
+  BuildContext context,
+  Widget sheet, {
+  double width = DelveDesktop.dialogWidth,
+}) {
+  if (DesktopLayout.of(context)) {
+    return showDesktopDialog<void>(
+      context,
+      width: width,
       builder: (_) => sheet,
     );
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => sheet,
+  );
+}
 
 /// The last lines of [unit]'s journal in [scope].
 Future<void> showMachineLog(
   BuildContext context, {
   required String scope,
   required String unit,
-}) => _showSheet(context, MachineLogSheet(scope: scope, unit: unit));
+}) => _showSheet(
+  context,
+  MachineLogSheet(scope: scope, unit: unit),
+  // a journal line is long: the detail column's width
+  width: DelveDesktop.detailColumn,
+);
 
 /// The last lines of one unit's journal, the newest at the bottom (where
 /// the sheet opens): the time, then the message – mono, wrapped; warnings

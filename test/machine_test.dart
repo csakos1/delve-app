@@ -480,5 +480,41 @@ void main() {
     expect(t.getTopLeft(disks).dx, greaterThan(t.getTopRight(services).dx));
     expect(find.byKey(const Key('machine.disk.sda')), findsOneWidget);
     expect(find.byKey(const Key('machine.refresh')), findsOneWidget);
+
+    // the rail has it, selected here; a unit's log is a dialog
+    final rail = find.byKey(const Key('rail.machine'));
+    expect(rail, findsOneWidget);
+    await t.tap(find.byKey(const Key('rail.dashboard')));
+    await frames();
+    expect(find.byType(MachineScreen), findsNothing);
+    await t.tap(rail);
+    await frames();
+    expect(find.byType(MachineScreen), findsOneWidget);
+    await t.tap(
+      find.byKey(const Key('machine.unit.system.delve-backend.service')),
+    );
+    await frames();
+    expect(find.byKey(const Key('desktop.dialog')), findsOneWidget);
+    expect(find.byType(MachineLogSheet), findsOneWidget);
+    expect(find.textContaining('second line'), findsOneWidget);
+    await t.tap(find.byKey(const Key('machine.sheet.close')));
+    await frames();
+    expect(find.byType(MachineLogSheet), findsNothing);
+  });
+
+  testWidgets('the desktop with an older server: no Machine in the rail', (
+    t,
+  ) async {
+    await pumpDelve(
+      t,
+      caps: PlatformCaps.linux(host: 'archlinux'),
+      window: const Size(1440, 900),
+      settle: false,
+    );
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const Key('rail.system')), findsOneWidget);
+    expect(find.byKey(const Key('rail.machine')), findsNothing);
   });
 }

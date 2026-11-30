@@ -10478,30 +10478,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the log: {reason}'**
   String machineLogFailed(String reason);
-
-  /// No description provided for @dashBriefRoot.
-  ///
-  /// In en, this message translates to:
-  /// **'Root file system'**
-  String get dashBriefRoot;
-
-  /// No description provided for @dashBriefUnitsDown.
-  ///
-  /// In en, this message translates to:
-  /// **'Not running: {units}'**
-  String dashBriefUnitsDown(String units);
-
-  /// No description provided for @dashBriefUnitsFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed: {units}'**
-  String dashBriefUnitsFailed(String units);
-
-  /// No description provided for @dashBriefDisks.
-  ///
-  /// In en, this message translates to:
-  /// **'Disks that need attention: {disks}'**
-  String dashBriefDisks(String disks);
 }
 
 class _AppLocalizationsDelegate

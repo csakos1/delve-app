@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/inbox.dart';
+import '../../app/machine.dart';
 import '../../app/platform.dart';
 import '../../app/providers.dart';
 import '../../l10n/app_localizations.dart';
@@ -38,12 +39,17 @@ class DesktopRail extends ConsumerWidget {
     // the Inbox only with a server that has it (API 23)
     final inboxOn = ref.watch(inboxSupportedProvider);
     final inbox = inboxOn ? ref.watch(inboxProvider) : null;
+    // Machine only with a server that has the machine's state (API 26)
+    final machineOn = ref.watch(machineSupportedProvider);
     final selected = DesktopArea.of(location);
     final groups = [
       for (final g in DesktopArea.groups)
         [
           for (final a in g)
-            if ((!a.tool || tools) && (a != DesktopArea.inbox || inboxOn)) a,
+            if ((!a.tool || tools) &&
+                (a != DesktopArea.inbox || inboxOn) &&
+                (a != DesktopArea.machine || machineOn))
+              a,
         ],
     ].where((g) => g.isNotEmpty).toList();
 

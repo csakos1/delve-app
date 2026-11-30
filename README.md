@@ -284,7 +284,7 @@ reached over Tailscale only.
   older server): the desktop's units, disks and the journal's errors, as the backend reads
   them through the helper and judges them (`ok`, `warn`, `alert`, `unknown` – the app only
   shows the verdicts). **The Dashboard** has a “Machine” card (`lib/ui/widgets/machine_ui.dart`,
-  `lib/app/machine.dart`; on the phone and on the desktop under System): the machine's
+  `lib/app/machine.dart`; on the phone under the Morning brief, on the desktop under System): the machine's
   verdict, “6 of 6 running · 1 failed”, how full the root file system is, the day's errors,
   and the disks that need attention without being in use. A tap opens **Machine**
   (`lib/ui/screens/machine_screen.dart`, also in More): *Services* – per systemd manager
@@ -297,9 +297,10 @@ reached over Tailscale only.
   for watched and failed units only, so any other source of errors shows its last message
   whole and says so. The view is read over REST (`GET /machine`) on `machine.updated`,
   every five minutes and with the Dashboard's refresh; the Machine screen's refresh asks
-  for a fresh reading (`?fresh=true`). Nothing is stored. **The morning brief** shows the
-  machine's verdict, the root file system, the errors of the day and, by name, what was not
-  running, what had failed and which disks need attention (the brief's `machine` part).
+  for a fresh reading (`?fresh=true`). Nothing is stored. On the desktop Machine is an area
+  of the rail (between System and Observability, no Ctrl+digit; in the palette too) and
+  the log, a source's message and a drive's SMART summary are dialogs. The morning brief's
+  `machine` part is parsed (`BriefMachine`) but not shown: the card says the same.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share

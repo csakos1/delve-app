@@ -5,7 +5,6 @@ import 'package:delve/data/db/store.dart';
 import 'package:delve/theme/delve_colors.dart';
 import 'package:delve/ui/format.dart';
 import 'package:delve/ui/screens/dashboard_screen.dart';
-import 'package:delve/ui/widgets/status_ui.dart';
 import 'package:delve/ui/widgets/system_ui.dart';
 import 'package:delve/ui/widgets/water_chart.dart';
 import 'package:flutter/material.dart';
@@ -279,19 +278,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('brief.missing')), findsNothing);
-      // C1: the machine's verdict, the root file system, the day's errors
-      // and the names
-      final machine = find.byKey(const Key('brief.machine'));
-      expect(t.widget<StatusText>(machine).label, 'warning');
-      expect(find.text('Root file system'), findsOneWidget);
-      expect(find.text('93.7 %'), findsOneWidget);
-      expect(find.text('Errors (24 h)'), findsOneWidget);
-      expect(find.text('Failed: delve-failtest.service'), findsOneWidget);
-      expect(
-        find.text('Disks that need attention: nvme1n1, sda'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Not running:'), findsNothing);
+      // the machine's part of the brief is the Machine card's (C1): the
+      // brief shows none of it
+      expect(find.text('Root file system'), findsNothing);
+      expect(find.textContaining('delve-failtest.service'), findsNothing);
 
       // the time, the chip and the boot time end on the card's right edge
       final card = find.byKey(const Key('dashboard.brief'));

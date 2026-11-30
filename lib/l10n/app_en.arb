@@ -4961,30 +4961,5 @@
         "type": "String"
       }
     }
-  },
-  "dashBriefRoot": "Root file system",
-  "dashBriefUnitsDown": "Not running: {units}",
-  "@dashBriefUnitsDown": {
-    "placeholders": {
-      "units": {
-        "type": "String"
-      }
-    }
-  },
-  "dashBriefUnitsFailed": "Failed: {units}",
-  "@dashBriefUnitsFailed": {
-    "placeholders": {
-      "units": {
-        "type": "String"
-      }
-    }
-  },
-  "dashBriefDisks": "Disks that need attention: {disks}",
-  "@dashBriefDisks": {
-    "placeholders": {
-      "disks": {
-        "type": "String"
-      }
-    }
   }
 }
