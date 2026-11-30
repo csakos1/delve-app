@@ -5,6 +5,7 @@ import '../../api/models/models.dart';
 import '../../app/layout.dart';
 import '../../app/machine.dart';
 import '../../app/router.dart';
+import '../../app/timeline.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
@@ -118,6 +119,8 @@ class MachineCard extends ConsumerWidget {
       final disks = machine.disks;
       final errors = machine.errors;
       final root = disks.root?.usedPct;
+      // C2: what happened last (nothing with a server that has no timeline)
+      final last = ref.watch(timelineLatestProvider);
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -191,6 +194,23 @@ class MachineCard extends ConsumerWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          if (last != null)
+            Padding(
+              padding: const EdgeInsets.only(top: DelveTokens.space2),
+              child: Text(
+                '${clockTime(last.at, DateTime.now())} · ${last.title}',
+                key: const Key('dashboard.machine.event'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.bodyMedium!.copyWith(
+                  color: switch (last.severity) {
+                    TimelineSeverity.alert => context.delve.alertFg,
+                    TimelineSeverity.warn => context.delve.warnFg,
+                    TimelineSeverity.info => context.colors.onSurfaceVariant,
+                  },
+                ),
               ),
             ),
         ],

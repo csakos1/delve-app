@@ -737,6 +737,30 @@ class DelveApi {
     MachineLog.fromJson,
   );
 
+  // --- the timeline (C2, API 27) -------------------------------------------
+
+  /// What happened on the machine, newest first. [before]: the id of the
+  /// last row already shown (the next page); [category]: only that kind of
+  /// rows. A transaction comes without its package names.
+  Future<TimelinePage> timeline({
+    int? limit,
+    int? before,
+    TimelineCategory? category,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.timeline,
+      query: {'limit': limit, 'before': before, 'category': category?.name},
+    ),
+    TimelinePage.fromJson,
+  );
+
+  /// One row with everything in its detail (a transaction's packages); 404
+  /// `event_not_found`.
+  Future<TimelineEvent> timelineEvent(int id) async => _parse(
+    await _json(ApiRoutes.timelineEvent, params: {'event_id': '$id'}),
+    TimelineEvent.fromJson,
+  );
+
   // --- attachments (B6) ---------------------------------------------------
 
   /// Uploads one photo or file (the raw bytes, the type in `Content-Type`);

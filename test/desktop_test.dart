@@ -293,6 +293,9 @@ void main() {
       expect(DesktopArea.of(Routes.connectionLog), DesktopArea.settings);
       expect(DesktopArea.of(Routes.filePreview), DesktopArea.files);
       expect(DesktopArea.of(Routes.clipboard), isNull);
+      // the Timeline is a page of the Machine area (C2)
+      expect(DesktopArea.of(Routes.timeline), DesktopArea.machine);
+      expect(DesktopArea.of(Routes.machine), DesktopArea.machine);
       expect(DesktopArea.ofDigit('4'), DesktopArea.dashboard);
       expect(DesktopArea.ofDigit('1'), DesktopArea.inbox);
       expect(DesktopArea.of(Routes.inbox), DesktopArea.inbox);

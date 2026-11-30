@@ -301,6 +301,21 @@ reached over Tailscale only.
   of the rail (between System and Observability, no Ctrl+digit; in the palette too) and
   the log, a source's message and a drive's SMART summary are dialogs. The morning brief's
   `machine` part is parsed (`BriefMachine`) but not shown: the card says the same.
+- The timeline (C2, backend API 27 – `kTimelineRevision`; nothing of it with an older
+  server): what happened on the machine, one row each – boots, the backend's starts,
+  watched units that went down or came back, failed units, what an app asked of
+  llama-server and who, failed runs, missed schedules, pacman transactions, the agent's
+  cron incidents. The backend writes each row's title and subtitle, so a kind this build
+  does not know still shows (with its category's icon). **Timeline**
+  (`lib/ui/screens/timeline_screen.dart`, `lib/app/timeline.dart`; from the Machine
+  screen's header and from More) lists them newest first, a card per day, with chips for
+  one category (System, Llama, Runs, Packages, Incidents) and “Show older” for the next
+  page (`GET /timeline?limit=&before=&category=`). A transaction's row opens its packages
+  with their versions (`GET /timeline/{id}` – the list has only the counts), a failed
+  run's row its chat. The first page is read again on `timeline.updated`; what was read
+  of the older pages stays. The Machine card on the Dashboard ends with the newest row.
+  On the desktop the Timeline is a page of the Machine area (the rail's Machine stays
+  selected; in the palette as “Timeline”) and the packages are a dialog. Nothing is stored.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share

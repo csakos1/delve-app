@@ -8,6 +8,8 @@ import '../../api/api_error.dart';
 import '../../api/models/models.dart';
 import '../../app/layout.dart';
 import '../../app/machine.dart';
+import '../../app/router.dart';
+import '../../app/timeline.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
@@ -24,7 +26,8 @@ import '../widgets/system_ui.dart';
 /// (a day of the journal by source). A unit's row opens the last lines of
 /// its journal. Opened from the Dashboard's Machine card and from More;
 /// pulling down (the header's button on the desktop) makes the server ask
-/// the desktop again.
+/// the desktop again. The header's clock opens the Timeline (C2) with a
+/// server that has it.
 class MachineScreen extends ConsumerStatefulWidget {
   const MachineScreen({super.key});
 
@@ -123,10 +126,21 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
         ),
       ),
     };
+    final timeline = ref.watch(timelineSupportedProvider);
     if (desktop) {
       return DesktopPage(
         title: l.moreMachine,
         actions: [
+          if (timeline)
+            IconButton(
+              key: const Key('machine.timeline'),
+              tooltip: l.timelineTitle,
+              onPressed: () => context.open(Routes.timeline),
+              icon: const SymbolIcon(
+                DelveIcons.history,
+                size: DelveDesktop.iconButtonIcon,
+              ),
+            ),
           DesktopRefreshButton(
             buttonKey: const Key('machine.refresh'),
             onPressed: () => unawaited(_refresh()),
@@ -138,6 +152,13 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
     return SubPage(
       title: l.moreMachine,
       actions: [
+        if (timeline)
+          IconButton(
+            key: const Key('machine.timeline'),
+            tooltip: l.timelineTitle,
+            onPressed: () => context.open(Routes.timeline),
+            icon: const SymbolIcon(DelveIcons.history),
+          ),
         IconButton(
           key: const Key('machine.refresh'),
           tooltip: l.retry,

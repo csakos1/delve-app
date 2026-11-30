@@ -109,6 +109,18 @@ void main() {
           'machine_log': (j) => MachineLog.fromJson(j).toJson(),
           'machine_log_line': (j) => MachineLogLine.fromJson(j).toJson(),
           'brief_disk': (j) => BriefDisk.fromJson(j).toJson(),
+          'timeline': (j) => TimelinePage.fromJson(j).toJson(),
+          'timeline_event': (j) => TimelineEvent.fromJson(j).toJson(),
+          'timeline_boot': (j) => TimelineBoot.fromJson(j).toJson(),
+          'timeline_backend_start': (j) =>
+              TimelineBackendStart.fromJson(j).toJson(),
+          'timeline_unit': (j) => TimelineUnit.fromJson(j).toJson(),
+          'timeline_llama': (j) => TimelineLlama.fromJson(j).toJson(),
+          'timeline_run': (j) => TimelineRun.fromJson(j).toJson(),
+          'timeline_schedule': (j) => TimelineSchedule.fromJson(j).toJson(),
+          'timeline_packages': (j) => TimelinePackages.fromJson(j).toJson(),
+          'timeline_package': (j) => TimelinePackage.fromJson(j).toJson(),
+          'timeline_incident': (j) => TimelineIncident.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -352,6 +364,104 @@ void main() {
         obj(sampleEvents['machine.updated']),
       );
       expect((ev as MachineUpdated).state, 'warn');
+    });
+
+    test('the timeline keeps its values', () {
+      final page = TimelinePage.fromJson(obj(sampleShapes['timeline']));
+      expect((page.events.length, page.more), (12, true));
+      expect(page.updatedAt!.isUtc, isTrue);
+      expect(page.events.map((e) => e.id), [for (var i = 200; i > 188; i--) i]);
+      final first = page.events.first;
+      expect(
+        (first.kind, first.category, first.severity),
+        ('llama_switch_failed', 'llama', TimelineSeverity.warn),
+      );
+      expect(
+        (first.title, first.subtitle),
+        (
+          'Reasoner 32B · Q5 did not load',
+          'back on Qwen3.8-27B · Q6 · by pixel',
+        ),
+      );
+      expect(first.at.isUtc, isTrue);
+      final llama = TimelineLlama.fromJson(first.detail);
+      expect(
+        (llama.by, llama.error, llama.down, llama.elapsedS),
+        ('pixel', 'timeout', false, 180),
+      );
+      final byKind = {for (final e in page.events.reversed) e.kind: e};
+      expect(byKind['unit_down']!.severity, TimelineSeverity.alert);
+      final up = TimelineUnit.fromJson(byKind['unit_up']!.detail);
+      expect(
+        (up.scope, up.unit, up.sub, up.downS),
+        ('agent', 'hermes-gateway.service', 'running', 420),
+      );
+      expect(byKind['boot']!.subtitle, isNull);
+      expect(
+        TimelineBoot.fromJson(byKind['boot']!.detail).bootId,
+        hasLength(36),
+      );
+      final run = byKind['run_failed']!;
+      expect(run.conversationId, 'c_5f2a9e1b7c3d4e6f');
+      expect(TimelineRun.fromJson(run.detail).error, 'hermes_unavailable');
+      expect(byKind['boot']!.conversationId, isNull);
+      final missed = TimelineSchedule.fromJson(
+        byKind['schedule_missed']!.detail,
+      );
+      expect((missed.name, missed.kind), ('Morning brief', 'brief'));
+      expect(missed.missedAt, byKind['schedule_missed']!.at);
+      final incident = TimelineIncident.fromJson(
+        byKind['incident_opened']!.detail,
+      );
+      expect((incident.job, incident.state), ('98de85fe6a1f', 'detected'));
+      // a transaction: only the counts in the list, the packages in the row
+      final listed = byKind['packages']!;
+      expect(
+        (listed.isPackages, listed.title),
+        (true, '3 upgraded, 1 installed'),
+      );
+      final counts = listed.packages;
+      expect(
+        (counts.upgraded, counts.installed, counts.total, counts.hasPackages),
+        (3, 1, 4, false),
+      );
+      expect(counts.packages, isEmpty);
+      final whole = TimelineEvent.fromJson(obj(sampleShapes['timeline_event']));
+      expect(whole.id, listed.id);
+      final tx = whole.packages;
+      expect(
+        (tx.result, tx.command, tx.warnings, tx.pacnew, tx.packagesTruncated),
+        ('completed', 'pacman -Syu', 2, 1, false),
+      );
+      expect(tx.hasPackages, isTrue);
+      expect(tx.endedAt!.difference(tx.startedAt!), const Duration(minutes: 1));
+      expect(
+        tx.packages.map((p) => (p.action, p.name, p.oldVersion, p.newVersion)),
+        [
+          ('upgraded', 'linux', '6.17.8.arch1-1', '6.17.9.arch1-1'),
+          ('upgraded', 'nvidia-open', '580.105.08-3', '580.105.08-4'),
+          ('upgraded', 'pacman-mirrorlist', '20260901-1', '20261101-1'),
+          ('installed', 'libfoo', null, '1:2.0-1'),
+        ],
+      );
+      // a severity or a category this build does not know
+      expect(TimelineSeverity.of('on fire'), TimelineSeverity.info);
+      expect(TimelineCategory.of('weather'), isNull);
+      expect(TimelineCategory.of('packages'), TimelineCategory.packages);
+      final later = TimelineEvent.fromJson({
+        ...obj(sampleShapes['timeline_event']),
+        'kind': 'solar_flare',
+        'detail': null,
+      });
+      expect(later.isPackages, isFalse);
+      expect(later.detail, isEmpty);
+      expect(later.title, '3 upgraded, 1 installed'); // still shown
+      final ev = ServerEvent.fromData(
+        'timeline.updated',
+        1,
+        obj(sampleEvents['timeline.updated']),
+      );
+      expect((ev as TimelineUpdated).latestId, 200);
     });
 
     test('nested approval of a tool step has the approval keys', () {

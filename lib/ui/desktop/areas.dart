@@ -11,7 +11,8 @@ import '../widgets/page_scaffolds.dart';
 /// 23, `inboxSupportedProvider`): the rail, the palette, the shortcut sheet
 /// and Ctrl+1 leave it out otherwise. Machine (C1) likewise only with a
 /// server that has the machine's state (API 26, `machineSupportedProvider`);
-/// it has no digit – the rail and the palette lead there.
+/// it has no digit – the rail and the palette lead there. The Timeline (C2)
+/// is a page of the Machine area: the rail's Machine is selected on it.
 enum DesktopArea {
   inbox(DelveIcons.inbox, Routes.inbox, digit: '1'),
   chats(DelveIcons.chats, Routes.chats, digit: '2'),
@@ -84,6 +85,7 @@ enum DesktopArea {
     bool under(String route) => path == route || path.startsWith('$route/');
     if (under(Routes.approvals)) return approvals;
     if (under(Routes.chats) || under(Routes.archived)) return chats;
+    if (under(Routes.timeline)) return machine;
     for (final area in values) {
       if (area != chats && area != approvals && under(area.route)) {
         return area;

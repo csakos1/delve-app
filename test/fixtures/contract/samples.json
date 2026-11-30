@@ -1,6 +1,361 @@
 {
   "_note": "Generated from delve-backend serializers (decision 176); keys must equal contract.json.",
   "shapes": {
+    "timeline": {
+      "data": [
+        {
+          "id": 200,
+          "at": "2026-10-19T15:12:00+00:00",
+          "kind": "llama_switch_failed",
+          "category": "llama",
+          "severity": "warn",
+          "title": "Reasoner 32B · Q5 did not load",
+          "subtitle": "back on Qwen3.8-27B · Q6 · by pixel",
+          "detail": {
+            "by": "pixel",
+            "model": "Reasoner 32B · Q5",
+            "previous": "Qwen3.8-27B · Q6",
+            "error": "timeout",
+            "down": false,
+            "elapsed_s": 180
+          }
+        },
+        {
+          "id": 199,
+          "at": "2026-10-19T13:40:00+00:00",
+          "kind": "unit_up",
+          "category": "system",
+          "severity": "info",
+          "title": "hermes-gateway.service is running again",
+          "subtitle": "Agent",
+          "detail": {
+            "scope": "agent",
+            "unit": "hermes-gateway.service",
+            "active": "active",
+            "sub": "running",
+            "result": "success",
+            "description": null,
+            "down_s": 420
+          }
+        },
+        {
+          "id": 198,
+          "at": "2026-10-19T13:33:00+00:00",
+          "kind": "unit_down",
+          "category": "system",
+          "severity": "alert",
+          "title": "hermes-gateway.service is down",
+          "subtitle": "Agent · failed",
+          "detail": {
+            "scope": "agent",
+            "unit": "hermes-gateway.service",
+            "active": "failed",
+            "sub": "failed",
+            "result": "exit-code",
+            "description": null,
+            "down_s": null
+          }
+        },
+        {
+          "id": 197,
+          "at": "2026-10-19T11:05:00+00:00",
+          "kind": "run_failed",
+          "category": "runs",
+          "severity": "warn",
+          "title": "A run failed",
+          "subtitle": "Kernel and CPU count · hermes_unavailable",
+          "detail": {
+            "run_id": "run_8e4b1c2d3a4f5e6b",
+            "conversation_id": "c_5f2a9e1b7c3d4e6f",
+            "error": "hermes_unavailable",
+            "origin": "app"
+          }
+        },
+        {
+          "id": 196,
+          "at": "2026-10-19T08:36:00+00:00",
+          "kind": "incident_opened",
+          "category": "incidents",
+          "severity": "warn",
+          "title": "98de85fe6a1f is failing",
+          "subtitle": "Script exited with code 2 stderr: cron_failtest: simulated parse_failed",
+          "detail": {
+            "id": "98de85_009110dce5cf",
+            "job": "98de85fe6a1f",
+            "state": "detected",
+            "type": "script",
+            "error": "Script exited with code 2 stderr: cron_failtest: simulated parse_failed",
+            "first_seen": "2026-10-19T10:35:16.146881+02:00",
+            "last_seen": "2026-10-19T10:35:16.146881+02:00"
+          }
+        },
+        {
+          "id": 195,
+          "at": "2026-10-19T06:21:00+00:00",
+          "kind": "backend_start",
+          "category": "system",
+          "severity": "info",
+          "title": "The backend started",
+          "subtitle": "0.1.0",
+          "detail": {
+            "version": "0.1.0",
+            "revision": null
+          }
+        },
+        {
+          "id": 194,
+          "at": "2026-10-19T06:20:00+00:00",
+          "kind": "boot",
+          "category": "system",
+          "severity": "info",
+          "title": "The machine booted",
+          "subtitle": null,
+          "detail": {
+            "boot_id": "8ea7721c-4790-4a12-a981-b52a87f45566"
+          }
+        },
+        {
+          "id": 193,
+          "at": "2026-10-19T05:30:00+00:00",
+          "kind": "schedule_missed",
+          "category": "runs",
+          "severity": "warn",
+          "title": "Morning brief was missed",
+          "subtitle": "the machine was not running",
+          "detail": {
+            "schedule_id": "7c1e9d2a-4b3f-4e5a-9c8d-1f2e3a4b5c6d",
+            "name": "Morning brief",
+            "kind": "brief",
+            "missed_at": "2026-10-19T05:30:00+00:00",
+            "next_run_at": "2026-10-20T05:30:00+00:00"
+          }
+        },
+        {
+          "id": 192,
+          "at": "2026-10-18T20:02:00+00:00",
+          "kind": "llama_stop",
+          "category": "llama",
+          "severity": "info",
+          "title": "llama-server stopped",
+          "subtitle": "by pixel",
+          "detail": {
+            "by": "pixel",
+            "model": null,
+            "previous": null,
+            "error": null,
+            "down": false,
+            "elapsed_s": null
+          }
+        },
+        {
+          "id": 191,
+          "at": "2026-10-18T09:01:00+00:00",
+          "kind": "packages",
+          "category": "packages",
+          "severity": "info",
+          "title": "3 upgraded, 1 installed",
+          "subtitle": "pacman -Syu",
+          "detail": {
+            "result": "completed",
+            "command": "pacman -Syu",
+            "started_at": "2026-10-18T09:00:00+00:00",
+            "ended_at": "2026-10-18T09:01:00+00:00",
+            "upgraded": 3,
+            "installed": 1,
+            "removed": 0,
+            "reinstalled": 0,
+            "downgraded": 0,
+            "warnings": 2,
+            "pacnew": 1,
+            "packages_truncated": false
+          }
+        },
+        {
+          "id": 190,
+          "at": "2026-10-17T16:45:00+00:00",
+          "kind": "unit_failed",
+          "category": "system",
+          "severity": "warn",
+          "title": "delve-failtest.service failed",
+          "subtitle": "System · /usr/bin/false",
+          "detail": {
+            "scope": "system",
+            "unit": "delve-failtest.service",
+            "active": null,
+            "sub": "failed",
+            "result": null,
+            "description": "/usr/bin/false",
+            "down_s": null
+          }
+        },
+        {
+          "id": 189,
+          "at": "2026-10-17T15:31:00+00:00",
+          "kind": "packages",
+          "category": "packages",
+          "severity": "warn",
+          "title": "A transaction failed",
+          "subtitle": "pacman -S --config /etc/pacman.conf -- extra/smartmontools",
+          "detail": {
+            "result": "failed",
+            "command": "pacman -S --config /etc/pacman.conf -- extra/smartmontools",
+            "started_at": "2026-10-17T15:30:00+00:00",
+            "ended_at": "2026-10-17T15:31:00+00:00",
+            "upgraded": 0,
+            "installed": 0,
+            "removed": 0,
+            "reinstalled": 0,
+            "downgraded": 0,
+            "warnings": 0,
+            "pacnew": 0,
+            "packages_truncated": false
+          }
+        }
+      ],
+      "more": true,
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "timeline_event": {
+      "id": 191,
+      "at": "2026-10-18T09:01:00+00:00",
+      "kind": "packages",
+      "category": "packages",
+      "severity": "info",
+      "title": "3 upgraded, 1 installed",
+      "subtitle": "pacman -Syu",
+      "detail": {
+        "result": "completed",
+        "command": "pacman -Syu",
+        "started_at": "2026-10-18T09:00:00+00:00",
+        "ended_at": "2026-10-18T09:01:00+00:00",
+        "upgraded": 3,
+        "installed": 1,
+        "removed": 0,
+        "reinstalled": 0,
+        "downgraded": 0,
+        "warnings": 2,
+        "pacnew": 1,
+        "packages": [
+          {
+            "action": "upgraded",
+            "name": "linux",
+            "old": "6.17.8.arch1-1",
+            "new": "6.17.9.arch1-1"
+          },
+          {
+            "action": "upgraded",
+            "name": "nvidia-open",
+            "old": "580.105.08-3",
+            "new": "580.105.08-4"
+          },
+          {
+            "action": "upgraded",
+            "name": "pacman-mirrorlist",
+            "old": "20260901-1",
+            "new": "20261101-1"
+          },
+          {
+            "action": "installed",
+            "name": "libfoo",
+            "old": null,
+            "new": "1:2.0-1"
+          }
+        ],
+        "packages_truncated": false
+      }
+    },
+    "timeline_boot": {
+      "boot_id": "8ea7721c-4790-4a12-a981-b52a87f45566"
+    },
+    "timeline_backend_start": {
+      "version": "0.1.0",
+      "revision": null
+    },
+    "timeline_unit": {
+      "scope": "agent",
+      "unit": "hermes-gateway.service",
+      "active": "active",
+      "sub": "running",
+      "result": "success",
+      "description": null,
+      "down_s": 420
+    },
+    "timeline_llama": {
+      "by": "pixel",
+      "model": "Reasoner 32B · Q5",
+      "previous": "Qwen3.8-27B · Q6",
+      "error": "timeout",
+      "down": false,
+      "elapsed_s": 180
+    },
+    "timeline_run": {
+      "run_id": "run_8e4b1c2d3a4f5e6b",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "error": "hermes_unavailable",
+      "origin": "app"
+    },
+    "timeline_schedule": {
+      "schedule_id": "7c1e9d2a-4b3f-4e5a-9c8d-1f2e3a4b5c6d",
+      "name": "Morning brief",
+      "kind": "brief",
+      "missed_at": "2026-10-19T05:30:00+00:00",
+      "next_run_at": "2026-10-20T05:30:00+00:00"
+    },
+    "timeline_packages": {
+      "result": "completed",
+      "command": "pacman -Syu",
+      "started_at": "2026-10-18T09:00:00+00:00",
+      "ended_at": "2026-10-18T09:01:00+00:00",
+      "upgraded": 3,
+      "installed": 1,
+      "removed": 0,
+      "reinstalled": 0,
+      "downgraded": 0,
+      "warnings": 2,
+      "pacnew": 1,
+      "packages": [
+        {
+          "action": "upgraded",
+          "name": "linux",
+          "old": "6.17.8.arch1-1",
+          "new": "6.17.9.arch1-1"
+        },
+        {
+          "action": "upgraded",
+          "name": "nvidia-open",
+          "old": "580.105.08-3",
+          "new": "580.105.08-4"
+        },
+        {
+          "action": "upgraded",
+          "name": "pacman-mirrorlist",
+          "old": "20260901-1",
+          "new": "20261101-1"
+        },
+        {
+          "action": "installed",
+          "name": "libfoo",
+          "old": null,
+          "new": "1:2.0-1"
+        }
+      ],
+      "packages_truncated": false
+    },
+    "timeline_package": {
+      "action": "upgraded",
+      "name": "linux",
+      "old": "6.17.8.arch1-1",
+      "new": "6.17.9.arch1-1"
+    },
+    "timeline_incident": {
+      "id": "98de85_009110dce5cf",
+      "job": "98de85fe6a1f",
+      "state": "detected",
+      "type": "script",
+      "error": "Script exited with code 2 stderr: cron_failtest: simulated parse_failed",
+      "first_seen": "2026-10-19T10:35:16.146881+02:00",
+      "last_seen": "2026-10-19T10:35:16.146881+02:00"
+    },
     "machine": {
       "checked_at": "2026-10-19T21:38:40.123456+00:00",
       "state": "warn",
@@ -6702,6 +7057,10 @@
       "state": "warn",
       "updated_at": "2026-10-19T21:39:00.123456+00:00"
     },
+    "timeline.updated": {
+      "latest_id": 200,
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "error": {
       "code": "thinking_route_not_applied",
       "ref_id": "run_8e4b1c2d3a4f5e6b",
@@ -6711,7 +7070,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 26,
+      "api_revision": 27,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -6726,7 +7085,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 26,
+      "api_revision": 27,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -6734,7 +7093,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 26,
+      "api_revision": 27,
       "revision": null,
       "hermes": null,
       "hermes_version": null,

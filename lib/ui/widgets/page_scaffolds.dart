@@ -449,4 +449,7 @@ abstract final class DelveIcons {
   /// The desktop's Inbox (L2e): the rail item, Undo of a cleared item.
   static const IconData inbox = Symbols.inbox_rounded;
   static const IconData undo = Symbols.undo_rounded;
+
+  /// The timeline (C2): a package transaction's row.
+  static const IconData packages = Symbols.inventory_2_rounded;
 }

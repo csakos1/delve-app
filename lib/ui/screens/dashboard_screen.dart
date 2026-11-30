@@ -13,6 +13,7 @@ import '../../app/machine.dart';
 import '../../app/news.dart';
 import '../../app/router.dart';
 import '../../app/system.dart';
+import '../../app/timeline.dart';
 import '../../app/watches.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/connection_status.dart';
@@ -122,6 +123,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     } on Object {
       // kept in MachineView.error
     }
+    // its last line: the newest row of the timeline (C2)
+    await ref.read(timelineLatestProvider.notifier).refresh();
   }
 
   /// The Inbox block keeps what it had when this fails.

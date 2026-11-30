@@ -6692,4 +6692,86 @@ class AppLocalizationsEn extends AppLocalizations {
   String machineLogFailed(String reason) {
     return 'Couldn\'t load the log: $reason';
   }
+
+  @override
+  String get timelineTitle => 'Timeline';
+
+  @override
+  String get moreTimelineSub => 'What happened on the machine';
+
+  @override
+  String get timelineEmpty => 'Nothing has happened yet';
+
+  @override
+  String get timelineEmptyFiltered => 'Nothing of this kind yet';
+
+  @override
+  String timelineLoadFailed(String reason) {
+    return 'Couldn\'t load the timeline: $reason';
+  }
+
+  @override
+  String get timelineFilterAll => 'All';
+
+  @override
+  String get timelineFilterSystem => 'System';
+
+  @override
+  String get timelineFilterLlama => 'Llama';
+
+  @override
+  String get timelineFilterRuns => 'Runs';
+
+  @override
+  String get timelineFilterPackages => 'Packages';
+
+  @override
+  String get timelineFilterIncidents => 'Incidents';
+
+  @override
+  String timelineFilterLabel(String kind) {
+    return 'Show: $kind';
+  }
+
+  @override
+  String get timelineToday => 'Today';
+
+  @override
+  String get timelineYesterday => 'Yesterday';
+
+  @override
+  String get timelineLoadOlder => 'Show older';
+
+  @override
+  String timelinePackagesFailed(String reason) {
+    return 'Couldn\'t load the packages: $reason';
+  }
+
+  @override
+  String get timelinePackagesNone => 'No package is named';
+
+  @override
+  String get timelinePackagesTruncated => 'Not every package is named.';
+
+  @override
+  String timelineWarnings(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n warnings',
+      one: '1 warning',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelinePacnew(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n .pacnew files',
+      one: '1 .pacnew file',
+    );
+    return '$_temp0';
+  }
 }

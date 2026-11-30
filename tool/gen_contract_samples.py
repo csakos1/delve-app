@@ -24,6 +24,8 @@ from delve.inbox import item_out as inbox_item
 from delve.jobs import Job, job_out
 from delve.jobs import settings_out as jobs_settings_out
 from delve import machine as mc
+from delve import timeline as tl
+from delve.db.models import TimelineEvent
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -112,6 +114,46 @@ machine_view = mc.machine_out(mc.units_out(m_units, None, m_at - 20),
 machine_errors = mc.errors_out(helper["journal.errors/ok"], None, m_at - 140, groups=True)
 machine_log = mc.log_out(helper["journal.tail/ok"])
 m_sda = next(d for d in machine_view["disks"]["disks"] if d["name"] == "sda")
+
+# C2: GET /api/v1/timeline - three days of the timeline, built with the backend's own row
+# builders; the transactions are the helper's answer of delve-backend's tests
+def tl_at(days, hour, minute=0):
+    return datetime(2026, 10, 19, hour, minute, tzinfo=timezone.utc) - timedelta(days=days)
+
+tl_tx = helper["pacman.log/ok"]["transactions"]
+tl_upgrade = tl.packages_entry({**tl_tx[0], "started_at": tl_at(1, 9, 0).timestamp(),
+                                "ended_at": tl_at(1, 9, 1).timestamp()})
+tl_failed_tx = tl.packages_entry({**tl_tx[2], "started_at": tl_at(2, 15, 30).timestamp(),
+                                  "ended_at": tl_at(2, 15, 31).timestamp()})
+tl_unit = {"unit": "hermes-gateway.service", "active": "failed", "sub": "failed", "result": "exit-code"}
+tl_incident = {"id": "98de85_009110dce5cf", "state": "detected", "job": "98de85fe6a1f", "type": "script",
+               "first_seen": "2026-10-19T10:35:16.146881+02:00", "last_seen": "2026-10-19T10:35:16.146881+02:00",
+               "error": "Script exited with code 2 stderr: cron_failtest: simulated parse_failed"}
+tl_entries = [  # newest first, as the list gives them
+    tl.llama_entry("llama_switch_failed", tl_at(0, 15, 12), by="pixel", model="Reasoner 32B · Q5",
+                   previous="Qwen3.8-27B · Q6", error="timeout", elapsed_s=180),
+    tl.unit_entry("unit_up", tl_at(0, 13, 40), "agent", {**tl_unit, "active": "active", "sub": "running",
+                                                         "result": "success"}, down_s=420),
+    tl.unit_entry("unit_down", tl_at(0, 13, 33), "agent", tl_unit),
+    tl.run_entry(tl_at(0, 11, 5), run.run_id, conv.id, "hermes_unavailable", conversation=conv.title,
+                 origin="app"),
+    tl.incident_entry(tl_at(0, 8, 36), tl_incident, "detected"),
+    tl.start_entry(tl_at(0, 6, 21)),
+    tl.boot_entry({"boot_id": "8ea7721c-4790-4a12-a981-b52a87f45566", "booted_at": tl_at(0, 6, 20).timestamp()}),
+    tl.missed_entry({"id": "7c1e9d2a-4b3f-4e5a-9c8d-1f2e3a4b5c6d", "name": "Morning brief", "kind": "brief",
+                     "next_run_at": tl_at(-1, 5, 30).isoformat()}, tl_at(0, 5, 30)),
+    tl.llama_entry("llama_stop", tl_at(1, 20, 2), by="pixel"),
+    tl_upgrade,
+    tl.unit_entry("unit_failed", tl_at(2, 16, 45), "system",
+                  {"unit": "delve-failtest.service", "sub": "failed", "description": "/usr/bin/false"}),
+    tl_failed_tx,
+]
+tl_rows = [TimelineEvent(id=200 - i, at=e.at, kind=e.kind, category=tl.KINDS[e.kind], severity=e.severity,
+                         ref=e.ref, title=e.title, subtitle=e.subtitle, detail=e.detail)
+           for i, e in enumerate(tl_entries)]
+tl_by_kind = {r.kind: r for r in reversed(tl_rows)}
+timeline_page = {"data": [tl.event_out(r) for r in tl_rows], "more": True, "updated_at": t0.isoformat()}
+timeline_packages_row = tl.event_out(tl_by_kind["packages"], full=True)
 
 # B4: schedules and the morning brief
 brief_sched = Schedule(id=uuid.UUID("7c1e9d2a-4b3f-4e5a-9c8d-1f2e3a4b5c6d"), kind="brief",
@@ -271,6 +313,17 @@ job_progress = Job(id="51233-1795819300-4", command="./qbench.sh --models all", 
     note="qwen38 q6", progress_at=(t0 - timedelta(seconds=5)).timestamp(), first_done=1.0,
     first_at=(t0 - timedelta(minutes=39)).timestamp())
 shapes = {
+    "timeline": timeline_page,
+    "timeline_event": timeline_packages_row,
+    "timeline_boot": tl_by_kind["boot"].detail,
+    "timeline_backend_start": tl_by_kind["backend_start"].detail,
+    "timeline_unit": tl_by_kind["unit_up"].detail,
+    "timeline_llama": tl_by_kind["llama_switch_failed"].detail,
+    "timeline_run": tl_by_kind["run_failed"].detail,
+    "timeline_schedule": tl_by_kind["schedule_missed"].detail,
+    "timeline_packages": timeline_packages_row["detail"],
+    "timeline_package": timeline_packages_row["detail"]["packages"][0],
+    "timeline_incident": tl_by_kind["incident_opened"].detail,
     "machine": machine_view,
     "machine_scope": machine_view["units"]["scopes"][0],
     "machine_unit": machine_view["units"]["scopes"][0]["watched"][0],
@@ -394,6 +447,7 @@ events = {
     "inbox.updated": {"open": 5, "updated_at": t0.isoformat()},
     "jobs.updated": {"running": 2, "updated_at": t0.isoformat()},
     "machine.updated": {"state": "warn", "updated_at": t0.isoformat()},
+    "timeline.updated": {"latest_id": 200, "updated_at": t0.isoformat()},
     "error": {"code": "thinking_route_not_applied", "ref_id": run.run_id, "message": "The thinking run did not use the thinking provider."},
 }
 for k, v in events.items():

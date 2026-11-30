@@ -33,6 +33,7 @@ import '../ui/screens/splash_screen.dart';
 import '../ui/screens/system_screen.dart';
 import '../ui/screens/terminal_screen.dart';
 import '../ui/screens/terminal_settings_screen.dart';
+import '../ui/screens/timeline_screen.dart';
 import '../ui/screens/trash_screen.dart';
 import '../ui/screens/watch_detail_screen.dart';
 import '../ui/screens/watches_screen.dart';
@@ -83,6 +84,10 @@ abstract final class Routes {
   /// The machine's own state (C1): from the Dashboard's Machine card and
   /// from More.
   static const machine = '/more/machine';
+
+  /// What happened on the machine (C2): from the Machine screen and from
+  /// More; in the desktop layout a page of the Machine area.
+  static const timeline = '/more/timeline';
   static const schedules = '/more/schedules';
   static const newSchedule = '/more/schedules/new';
   static String editSchedule(String id) =>
@@ -305,6 +310,7 @@ GoRouter buildRouter({
                         MorePage.archived => const ArchivedChatsScreen(),
                         MorePage.system => const SystemScreen(),
                         MorePage.machine => const MachineScreen(),
+                        MorePage.timeline => const TimelineScreen(),
                         MorePage.schedules => const SchedulesScreen(),
                         MorePage.observability => const ObservabilityScreen(),
                         MorePage.watches => const WatchesScreen(),

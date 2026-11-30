@@ -22,6 +22,11 @@ const int kJobsRevision = 25;
 /// with an older server the app shows nothing of it.
 const int kMachineRevision = 26;
 
+/// The revision that has the timeline (`GET /timeline`, C2): what happened
+/// on the machine, one row each; with an older server the app shows nothing
+/// of it.
+const int kTimelineRevision = 27;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -132,6 +137,11 @@ abstract final class ApiRoutes {
   static const machine = ('GET', '/api/v1/machine');
   static const machineErrors = ('GET', '/api/v1/machine/errors');
   static const machineLogs = ('GET', '/api/v1/machine/logs');
+
+  /// The timeline (C2, API 27): what happened, newest first, in pages and
+  /// by category; one row with all of its detail (a transaction's packages).
+  static const timeline = ('GET', '/api/v1/timeline');
+  static const timelineEvent = ('GET', '/api/v1/timeline/{event_id}');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -202,6 +212,8 @@ abstract final class ApiRoutes {
     machine,
     machineErrors,
     machineLogs,
+    timeline,
+    timelineEvent,
     ws,
   ];
 

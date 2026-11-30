@@ -10478,6 +10478,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the log: {reason}'**
   String machineLogFailed(String reason);
+
+  /// No description provided for @timelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get timelineTitle;
+
+  /// No description provided for @moreTimelineSub.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened on the machine'**
+  String get moreTimelineSub;
+
+  /// No description provided for @timelineEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has happened yet'**
+  String get timelineEmpty;
+
+  /// No description provided for @timelineEmptyFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing of this kind yet'**
+  String get timelineEmptyFiltered;
+
+  /// No description provided for @timelineLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the timeline: {reason}'**
+  String timelineLoadFailed(String reason);
+
+  /// No description provided for @timelineFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get timelineFilterAll;
+
+  /// No description provided for @timelineFilterSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get timelineFilterSystem;
+
+  /// No description provided for @timelineFilterLlama.
+  ///
+  /// In en, this message translates to:
+  /// **'Llama'**
+  String get timelineFilterLlama;
+
+  /// No description provided for @timelineFilterRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs'**
+  String get timelineFilterRuns;
+
+  /// No description provided for @timelineFilterPackages.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages'**
+  String get timelineFilterPackages;
+
+  /// No description provided for @timelineFilterIncidents.
+  ///
+  /// In en, this message translates to:
+  /// **'Incidents'**
+  String get timelineFilterIncidents;
+
+  /// No description provided for @timelineFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show: {kind}'**
+  String timelineFilterLabel(String kind);
+
+  /// No description provided for @timelineToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get timelineToday;
+
+  /// No description provided for @timelineYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get timelineYesterday;
+
+  /// No description provided for @timelineLoadOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show older'**
+  String get timelineLoadOlder;
+
+  /// No description provided for @timelinePackagesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the packages: {reason}'**
+  String timelinePackagesFailed(String reason);
+
+  /// No description provided for @timelinePackagesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No package is named'**
+  String get timelinePackagesNone;
+
+  /// No description provided for @timelinePackagesTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Not every package is named.'**
+  String get timelinePackagesTruncated;
+
+  /// No description provided for @timelineWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 warning} other{{n} warnings}}'**
+  String timelineWarnings(int n);
+
+  /// No description provided for @timelinePacnew.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 .pacnew file} other{{n} .pacnew files}}'**
+  String timelinePacnew(int n);
 }
 
 class _AppLocalizationsDelegate

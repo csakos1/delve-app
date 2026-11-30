@@ -131,6 +131,7 @@ sealed class ServerEvent extends IncomingFrame {
     'inbox.updated',
     'jobs.updated',
     'machine.updated',
+    'timeline.updated',
     'error',
   };
 
@@ -252,6 +253,10 @@ sealed class ServerEvent extends IncomingFrame {
     'inbox.updated' => InboxUpdated(seq, open: _int(d, 'open')),
     'jobs.updated' => JobsUpdated(seq, running: _int(d, 'running')),
     'machine.updated' => MachineUpdated(seq, state: _str(d, 'state')),
+    'timeline.updated' => TimelineUpdated(
+      seq,
+      latestId: _intOrNull(d, 'latest_id'),
+    ),
     'error' => ServerError(
       seq,
       code: _str(d, 'code'),
@@ -546,6 +551,13 @@ final class JobsUpdated extends ServerEvent {
 final class MachineUpdated extends ServerEvent {
   const MachineUpdated(super.seq, {required this.state});
   final String state;
+}
+
+/// Rows were added to the timeline (C2); [latestId] is the newest of them.
+/// The rows themselves are read over REST.
+final class TimelineUpdated extends ServerEvent {
+  const TimelineUpdated(super.seq, {this.latestId});
+  final int? latestId;
 }
 
 final class UnknownEvent extends ServerEvent {

@@ -15,6 +15,7 @@ import '../../app/machine.dart';
 import '../../app/news.dart';
 import '../../app/platform.dart';
 import '../../app/router.dart';
+import '../../app/timeline.dart';
 import '../../data/db/database.dart' show ChatListItem;
 import '../../general/general_database.dart' show GeneralChatRow;
 import '../../general/general_providers.dart';
@@ -635,6 +636,14 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
         title: l.newsSettingsTitle,
         run: () => _go(Routes.newsSettings),
       ),
+      if (ref.watch(timelineSupportedProvider))
+        PaletteEntry(
+          id: 'page.timeline',
+          group: PaletteGroup.pages,
+          icon: DelveIcons.history,
+          title: l.timelineTitle,
+          run: () => _go(Routes.timeline),
+        ),
       PaletteEntry(
         id: 'page.archived',
         group: PaletteGroup.pages,

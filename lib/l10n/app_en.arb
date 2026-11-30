@@ -4961,5 +4961,60 @@
         "type": "String"
       }
     }
+  },
+  "timelineTitle": "Timeline",
+  "moreTimelineSub": "What happened on the machine",
+  "timelineEmpty": "Nothing has happened yet",
+  "timelineEmptyFiltered": "Nothing of this kind yet",
+  "timelineLoadFailed": "Couldn't load the timeline: {reason}",
+  "@timelineLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "timelineFilterAll": "All",
+  "timelineFilterSystem": "System",
+  "timelineFilterLlama": "Llama",
+  "timelineFilterRuns": "Runs",
+  "timelineFilterPackages": "Packages",
+  "timelineFilterIncidents": "Incidents",
+  "timelineFilterLabel": "Show: {kind}",
+  "@timelineFilterLabel": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "timelineToday": "Today",
+  "timelineYesterday": "Yesterday",
+  "timelineLoadOlder": "Show older",
+  "timelinePackagesFailed": "Couldn't load the packages: {reason}",
+  "@timelinePackagesFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "timelinePackagesNone": "No package is named",
+  "timelinePackagesTruncated": "Not every package is named.",
+  "timelineWarnings": "{n, plural, =1{1 warning} other{{n} warnings}}",
+  "@timelineWarnings": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "timelinePacnew": "{n, plural, =1{1 .pacnew file} other{{n} .pacnew files}}",
+  "@timelinePacnew": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -43,6 +43,7 @@ import '../ui/screens/splash_screen.dart';
 import '../ui/screens/system_screen.dart';
 import '../ui/screens/terminal_screen.dart';
 import '../ui/screens/terminal_settings_screen.dart';
+import '../ui/screens/timeline_screen.dart';
 import '../ui/screens/trash_screen.dart';
 import '../ui/screens/watch_detail_screen.dart';
 import 'router.dart';
@@ -93,6 +94,7 @@ GoRouter buildDesktopRouter({
     MorePage.archived => const ArchivedChatsScreen(),
     MorePage.system => const SystemScreen(),
     MorePage.machine => const MachineScreen(),
+    MorePage.timeline => const TimelineScreen(),
     // a shell of its own (SchedulesArea, L2c2b)
     MorePage.schedules => const SchedulesPlaceholder(),
     MorePage.observability => const ObservabilityScreen(),
