@@ -340,7 +340,20 @@ reached over Tailscale only.
   “Now an alert” with the subtitle, Acknowledge (in the background, from the lock screen
   too) and Open; `alert_resolved` removes it (on the desktop also while the window is in
   front). Settings → Notifications → Alerts (`notify.alerts`, on by default). There are
-  no quiet hours.
+  no quiet hours. The Machine screen's **Active alerts** (`ActiveAlertsCard`; on the
+  phone under the summary, on the desktop across the page) lists every alert firing
+  now, the acknowledged ones too – dimmed, “acknowledged by pixel · 22:40”, without the
+  button; a row pointing at the Machine screen itself opens nothing. The Timeline has an
+  **Alerts** chip (`category=alerts`): `alert_firing` with the warning icon in its
+  severity's colour, `alert_resolved` with a tick; a row opens where the alert points.
+  The Machine card's Timeline row keeps its word and colour while the newest row's alert
+  fires, any other warning or alert for 24 hours (`timelineRowSpeaks`, N702). The morning
+  brief shows the alerts it was written with – “2 active alerts · GPU 1 is at 91 °C,
+  / is 93.9 % full, +1” in the colour of the worst – instead of the first incident (its
+  push: “2 active alerts · …”); its tile counts the incidents nobody acknowledged. On the
+  desktop the status bar has a segment while alerts nobody acknowledged fire (“2 alerts”
+  in the colour of the worst; it opens the Machine screen; in a compact window it gives
+  way to the approvals).
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share

@@ -5,6 +5,7 @@ import 'package:delve/data/db/store.dart';
 import 'package:delve/theme/delve_colors.dart';
 import 'package:delve/ui/format.dart';
 import 'package:delve/ui/screens/dashboard_screen.dart';
+import 'package:delve/ui/widgets/status_ui.dart';
 import 'package:delve/ui/widgets/system_ui.dart';
 import 'package:delve/ui/widgets/water_chart.dart';
 import 'package:flutter/material.dart';
@@ -256,7 +257,7 @@ void main() {
           .join('|');
       expect(tile('brief.uptime'), 'Uptime|3 d 4 h');
       expect(tile('brief.updates'), 'Package updates|44');
-      expect(tile('brief.incidents'), 'Open incidents|1');
+      expect(tile('brief.incidents'), 'Incidents|1');
       expect(find.text('Last boot'), findsOneWidget);
       expect(
         find.text(
@@ -273,10 +274,18 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('98de85fe6a1f · Script exited'),
-        findsOneWidget,
+      // the alerts it was written with speak for the incident (C3)
+      final banner = t.widget<StatusBanner>(
+        find.byKey(const Key('brief.alerts')),
       );
+      expect(
+        (banner.text, banner.kind),
+        (
+          '3 active alerts · GPU 1 is at 91 °C, / is 93.9 % full, +1',
+          StatusKind.alert,
+        ),
+      );
+      expect(find.byKey(const Key('brief.incident')), findsNothing);
       expect(find.byKey(const Key('brief.missing')), findsNothing);
       // the machine's part of the brief is the Machine card's (C1): the
       // brief shows none of it
@@ -306,6 +315,55 @@ void main() {
         ),
         card,
       );
+    });
+
+    Future<void> briefWith(WidgetTester t, Object? alerts) async {
+      final sample = AgentCard.fromJson(FakeServer.sample('card_brief'));
+      await openDashboard(
+        t,
+        cards: [
+          sample.copyWith(
+            ts: DateTime.now().toUtc(),
+            payload: {...sample.payload, 'alerts': alerts},
+          ),
+        ],
+      );
+      await t.scrollUntilVisible(find.byKey(const Key('dashboard.brief')), 200);
+    }
+
+    for (final (name, alerts) in [
+      ('an older server or alerts off', null),
+      ('none firing', {'firing': 0, 'items': <Object?>[]}),
+    ]) {
+      testWidgets('$name: the first incident, no alerts line', (t) async {
+        await briefWith(t, alerts);
+        expect(find.byKey(const Key('brief.alerts')), findsNothing);
+        expect(
+          find.textContaining('98de85fe6a1f · Script exited'),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('one warning: its line in the warning colour', (t) async {
+      await briefWith(t, {
+        'firing': 1,
+        'items': [
+          {
+            'rule': 'disk_space',
+            'severity': 'warn',
+            'title': '/ is 93.9 % full',
+          },
+        ],
+      });
+      final banner = t.widget<StatusBanner>(
+        find.byKey(const Key('brief.alerts')),
+      );
+      expect(
+        (banner.text, banner.kind),
+        ('1 active alert · / is 93.9 % full', StatusKind.warn),
+      );
+      expect(find.byKey(const Key('brief.incident')), findsNothing);
     });
 
     testWidgets('a brief with gaps says what is missing', (t) async {

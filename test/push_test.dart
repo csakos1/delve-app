@@ -764,7 +764,7 @@ void main() {
       expect(n.title, 'Morning brief · up 3 d 4 h');
       expect(
         n.body,
-        '44 updates · 1 open incident · llama-server running · water 98 cm',
+        '44 updates · 1 incident · llama-server running · water 98 cm',
       );
       expect(
         (n.channel, n.id),
@@ -777,10 +777,23 @@ void main() {
             as BriefPush,
       );
       expect(bare.title, 'Morning brief');
-      expect(
-        bare.body,
-        '44 updates · no open incidents · llama-server running',
+      expect(bare.body, '44 updates · no incidents · llama-server running');
+      // the alerts it was written with first (C3); none or unknown: nothing
+      final alerts = briefNotification(
+        l,
+        PushMessage.parse({...briefData(), 'alerts_firing': '2'})! as BriefPush,
       );
+      expect(
+        alerts.body,
+        '2 active alerts · 44 updates · no incidents · llama-server running · '
+        'water 98 cm',
+      );
+      for (final v in ['0', '']) {
+        final none =
+            PushMessage.parse({...briefData(), 'alerts_firing': v})!
+                as BriefPush;
+        expect(briefNotification(l, none).body, startsWith('44 updates'));
+      }
     });
 
     test('shown in the background only', () async {

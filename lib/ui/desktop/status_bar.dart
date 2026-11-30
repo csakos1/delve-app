@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../api/models/models.dart';
+import '../../app/alerts.dart';
 import '../../app/approvals.dart';
 import '../../app/inbox.dart';
 import '../../app/router.dart';
@@ -58,7 +59,7 @@ String? hottestText(List<GpuInfo>? gpus) {
 
 /// The desktop's 24 px status bar (design 27): left what needs the reader
 /// (connection, what the Inbox holds open, approvals with the nearest
-/// deadline), right the machine (run, model, slot, VRAM, hottest GPU).
+/// deadline, the alerts nobody acknowledged – C3), right the machine (run, model, slot, VRAM, hottest GPU).
 /// Segments are absent rather than zero; offline hides the machine instead
 /// of showing stale values. Every segment is a button.
 /// The status bar's model segment: what Ctrl+M and the palette's “Switch
@@ -154,6 +155,10 @@ class _DesktopStatusBarState extends ConsumerState<DesktopStatusBar> {
     final inbox = ref.watch(approvalInboxProvider).value;
     // everything the Inbox holds open: the rail badge's number (L2e)
     final open = ref.watch(inboxProvider.select((s) => s.open));
+    // the firing alerts nobody acknowledged (C3); none from an older server
+    final alerts = ref.watch(alertsSupportedProvider)
+        ? ref.watch(alertsProvider.select((v) => v.open))
+        : const <Alert>[];
     final runs = ref.watch(liveRunsProvider);
     final info = ref.watch(systemProvider).info;
     final width = MediaQuery.sizeOf(context).width;
@@ -205,6 +210,20 @@ class _DesktopStatusBarState extends ConsumerState<DesktopStatusBar> {
             DateFormat('HH:mm').format(late.first.approval.expiresAt.toLocal()),
           ),
           onTap: () => _openNewest(inbox, now),
+        ),
+      // like the Inbox's, it gives way to the approvals in a compact window
+      if (alerts.isNotEmpty &&
+          (width >= DelveDesktop.listOverlayBelow ||
+              (pending.isEmpty && late.isEmpty)))
+        _Segment(
+          key: const Key('status.alerts'),
+          icon: DelveIcons.warning,
+          filledIcon: true,
+          color: alerts.any((a) => a.severity == AlertSeverity.alert)
+              ? dc.alertFg
+              : dc.warnFg,
+          text: l.desktopStatusAlerts(alerts.length),
+          onTap: () => context.go(Routes.machine),
         ),
     ];
 

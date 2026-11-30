@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../api/api_error.dart';
 import '../../api/models/models.dart';
+import '../../app/alerts.dart';
 import '../../app/layout.dart';
 import '../../app/machine.dart';
 import '../../app/timeline.dart';
@@ -14,6 +15,7 @@ import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
 import '../desktop/layers.dart';
 import '../format.dart';
+import '../widgets/alerts_ui.dart';
 import '../widgets/machine_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
@@ -22,7 +24,8 @@ import '../widgets/system_ui.dart';
 /// Machine (C1): the desktop's own state – Services (the failed units and
 /// the watched ones of the system and the two user managers), Disks (the
 /// mounted file systems and every drive with its SMART summary) and Errors
-/// (a day of the journal by source). A unit's row opens the last lines of
+/// (a day of the journal by source), and over them the alerts firing now
+/// (C3, with a server that has them). A unit's row opens the last lines of
 /// its journal. Opened from the Dashboard's Machine card and from More;
 /// pulling down (the header's button on the desktop) makes the server ask
 /// the desktop again. The summary's last line is the way to the Timeline
@@ -56,7 +59,14 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
       await ref.read(machineProvider.notifier).refresh(fresh: fresh);
       // the summary's last line: the newest row of the timeline (C2), which
       // read itself when the screen opened
-      if (fresh) unawaited(ref.read(timelineLatestProvider.notifier).refresh());
+      if (fresh) {
+        unawaited(ref.read(timelineLatestProvider.notifier).refresh());
+        if (ref.read(alertsSupportedProvider)) {
+          unawaited(
+            ref.read(alertsProvider.notifier).refresh().catchError((_) {}),
+          );
+        }
+      }
     } on Object catch (e) {
       if (quiet || !mounted) return;
       final l = AppLocalizations.of(context);
@@ -118,6 +128,8 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
           ),
           children: [
             _Summary(machine: data),
+            // what fires now; nothing while all is well (C3)
+            const ActiveAlertsCard(),
             const SizedBox(height: DelveTokens.space3),
             ServicesCard(units: data.units),
             const SizedBox(height: DelveTokens.space3),
@@ -169,6 +181,8 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
           ? DelveDesktop.dashboardMaxWidth
           : DelveDesktop.detailColumn,
       children: [
+        // across the page, like the Dashboard's Alerts card (C3)
+        const ActiveAlertsCard(),
         DesktopColumns(
           columns: two
               ? [

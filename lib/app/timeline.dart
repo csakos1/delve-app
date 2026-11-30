@@ -11,6 +11,23 @@ import 'session.dart';
 /// How many rows the Timeline page asks for at a time.
 const int kTimelinePage = 50;
 
+/// How long a warning or an alert of the timeline keeps its word and colour
+/// on the Machine card's Timeline row (N702) – unless it is an alert's row.
+const Duration kTimelineStatusFor = Duration(hours: 24);
+
+/// Whether [e]'s severity still speaks on the Machine card's Timeline row
+/// (N702): an alert's row (`alert_firing`, C3) while that alert fires –
+/// [firing] holds the ids firing now, null when they are not known – and
+/// any other warning or alert for [kTimelineStatusFor]. An ordinary row
+/// never does.
+bool timelineRowSpeaks(TimelineEvent e, DateTime now, Set<int>? firing) {
+  if (e.severity == TimelineSeverity.info) return false;
+  if (e.kind == 'alert_firing' && firing != null) {
+    return firing.contains(e.alert?.alertId);
+  }
+  return now.difference(e.at) < kTimelineStatusFor;
+}
+
 /// The server has the timeline (API 27, [kTimelineRevision]); false until
 /// it has answered once. Without it the app shows nothing of it.
 final timelineSupportedProvider = Provider<bool>((ref) {

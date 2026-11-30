@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../api/models/models.dart';
+import '../../app/alerts.dart';
 import '../../app/layout.dart';
 import '../../app/router.dart';
 import '../../app/timeline.dart';
@@ -39,11 +40,13 @@ IconData timelineIcon(TimelineEvent e) => switch (e.kind) {
   'schedule_missed' => DelveIcons.schedules,
   'packages' => DelveIcons.packages,
   'incident_opened' || 'incident_closed' => DelveIcons.warning,
+  'alert_firing' => DelveIcons.warning,
+  'alert_resolved' => DelveIcons.ok,
   _ => switch (e.category) {
     'llama' => DelveIcons.system,
     'runs' => DelveIcons.forum,
     'packages' => DelveIcons.packages,
-    'incidents' => DelveIcons.warning,
+    'incidents' || 'alerts' => DelveIcons.warning,
     _ => DelveIcons.info,
   },
 };
@@ -56,6 +59,18 @@ String timelineCategoryName(AppLocalizations l, TimelineCategory? c) =>
       TimelineCategory.runs => l.timelineFilterRuns,
       TimelineCategory.packages => l.timelineFilterPackages,
       TimelineCategory.incidents => l.timelineFilterIncidents,
+      TimelineCategory.alerts => l.timelineFilterAlerts,
+    };
+
+/// A press on the row opens something: a transaction's packages, a failed
+/// run's chat, where an alert points (C3) – but not an alert that points
+/// at the Timeline itself.
+bool timelineRowOpens(TimelineEvent e) =>
+    e.isPackages ||
+    e.conversationId != null ||
+    switch (e.alert) {
+      final a? => a.target != AlertTarget.timeline,
+      null => false,
     };
 
 /// A day's heading: Today, Yesterday, else “Monday 19 October” (with the
@@ -147,6 +162,8 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       unawaited(showTimelinePackages(context, e));
     } else if (e.conversationId case final id?) {
       context.open(Routes.chat(id));
+    } else if (e.alert case final a? when a.target != AlertTarget.timeline) {
+      context.open(alertRoute(a.target));
     }
   }
 
@@ -232,6 +249,13 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
 
     final filters = TimelineFilterChips(
       value: view.category,
+      // the alerts' chip only with a server that has them (C3)
+      categories: [
+        for (final c in TimelineCategory.values)
+          if (c != TimelineCategory.alerts ||
+              ref.watch(alertsSupportedProvider))
+            c,
+      ],
       onChanged: (c) =>
           unawaited(ref.read(timelineProvider.notifier).select(c)),
     );
@@ -283,15 +307,20 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
   }
 }
 
-/// All, then the five categories; one is on at a time.
+/// All, then the categories (the alerts' with a server that has them);
+/// one is on at a time.
 class TimelineFilterChips extends StatelessWidget {
   const TimelineFilterChips({
     super.key,
     required this.value,
     required this.onChanged,
+    this.categories = TimelineCategory.values,
   });
 
   final TimelineCategory? value;
+
+  /// The categories offered after All, in this order.
+  final List<TimelineCategory> categories;
   final ValueChanged<TimelineCategory?> onChanged;
 
   @override
@@ -309,10 +338,7 @@ class TimelineFilterChips extends StatelessWidget {
         ),
         child: Row(
           children: [
-            for (final TimelineCategory? c in [
-              null,
-              ...TimelineCategory.values,
-            ]) ...[
+            for (final TimelineCategory? c in [null, ...categories]) ...[
               if (c != null) const SizedBox(width: DelveTokens.space2),
               DelveFilterChip(
                 key: Key('timeline.filter.${c?.name ?? 'all'}'),
@@ -352,9 +378,7 @@ class _DayCard extends StatelessWidget {
           TimelineRow(
             key: Key('timeline.event.${e.id}'),
             event: e,
-            onTap: e.isPackages || e.conversationId != null
-                ? () => onOpen(e)
-                : null,
+            onTap: timelineRowOpens(e) ? () => onOpen(e) : null,
           ),
       ],
     ),

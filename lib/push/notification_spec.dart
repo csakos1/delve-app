@@ -153,13 +153,14 @@ NotificationSpec runDoneNotification(AppLocalizations l, RunDonePush p) {
 
 /// "Water level · Siófok 98 cm", "Lake average 101 cm · −2 cm vs yesterday";
 /// Open (the dashboard). One notification: the next reading replaces it.
-/// "Morning brief · up 3 d 4 h" / "44 updates · no open incidents ·
-/// llama-server running · water 98 cm"; replaces yesterday's.
+/// "Morning brief · up 3 d 4 h" / "2 active alerts · 44 updates · no
+/// incidents · llama-server running · water 98 cm"; replaces yesterday's.
 NotificationSpec briefNotification(AppLocalizations l, BriefPush p) {
   final up = p.uptimeS;
   final parts = [
     if (p.lateByS case final s? when s > 0)
       l.notifyBriefLate(uptimeText(Duration(seconds: s))),
+    if (p.alertsFiring case final n? when n > 0) l.briefActiveAlerts(n),
     if (p.updatesCount case final n?) l.notifyBriefUpdates(n),
     if (p.openIncidents case final n?) l.notifyBriefIncidents(n),
     if (p.llamaState case final s?) l.notifyBriefLlama(s),

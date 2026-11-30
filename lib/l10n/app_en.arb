@@ -1213,7 +1213,7 @@
   "dashBriefTitle": "Morning brief",
   "dashBriefUptime": "Uptime",
   "dashBriefUpdates": "Package updates",
-  "dashBriefIncidents": "Open incidents",
+  "dashBriefIncidents": "Incidents",
   "dashBriefLastBoot": "Last boot",
   "dashBriefMissing": "Not available this morning: {sources}",
   "@dashBriefMissing": {
@@ -1240,7 +1240,7 @@
       }
     }
   },
-  "notifyBriefIncidents": "{count, plural, =0{no open incidents} =1{1 open incident} other{{count} open incidents}}",
+  "notifyBriefIncidents": "{count, plural, =0{no incidents} =1{1 incident} other{{count} incidents}}",
   "@notifyBriefIncidents": {
     "placeholders": {
       "count": {
@@ -4990,6 +4990,7 @@
   "timelineFilterRuns": "Runs",
   "timelineFilterPackages": "Packages",
   "timelineFilterIncidents": "Incidents",
+  "timelineFilterAlerts": "Alerts",
   "timelineFilterLabel": "Show: {kind}",
   "@timelineFilterLabel": {
     "placeholders": {
@@ -5059,5 +5060,49 @@
   "notifyChannelAlerts": "Alerts",
   "notifyChannelAlertsDesc": "Something wrong on the desktop: a full disk, a service that is down, a hot GPU",
   "settingsNotifyAlerts": "Alerts",
-  "settingsNotifyAlertsSub": "When something on the desktop goes wrong, and again when it gets worse"
+  "settingsNotifyAlertsSub": "When something on the desktop goes wrong, and again when it gets worse",
+  "machineAlertsTitle": "Active alerts",
+  "alertAckedBy": "acknowledged by {device} · {time}",
+  "@alertAckedBy": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "alertAcked": "acknowledged · {time}",
+  "@alertAcked": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "briefActiveAlerts": "{n, plural, =1{1 active alert} other{{n} active alerts}}",
+  "@briefActiveAlerts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "briefAlertsMore": "+{n}",
+  "@briefAlertsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "desktopStatusAlerts": "{n, plural, =1{1 alert} other{{n} alerts}}",
+  "@desktopStatusAlerts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

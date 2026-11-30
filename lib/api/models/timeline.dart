@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'alerts.dart';
+
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 int? _int(Object? v) => v is num ? v.round() : null;
 String? _string(Object? v) => v is String ? v : null;
@@ -29,7 +31,11 @@ enum TimelineCategory {
   llama,
   runs,
   packages,
-  incidents;
+  incidents,
+
+  /// The alerts' rows (C3, API 28): one when an alert fires or gets worse,
+  /// one when it is over.
+  alerts;
 
   static TimelineCategory? of(Object? value) {
     for (final c in values) {
@@ -108,10 +114,11 @@ class TimelineEvent {
   /// `boot`, `backend_start`, `unit_down`, `unit_up`, `unit_failed`,
   /// `llama_stop`, `llama_start`, `llama_switch`, `llama_switch_failed`,
   /// `run_failed`, `schedule_missed`, `packages`, `incident_opened`,
-  /// `incident_closed` – or one a newer server added.
+  /// `incident_closed`, `alert_firing`, `alert_resolved` (API 28) – or one
+  /// a newer server added.
   final String kind;
 
-  /// `system`, `llama`, `runs`, `packages`, `incidents`.
+  /// `system`, `llama`, `runs`, `packages`, `incidents`, `alerts`.
   final String category;
   final TimelineSeverity severity;
   final String title;
@@ -124,6 +131,12 @@ class TimelineEvent {
   /// The chat of a failed run (null for any other row).
   String? get conversationId =>
       kind == 'run_failed' ? _string(detail['conversation_id']) : null;
+
+  /// [detail] read as an alert's (an `alert_firing` / `alert_resolved`
+  /// row, C3); null for any other row.
+  TimelineAlert? get alert => kind == 'alert_firing' || kind == 'alert_resolved'
+      ? TimelineAlert.fromJson(detail)
+      : null;
 
   /// [detail] read as a transaction (a `packages` row).
   TimelinePackages get packages => TimelinePackages.fromJson(detail);

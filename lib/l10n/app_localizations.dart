@@ -2719,7 +2719,7 @@ abstract class AppLocalizations {
   /// No description provided for @dashBriefIncidents.
   ///
   /// In en, this message translates to:
-  /// **'Open incidents'**
+  /// **'Incidents'**
   String get dashBriefIncidents;
 
   /// No description provided for @dashBriefLastBoot.
@@ -2755,7 +2755,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifyBriefIncidents.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{no open incidents} =1{1 open incident} other{{count} open incidents}}'**
+  /// **'{count, plural, =0{no incidents} =1{1 incident} other{{count} incidents}}'**
   String notifyBriefIncidents(int count);
 
   /// No description provided for @notifyBriefLlama.
@@ -10563,6 +10563,12 @@ abstract class AppLocalizations {
   /// **'Incidents'**
   String get timelineFilterIncidents;
 
+  /// No description provided for @timelineFilterAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get timelineFilterAlerts;
+
   /// No description provided for @timelineFilterLabel.
   ///
   /// In en, this message translates to:
@@ -10688,6 +10694,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When something on the desktop goes wrong, and again when it gets worse'**
   String get settingsNotifyAlertsSub;
+
+  /// No description provided for @machineAlertsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active alerts'**
+  String get machineAlertsTitle;
+
+  /// No description provided for @alertAckedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'acknowledged by {device} · {time}'**
+  String alertAckedBy(String device, String time);
+
+  /// No description provided for @alertAcked.
+  ///
+  /// In en, this message translates to:
+  /// **'acknowledged · {time}'**
+  String alertAcked(String time);
+
+  /// No description provided for @briefActiveAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 active alert} other{{n} active alerts}}'**
+  String briefActiveAlerts(int n);
+
+  /// No description provided for @briefAlertsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'+{n}'**
+  String briefAlertsMore(int n);
+
+  /// No description provided for @desktopStatusAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 alert} other{{n} alerts}}'**
+  String desktopStatusAlerts(int n);
 }
 
 class _AppLocalizationsDelegate

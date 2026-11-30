@@ -1610,7 +1610,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashBriefUpdates => 'Package updates';
 
   @override
-  String get dashBriefIncidents => 'Open incidents';
+  String get dashBriefIncidents => 'Incidents';
 
   @override
   String get dashBriefLastBoot => 'Last boot';
@@ -1645,9 +1645,9 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count open incidents',
-      one: '1 open incident',
-      zero: 'no open incidents',
+      other: '$count incidents',
+      one: '1 incident',
+      zero: 'no incidents',
     );
     return '$_temp0';
   }
@@ -6746,6 +6746,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineFilterIncidents => 'Incidents';
 
   @override
+  String get timelineFilterAlerts => 'Alerts';
+
+  @override
   String timelineFilterLabel(String kind) {
     return 'Show: $kind';
   }
@@ -6847,4 +6850,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsNotifyAlertsSub =>
       'When something on the desktop goes wrong, and again when it gets worse';
+
+  @override
+  String get machineAlertsTitle => 'Active alerts';
+
+  @override
+  String alertAckedBy(String device, String time) {
+    return 'acknowledged by $device · $time';
+  }
+
+  @override
+  String alertAcked(String time) {
+    return 'acknowledged · $time';
+  }
+
+  @override
+  String briefActiveAlerts(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n active alerts',
+      one: '1 active alert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String briefAlertsMore(int n) {
+    return '+$n';
+  }
+
+  @override
+  String desktopStatusAlerts(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n alerts',
+      one: '1 alert',
+    );
+    return '$_temp0';
+  }
 }

@@ -60,6 +60,7 @@ sealed class PushMessage {
           },
           levelCm: double.tryParse(s('level_cm') ?? ''),
           lateByS: int.tryParse(s('late_by_s') ?? ''),
+          alertsFiring: int.tryParse(s('alerts_firing') ?? ''),
         );
       case 'card':
         final cardId = s('card_id');
@@ -283,6 +284,7 @@ final class BriefPush extends PushMessage {
     this.llamaState,
     this.levelCm,
     this.lateByS,
+    this.alertsFiring,
   });
 
   final String cardId;
@@ -296,6 +298,10 @@ final class BriefPush extends PushMessage {
 
   /// Written this long after its time (the desktop was off, N74).
   final int? lateByS;
+
+  /// The alerts firing when it was written (C3, API 28; null from an older
+  /// server and with alerts off).
+  final int? alertsFiring;
 }
 
 /// A watch found something (W2): a new hit, or a held one is free again.

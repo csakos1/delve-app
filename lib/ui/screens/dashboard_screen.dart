@@ -708,9 +708,24 @@ class SystemCard extends ConsumerWidget {
   }
 }
 
-/// Morning brief (design 12): uptime, package updates and open incidents in a
-/// recessed row, then llama-server and the last boot. Written by the backend
-/// each morning; nothing shows before the first one.
+/// “2 active alerts · GPU 1 is at 91 °C, / is 93.9 % full” – the first
+/// two by name, the rest as “+1”.
+String briefAlertsText(AppLocalizations l, BriefAlerts alerts) {
+  final named = alerts.items.take(2).map((a) => a.title).toList();
+  final rest = alerts.firing - named.length;
+  return [
+    l.briefActiveAlerts(alerts.firing),
+    if (named.isNotEmpty)
+      [...named, if (rest > 0) l.briefAlertsMore(rest)].join(', '),
+  ].join(' · ');
+}
+
+/// Morning brief (design 12): uptime, package updates and the cron
+/// incidents nobody acknowledged in a recessed row, then llama-server and
+/// the last boot, and what was wrong: the alerts firing when it was written
+/// (C3: “2 active alerts · GPU 1 is at 91 °C, / is 93.9 % full, +1” in the
+/// colour of the worst), or without any the first incident. Written by the
+/// backend each morning; nothing shows before the first one.
 class BriefCard extends ConsumerWidget {
   const BriefCard({super.key});
 
@@ -724,6 +739,11 @@ class BriefCard extends ConsumerWidget {
     final open = b.openIncidents;
     final booted = b.bootedAt;
     final firstIncident = b.incidents.isEmpty ? null : b.incidents.first;
+    // the alerts speak for the incidents too (an open one is an alert)
+    final alerts = switch (b.alerts) {
+      final a? when a.firing > 0 => a,
+      _ => null,
+    };
     return Padding(
       padding: EdgeInsets.only(
         top: DashSpacing.maybeOf(context) ?? DelveTokens.space3,
@@ -759,7 +779,17 @@ class BriefCard extends ConsumerWidget {
                 label: l.dashBriefLastBoot,
                 value: DateFormat('EEE d MMM HH:mm').format(booted.toLocal()),
               ),
-            if (firstIncident != null) ...[
+            if (alerts != null) ...[
+              const SizedBox(height: DelveTokens.space2),
+              StatusBanner(
+                key: const Key('brief.alerts'),
+                kind: alerts.items.any((a) => a.severity == 'alert')
+                    ? StatusKind.alert
+                    : StatusKind.warn,
+                icon: DelveIcons.warning,
+                text: briefAlertsText(l, alerts),
+              ),
+            ] else if (firstIncident != null) ...[
               const SizedBox(height: DelveTokens.space2),
               StatusBanner(
                 key: const Key('brief.incident'),

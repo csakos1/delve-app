@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/models.dart';
+import '../../app/alerts.dart';
 import '../../app/layout.dart';
 import '../../app/machine.dart';
 import '../../app/router.dart';
@@ -127,8 +128,9 @@ class FootedCard extends StatelessWidget {
 
 /// The way to the Timeline (C2) as a card's footer, a little card of its
 /// own: “Timeline” with a chevron – and the verdict's word when what
-/// happened last is a warning or an alert –, under it what happened last
-/// (in the colour of its severity) with its time on the right. A row to
+/// happened last is a warning or an alert that still matters
+/// ([timelineRowSpeaks], N702) –, under it what happened last (in the
+/// colour of its severity then) with its time on the right. A row to
 /// press. With nothing read yet only the first line is there.
 class MachineTimelineRow extends ConsumerWidget {
   const MachineTimelineRow({super.key, required this.name});
@@ -144,7 +146,19 @@ class MachineTimelineRow extends ConsumerWidget {
     final muted = context.delve.textMuted;
     final pad = cardPaddingOf(context);
     // an ordinary row has no word and a plain text
-    final (state, tint) = switch (last?.severity) {
+    // the alerts firing now (C3): an alert's row speaks while it fires
+    final alerts = ref.watch(alertsSupportedProvider)
+        ? ref.watch(alertsProvider.select((v) => v.list))
+        : null;
+    final firing = alerts == null
+        ? null
+        : {
+            for (final a in alerts.alerts)
+              if (a.firing) a.id,
+          };
+    final speaks =
+        last != null && timelineRowSpeaks(last, DateTime.now(), firing);
+    final (state, tint) = switch (speaks ? last.severity : null) {
       TimelineSeverity.alert => (MachineState.alert, context.delve.alertFg),
       TimelineSeverity.warn => (MachineState.warn, context.delve.warnFg),
       _ => (null, context.colors.onSurfaceVariant),

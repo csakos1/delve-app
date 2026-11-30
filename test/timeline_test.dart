@@ -23,10 +23,14 @@ List<Map<String, Object?>> sampleRows() =>
         .cast<Map<String, Object?>>();
 
 /// A server with the timeline (API 27) beside the machine's state: the
-/// list in pages of eight, by category and from `before` on; the upgrade's
-/// row (191) whole.
-void serveTimeline(FakeServer server, {int revision = 27}) {
-  final rows = sampleRows();
+/// list ([rows], those of `samples.json` by default) in pages of eight, by
+/// category and from `before` on; the upgrade's row (191) whole.
+void serveTimeline(
+  FakeServer server, {
+  int revision = 27,
+  List<Map<String, Object?>>? rows,
+}) {
+  final all = rows ?? sampleRows();
   server
     ..json('GET', '/api/v1/meta', {
       ...FakeServer.meta,
@@ -40,7 +44,7 @@ void serveTimeline(FakeServer server, {int revision = 27}) {
       final q = r.uri.queryParameters;
       final before = int.tryParse(q['before'] ?? '');
       final found = [
-        for (final e in rows)
+        for (final e in all)
           if ((q['category'] == null || e['category'] == q['category']) &&
               (before == null || (e['id']! as int) < before))
             e,
@@ -320,9 +324,23 @@ void main() {
     testWidgets('the Machine card ends with the Timeline\'s row: what '
         'happened last; the row opens the Timeline, the card the Machine '
         'screen', (t) async {
+      // the newest row an hour ago: its warning still speaks (N702)
+      final rows = sampleRows();
       final env = await pumpDelve(
         t,
-        before: (env) async => serveTimeline(env.server),
+        before: (env) async => serveTimeline(
+          env.server,
+          rows: [
+            {
+              ...rows.first,
+              'at': DateTime.now()
+                  .toUtc()
+                  .subtract(const Duration(hours: 1))
+                  .toIso8601String(),
+            },
+            ...rows.skip(1),
+          ],
+        ),
       );
       await t.tap(find.text('Dashboard').last);
       await t.pumpAndSettle();
@@ -396,6 +414,8 @@ void main() {
         t.widget<Text>(find.byKey(const Key('machine.timeline.event'))).data,
         'Reasoner 32B · Q5 did not load',
       );
+      // a warning weeks old: no word any more (N702)
+      expect(find.byKey(const Key('machine.timeline.state')), findsNothing);
       await t.tap(row);
       await t.pumpAndSettle();
       expect(find.byType(TimelineScreen), findsOneWidget);
