@@ -75,8 +75,8 @@ String machineUnitsText(AppLocalizations l, MachineUnits units) => [
   if (units.failed > 0) l.machineUnitsFailed(units.failed),
 ].join(' · ');
 
-/// A card whose last line is a row of its own under a hairline, edge to
-/// edge: the card ([onTap]) and the [footer] are two places to press.
+/// A card whose last line is a row of its own under a hairline (as wide as
+/// the content; the row itself is pressed edge to edge): the card ([onTap]) and the [footer] are two places to press.
 class FootedCard extends StatelessWidget {
   const FootedCard({super.key, required this.child, this.onTap, this.footer});
 
@@ -109,9 +109,13 @@ class FootedCard extends StatelessWidget {
               child: InkWell(onTap: onTap, child: top),
             ),
           if (footer case final f?) ...[
-            Container(
-              height: DelveTokens.hairline,
-              color: context.colors.outlineVariant,
+            // as wide as the card's content, like the lines of the others
+            Padding(
+              padding: EdgeInsets.only(left: pad.left, right: pad.right),
+              child: Container(
+                height: DelveTokens.hairline,
+                color: context.colors.outlineVariant,
+              ),
             ),
             f,
           ],
@@ -181,9 +185,11 @@ class MachineTimelineRow extends ConsumerWidget {
               ),
               if (last != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: DelveTokens.space1),
+                  padding: const EdgeInsets.only(top: DelveTokens.space2),
+                  // the time sits on the event's (first) line
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
                       Expanded(
                         child: Text(
