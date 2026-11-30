@@ -51,7 +51,8 @@ class FirebasePushTransport implements PushTransport {
 /// The desktop app (L3, API 21): the backend sends a device without an FCM
 /// token the same data on its socket. Only what arrives while the window is
 /// not [focused] goes on (in front, the app shows the change itself); an
-/// approval's removal always does, so no stale notification stays.
+/// approval's or an alert's removal always does, so no stale notification
+/// stays.
 class SocketPushTransport implements PushTransport {
   SocketPushTransport(this._source, {required bool Function() focused})
     : _focused = focused;
@@ -70,6 +71,9 @@ class SocketPushTransport implements PushTransport {
 
   @override
   Stream<Map<String, Object?>> get messages => _source.where(
-    (data) => data['kind'] == 'approval_resolved' || !_focused(),
+    (data) =>
+        data['kind'] == 'approval_resolved' ||
+        data['kind'] == 'alert_resolved' ||
+        !_focused(),
   );
 }

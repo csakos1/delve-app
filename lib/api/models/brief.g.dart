@@ -34,6 +34,9 @@ _Brief _$BriefFromJson(Map<String, dynamic> json) => _Brief(
   machine: json['machine'] == null
       ? null
       : BriefMachine.fromJson(json['machine'] as Map<String, dynamic>),
+  alerts: json['alerts'] == null
+      ? null
+      : BriefAlerts.fromJson(json['alerts'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$BriefToJson(_Brief instance) => <String, dynamic>{
@@ -50,6 +53,7 @@ Map<String, dynamic> _$BriefToJson(_Brief instance) => <String, dynamic>{
   'missing': instance.missing,
   'late_by_s': instance.lateByS,
   'machine': instance.machine?.toJson(),
+  'alerts': instance.alerts?.toJson(),
 };
 
 _BriefIncident _$BriefIncidentFromJson(Map<String, dynamic> json) =>
@@ -144,4 +148,32 @@ Map<String, dynamic> _$BriefDiskToJson(_BriefDisk instance) =>
       'model': instance.model,
       'mounted': instance.mounted,
       'reasons': instance.reasons,
+    };
+
+_BriefAlerts _$BriefAlertsFromJson(Map<String, dynamic> json) => _BriefAlerts(
+  firing: (json['firing'] as num?)?.toInt() ?? 0,
+  items:
+      (json['items'] as List<dynamic>?)
+          ?.map((e) => BriefAlert.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const <BriefAlert>[],
+);
+
+Map<String, dynamic> _$BriefAlertsToJson(_BriefAlerts instance) =>
+    <String, dynamic>{
+      'firing': instance.firing,
+      'items': instance.items.map((e) => e.toJson()).toList(),
+    };
+
+_BriefAlert _$BriefAlertFromJson(Map<String, dynamic> json) => _BriefAlert(
+  rule: json['rule'] as String? ?? '',
+  severity: json['severity'] as String? ?? 'warn',
+  title: json['title'] as String? ?? '',
+);
+
+Map<String, dynamic> _$BriefAlertToJson(_BriefAlert instance) =>
+    <String, dynamic>{
+      'rule': instance.rule,
+      'severity': instance.severity,
+      'title': instance.title,
     };

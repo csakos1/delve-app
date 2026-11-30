@@ -207,6 +207,14 @@ class PushController {
       }
       return;
     }
+    // an alert's Acknowledge normally reaches the background handler; if
+    // the plugin hands it to this isolate instead, acknowledge here
+    if (tap.actionId == NotifyActions.ack) {
+      if (target.alert case final alert?) {
+        await ackAlert(api, alert, tap.payload!, notifications);
+      }
+      return;
+    }
     if (tap.actionId == NotifyActions.openLink && target.url != null) {
       _events.add(PushOpenLink(target));
       return;

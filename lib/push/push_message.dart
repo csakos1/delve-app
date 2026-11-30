@@ -164,6 +164,27 @@ sealed class PushMessage {
           cwd: text('cwd'),
           note: text('note'),
         );
+      case 'alert':
+        final id = int.tryParse(s('id') ?? '');
+        final title = s('title');
+        if (id == null || title == null || title.isEmpty) return null;
+        return AlertPush(
+          id: id,
+          rule: s('rule') ?? '',
+          alert: s('severity') == 'alert',
+          escalated: s('change') == 'escalated',
+          target: s('target') ?? 'machine',
+          title: title,
+          subtitle: switch (s('subtitle')) {
+            null || '' => null,
+            final v => v,
+          },
+          startedAt: t('started_at'),
+        );
+      case 'alert_resolved':
+        final id = int.tryParse(s('id') ?? '');
+        if (id == null) return null;
+        return AlertResolvedPush(id: id, acked: s('status') == 'acked');
       case 'run_done':
         final conversationId = s('conversation_id');
         final runId = s('run_id');
@@ -404,6 +425,47 @@ final class TerminalPush extends PushMessage {
       session ?? [terminal, tty].whereType<String>().join(' · ');
 }
 
+/// Something wrong on the machine (C3, API 28): an alert fired, or a
+/// warning became an alert ([escalated]). The backend wrote [title] and
+/// [subtitle].
+final class AlertPush extends PushMessage {
+  const AlertPush({
+    required this.id,
+    required this.rule,
+    required this.alert,
+    required this.escalated,
+    required this.target,
+    required this.title,
+    this.subtitle,
+    this.startedAt,
+  });
+
+  /// The alert's id (`alerts.id`): one notification per alert.
+  final int id;
+  final String rule;
+
+  /// An alert; false: a warning.
+  final bool alert;
+  final bool escalated;
+
+  /// Where a tap opens: `machine`, `system`, `timeline` or `settings`.
+  final String target;
+  final String title;
+  final String? subtitle;
+  final DateTime? startedAt;
+}
+
+/// A pushed alert is over, or was acknowledged on some device ([acked]):
+/// its notification goes.
+final class AlertResolvedPush extends PushMessage {
+  const AlertResolvedPush({required this.id, required this.acked});
+  final int id;
+  final bool acked;
+}
+
+/// The notification id of alert [id] (its push and its removal).
+int alertNotificationId(int id) => notificationId('alert:$id');
+
 /// Notification id for a key (request id, run id): FNV-1a, positive 31 bit.
 /// Stable across isolates and app starts, so the background handler can
 /// replace or remove what another isolate showed.
@@ -426,6 +488,8 @@ class PushTarget {
     this.url,
     this.item,
     this.session,
+    this.alert,
+    this.place,
   });
 
   static PushTarget? decode(String? payload) {
@@ -440,6 +504,8 @@ class PushTarget {
       final url = j['url'];
       final item = j['item'];
       final session = j['session'];
+      final alert = j['alert'];
+      final place = j['place'];
       if (kind is! String) return null;
       // a watch's notification needs its watch, a story's its story, a
       // chat's its chat; a card's opens the dashboard, a system one System,
@@ -447,6 +513,7 @@ class PushTarget {
       final ok = switch (kind) {
         'watch' => slug is String,
         'news' => item is int,
+        'alert' => alert is int,
         'card' || 'system' || 'terminal' => true,
         _ => conv is String,
       };
@@ -459,13 +526,16 @@ class PushTarget {
         url: url is String ? url : null,
         item: item is int ? item : null,
         session: session is String ? session : null,
+        alert: alert is int ? alert : null,
+        place: place is String ? place : null,
       );
     } on FormatException {
       return null;
     }
   }
 
-  /// `approval`, `run_done`, `card`, `watch`, `system`, `news` or `terminal`.
+  /// `approval`, `run_done`, `card`, `watch`, `system`, `news`, `terminal`
+  /// or `alert`.
   final String kind;
 
   /// null for a card, a watch and a system notification.
@@ -483,6 +553,11 @@ class PushTarget {
   /// tmux).
   final String? session;
 
+  /// An alert's notification (C3): the alert, and where it opens
+  /// (`machine`, `system`, `timeline`, `settings`).
+  final int? alert;
+  final String? place;
+
   String encode() => jsonEncode({
     'kind': kind,
     'conversation_id': ?conversationId,
@@ -491,5 +566,7 @@ class PushTarget {
     'url': ?url,
     'item': ?item,
     'session': ?session,
+    'alert': ?alert,
+    'place': ?place,
   });
 }

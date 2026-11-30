@@ -19,7 +19,9 @@ mixin _$Brief {
  String get date; int? get uptimeS; DateTime? get bootedAt; int? get openIncidents; List<BriefIncident> get incidents; int? get updatesCount; DateTime? get updatesCheckedAt; BriefWater? get water; String? get llamaState; String? get hermesState; List<String> get missing;/// Written this long after its time: the desktop was off then (N74).
  int? get lateByS;/// The machine's own state (C1, API 26); null from an older server and
 /// when the desktop's helper did not answer.
- BriefMachine? get machine;
+ BriefMachine? get machine;/// The alerts firing when it was written (C3, API 28); null from an
+/// older server and with alerts off.
+ BriefAlerts? get alerts;
 /// Create a copy of Brief
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,16 +34,16 @@ $BriefCopyWith<Brief> get copyWith => _$BriefCopyWithImpl<Brief>(this as Brief, 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Brief&&(identical(other.date, date) || other.date == date)&&(identical(other.uptimeS, uptimeS) || other.uptimeS == uptimeS)&&(identical(other.bootedAt, bootedAt) || other.bootedAt == bootedAt)&&(identical(other.openIncidents, openIncidents) || other.openIncidents == openIncidents)&&const DeepCollectionEquality().equals(other.incidents, incidents)&&(identical(other.updatesCount, updatesCount) || other.updatesCount == updatesCount)&&(identical(other.updatesCheckedAt, updatesCheckedAt) || other.updatesCheckedAt == updatesCheckedAt)&&(identical(other.water, water) || other.water == water)&&(identical(other.llamaState, llamaState) || other.llamaState == llamaState)&&(identical(other.hermesState, hermesState) || other.hermesState == hermesState)&&const DeepCollectionEquality().equals(other.missing, missing)&&(identical(other.lateByS, lateByS) || other.lateByS == lateByS)&&(identical(other.machine, machine) || other.machine == machine));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Brief&&(identical(other.date, date) || other.date == date)&&(identical(other.uptimeS, uptimeS) || other.uptimeS == uptimeS)&&(identical(other.bootedAt, bootedAt) || other.bootedAt == bootedAt)&&(identical(other.openIncidents, openIncidents) || other.openIncidents == openIncidents)&&const DeepCollectionEquality().equals(other.incidents, incidents)&&(identical(other.updatesCount, updatesCount) || other.updatesCount == updatesCount)&&(identical(other.updatesCheckedAt, updatesCheckedAt) || other.updatesCheckedAt == updatesCheckedAt)&&(identical(other.water, water) || other.water == water)&&(identical(other.llamaState, llamaState) || other.llamaState == llamaState)&&(identical(other.hermesState, hermesState) || other.hermesState == hermesState)&&const DeepCollectionEquality().equals(other.missing, missing)&&(identical(other.lateByS, lateByS) || other.lateByS == lateByS)&&(identical(other.machine, machine) || other.machine == machine)&&(identical(other.alerts, alerts) || other.alerts == alerts));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,date,uptimeS,bootedAt,openIncidents,const DeepCollectionEquality().hash(incidents),updatesCount,updatesCheckedAt,water,llamaState,hermesState,const DeepCollectionEquality().hash(missing),lateByS,machine);
+int get hashCode => Object.hash(runtimeType,date,uptimeS,bootedAt,openIncidents,const DeepCollectionEquality().hash(incidents),updatesCount,updatesCheckedAt,water,llamaState,hermesState,const DeepCollectionEquality().hash(missing),lateByS,machine,alerts);
 
 @override
 String toString() {
-  return 'Brief(date: $date, uptimeS: $uptimeS, bootedAt: $bootedAt, openIncidents: $openIncidents, incidents: $incidents, updatesCount: $updatesCount, updatesCheckedAt: $updatesCheckedAt, water: $water, llamaState: $llamaState, hermesState: $hermesState, missing: $missing, lateByS: $lateByS, machine: $machine)';
+  return 'Brief(date: $date, uptimeS: $uptimeS, bootedAt: $bootedAt, openIncidents: $openIncidents, incidents: $incidents, updatesCount: $updatesCount, updatesCheckedAt: $updatesCheckedAt, water: $water, llamaState: $llamaState, hermesState: $hermesState, missing: $missing, lateByS: $lateByS, machine: $machine, alerts: $alerts)';
 }
 
 
@@ -52,11 +54,11 @@ abstract mixin class $BriefCopyWith<$Res>  {
   factory $BriefCopyWith(Brief value, $Res Function(Brief) _then) = _$BriefCopyWithImpl;
 @useResult
 $Res call({
- String date, int? uptimeS, DateTime? bootedAt, int? openIncidents, List<BriefIncident> incidents, int? updatesCount, DateTime? updatesCheckedAt, BriefWater? water, String? llamaState, String? hermesState, List<String> missing, int? lateByS, BriefMachine? machine
+ String date, int? uptimeS, DateTime? bootedAt, int? openIncidents, List<BriefIncident> incidents, int? updatesCount, DateTime? updatesCheckedAt, BriefWater? water, String? llamaState, String? hermesState, List<String> missing, int? lateByS, BriefMachine? machine, BriefAlerts? alerts
 });
 
 
-$BriefWaterCopyWith<$Res>? get water;$BriefMachineCopyWith<$Res>? get machine;
+$BriefWaterCopyWith<$Res>? get water;$BriefMachineCopyWith<$Res>? get machine;$BriefAlertsCopyWith<$Res>? get alerts;
 
 }
 /// @nodoc
@@ -69,7 +71,7 @@ class _$BriefCopyWithImpl<$Res>
 
 /// Create a copy of Brief
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? date = null,Object? uptimeS = freezed,Object? bootedAt = freezed,Object? openIncidents = freezed,Object? incidents = null,Object? updatesCount = freezed,Object? updatesCheckedAt = freezed,Object? water = freezed,Object? llamaState = freezed,Object? hermesState = freezed,Object? missing = null,Object? lateByS = freezed,Object? machine = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? date = null,Object? uptimeS = freezed,Object? bootedAt = freezed,Object? openIncidents = freezed,Object? incidents = null,Object? updatesCount = freezed,Object? updatesCheckedAt = freezed,Object? water = freezed,Object? llamaState = freezed,Object? hermesState = freezed,Object? missing = null,Object? lateByS = freezed,Object? machine = freezed,Object? alerts = freezed,}) {
   return _then(_self.copyWith(
 date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as String,uptimeS: freezed == uptimeS ? _self.uptimeS : uptimeS // ignore: cast_nullable_to_non_nullable
@@ -84,7 +86,8 @@ as String?,hermesState: freezed == hermesState ? _self.hermesState : hermesState
 as String?,missing: null == missing ? _self.missing : missing // ignore: cast_nullable_to_non_nullable
 as List<String>,lateByS: freezed == lateByS ? _self.lateByS : lateByS // ignore: cast_nullable_to_non_nullable
 as int?,machine: freezed == machine ? _self.machine : machine // ignore: cast_nullable_to_non_nullable
-as BriefMachine?,
+as BriefMachine?,alerts: freezed == alerts ? _self.alerts : alerts // ignore: cast_nullable_to_non_nullable
+as BriefAlerts?,
   ));
 }
 /// Create a copy of Brief
@@ -110,6 +113,18 @@ $BriefMachineCopyWith<$Res>? get machine {
 
   return $BriefMachineCopyWith<$Res>(_self.machine!, (value) {
     return _then(_self.copyWith(machine: value));
+  });
+}/// Create a copy of Brief
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$BriefAlertsCopyWith<$Res>? get alerts {
+    if (_self.alerts == null) {
+    return null;
+  }
+
+  return $BriefAlertsCopyWith<$Res>(_self.alerts!, (value) {
+    return _then(_self.copyWith(alerts: value));
   });
 }
 }
@@ -193,10 +208,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String date,  int? uptimeS,  DateTime? bootedAt,  int? openIncidents,  List<BriefIncident> incidents,  int? updatesCount,  DateTime? updatesCheckedAt,  BriefWater? water,  String? llamaState,  String? hermesState,  List<String> missing,  int? lateByS,  BriefMachine? machine)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String date,  int? uptimeS,  DateTime? bootedAt,  int? openIncidents,  List<BriefIncident> incidents,  int? updatesCount,  DateTime? updatesCheckedAt,  BriefWater? water,  String? llamaState,  String? hermesState,  List<String> missing,  int? lateByS,  BriefMachine? machine,  BriefAlerts? alerts)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Brief() when $default != null:
-return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_that.incidents,_that.updatesCount,_that.updatesCheckedAt,_that.water,_that.llamaState,_that.hermesState,_that.missing,_that.lateByS,_that.machine);case _:
+return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_that.incidents,_that.updatesCount,_that.updatesCheckedAt,_that.water,_that.llamaState,_that.hermesState,_that.missing,_that.lateByS,_that.machine,_that.alerts);case _:
   return orElse();
 
 }
@@ -214,10 +229,10 @@ return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String date,  int? uptimeS,  DateTime? bootedAt,  int? openIncidents,  List<BriefIncident> incidents,  int? updatesCount,  DateTime? updatesCheckedAt,  BriefWater? water,  String? llamaState,  String? hermesState,  List<String> missing,  int? lateByS,  BriefMachine? machine)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String date,  int? uptimeS,  DateTime? bootedAt,  int? openIncidents,  List<BriefIncident> incidents,  int? updatesCount,  DateTime? updatesCheckedAt,  BriefWater? water,  String? llamaState,  String? hermesState,  List<String> missing,  int? lateByS,  BriefMachine? machine,  BriefAlerts? alerts)  $default,) {final _that = this;
 switch (_that) {
 case _Brief():
-return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_that.incidents,_that.updatesCount,_that.updatesCheckedAt,_that.water,_that.llamaState,_that.hermesState,_that.missing,_that.lateByS,_that.machine);case _:
+return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_that.incidents,_that.updatesCount,_that.updatesCheckedAt,_that.water,_that.llamaState,_that.hermesState,_that.missing,_that.lateByS,_that.machine,_that.alerts);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -234,10 +249,10 @@ return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String date,  int? uptimeS,  DateTime? bootedAt,  int? openIncidents,  List<BriefIncident> incidents,  int? updatesCount,  DateTime? updatesCheckedAt,  BriefWater? water,  String? llamaState,  String? hermesState,  List<String> missing,  int? lateByS,  BriefMachine? machine)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String date,  int? uptimeS,  DateTime? bootedAt,  int? openIncidents,  List<BriefIncident> incidents,  int? updatesCount,  DateTime? updatesCheckedAt,  BriefWater? water,  String? llamaState,  String? hermesState,  List<String> missing,  int? lateByS,  BriefMachine? machine,  BriefAlerts? alerts)?  $default,) {final _that = this;
 switch (_that) {
 case _Brief() when $default != null:
-return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_that.incidents,_that.updatesCount,_that.updatesCheckedAt,_that.water,_that.llamaState,_that.hermesState,_that.missing,_that.lateByS,_that.machine);case _:
+return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_that.incidents,_that.updatesCount,_that.updatesCheckedAt,_that.water,_that.llamaState,_that.hermesState,_that.missing,_that.lateByS,_that.machine,_that.alerts);case _:
   return null;
 
 }
@@ -249,7 +264,7 @@ return $default(_that.date,_that.uptimeS,_that.bootedAt,_that.openIncidents,_tha
 @JsonSerializable()
 
 class _Brief implements Brief {
-  const _Brief({required this.date, this.uptimeS, this.bootedAt, this.openIncidents, final  List<BriefIncident> incidents = const <BriefIncident>[], this.updatesCount, this.updatesCheckedAt, this.water, this.llamaState, this.hermesState, final  List<String> missing = const <String>[], this.lateByS, this.machine}): _incidents = incidents,_missing = missing;
+  const _Brief({required this.date, this.uptimeS, this.bootedAt, this.openIncidents, final  List<BriefIncident> incidents = const <BriefIncident>[], this.updatesCount, this.updatesCheckedAt, this.water, this.llamaState, this.hermesState, final  List<String> missing = const <String>[], this.lateByS, this.machine, this.alerts}): _incidents = incidents,_missing = missing;
   factory _Brief.fromJson(Map<String, dynamic> json) => _$BriefFromJson(json);
 
 /// Local date, `YYYY-MM-DD`.
@@ -281,6 +296,9 @@ class _Brief implements Brief {
 /// The machine's own state (C1, API 26); null from an older server and
 /// when the desktop's helper did not answer.
 @override final  BriefMachine? machine;
+/// The alerts firing when it was written (C3, API 28); null from an
+/// older server and with alerts off.
+@override final  BriefAlerts? alerts;
 
 /// Create a copy of Brief
 /// with the given fields replaced by the non-null parameter values.
@@ -295,16 +313,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Brief&&(identical(other.date, date) || other.date == date)&&(identical(other.uptimeS, uptimeS) || other.uptimeS == uptimeS)&&(identical(other.bootedAt, bootedAt) || other.bootedAt == bootedAt)&&(identical(other.openIncidents, openIncidents) || other.openIncidents == openIncidents)&&const DeepCollectionEquality().equals(other._incidents, _incidents)&&(identical(other.updatesCount, updatesCount) || other.updatesCount == updatesCount)&&(identical(other.updatesCheckedAt, updatesCheckedAt) || other.updatesCheckedAt == updatesCheckedAt)&&(identical(other.water, water) || other.water == water)&&(identical(other.llamaState, llamaState) || other.llamaState == llamaState)&&(identical(other.hermesState, hermesState) || other.hermesState == hermesState)&&const DeepCollectionEquality().equals(other._missing, _missing)&&(identical(other.lateByS, lateByS) || other.lateByS == lateByS)&&(identical(other.machine, machine) || other.machine == machine));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Brief&&(identical(other.date, date) || other.date == date)&&(identical(other.uptimeS, uptimeS) || other.uptimeS == uptimeS)&&(identical(other.bootedAt, bootedAt) || other.bootedAt == bootedAt)&&(identical(other.openIncidents, openIncidents) || other.openIncidents == openIncidents)&&const DeepCollectionEquality().equals(other._incidents, _incidents)&&(identical(other.updatesCount, updatesCount) || other.updatesCount == updatesCount)&&(identical(other.updatesCheckedAt, updatesCheckedAt) || other.updatesCheckedAt == updatesCheckedAt)&&(identical(other.water, water) || other.water == water)&&(identical(other.llamaState, llamaState) || other.llamaState == llamaState)&&(identical(other.hermesState, hermesState) || other.hermesState == hermesState)&&const DeepCollectionEquality().equals(other._missing, _missing)&&(identical(other.lateByS, lateByS) || other.lateByS == lateByS)&&(identical(other.machine, machine) || other.machine == machine)&&(identical(other.alerts, alerts) || other.alerts == alerts));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,date,uptimeS,bootedAt,openIncidents,const DeepCollectionEquality().hash(_incidents),updatesCount,updatesCheckedAt,water,llamaState,hermesState,const DeepCollectionEquality().hash(_missing),lateByS,machine);
+int get hashCode => Object.hash(runtimeType,date,uptimeS,bootedAt,openIncidents,const DeepCollectionEquality().hash(_incidents),updatesCount,updatesCheckedAt,water,llamaState,hermesState,const DeepCollectionEquality().hash(_missing),lateByS,machine,alerts);
 
 @override
 String toString() {
-  return 'Brief(date: $date, uptimeS: $uptimeS, bootedAt: $bootedAt, openIncidents: $openIncidents, incidents: $incidents, updatesCount: $updatesCount, updatesCheckedAt: $updatesCheckedAt, water: $water, llamaState: $llamaState, hermesState: $hermesState, missing: $missing, lateByS: $lateByS, machine: $machine)';
+  return 'Brief(date: $date, uptimeS: $uptimeS, bootedAt: $bootedAt, openIncidents: $openIncidents, incidents: $incidents, updatesCount: $updatesCount, updatesCheckedAt: $updatesCheckedAt, water: $water, llamaState: $llamaState, hermesState: $hermesState, missing: $missing, lateByS: $lateByS, machine: $machine, alerts: $alerts)';
 }
 
 
@@ -315,11 +333,11 @@ abstract mixin class _$BriefCopyWith<$Res> implements $BriefCopyWith<$Res> {
   factory _$BriefCopyWith(_Brief value, $Res Function(_Brief) _then) = __$BriefCopyWithImpl;
 @override @useResult
 $Res call({
- String date, int? uptimeS, DateTime? bootedAt, int? openIncidents, List<BriefIncident> incidents, int? updatesCount, DateTime? updatesCheckedAt, BriefWater? water, String? llamaState, String? hermesState, List<String> missing, int? lateByS, BriefMachine? machine
+ String date, int? uptimeS, DateTime? bootedAt, int? openIncidents, List<BriefIncident> incidents, int? updatesCount, DateTime? updatesCheckedAt, BriefWater? water, String? llamaState, String? hermesState, List<String> missing, int? lateByS, BriefMachine? machine, BriefAlerts? alerts
 });
 
 
-@override $BriefWaterCopyWith<$Res>? get water;@override $BriefMachineCopyWith<$Res>? get machine;
+@override $BriefWaterCopyWith<$Res>? get water;@override $BriefMachineCopyWith<$Res>? get machine;@override $BriefAlertsCopyWith<$Res>? get alerts;
 
 }
 /// @nodoc
@@ -332,7 +350,7 @@ class __$BriefCopyWithImpl<$Res>
 
 /// Create a copy of Brief
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? date = null,Object? uptimeS = freezed,Object? bootedAt = freezed,Object? openIncidents = freezed,Object? incidents = null,Object? updatesCount = freezed,Object? updatesCheckedAt = freezed,Object? water = freezed,Object? llamaState = freezed,Object? hermesState = freezed,Object? missing = null,Object? lateByS = freezed,Object? machine = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? date = null,Object? uptimeS = freezed,Object? bootedAt = freezed,Object? openIncidents = freezed,Object? incidents = null,Object? updatesCount = freezed,Object? updatesCheckedAt = freezed,Object? water = freezed,Object? llamaState = freezed,Object? hermesState = freezed,Object? missing = null,Object? lateByS = freezed,Object? machine = freezed,Object? alerts = freezed,}) {
   return _then(_Brief(
 date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
 as String,uptimeS: freezed == uptimeS ? _self.uptimeS : uptimeS // ignore: cast_nullable_to_non_nullable
@@ -347,7 +365,8 @@ as String?,hermesState: freezed == hermesState ? _self.hermesState : hermesState
 as String?,missing: null == missing ? _self._missing : missing // ignore: cast_nullable_to_non_nullable
 as List<String>,lateByS: freezed == lateByS ? _self.lateByS : lateByS // ignore: cast_nullable_to_non_nullable
 as int?,machine: freezed == machine ? _self.machine : machine // ignore: cast_nullable_to_non_nullable
-as BriefMachine?,
+as BriefMachine?,alerts: freezed == alerts ? _self.alerts : alerts // ignore: cast_nullable_to_non_nullable
+as BriefAlerts?,
   ));
 }
 
@@ -374,6 +393,18 @@ $BriefMachineCopyWith<$Res>? get machine {
 
   return $BriefMachineCopyWith<$Res>(_self.machine!, (value) {
     return _then(_self.copyWith(machine: value));
+  });
+}/// Create a copy of Brief
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$BriefAlertsCopyWith<$Res>? get alerts {
+    if (_self.alerts == null) {
+    return null;
+  }
+
+  return $BriefAlertsCopyWith<$Res>(_self.alerts!, (value) {
+    return _then(_self.copyWith(alerts: value));
   });
 }
 }
@@ -1522,6 +1553,549 @@ as String,model: freezed == model ? _self.model : model // ignore: cast_nullable
 as String?,mounted: null == mounted ? _self.mounted : mounted // ignore: cast_nullable_to_non_nullable
 as bool,reasons: null == reasons ? _self._reasons : reasons // ignore: cast_nullable_to_non_nullable
 as List<String>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$BriefAlerts {
+
+ int get firing; List<BriefAlert> get items;
+/// Create a copy of BriefAlerts
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BriefAlertsCopyWith<BriefAlerts> get copyWith => _$BriefAlertsCopyWithImpl<BriefAlerts>(this as BriefAlerts, _$identity);
+
+  /// Serializes this BriefAlerts to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BriefAlerts&&(identical(other.firing, firing) || other.firing == firing)&&const DeepCollectionEquality().equals(other.items, items));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,firing,const DeepCollectionEquality().hash(items));
+
+@override
+String toString() {
+  return 'BriefAlerts(firing: $firing, items: $items)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BriefAlertsCopyWith<$Res>  {
+  factory $BriefAlertsCopyWith(BriefAlerts value, $Res Function(BriefAlerts) _then) = _$BriefAlertsCopyWithImpl;
+@useResult
+$Res call({
+ int firing, List<BriefAlert> items
+});
+
+
+
+
+}
+/// @nodoc
+class _$BriefAlertsCopyWithImpl<$Res>
+    implements $BriefAlertsCopyWith<$Res> {
+  _$BriefAlertsCopyWithImpl(this._self, this._then);
+
+  final BriefAlerts _self;
+  final $Res Function(BriefAlerts) _then;
+
+/// Create a copy of BriefAlerts
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? firing = null,Object? items = null,}) {
+  return _then(_self.copyWith(
+firing: null == firing ? _self.firing : firing // ignore: cast_nullable_to_non_nullable
+as int,items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
+as List<BriefAlert>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [BriefAlerts].
+extension BriefAlertsPatterns on BriefAlerts {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _BriefAlerts value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _BriefAlerts() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _BriefAlerts value)  $default,){
+final _that = this;
+switch (_that) {
+case _BriefAlerts():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _BriefAlerts value)?  $default,){
+final _that = this;
+switch (_that) {
+case _BriefAlerts() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int firing,  List<BriefAlert> items)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _BriefAlerts() when $default != null:
+return $default(_that.firing,_that.items);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int firing,  List<BriefAlert> items)  $default,) {final _that = this;
+switch (_that) {
+case _BriefAlerts():
+return $default(_that.firing,_that.items);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int firing,  List<BriefAlert> items)?  $default,) {final _that = this;
+switch (_that) {
+case _BriefAlerts() when $default != null:
+return $default(_that.firing,_that.items);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _BriefAlerts implements BriefAlerts {
+  const _BriefAlerts({this.firing = 0, final  List<BriefAlert> items = const <BriefAlert>[]}): _items = items;
+  factory _BriefAlerts.fromJson(Map<String, dynamic> json) => _$BriefAlertsFromJson(json);
+
+@override@JsonKey() final  int firing;
+ final  List<BriefAlert> _items;
+@override@JsonKey() List<BriefAlert> get items {
+  if (_items is EqualUnmodifiableListView) return _items;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_items);
+}
+
+
+/// Create a copy of BriefAlerts
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BriefAlertsCopyWith<_BriefAlerts> get copyWith => __$BriefAlertsCopyWithImpl<_BriefAlerts>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$BriefAlertsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _BriefAlerts&&(identical(other.firing, firing) || other.firing == firing)&&const DeepCollectionEquality().equals(other._items, _items));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,firing,const DeepCollectionEquality().hash(_items));
+
+@override
+String toString() {
+  return 'BriefAlerts(firing: $firing, items: $items)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BriefAlertsCopyWith<$Res> implements $BriefAlertsCopyWith<$Res> {
+  factory _$BriefAlertsCopyWith(_BriefAlerts value, $Res Function(_BriefAlerts) _then) = __$BriefAlertsCopyWithImpl;
+@override @useResult
+$Res call({
+ int firing, List<BriefAlert> items
+});
+
+
+
+
+}
+/// @nodoc
+class __$BriefAlertsCopyWithImpl<$Res>
+    implements _$BriefAlertsCopyWith<$Res> {
+  __$BriefAlertsCopyWithImpl(this._self, this._then);
+
+  final _BriefAlerts _self;
+  final $Res Function(_BriefAlerts) _then;
+
+/// Create a copy of BriefAlerts
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? firing = null,Object? items = null,}) {
+  return _then(_BriefAlerts(
+firing: null == firing ? _self.firing : firing // ignore: cast_nullable_to_non_nullable
+as int,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
+as List<BriefAlert>,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$BriefAlert {
+
+ String get rule;/// `warn` | `alert`.
+ String get severity; String get title;
+/// Create a copy of BriefAlert
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BriefAlertCopyWith<BriefAlert> get copyWith => _$BriefAlertCopyWithImpl<BriefAlert>(this as BriefAlert, _$identity);
+
+  /// Serializes this BriefAlert to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BriefAlert&&(identical(other.rule, rule) || other.rule == rule)&&(identical(other.severity, severity) || other.severity == severity)&&(identical(other.title, title) || other.title == title));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,rule,severity,title);
+
+@override
+String toString() {
+  return 'BriefAlert(rule: $rule, severity: $severity, title: $title)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BriefAlertCopyWith<$Res>  {
+  factory $BriefAlertCopyWith(BriefAlert value, $Res Function(BriefAlert) _then) = _$BriefAlertCopyWithImpl;
+@useResult
+$Res call({
+ String rule, String severity, String title
+});
+
+
+
+
+}
+/// @nodoc
+class _$BriefAlertCopyWithImpl<$Res>
+    implements $BriefAlertCopyWith<$Res> {
+  _$BriefAlertCopyWithImpl(this._self, this._then);
+
+  final BriefAlert _self;
+  final $Res Function(BriefAlert) _then;
+
+/// Create a copy of BriefAlert
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? rule = null,Object? severity = null,Object? title = null,}) {
+  return _then(_self.copyWith(
+rule: null == rule ? _self.rule : rule // ignore: cast_nullable_to_non_nullable
+as String,severity: null == severity ? _self.severity : severity // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [BriefAlert].
+extension BriefAlertPatterns on BriefAlert {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _BriefAlert value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _BriefAlert() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _BriefAlert value)  $default,){
+final _that = this;
+switch (_that) {
+case _BriefAlert():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _BriefAlert value)?  $default,){
+final _that = this;
+switch (_that) {
+case _BriefAlert() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String rule,  String severity,  String title)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _BriefAlert() when $default != null:
+return $default(_that.rule,_that.severity,_that.title);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String rule,  String severity,  String title)  $default,) {final _that = this;
+switch (_that) {
+case _BriefAlert():
+return $default(_that.rule,_that.severity,_that.title);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String rule,  String severity,  String title)?  $default,) {final _that = this;
+switch (_that) {
+case _BriefAlert() when $default != null:
+return $default(_that.rule,_that.severity,_that.title);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _BriefAlert implements BriefAlert {
+  const _BriefAlert({this.rule = '', this.severity = 'warn', this.title = ''});
+  factory _BriefAlert.fromJson(Map<String, dynamic> json) => _$BriefAlertFromJson(json);
+
+@override@JsonKey() final  String rule;
+/// `warn` | `alert`.
+@override@JsonKey() final  String severity;
+@override@JsonKey() final  String title;
+
+/// Create a copy of BriefAlert
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BriefAlertCopyWith<_BriefAlert> get copyWith => __$BriefAlertCopyWithImpl<_BriefAlert>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$BriefAlertToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _BriefAlert&&(identical(other.rule, rule) || other.rule == rule)&&(identical(other.severity, severity) || other.severity == severity)&&(identical(other.title, title) || other.title == title));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,rule,severity,title);
+
+@override
+String toString() {
+  return 'BriefAlert(rule: $rule, severity: $severity, title: $title)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BriefAlertCopyWith<$Res> implements $BriefAlertCopyWith<$Res> {
+  factory _$BriefAlertCopyWith(_BriefAlert value, $Res Function(_BriefAlert) _then) = __$BriefAlertCopyWithImpl;
+@override @useResult
+$Res call({
+ String rule, String severity, String title
+});
+
+
+
+
+}
+/// @nodoc
+class __$BriefAlertCopyWithImpl<$Res>
+    implements _$BriefAlertCopyWith<$Res> {
+  __$BriefAlertCopyWithImpl(this._self, this._then);
+
+  final _BriefAlert _self;
+  final $Res Function(_BriefAlert) _then;
+
+/// Create a copy of BriefAlert
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? rule = null,Object? severity = null,Object? title = null,}) {
+  return _then(_BriefAlert(
+rule: null == rule ? _self.rule : rule // ignore: cast_nullable_to_non_nullable
+as String,severity: null == severity ? _self.severity : severity // ignore: cast_nullable_to_non_nullable
+as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

@@ -114,6 +114,9 @@ abstract class NotifySettings with _$NotifySettings {
 
     /// A command in a terminal ended (T6, API 25); on unless turned off.
     @Default(true) bool terminal,
+
+    /// An alert fired or got worse (C3, API 28); on unless turned off.
+    @Default(true) bool alerts,
   }) = _NotifySettings;
 
   factory NotifySettings.fromJson(Map<String, Object?> json) =>

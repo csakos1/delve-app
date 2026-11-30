@@ -113,7 +113,10 @@ class LocalNotifications implements PhoneNotifications {
     await init();
     final l = _l;
     final approvals = spec.channel == NotifyChannel.approvals;
-    final high = approvals || spec.channel == NotifyChannel.watches;
+    final high =
+        approvals ||
+        spec.channel == NotifyChannel.watches ||
+        spec.channel == NotifyChannel.alerts;
     final now = DateTime.now();
     final timeout = spec.timeoutAt?.difference(now).inMilliseconds;
     if (timeout != null && timeout <= 0) {
@@ -141,6 +144,10 @@ class LocalNotifications implements PhoneNotifications {
         l.notifyChannelTerminal,
         l.notifyChannelTerminalDesc,
       ),
+      NotifyChannel.alerts => (
+        l.notifyChannelAlerts,
+        l.notifyChannelAlertsDesc,
+      ),
     };
     final android = AndroidNotificationDetails(
       spec.channel.name,
@@ -165,8 +172,8 @@ class LocalNotifications implements PhoneNotifications {
             a.id,
             a.label,
             showsUserInterface: a.opensApp,
-            // Deny and Save stay until the server confirmed (the handler
-            // removes them)
+            // Deny, Save and Acknowledge stay until the server confirmed
+            // (the handler removes them)
             cancelNotification: a.opensApp,
           ),
       ],

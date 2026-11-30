@@ -356,6 +356,99 @@
       "first_seen": "2026-10-19T10:35:16.146881+02:00",
       "last_seen": "2026-10-19T10:35:16.146881+02:00"
     },
+    "timeline_alert": {
+      "alert_id": 3,
+      "rule": "disk_space",
+      "key": "/",
+      "target": "machine",
+      "started_at": "2026-10-19T11:39:00.123456+00:00",
+      "resolved_at": "2026-10-19T21:39:00.123456+00:00",
+      "duration_s": 36000
+    },
+    "alerts": {
+      "data": [
+        {
+          "id": 7,
+          "rule": "gpu_hot",
+          "key": "1",
+          "severity": "alert",
+          "state": "firing",
+          "target": "system",
+          "title": "GPU 1 is at 91 °C",
+          "subtitle": "NVIDIA GeForce RTX 3060",
+          "started_at": "2026-10-19T21:33:00.123456+00:00",
+          "resolved_at": null,
+          "acked_at": null,
+          "acked_by": null,
+          "detail": {
+            "index": 1,
+            "name": "NVIDIA GeForce RTX 3060",
+            "temp_c": 91.0
+          }
+        },
+        {
+          "id": 3,
+          "rule": "disk_space",
+          "key": "/",
+          "severity": "warn",
+          "state": "firing",
+          "target": "machine",
+          "title": "/ is 93.9 % full",
+          "subtitle": "60.6 GB free · /dev/nvme2n1p2",
+          "started_at": "2026-10-19T11:39:00.123456+00:00",
+          "resolved_at": null,
+          "acked_at": null,
+          "acked_by": null,
+          "detail": {
+            "mount": "/",
+            "used_pct": 93.9,
+            "avail_bytes": 60600000000.0
+          }
+        },
+        {
+          "id": 6,
+          "rule": "unit_failed",
+          "key": "system:delve-failtest.service",
+          "severity": "warn",
+          "state": "firing",
+          "target": "machine",
+          "title": "delve-failtest.service failed",
+          "subtitle": "System · /usr/bin/false",
+          "started_at": "2026-10-19T20:59:00.123456+00:00",
+          "resolved_at": null,
+          "acked_at": "2026-10-19T21:09:00.123456+00:00",
+          "acked_by": "pixel",
+          "detail": {
+            "scope": "system",
+            "unit": "delve-failtest.service",
+            "description": "/usr/bin/false"
+          }
+        }
+      ],
+      "firing": 3,
+      "unacked": 2,
+      "severity": "alert",
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "alert": {
+      "id": 7,
+      "rule": "gpu_hot",
+      "key": "1",
+      "severity": "alert",
+      "state": "firing",
+      "target": "system",
+      "title": "GPU 1 is at 91 °C",
+      "subtitle": "NVIDIA GeForce RTX 3060",
+      "started_at": "2026-10-19T21:33:00.123456+00:00",
+      "resolved_at": null,
+      "acked_at": null,
+      "acked_by": null,
+      "detail": {
+        "index": 1,
+        "name": "NVIDIA GeForce RTX 3060",
+        "temp_c": 91.0
+      }
+    },
     "machine": {
       "checked_at": "2026-10-19T21:38:40.123456+00:00",
       "state": "warn",
@@ -897,6 +990,11 @@
       "reasons": [
         "dead"
       ]
+    },
+    "brief_alert": {
+      "rule": "gpu_hot",
+      "severity": "alert",
+      "title": "GPU 1 is at 91 °C"
     },
     "job": {
       "id": "482350-1795819180-1",
@@ -2228,6 +2326,26 @@
           "hermes-gateway.service"
         ]
       },
+      "alerts": {
+        "firing": 3,
+        "items": [
+          {
+            "rule": "gpu_hot",
+            "severity": "alert",
+            "title": "GPU 1 is at 91 °C"
+          },
+          {
+            "rule": "disk_space",
+            "severity": "warn",
+            "title": "/ is 93.9 % full"
+          },
+          {
+            "rule": "unit_failed",
+            "severity": "warn",
+            "title": "delve-failtest.service failed"
+          }
+        ]
+      },
       "missing": [],
       "late_by_s": null
     },
@@ -2306,6 +2424,26 @@
             "bluetooth.service",
             "pipewire-pulse.service",
             "hermes-gateway.service"
+          ]
+        },
+        "alerts": {
+          "firing": 3,
+          "items": [
+            {
+              "rule": "gpu_hot",
+              "severity": "alert",
+              "title": "GPU 1 is at 91 °C"
+            },
+            {
+              "rule": "disk_space",
+              "severity": "warn",
+              "title": "/ is 93.9 % full"
+            },
+            {
+              "rule": "unit_failed",
+              "severity": "warn",
+              "title": "delve-failtest.service failed"
+            }
           ]
         },
         "missing": [],
@@ -7061,6 +7199,12 @@
       "latest_id": 200,
       "updated_at": "2026-10-19T21:39:00.123456+00:00"
     },
+    "alerts.updated": {
+      "firing": 3,
+      "unacked": 2,
+      "severity": "alert",
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "error": {
       "code": "thinking_route_not_applied",
       "ref_id": "run_8e4b1c2d3a4f5e6b",
@@ -7070,7 +7214,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 27,
+      "api_revision": 28,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7085,7 +7229,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 27,
+      "api_revision": 28,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -7093,7 +7237,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 27,
+      "api_revision": 28,
       "revision": null,
       "hermes": null,
       "hermes_version": null,
@@ -7169,7 +7313,8 @@
         "watches": true,
         "system": true,
         "news": false,
-        "terminal": true
+        "terminal": true,
+        "alerts": true
       }
     }
   }

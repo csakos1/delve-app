@@ -26,6 +26,8 @@ from delve.jobs import settings_out as jobs_settings_out
 from delve import machine as mc
 from delve import timeline as tl
 from delve.db.models import TimelineEvent
+from delve import alerts as al
+from delve.db.models import Alert
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -155,6 +157,36 @@ tl_by_kind = {r.kind: r for r in reversed(tl_rows)}
 timeline_page = {"data": [tl.event_out(r) for r in tl_rows], "more": True, "updated_at": t0.isoformat()}
 timeline_packages_row = tl.event_out(tl_by_kind["packages"], full=True)
 
+# C3: GET /api/v1/alerts - the root file system nearly full (a warning nobody acknowledged),
+# a hot GPU that became an alert, a failed unit acknowledged on the phone
+def al_row(id, rule, key, severity, target, finding, started, acked=None):
+    return Alert(id=id, rule=rule, key=key, severity=severity, state="firing", target=target,
+                 title=finding.title, subtitle=finding.subtitle,
+                 detail={**finding.detail, "resolved_title": finding.resolved},
+                 started_at=started, updated_at=t0, resolved_at=None,
+                 notified_at=started, acked_at=acked, acked_by="pixel" if acked else None)
+
+al_facts = al.Facts(
+    machine={"disks": {"error": None, "checked_at": "t", "disks": [], "filesystems": [
+        {"mount": "/", "source": "/dev/nvme2n1p2", "used_pct": 93.9, "avail_bytes": 60.6e9,
+         "reasons": ["space_low"], "btrfs": None}]},
+             "units": {"error": None, "checked_at": "t", "scopes": [
+        {"scope": "system", "error": None, "watched": [],
+         "failed": [{"unit": "delve-failtest.service", "description": "/usr/bin/false"}]}]}},
+    system={"gpus": [{"index": 1, "name": "NVIDIA GeForce RTX 3060", "temp_c": 91.0}]})
+al_disk = al.disk_space(al_facts, al.Thresholds(), {})[0][0]
+al_gpu = al.gpu_hot(al_facts, al.Thresholds(), {})[0][0]
+al_unit = al.unit_failed(al_facts, al.Thresholds(), {})[0][0]
+al_rows = [
+    al_row(7, "gpu_hot", al_gpu.key, "alert", "system", al_gpu, t0 - timedelta(minutes=6)),
+    al_row(3, "disk_space", al_disk.key, "warn", "machine", al_disk, t0 - timedelta(hours=10)),
+    al_row(6, "unit_failed", al_unit.key, "warn", "machine", al_unit, t0 - timedelta(minutes=40),
+           acked=t0 - timedelta(minutes=30)),
+]
+alerts_list = {"data": [al.alert_out(r) for r in al_rows], "firing": 3, "unacked": 2,
+               "severity": "alert", "updated_at": t0.isoformat()}
+al_resolved = al.resolved_entry(al_rows[1], t0)
+
 # B4: schedules and the morning brief
 brief_sched = Schedule(id=uuid.UUID("7c1e9d2a-4b3f-4e5a-9c8d-1f2e3a4b5c6d"), kind="brief",
     name="Morning brief", cron="30 7 * * *", prompt=None, conversation_mode="new",
@@ -173,7 +205,9 @@ brief = brief_payload(now=t0, host={"uptime_s": 275400, "booted_at": 1792443359}
     incidents=[{"id": "98de85_009110dce5cf", "state": "detected", "job": "98de85fe6a1f",
                 "error": "Script exited with code 2 stderr: cron_failtest: simulated parse_failed",
                 "last_seen": "2026-10-19T21:35:16.146881+02:00"}],
-    updates=updates_card, water=card, system=system_running, machine=machine_view)
+    updates=updates_card, water=card, system=system_running, machine=machine_view,
+    alerts={"firing": 3, "items": [{"rule": r.rule, "severity": r.severity, "title": r.title}
+                                   for r in al_rows]})
 brief_card = Card(id="3e69fb78e25c4d45bfdbe18b3e3da170", v=1, type="brief", severity="warn",
     ts=t0, origin="backend", session_id=None, payload=brief, received_at=t0)
 
@@ -324,6 +358,9 @@ shapes = {
     "timeline_packages": timeline_packages_row["detail"],
     "timeline_package": timeline_packages_row["detail"]["packages"][0],
     "timeline_incident": tl_by_kind["incident_opened"].detail,
+    "timeline_alert": al_resolved.detail,
+    "alerts": alerts_list,
+    "alert": alerts_list["data"][0],
     "machine": machine_view,
     "machine_scope": machine_view["units"]["scopes"][0],
     "machine_unit": machine_view["units"]["scopes"][0]["watched"][0],
@@ -336,6 +373,7 @@ shapes = {
     "machine_log": machine_log,
     "machine_log_line": machine_log["lines"][0],
     "brief_disk": brief["machine"]["disks"][0],
+    "brief_alert": brief["alerts"]["items"][0],
     "job": job_out(job),
     "job_progress": job_out(job_progress),
     "jobs_settings": jobs_settings_out(None),
@@ -448,6 +486,7 @@ events = {
     "jobs.updated": {"running": 2, "updated_at": t0.isoformat()},
     "machine.updated": {"state": "warn", "updated_at": t0.isoformat()},
     "timeline.updated": {"latest_id": 200, "updated_at": t0.isoformat()},
+    "alerts.updated": {"firing": 3, "unacked": 2, "severity": "alert", "updated_at": t0.isoformat()},
     "error": {"code": "thinking_route_not_applied", "ref_id": run.run_id, "message": "The thinking run did not use the thinking provider."},
 }
 for k, v in events.items():
@@ -466,7 +505,7 @@ connection = {
     # GET/PATCH /api/v1/devices/me (api/devices.py _device_out; no shared serializer)
     "device_me": {"id": "4f1c2b3a-9d8e-4f7a-8b6c-5d4e3f2a1b0c", "name": "pixel", "created_at": t0.isoformat(),
                   "last_seen_at": (t0 + timedelta(minutes=1)).isoformat(), "fcm": True, "push": True,
-                  "notify": {"approvals": True, "run_done": False, "water": False, "brief": False, "watches": True, "system": True, "news": False, "terminal": True}},
+                  "notify": {"approvals": True, "run_done": False, "water": False, "brief": False, "watches": True, "system": True, "news": False, "terminal": True, "alerts": True}},
 }
 out = {"_note": "Generated from delve-backend serializers (decision 176); keys must equal contract.json.",
        "shapes": shapes, "events": events, "connection": connection}

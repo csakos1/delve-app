@@ -323,6 +323,24 @@ reached over Tailscale only.
   It opens the Timeline, the rest of the card the Machine screen. On the desktop the
   Timeline is an area of the rail (under Machine, no Ctrl+digit; in the palette too, only
   with a server that has it) and the packages are a dialog. Nothing is stored.
+- Alerts (C3, backend API 28 – `kAlertsRevision`; nothing of them with an older server):
+  something wrong on the machine – a nearly full file system, btrfs errors, a mounted
+  disk that needs attention, a watched unit down, a failed unit, llama-server or Hermes
+  down, a hot GPU, an open cron incident, failing runs, failing pushes –, found by the
+  backend's rules and said once until it is over. The **Alerts** card
+  (`lib/ui/widgets/alerts_ui.dart`, `lib/app/alerts.dart`) exists only while an alert
+  nobody acknowledged fires: on the phone first on the Dashboard, on the desktop across
+  the page under Needs approval. A row is the backend's title in the colour of its
+  severity, its subtitle and since when, and Acknowledge (`POST /alerts/{id}/ack`: the
+  row leaves at once, the server removes its notification on every device; it is said
+  again only when it gets worse). A tap opens where the alert points (`target`: the
+  Machine screen, System, the Timeline, Settings). The list is read again on
+  `alerts.updated` and every five minutes. The push `alert` shows on the **Alerts**
+  channel (high importance), in the foreground too: the title, “warning” / “alert” /
+  “Now an alert” with the subtitle, Acknowledge (in the background, from the lock screen
+  too) and Open; `alert_resolved` removes it (on the desktop also while the window is in
+  front). Settings → Notifications → Alerts (`notify.alerts`, on by default). There are
+  no quiet hours.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share

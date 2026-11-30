@@ -27,6 +27,11 @@ const int kMachineRevision = 26;
 /// of it.
 const int kTimelineRevision = 27;
 
+/// The revision that has alerts (`GET /alerts`, the `alert` push, C3): what
+/// is wrong on the machine, said once until it is over; with an older
+/// server the app shows nothing of it.
+const int kAlertsRevision = 28;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -142,6 +147,11 @@ abstract final class ApiRoutes {
   /// by category; one row with all of its detail (a transaction's packages).
   static const timeline = ('GET', '/api/v1/timeline');
   static const timelineEvent = ('GET', '/api/v1/timeline/{event_id}');
+
+  /// Alerts (C3, API 28): the firing ones, one of them, acknowledging one.
+  static const alerts = ('GET', '/api/v1/alerts');
+  static const alert = ('GET', '/api/v1/alerts/{alert_id}');
+  static const ackAlert = ('POST', '/api/v1/alerts/{alert_id}/ack');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -214,6 +224,9 @@ abstract final class ApiRoutes {
     machineLogs,
     timeline,
     timelineEvent,
+    alerts,
+    alert,
+    ackAlert,
     ws,
   ];
 

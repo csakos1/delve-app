@@ -121,6 +121,10 @@ void main() {
           'timeline_packages': (j) => TimelinePackages.fromJson(j).toJson(),
           'timeline_package': (j) => TimelinePackage.fromJson(j).toJson(),
           'timeline_incident': (j) => TimelineIncident.fromJson(j).toJson(),
+          'timeline_alert': (j) => TimelineAlert.fromJson(j).toJson(),
+          'alerts': (j) => AlertList.fromJson(j).toJson(),
+          'alert': (j) => Alert.fromJson(j).toJson(),
+          'brief_alert': (j) => BriefAlert.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -464,6 +468,46 @@ void main() {
       expect((ev as TimelineUpdated).latestId, 200);
     });
 
+    test('the alerts keep their values', () {
+      final list = AlertList.fromJson(obj(sampleShapes['alerts']));
+      expect((list.firing, list.unacked, list.severity), (3, 2, 'alert'));
+      expect(list.alerts.map((a) => (a.id, a.rule, a.severity, a.target)), [
+        (7, 'gpu_hot', AlertSeverity.alert, AlertTarget.system),
+        (3, 'disk_space', AlertSeverity.warn, AlertTarget.machine),
+        (6, 'unit_failed', AlertSeverity.warn, AlertTarget.machine),
+      ]);
+      final disk = list.alerts[1];
+      expect(
+        (disk.key, disk.title, disk.subtitle),
+        ('/', '/ is 93.9 % full', '60.6 GB free · /dev/nvme2n1p2'),
+      );
+      expect(
+        (disk.firing, disk.acked, disk.startedAt.isUtc),
+        (true, false, true),
+      );
+      expect(disk.detail.containsKey('resolved_title'), isFalse);
+      final unit = list.alerts.last;
+      expect((unit.acked, unit.ackedBy), (true, 'pixel'));
+      // what the Dashboard lists: firing, nobody acknowledged it
+      expect(list.open.map((a) => a.id), [7, 3]);
+      // a severity or a target this build does not know
+      expect(AlertSeverity.of('apocalyptic'), AlertSeverity.warn);
+      expect(AlertTarget.of('garden'), AlertTarget.machine);
+      final over = TimelineAlert.fromJson(obj(sampleShapes['timeline_alert']));
+      expect(
+        (over.alertId, over.rule, over.durationS),
+        (3, 'disk_space', 36000),
+      );
+      expect(over.resolvedAt!.isUtc, isTrue);
+      final ev = ServerEvent.fromData(
+        'alerts.updated',
+        1,
+        obj(sampleEvents['alerts.updated']),
+      );
+      final up = ev as AlertsUpdated;
+      expect((up.firing, up.unacked, up.severity), (3, 2, 'alert'));
+    });
+
     test('nested approval of a tool step has the approval keys', () {
       final step = ToolStep.fromJson(obj(sampleShapes['tool_step']));
       expect(step.approval, isNotNull);
@@ -598,6 +642,18 @@ void main() {
       // a brief of an older server has none
       expect(
         Brief.fromJson({...card.payload}..remove('machine')).machine,
+        isNull,
+      );
+      // C3: the alerts firing when it was written
+      final ba = b.alerts!;
+      expect(ba.firing, 3);
+      expect(ba.items.map((i) => (i.rule, i.severity)), [
+        ('gpu_hot', 'alert'),
+        ('disk_space', 'warn'),
+        ('unit_failed', 'warn'),
+      ]);
+      expect(
+        Brief.fromJson({...card.payload}..remove('alerts')).alerts,
         isNull,
       );
     });

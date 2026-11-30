@@ -142,6 +142,7 @@ Future<void> flush() async {
 
 void main() {
   desktopPushTests();
+  alertPushTests();
   group('messages', () {
     test('parse every kind; malformed ones are ignored', () {
       final a = PushMessage.parse(approvalData())! as ApprovalPush;
@@ -1261,6 +1262,184 @@ void desktopPushTests() {
         linuxMarkupEscape('ls > out && cat <f'),
         'ls &gt; out &amp;&amp; cat &lt;f',
       );
+    });
+  });
+}
+
+Map<String, Object?> alertData({
+  String change = 'fired',
+  String severity = 'warn',
+}) => {
+  'kind': 'alert',
+  'id': '3',
+  'rule': 'disk_space',
+  'key': '/',
+  'severity': severity,
+  'change': change,
+  'target': 'machine',
+  'title': '/ is 93.9 % full',
+  'subtitle': '60.6 GB free · /dev/nvme2n1p2',
+  'started_at': '2026-11-30T21:33:42+00:00',
+};
+
+/// Alerts (C3): the push, its notification, its removal, Acknowledge.
+void alertPushTests() {
+  group('alerts (C3)', () {
+    test('parses; a broken one is ignored', () {
+      final p = PushMessage.parse(alertData())! as AlertPush;
+      expect(
+        (p.id, p.rule, p.alert, p.escalated, p.target),
+        (3, 'disk_space', false, false, 'machine'),
+      );
+      expect(
+        (p.title, p.subtitle),
+        ('/ is 93.9 % full', '60.6 GB free · /dev/nvme2n1p2'),
+      );
+      expect(p.startedAt!.isUtc, isTrue);
+      final up =
+          PushMessage.parse(alertData(change: 'escalated', severity: 'alert'))!
+              as AlertPush;
+      expect((up.alert, up.escalated), (true, true));
+      expect(PushMessage.parse({...alertData(), 'id': 'x'}), isNull);
+      expect(PushMessage.parse({...alertData(), 'title': ''}), isNull);
+      final gone =
+          PushMessage.parse({
+                'kind': 'alert_resolved',
+                'id': '3',
+                'status': 'acked',
+              })!
+              as AlertResolvedPush;
+      expect((gone.id, gone.acked), (3, true));
+      expect(PushMessage.parse({'kind': 'alert_resolved'}), isNull);
+    });
+
+    test('the title; the severity and the subtitle; Acknowledge, Open', () {
+      final s = alertNotification(
+        l,
+        PushMessage.parse(alertData())! as AlertPush,
+      );
+      expect(s.id, alertNotificationId(3));
+      expect(s.channel, NotifyChannel.alerts);
+      expect(s.title, '/ is 93.9 % full');
+      expect(s.body, 'warning · 60.6 GB free · /dev/nvme2n1p2');
+      expect(
+        [for (final a in s.actions) (a.id, a.opensApp)],
+        [('ack', false), ('open', true)],
+      );
+      final target = PushTarget.decode(s.payload)!;
+      expect(
+        (target.kind, target.alert, target.place),
+        ('alert', 3, 'machine'),
+      );
+      final worse = alertNotification(
+        l,
+        PushMessage.parse(alertData(change: 'escalated', severity: 'alert'))!
+            as AlertPush,
+      );
+      expect(worse.id, s.id); // replaces the warning
+      expect(worse.body, startsWith('Now an alert · '));
+      // an alert's notification without an alert is no target
+      expect(PushTarget.decode('{"kind":"alert"}'), isNull);
+    });
+
+    test('shown in the foreground too; removed when it is over', () async {
+      final n = FakeNotifications();
+      await handlePush(alertData(), n, now: DateTime(2026), foreground: true);
+      expect(n.shown.single.channel, NotifyChannel.alerts);
+      await handlePush(
+        {'kind': 'alert_resolved', 'id': '3', 'status': 'resolved'},
+        n,
+        now: DateTime(2026),
+      );
+      expect(n.cancelled, [alertNotificationId(3)]);
+    });
+
+    test('the desktop passes an alert\'s removal while focused', () async {
+      final source = StreamController<Map<String, Object?>>.broadcast();
+      addTearDown(source.close);
+      final t = SocketPushTransport(source.stream, focused: () => true);
+      final got = <Object?>[];
+      final sub = t.messages.listen((d) => got.add(d['kind']));
+      addTearDown(sub.cancel);
+      source
+        ..add(alertData())
+        ..add({'kind': 'alert_resolved', 'id': '3', 'status': 'acked'});
+      await flush();
+      expect(got, ['alert_resolved']);
+    });
+
+    group('Acknowledge from the notification', () {
+      late FakeServer server;
+      late FakeNotifications n;
+      late MemoryCredentialStore store;
+      final payload = const PushTarget(
+        kind: 'alert',
+        alert: 3,
+        place: 'machine',
+      ).encode();
+
+      setUp(() {
+        server = FakeServer();
+        n = FakeNotifications();
+        store = MemoryCredentialStore(pairedCredentials());
+      });
+
+      Future<bool> ack([String? action = 'ack']) => ackAlertFromNotification(
+        action,
+        payload,
+        store: store,
+        notifications: n,
+        adapter: server,
+      );
+
+      test('acknowledges over REST and removes the notification', () async {
+        server.json('POST', '/api/v1/alerts/3/ack', {
+          ...FakeServer.sample('alert'),
+          'id': 3,
+          'acked_at': '2026-11-30T21:40:00+00:00',
+          'acked_by': 'pixel',
+        });
+        expect(await ack(), isTrue);
+        expect(server.calls, ['POST /api/v1/alerts/3/ack']);
+        expect(n.cancelled, [alertNotificationId(3)]);
+      });
+
+      test('the alert is gone: just removed', () async {
+        server.json(
+          'POST',
+          '/api/v1/alerts/3/ack',
+          FakeServer.detail('alert_not_found'),
+          status: 404,
+        );
+        expect(await ack(), isFalse);
+        expect(n.cancelled, [alertNotificationId(3)]);
+        expect(n.shown, isEmpty);
+      });
+
+      test('a failure replaces it with the reason and Open', () async {
+        server.json(
+          'POST',
+          '/api/v1/alerts/3/ack',
+          FakeServer.detail('internal'),
+          status: 500,
+        );
+        expect(await ack(), isFalse);
+        final s = n.shown.single;
+        expect(
+          (s.id, s.channel),
+          (alertNotificationId(3), NotifyChannel.alerts),
+        );
+        expect(s.title, startsWith("Couldn't acknowledge: "));
+        expect([for (final a in s.actions) a.id], ['open']);
+      });
+
+      test('other actions and unpaired phones do nothing', () async {
+        expect(await ack('open'), isFalse);
+        await store.clear();
+        expect(await ack(), isFalse);
+        expect(server.calls, isEmpty);
+        expect(n.cancelled, [alertNotificationId(3)]);
+      });
     });
   });
 }

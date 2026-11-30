@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../api/api_error.dart';
 import '../../api/models/models.dart';
+import '../../app/alerts.dart';
 import '../../app/jobs.dart';
 import '../../app/layout.dart';
 import '../../app/news.dart';
@@ -454,6 +455,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
         system: key == 'system' ? value : null,
         news: key == 'news' ? value : null,
         terminal: key == 'terminal' ? value : null,
+        alerts: key == 'alerts' ? value : null,
       );
       ref.invalidate(deviceInfoProvider);
       await ref.read(deviceInfoProvider.future);
@@ -560,6 +562,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
     final newsMax = ref.watch(
       newsConfigProvider.select((c) => c.settings?.pushMax),
     );
+    final alerts = ref.watch(alertsSupportedProvider);
 
     final Widget? banner = switch ((push, device)) {
       (PushState(available: false), _) => StatusBanner(
@@ -672,6 +675,15 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           l.settingsNotifySystemSub,
           notify?.system,
         ),
+        // alerts (C3): nothing with a server that has none
+        if (alerts)
+          row(
+            'alerts',
+            DelveIcons.warning,
+            l.settingsNotifyAlerts,
+            l.settingsNotifyAlertsSub,
+            notify?.alerts,
+          ),
         if (jobs != null) ...[
           if (phone)
             row(

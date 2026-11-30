@@ -5026,5 +5026,38 @@
         "type": "int"
       }
     }
-  }
+  },
+  "alertsTitle": "Alerts",
+  "alertsOpen": "{n, plural, =1{1 open} other{{n} open}}",
+  "@alertsOpen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "alertsMore": "{n, plural, =1{and 1 more} other{and {n} more}}",
+  "@alertsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "alertSeverityWarn": "warning",
+  "alertSeverityAlert": "alert",
+  "alertAck": "Acknowledge",
+  "alertAckFailed": "Couldn't acknowledge: {error}",
+  "@alertAckFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyAlertEscalated": "Now an alert",
+  "notifyChannelAlerts": "Alerts",
+  "notifyChannelAlertsDesc": "Something wrong on the desktop: a full disk, a service that is down, a hot GPU",
+  "settingsNotifyAlerts": "Alerts",
+  "settingsNotifyAlertsSub": "When something on the desktop goes wrong, and again when it gets worse"
 }

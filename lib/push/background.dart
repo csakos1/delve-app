@@ -46,6 +46,12 @@ void notificationActionBackground(NotificationResponse response) {
       store: store,
       notifications: notifications,
     ),
+    NotifyActions.ack => ackAlertFromNotification(
+      response.actionId,
+      response.payload,
+      store: store,
+      notifications: notifications,
+    ),
     _ => denyFromNotification(
       response.actionId,
       response.payload,
@@ -98,6 +104,11 @@ Future<void> handlePush(
       // also in the foreground, unless its own tab is the one on screen
       final watched = visibleTerminal != null && visibleTerminal == p.session;
       if (!watched) await notifications.show(terminalNotification(l, p));
+    case final AlertPush p:
+      // also in the foreground: something is wrong wherever the app is
+      await notifications.show(alertNotification(l, p));
+    case AlertResolvedPush(:final id):
+      await notifications.cancel(alertNotificationId(id));
     case null:
       break;
   }
@@ -213,6 +224,73 @@ Future<bool> saveNews(
         id: id,
         channel: NotifyChannel.news,
         title: l.notifyNewsSaveFailed(apiErrorText(l, e)),
+        body: '',
+        payload: payload,
+        actions: [
+          NotifyAction(NotifyActions.open, l.notifyOpen, opensApp: true),
+        ],
+      ),
+    );
+    return false;
+  }
+}
+
+/// Acknowledge from an alert's notification (also on the lock screen):
+/// REST, never queued. The notification goes away once the server took it
+/// (or the alert is gone); a failure replaces it with the reason and Open.
+/// Returns whether it was acknowledged.
+Future<bool> ackAlertFromNotification(
+  String? actionId,
+  String? payload, {
+  required CredentialStore store,
+  required Notifications notifications,
+  HttpClientAdapter? adapter,
+}) async {
+  if (actionId != NotifyActions.ack) return false;
+  final target = PushTarget.decode(payload);
+  final alert = target?.alert;
+  if (target == null || alert == null) return false;
+  final creds = await store.read();
+  if (creds == null) {
+    await notifications.cancel(alertNotificationId(alert)); // unpaired
+    return false;
+  }
+  final api = DelveApi(
+    server: creds.server,
+    token: creds.token,
+    adapter: adapter,
+  );
+  try {
+    return await ackAlert(api, alert, payload!, notifications);
+  } finally {
+    api.close();
+  }
+}
+
+/// Acknowledges alert [alert] and removes its notification; see
+/// [ackAlertFromNotification].
+Future<bool> ackAlert(
+  DelveApi api,
+  int alert,
+  String payload,
+  Notifications notifications,
+) async {
+  final id = alertNotificationId(alert);
+  try {
+    await api.ackAlert(alert);
+    await notifications.cancel(id);
+    return true;
+  } on ApiError catch (e) {
+    if (e is ApiRequestError && e.status == 404) {
+      await notifications.cancel(id); // the alert is gone
+      return false;
+    }
+    final l = lookupAppLocalizations(const Locale('en'));
+    await notifications.show(
+      NotificationSpec(
+        id: id,
+        channel: NotifyChannel.alerts,
+        title: l.alertAckFailed(apiErrorText(l, e)),
         body: '',
         payload: payload,
         actions: [

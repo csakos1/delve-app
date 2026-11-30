@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../api/models/models.dart' show AlertTarget;
 import '../ui/screens/approvals_screen.dart';
 import '../ui/screens/archived_chats_screen.dart';
 import '../ui/screens/chat_screen.dart';
@@ -164,6 +165,14 @@ abstract final class Routes {
   /// Screens that are only reachable in one session state.
   static const gates = {splash, pair, serverTooOld};
 }
+
+/// Where an alert opens (C3): its target's page.
+String alertRoute(AlertTarget target) => switch (target) {
+  AlertTarget.machine => Routes.machine,
+  AlertTarget.system => Routes.system,
+  AlertTarget.timeline => Routes.timeline,
+  AlertTarget.settings => Routes.settings,
+};
 
 /// Where the session state sends the user; null = stay.
 String? sessionRedirect(SessionState session, String location) {

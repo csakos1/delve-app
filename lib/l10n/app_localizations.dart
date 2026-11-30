@@ -10616,6 +10616,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n, plural, =1{1 .pacnew file} other{{n} .pacnew files}}'**
   String timelinePacnew(int n);
+
+  /// No description provided for @alertsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get alertsTitle;
+
+  /// No description provided for @alertsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 open} other{{n} open}}'**
+  String alertsOpen(int n);
+
+  /// No description provided for @alertsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{and 1 more} other{and {n} more}}'**
+  String alertsMore(int n);
+
+  /// No description provided for @alertSeverityWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'warning'**
+  String get alertSeverityWarn;
+
+  /// No description provided for @alertSeverityAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'alert'**
+  String get alertSeverityAlert;
+
+  /// No description provided for @alertAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledge'**
+  String get alertAck;
+
+  /// No description provided for @alertAckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t acknowledge: {error}'**
+  String alertAckFailed(String error);
+
+  /// No description provided for @notifyAlertEscalated.
+  ///
+  /// In en, this message translates to:
+  /// **'Now an alert'**
+  String get notifyAlertEscalated;
+
+  /// No description provided for @notifyChannelAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get notifyChannelAlerts;
+
+  /// No description provided for @notifyChannelAlertsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Something wrong on the desktop: a full disk, a service that is down, a hot GPU'**
+  String get notifyChannelAlertsDesc;
+
+  /// No description provided for @settingsNotifyAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get settingsNotifyAlerts;
+
+  /// No description provided for @settingsNotifyAlertsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'When something on the desktop goes wrong, and again when it gets worse'**
+  String get settingsNotifyAlertsSub;
 }
 
 class _AppLocalizationsDelegate

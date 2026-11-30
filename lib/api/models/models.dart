@@ -1,4 +1,5 @@
 export 'agent_card.dart';
+export 'alerts.dart';
 export 'approval.dart';
 export 'attachment.dart';
 export 'brief.dart';

@@ -6791,4 +6791,60 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get alertsTitle => 'Alerts';
+
+  @override
+  String alertsOpen(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n open',
+      one: '1 open',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String alertsMore(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'and $n more',
+      one: 'and 1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertSeverityWarn => 'warning';
+
+  @override
+  String get alertSeverityAlert => 'alert';
+
+  @override
+  String get alertAck => 'Acknowledge';
+
+  @override
+  String alertAckFailed(String error) {
+    return 'Couldn\'t acknowledge: $error';
+  }
+
+  @override
+  String get notifyAlertEscalated => 'Now an alert';
+
+  @override
+  String get notifyChannelAlerts => 'Alerts';
+
+  @override
+  String get notifyChannelAlertsDesc =>
+      'Something wrong on the desktop: a full disk, a service that is down, a hot GPU';
+
+  @override
+  String get settingsNotifyAlerts => 'Alerts';
+
+  @override
+  String get settingsNotifyAlertsSub =>
+      'When something on the desktop goes wrong, and again when it gets worse';
 }

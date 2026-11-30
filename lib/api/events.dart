@@ -132,6 +132,7 @@ sealed class ServerEvent extends IncomingFrame {
     'jobs.updated',
     'machine.updated',
     'timeline.updated',
+    'alerts.updated',
     'error',
   };
 
@@ -256,6 +257,12 @@ sealed class ServerEvent extends IncomingFrame {
     'timeline.updated' => TimelineUpdated(
       seq,
       latestId: _intOrNull(d, 'latest_id'),
+    ),
+    'alerts.updated' => AlertsUpdated(
+      seq,
+      firing: _int(d, 'firing'),
+      unacked: _int(d, 'unacked'),
+      severity: _str(d, 'severity'),
     ),
     'error' => ServerError(
       seq,
@@ -558,6 +565,21 @@ final class MachineUpdated extends ServerEvent {
 final class TimelineUpdated extends ServerEvent {
   const TimelineUpdated(super.seq, {this.latestId});
   final int? latestId;
+}
+
+/// The firing alerts changed (C3): how many fire, how many nobody
+/// acknowledged, the worst one's severity (`ok`, `warn`, `alert`). The
+/// alerts themselves are read over REST.
+final class AlertsUpdated extends ServerEvent {
+  const AlertsUpdated(
+    super.seq, {
+    required this.firing,
+    required this.unacked,
+    required this.severity,
+  });
+  final int firing;
+  final int unacked;
+  final String severity;
 }
 
 final class UnknownEvent extends ServerEvent {

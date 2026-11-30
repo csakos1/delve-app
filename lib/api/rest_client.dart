@@ -126,6 +126,7 @@ class DelveApi {
     bool? system,
     bool? news,
     bool? terminal,
+    bool? alerts,
   }) async => _parse(
     await _json(
       ApiRoutes.patchDevice,
@@ -139,6 +140,7 @@ class DelveApi {
           'system': ?system,
           'news': ?news,
           'terminal': ?terminal,
+          'alerts': ?alerts,
         },
       },
     ),
@@ -759,6 +761,26 @@ class DelveApi {
   Future<TimelineEvent> timelineEvent(int id) async => _parse(
     await _json(ApiRoutes.timelineEvent, params: {'event_id': '$id'}),
     TimelineEvent.fromJson,
+  );
+
+  // --- alerts (C3, API 28) -------------------------------------------------
+
+  /// The alerts firing now (acknowledged ones too), alerts before warnings.
+  Future<AlertList> alerts() async =>
+      _parse(await _json(ApiRoutes.alerts), AlertList.fromJson);
+
+  /// One alert, firing or resolved; 404 `alert_not_found`.
+  Future<Alert> alert(int id) async => _parse(
+    await _json(ApiRoutes.alert, params: {'alert_id': '$id'}),
+    Alert.fromJson,
+  );
+
+  /// Acknowledges a firing alert: off the Dashboard and every device's
+  /// notifications, said again only when it gets worse. A resolved or
+  /// already acknowledged one comes back as it is; 404 `alert_not_found`.
+  Future<Alert> ackAlert(int id) async => _parse(
+    await _json(ApiRoutes.ackAlert, params: {'alert_id': '$id'}),
+    Alert.fromJson,
   );
 
   // --- attachments (B6) ---------------------------------------------------

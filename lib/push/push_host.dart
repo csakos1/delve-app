@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api/models/models.dart' show AlertTarget;
 import '../app/router.dart';
 import '../l10n/app_localizations.dart';
 import '../terminal/terminal_providers.dart';
@@ -50,9 +51,11 @@ class _PushHostState extends ConsumerState<PushHost> {
     final router = ref.read(routerProvider);
     final messenger = ScaffoldMessenger.maybeOf(context);
     // a watch's notification opens the watch, a story's its reading view, a
-    // chat's the chat, a card's the dashboard, a failed model switch System
+    // chat's the chat, a card's the dashboard, a failed model switch System,
+    // an alert where it says (C3)
     String place(PushTarget t) => switch ((t.slug, t.conversationId)) {
       _ when t.kind == 'system' => Routes.system,
+      _ when t.kind == 'alert' => alertRoute(AlertTarget.of(t.place)),
       _ when t.kind == 'terminal' => Routes.terminal,
       _ when t.kind == 'news' => switch (t.item) {
         final item? => Routes.newsStory(item),

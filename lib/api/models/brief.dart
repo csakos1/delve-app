@@ -29,6 +29,10 @@ abstract class Brief with _$Brief {
     /// The machine's own state (C1, API 26); null from an older server and
     /// when the desktop's helper did not answer.
     BriefMachine? machine,
+
+    /// The alerts firing when it was written (C3, API 28); null from an
+    /// older server and with alerts off.
+    BriefAlerts? alerts,
   }) = _Brief;
 
   factory Brief.fromJson(Map<String, Object?> json) => _$BriefFromJson(json);
@@ -105,4 +109,32 @@ abstract class BriefDisk with _$BriefDisk {
 
   factory BriefDisk.fromJson(Map<String, Object?> json) =>
       _$BriefDiskFromJson(json);
+}
+
+/// What the brief says of the alerts (C3): how many fire, and the first
+/// few of them (alerts before warnings).
+@freezed
+abstract class BriefAlerts with _$BriefAlerts {
+  const factory BriefAlerts({
+    @Default(0) int firing,
+    @Default(<BriefAlert>[]) List<BriefAlert> items,
+  }) = _BriefAlerts;
+
+  factory BriefAlerts.fromJson(Map<String, Object?> json) =>
+      _$BriefAlertsFromJson(json);
+}
+
+/// `brief_alert` shape: one firing alert as the brief names it.
+@freezed
+abstract class BriefAlert with _$BriefAlert {
+  const factory BriefAlert({
+    @Default('') String rule,
+
+    /// `warn` | `alert`.
+    @Default('warn') String severity,
+    @Default('') String title,
+  }) = _BriefAlert;
+
+  factory BriefAlert.fromJson(Map<String, Object?> json) =>
+      _$BriefAlertFromJson(json);
 }

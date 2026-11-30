@@ -5,8 +5,18 @@ import 'push_message.dart';
 
 /// The Android notification channels (design 18, 21e).
 /// `news`: must-read stories (N2c), default importance. `terminal`: a
-/// command that ended (T6), default importance.
-enum NotifyChannel { approvals, runs, cards, watches, system, news, terminal }
+/// command that ended (T6), default importance. `alerts`: something wrong on
+/// the machine (C3), high importance.
+enum NotifyChannel {
+  approvals,
+  runs,
+  cards,
+  watches,
+  system,
+  news,
+  terminal,
+  alerts,
+}
 
 /// Action ids on a notification.
 abstract final class NotifyActions {
@@ -22,6 +32,9 @@ abstract final class NotifyActions {
 
   /// A story: saved in the background (also from the lock screen).
   static const save = 'save';
+
+  /// An alert: acknowledged in the background (also from the lock screen).
+  static const ack = 'ack';
 }
 
 class NotifyAction {
@@ -259,5 +272,27 @@ NotificationSpec waterNotification(AppLocalizations l, WaterPush p) {
     body: parts.join(' · '),
     payload: const PushTarget(kind: 'card').encode(),
     actions: [NotifyAction(NotifyActions.open, l.notifyOpen, opensApp: true)],
+  );
+}
+
+/// The alert's own title (“/ is 93.9 % full”); “warning · 60.6 GB free ·
+/// /dev/nvme2n1p2” (“Now an alert · …” once a warning got worse);
+/// Acknowledge / Open. One per alert: its removal takes it away.
+NotificationSpec alertNotification(AppLocalizations l, AlertPush p) {
+  final word = p.escalated
+      ? l.notifyAlertEscalated
+      : p.alert
+      ? l.alertSeverityAlert
+      : l.alertSeverityWarn;
+  return NotificationSpec(
+    id: alertNotificationId(p.id),
+    channel: NotifyChannel.alerts,
+    title: p.title,
+    body: [word, ?p.subtitle].join(' · '),
+    payload: PushTarget(kind: 'alert', alert: p.id, place: p.target).encode(),
+    actions: [
+      NotifyAction(NotifyActions.ack, l.alertAck, opensApp: false),
+      NotifyAction(NotifyActions.open, l.notifyOpen, opensApp: true),
+    ],
   );
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../api/models/models.dart';
+import '../../app/alerts.dart';
 import '../../app/dashboard.dart';
 import '../../app/inbox.dart';
 import '../../app/jobs.dart';
@@ -25,6 +26,7 @@ import '../desktop/inbox_block.dart';
 import '../format.dart';
 import '../links.dart';
 import '../schedule_text.dart';
+import '../widgets/alerts_ui.dart';
 import '../widgets/chart_paint.dart';
 import '../widgets/clipboard_ui.dart';
 import '../widgets/connection_ui.dart';
@@ -41,7 +43,8 @@ import '../widgets/water_chart.dart';
 /// 12 Dashboard: connection, the clipboard's two buttons (DA1), the Lake
 /// Balaton water level with its week (B2),
 /// the morning brief (B4), the watches' newest hits (W3), the System card
-/// (B3) and the Machine card (C1).
+/// (B3), the Machine card (C1) and, while something is wrong, the Alerts
+/// card (C3).
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -72,6 +75,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     unawaited(_refreshNews());
     unawaited(_refreshJobs());
     unawaited(_refreshMachine());
+    unawaited(_refreshAlerts());
     // the Inbox block is the desktop's (L2e)
     if (DesktopLayout.of(context)) unawaited(_refreshInbox());
     final service = ref.read(dashboardServiceProvider);
@@ -125,6 +129,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
     // its last line: the newest row of the timeline (C2)
     await ref.read(timelineLatestProvider.notifier).refresh();
+  }
+
+  /// The Alerts card keeps what it had when this fails (C3).
+  Future<void> _refreshAlerts() async {
+    try {
+      await ref.read(alertsProvider.notifier).refresh();
+    } on Object {
+      // kept in AlertsView.error
+    }
   }
 
   /// The Inbox block keeps what it had when this fails.
@@ -197,6 +210,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             const SizedBox(height: DelveTokens.space4),
             const ClipboardQuickRow(),
+            // what is wrong on the machine first; nothing while all is well
+            const AlertsCard(),
             water,
             const JobsCard(),
             const BriefCard(),
@@ -323,6 +338,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               children: [
                 const ClipboardQuickRow(),
                 const NeedsApprovalCard(),
+                // across the page like Needs approval; nothing while all is
+                // well (C3)
+                const AlertsCard(),
                 DesktopColumns(columns: columns, selfSpaced: true),
               ],
             ),
