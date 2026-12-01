@@ -6917,4 +6917,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get quickServerTooOld =>
       'The server is too old for this app - update it, then open Delve.';
+
+  @override
+  String get quickRegion => 'Region of the screen';
+
+  @override
+  String get quickRegionFailed =>
+      'Could not cut out a region - slurp and grim are needed';
 }

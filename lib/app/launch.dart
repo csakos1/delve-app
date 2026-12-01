@@ -6,6 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// (Ú2), the small window of its own application, instead of the app.
 bool isQuickLaunch(List<String> args) => args.contains('--quick');
 
+/// `--quick --region`: Quick ask starts by cutting out a region of the
+/// screen (Ú2b); its window shows once the region is attached.
+bool isRegionLaunch(List<String> args) =>
+    isQuickLaunch(args) && args.contains('--region');
+
 /// The chat of `--open-chat <id>` among the program's arguments (Ú2: Quick
 /// ask's Continue in Delve started the app); null without one.
 String? openChatArg(List<String> args) {

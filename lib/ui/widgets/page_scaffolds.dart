@@ -440,6 +440,7 @@ abstract final class DelveIcons {
 
   /// Files dragged over a chat (desktop, L2b2).
   static const IconData dropToAttach = Symbols.upload_file_rounded;
+  static const IconData region = Symbols.screenshot_region_rounded;
 
   /// A link that leaves the card (the approval's chat, desktop, L2c).
   static const IconData arrowOutward = Symbols.arrow_outward_rounded;

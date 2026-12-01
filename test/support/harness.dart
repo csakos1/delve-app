@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:delve/app/app.dart';
 import 'package:delve/app/chat.dart';
 import 'package:delve/app/platform.dart';
@@ -14,6 +16,7 @@ import 'package:delve/general/general_providers.dart';
 import 'package:delve/mirror/mirror_controller.dart';
 import 'package:delve/push/push_controller.dart';
 import 'package:delve/push/push_providers.dart';
+import 'package:delve/quick/region.dart';
 import 'package:delve/share/share_channel.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/sync/sync_providers.dart';
@@ -88,6 +91,9 @@ class TestEnv {
   /// The desktop's clipboard for Ctrl+V (wl-paste is off in tests).
   final FakePasteboard pasteboard = FakePasteboard();
 
+  /// Quick ask's Region (`slurp` + `grim` are not run in tests).
+  final FakeRegion region = FakeRegion();
+
   /// The desktop's settings file (no path_provider in tests).
   final MemoryDesktopPrefsStore desktopPrefs = MemoryDesktopPrefsStore();
 
@@ -143,6 +149,7 @@ class TestEnv {
       openRouterAdapterProvider.overrideWithValue(openRouter),
       mirrorPlatformProvider.overrideWithValue(mirror),
       desktopPasteboardProvider.overrideWithValue(pasteboard),
+      regionCaptureProvider.overrideWithValue(region),
       desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
       if (caps case final c?) platformCapsProvider.overrideWithValue(c),
       if (push case final p?)
@@ -186,6 +193,7 @@ class TestEnv {
         openRouterAdapterProvider.overrideWithValue(openRouter),
         mirrorPlatformProvider.overrideWithValue(mirror),
         desktopPasteboardProvider.overrideWithValue(pasteboard),
+        regionCaptureProvider.overrideWithValue(region),
         desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
         if (caps case final c?) platformCapsProvider.overrideWithValue(c),
         if (push case final p?)
@@ -291,6 +299,22 @@ class FakePasteboard implements DesktopPasteboard {
   @override
   Future<PasteContent> read() async {
     reads++;
+    return next;
+  }
+}
+
+/// Quick ask's region: [next] is the image a choice gives (null: the choice
+/// is cancelled), [error] a failure.
+class FakeRegion implements RegionCapture {
+  Uint8List? next;
+  Object? error;
+  int captures = 0;
+
+  @override
+  Future<Uint8List?> capture() async {
+    captures++;
+    final e = error;
+    if (e != null) throw e;
     return next;
   }
 }

@@ -21,6 +21,11 @@ struct _MyApplication {
   gint quick_wanted;
   gint quick_applied;
   guint quick_resize_source;
+  // `--quick --region` (Delve): the window stays hidden until the region is
+  // cut out (the Dart side shows it); after a `show` the next resize brings
+  // it to the front as well
+  gboolean quick_region_start;
+  gboolean quick_focus_pending;
 };
 
 // The id of the main window's application and of Quick ask's (Delve).
@@ -28,9 +33,19 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+static gboolean quick_apply_resize(gpointer user_data);
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
+  // Quick ask started with `--region` (Delve): hidden while the region is
+  // chosen, the Dart side shows it (`delve/quick` show)
+  if (self->quick_region_start) return;
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  // a height asked for before the window showed (Quick ask) is applied now
+  if (self->quick && self->quick_wanted > 0 &&
+      self->quick_resize_source == 0) {
+    self->quick_resize_source = g_timeout_add(60, quick_apply_resize, self);
+  }
 }
 
 // Quick ask's place (Delve): its top at 28 % of the monitor's height, the
@@ -73,7 +88,10 @@ static gboolean quick_apply_resize(gpointer user_data) {
   GtkWindow* window = GTK_WINDOW(open->data);
   const gint wanted = self->quick_wanted;
   if (wanted <= 0 || wanted == self->quick_applied) return G_SOURCE_REMOVE;
+  if (!gtk_widget_get_visible(GTK_WIDGET(window))) return G_SOURCE_REMOVE;
   self->quick_applied = wanted;
+  const gboolean focus = self->quick_focus_pending;
+  self->quick_focus_pending = FALSE;
   gint width = 0;
   gint height = 0;
   gtk_window_get_size(window, &width, &height);
@@ -84,10 +102,13 @@ static gboolean quick_apply_resize(gpointer user_data) {
     gdk_monitor_get_geometry(monitor, &geometry);
     const gint x = geometry.x + (geometry.width - width) / 2;
     const gint y = geometry.y + geometry.height * QUICK_TOP_PERCENT / 100;
+    // shown again after a region (`show`): focused as well
     g_autofree gchar* batch = g_strdup_printf(
         "dispatch resizewindowpixel exact %d %d,class:^(%s)$ ; "
-        "dispatch movewindowpixel exact %d %d,class:^(%s)$",
-        width, wanted, QUICK_APPLICATION_ID, x, y, QUICK_APPLICATION_ID);
+        "dispatch movewindowpixel exact %d %d,class:^(%s)$%s%s%s",
+        width, wanted, QUICK_APPLICATION_ID, x, y, QUICK_APPLICATION_ID,
+        focus ? " ; dispatch focuswindow class:^(" : "",
+        focus ? QUICK_APPLICATION_ID : "", focus ? ")$" : "");
     const gchar* argv[] = {"hyprctl", "--batch", batch, nullptr};
     g_spawn_async(nullptr, (gchar**)argv, nullptr,
                   (GSpawnFlags)(G_SPAWN_SEARCH_PATH |
@@ -100,7 +121,9 @@ static gboolean quick_apply_resize(gpointer user_data) {
 
 // `delve/quick` (Delve): `resize <height>` sets the window's height to its
 // content's (the width stays; at most 16 times a second), `maxHeight` says
-// how tall it may grow.
+// how tall it may grow; `hide` and `show` take it off the screen while a
+// region is cut out (Ú2b) and bring it back. The runner calls the Dart side
+// on the same channel: `region` (a later `--quick --region`), `focusOut`.
 static void my_application_quick_call(FlMethodChannel* channel,
                                       FlMethodCall* call,
                                       gpointer user_data) {
@@ -126,10 +149,47 @@ static void my_application_quick_call(FlMethodChannel* channel,
   } else if (g_strcmp0(method, "maxHeight") == 0) {
     g_autoptr(FlValue) max = fl_value_new_int(quick_max_height(window));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(max));
+  } else if (g_strcmp0(method, "hide") == 0) {
+    gtk_widget_hide(GTK_WIDGET(window));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "show") == 0) {
+    self->quick_region_start = FALSE;
+    gtk_widget_show(GTK_WIDGET(window));
+    gtk_window_present(window);
+    // mapped again: the window rule places it, the size and the place are
+    // applied once more and the window is focused (Hyprland)
+    self->quick_applied = 0;
+    self->quick_focus_pending = TRUE;
+    g_clear_handle_id(&self->quick_resize_source, g_source_remove);
+    self->quick_resize_source = g_timeout_add(120, quick_apply_resize, self);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
   }
   fl_method_call_respond(call, response, nullptr);
+}
+
+// Quick ask lost the focus (Delve): the Dart side decides (it closes while
+// nothing was asked yet, Ú2b).
+static gboolean quick_focus_out_cb(GtkWidget* widget, GdkEvent* event,
+                                   gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->quick_channel != nullptr) {
+    fl_method_channel_invoke_method(self->quick_channel, "focusOut", nullptr,
+                                    nullptr, nullptr, nullptr);
+  }
+  return FALSE;
+}
+
+// The `region` action (Delve): a later `delve --quick --region` asks the
+// running Quick ask to cut out a region (Ú2b).
+static void my_application_region(GSimpleAction* action, GVariant* parameter,
+                                  gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->quick_channel != nullptr) {
+    fl_method_channel_invoke_method(self->quick_channel, "region", nullptr,
+                                    nullptr, nullptr, nullptr);
+  }
 }
 
 // Implements GApplication::activate.
@@ -223,6 +283,8 @@ static void my_application_activate(GApplication* application) {
         "delve/quick", FL_METHOD_CODEC(quick_codec));
     fl_method_channel_set_method_call_handler(
         self->quick_channel, my_application_quick_call, self, nullptr);
+    g_signal_connect(window, "focus-out-event",
+                     G_CALLBACK(quick_focus_out_cb), self);
   }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
@@ -254,11 +316,14 @@ static gboolean my_application_local_command_line(GApplication* application,
   // `--open-chat <id>` (Delve): the chat to open (Quick ask's Continue in
   // Delve); the Dart side reads it from its arguments on a first start
   const gchar* chat = nullptr;
+  gboolean region = FALSE;
   for (gchar** arg = *arguments + 1; *arg != nullptr; arg++) {
-    if (g_strcmp0(*arg, "--open-chat") == 0 && arg[1] != nullptr) {
+    if (g_strcmp0(*arg, "--open-chat") == 0 && arg[1] != nullptr &&
+        chat == nullptr) {
       chat = arg[1];
-      break;
     }
+    // `--quick --region` (Ú2b): Quick ask starts by cutting out a region
+    if (g_strcmp0(*arg, "--region") == 0 && self->quick) region = TRUE;
   }
 
   g_autoptr(GError) error = nullptr;
@@ -273,6 +338,18 @@ static gboolean my_application_local_command_line(GApplication* application,
   if (remote && chat != nullptr && chat[0] != '\0') {
     g_action_group_activate_action(G_ACTION_GROUP(application), "open-chat",
                                    g_variant_new_string(chat));
+  }
+  // a region: the running Quick ask hides itself and cuts it out, then
+  // shows itself again – nothing to bring to the front now; a first start
+  // stays hidden until then
+  if (region) {
+    if (remote) {
+      g_action_group_activate_action(G_ACTION_GROUP(application), "region",
+                                     nullptr);
+      *exit_status = 0;
+      return TRUE;
+    }
+    self->quick_region_start = TRUE;
   }
   g_application_activate(application);
   // One instance (Delve): this was a second launch, the running one has been
@@ -303,6 +380,12 @@ static void my_application_startup(GApplication* application) {
     g_signal_connect(open_chat, "activate",
                      G_CALLBACK(my_application_open_chat), self);
     g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(open_chat));
+  } else {
+    // Quick ask cuts out a region for a later `--quick --region` (Ú2b)
+    g_autoptr(GSimpleAction) region = g_simple_action_new("region", nullptr);
+    g_signal_connect(region, "activate", G_CALLBACK(my_application_region),
+                     self);
+    g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(region));
   }
 }
 

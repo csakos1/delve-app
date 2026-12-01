@@ -579,9 +579,18 @@ goes on on the server, the chat stays), Thinking starts off, follow-ups go to th
 an approval is answered there like in the app. **Continue in Delve** (Ctrl+O) starts
 `delve --open-chat <id>`: a running app gets the chat over D-Bus (the runner's `open-chat`
 action, then the `delve/launch` channel – `lib/app/launch.dart`), a new one opens it once
-paired; Quick ask closes. The key and the floating are the compositor's: a `bind` for
-`~/.local/opt/delve/delve --quick` and a window rule on the class (float, pin, move to 28 %
-from the top, no border, no shadow, rounding 16, dim around) in the Hyprland config.
+paired; Quick ask closes. Attachments (Ú2b) as in the desktop composer: Ctrl+V of an image
+or of copied files (text pastes), files dropped on the window, and **Region** – the window
+hides itself (`delve/quick` `hide` / `show`), `slurp` chooses a region, `grim -g` takes it
+(`lib/quick/region.dart`) and the image comes back as a chip under the field; a model that
+reads no images leaves them out and says so. `delve --quick --region` starts with a region
+(the window stays hidden until then; a cancelled choice closes it), and a running Quick ask
+is told over D-Bus (the runner's `region` action). While nothing was asked, typed or
+attached, Quick ask closes when it loses the focus (the runner's `focusOut`). The keys and
+the floating are the compositor's: a `bind` for `~/.local/opt/delve/delve --quick`, one for
+`~/.local/opt/delve/delve --quick --region` (Ctrl+Shift+\\) and a window rule on the class
+(float, pin, move to 28 % from the top, no border, no shadow, rounding 16, dim around) in the
+Hyprland config.
 
 From a window of 720 dp the desktop app uses the desktop layout (design "27 Desktop –
 Workbench"; below 720 the phone layout, unchanged): a rail of areas, the area's panes (list

@@ -5112,5 +5112,7 @@
   "quickStop": "Stop",
   "quickConnecting": "connecting…",
   "quickNotPaired": "This computer is not paired yet - open Delve and pair it first.",
-  "quickServerTooOld": "The server is too old for this app - update it, then open Delve."
+  "quickServerTooOld": "The server is too old for this app - update it, then open Delve.",
+  "quickRegion": "Region of the screen",
+  "quickRegionFailed": "Could not cut out a region - slurp and grim are needed"
 }

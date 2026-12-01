@@ -10778,6 +10778,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server is too old for this app - update it, then open Delve.'**
   String get quickServerTooOld;
+
+  /// No description provided for @quickRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Region of the screen'**
+  String get quickRegion;
+
+  /// No description provided for @quickRegionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not cut out a region - slurp and grim are needed'**
+  String get quickRegionFailed;
 }
 
 class _AppLocalizationsDelegate

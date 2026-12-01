@@ -25,7 +25,7 @@ void main(List<String> args) {
             return db;
           }),
         ],
-        child: const QuickApp(),
+        child: QuickApp(startWithRegion: isRegionLaunch(args)),
       ),
     );
     return;

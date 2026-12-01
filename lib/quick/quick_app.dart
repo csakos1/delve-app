@@ -2,16 +2,23 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../api/protocol.dart';
 import '../app/chat.dart';
 import '../app/layout.dart';
 import '../app/providers.dart';
 import '../app/session.dart';
+import '../app/system.dart';
+import '../attachments/attachment_store.dart';
+import '../attachments/composer_attachments.dart';
+import '../attachments/image_prep.dart';
+import '../attachments/picker.dart';
 import '../data/db/database.dart';
 import '../l10n/app_localizations.dart';
 import '../sync/connection_status.dart';
@@ -19,9 +26,12 @@ import '../sync/live_runs.dart';
 import '../sync/sync_lifecycle.dart';
 import '../sync/sync_providers.dart';
 import '../theme/delve_theme.dart';
+import '../ui/chat/attachments.dart';
 import '../ui/chat/chat_items.dart';
+import '../ui/desktop/intake.dart';
 import '../ui/widgets/delve_mark.dart';
 import '../ui/widgets/page_scaffolds.dart';
+import 'region.dart';
 
 /// Closes Quick ask (Esc): the process ends. A run that is going on goes on
 /// on the server; the chat stays there.
@@ -45,11 +55,24 @@ Future<void> quickContinue(String id) async {
 /// Quick ask's window as the runner sizes it (`delve/quick`): it is as tall
 /// as its content, up to [maxHeight].
 abstract class QuickWindow {
-  /// How tall the window may grow (70 % of the monitor's work area).
+  /// How tall the window may grow (60 % of the monitor's height).
   Future<double> maxHeight();
 
   /// The window's height to [height] (the width stays).
   void resize(double height);
+
+  /// Off the screen while a region is cut out (Ú2b).
+  Future<void> hide();
+
+  /// Back on the screen, in its place, focused.
+  Future<void> show();
+
+  /// What the runner says: [onRegion] – a later `--quick --region`;
+  /// [onFocusOut] – the window lost the focus.
+  void listen({
+    required void Function() onRegion,
+    required void Function() onFocusOut,
+  });
 }
 
 /// The Linux runner's `delve/quick` channel; without a runner (another
@@ -77,6 +100,30 @@ class ChannelQuickWindow implements QuickWindow {
           .catchError((Object _) {}),
     );
   }
+
+  @override
+  Future<void> hide() =>
+      _channel.invokeMethod<void>('hide').catchError((Object _) {});
+
+  @override
+  Future<void> show() =>
+      _channel.invokeMethod<void>('show').catchError((Object _) {});
+
+  @override
+  void listen({
+    required void Function() onRegion,
+    required void Function() onFocusOut,
+  }) {
+    _channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'region':
+          onRegion();
+        case 'focusOut':
+          onFocusOut();
+      }
+      return null;
+    });
+  }
 }
 
 final _quickCreatedProvider = StreamProvider.autoDispose
@@ -95,7 +142,7 @@ final _quickOutboxProvider = StreamProvider.autoDispose
 /// desktop – a window of its own (`hu.csakos.delve.quick`, floated, placed
 /// and rounded by a Hyprland window rule) that is only the palette's field
 /// until something is asked, then grows downwards with the answer (up to
-/// 70 % of the screen, then the answer scrolls). One agent chat: the
+/// 60 % of the screen, then the answer scrolls). One agent chat: the
 /// question, the answer streaming in, follow-ups in the same field. The
 /// app's pairing from the keyring and its socket; a database of its own in
 /// memory (main.dart).
@@ -105,6 +152,8 @@ class QuickApp extends StatelessWidget {
     this.onClose = quickClose,
     this.onContinue = quickContinue,
     this.window = const ChannelQuickWindow(),
+    this.startWithRegion = false,
+    this.focusGrace = const Duration(milliseconds: 600),
   });
 
   /// Esc (tests count it).
@@ -115,6 +164,13 @@ class QuickApp extends StatelessWidget {
 
   /// The window's height (tests note it).
   final QuickWindow window;
+
+  /// `--quick --region`: a region is cut out first (Ú2b).
+  final bool startWithRegion;
+
+  /// A lost focus this soon after the window showed does not close it (the
+  /// compositor moves the focus around while it maps the window).
+  final Duration focusGrace;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +194,8 @@ class QuickApp extends StatelessWidget {
             onClose: onClose,
             onContinue: onContinue,
             window: window,
+            startWithRegion: startWithRegion,
+            focusGrace: focusGrace,
           ),
         ),
       ),
@@ -151,17 +209,26 @@ class QuickApp extends StatelessWidget {
 /// a new line), Esc closes, Ctrl+O continues in the app. The first message
 /// starts a new agent chat; once the server has made a message of it the
 /// window follows that chat. An approval is answered here like in the app.
+/// Attachments (Ú2b) like the desktop composer's: Ctrl+V of an image or of
+/// copied files, files dropped on the window, Region (`slurp` + `grim`, the
+/// window hidden meanwhile; `--quick --region` starts with it) – under the
+/// field as chips. While nothing was asked yet, the window closes when it
+/// loses the focus.
 class QuickAskScreen extends ConsumerStatefulWidget {
   const QuickAskScreen({
     super.key,
     required this.onClose,
     required this.onContinue,
     required this.window,
+    this.startWithRegion = false,
+    this.focusGrace = const Duration(milliseconds: 600),
   });
 
   final void Function() onClose;
   final Future<void> Function(String id) onContinue;
   final QuickWindow window;
+  final bool startWithRegion;
+  final Duration focusGrace;
 
   @override
   ConsumerState<QuickAskScreen> createState() => _QuickAskScreenState();
@@ -198,23 +265,193 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
 
   ChatActions? _opened;
 
+  /// The next message's images and files (Ú2b).
+  late final ComposerAttachments _attachments;
+
+  /// Picked before the pairing was read (a `--region` start): added once
+  /// uploads can go.
+  final List<PickedAttachment> _pending = [];
+
+  /// A region is being cut out: the window is hidden.
+  bool _capturing = false;
+
+  /// Files are dragged over the window.
+  bool _dragOver = false;
+
+  /// A short line under the field (what was left out, a region that
+  /// failed); gone after a few seconds.
+  String? _note;
+  Timer? _noteTimer;
+
+  /// The system view (whether the loaded model reads images) was asked for.
+  bool _systemAsked = false;
+
+  /// When the window showed last (the focus grace counts from it).
+  DateTime _shownAt = DateTime.now();
+
   @override
   void initState() {
     super.initState();
     _text.addListener(() => setState(() {}));
+    _attachments = ComposerAttachments(
+      api: () => mounted ? ref.read(attachmentApiProvider) : null,
+      prep: ref.read(imagePrepProvider),
+      cache: ref.read(attachmentCacheProvider),
+    )..addListener(_attachmentsChanged);
     unawaited(
       widget.window.maxHeight().then((h) {
         if (mounted) setState(() => _maxHeight = h);
       }),
     );
+    widget.window.listen(
+      onRegion: () => unawaited(_region()),
+      onFocusOut: _focusOut,
+    );
+    if (widget.startWithRegion) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_region(atStart: true));
+      });
+    }
   }
 
   @override
   void dispose() {
     _opened?.close();
+    _noteTimer?.cancel();
+    _attachments
+      ..removeListener(_attachmentsChanged)
+      ..dispose();
     _text.dispose();
     _field.dispose();
     super.dispose();
+  }
+
+  void _attachmentsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// [text] under the field for a few seconds.
+  void _say(String text) {
+    _noteTimer?.cancel();
+    setState(() => _note = text);
+    _noteTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _note = null);
+    });
+  }
+
+  /// The note when the loaded model reads no images (they are left out).
+  String? _noImagesNote() {
+    final llama = ref.read(systemProvider).info?.llama;
+    if (llama == null || llama.vision != false) return null;
+    final l = AppLocalizations.of(context);
+    return l.modelCantReadImages(
+      llama.model ?? llama.presetNamed(llama.preset)?.model ?? l.modelThisModel,
+    );
+  }
+
+  /// A paste, a drop, a region: under the field, as the desktop composer
+  /// adds them (at most [kMaxAttachments]).
+  void _addPicked(List<PickedAttachment> picked) {
+    if (picked.isEmpty || !mounted) return;
+    final l = AppLocalizations.of(context);
+    var take = picked;
+    final noImages = _noImagesNote();
+    if (noImages != null && take.any((p) => p.kind == 'image')) {
+      take = [
+        for (final p in take)
+          if (p.kind != 'image') p,
+      ];
+      _say(noImages);
+    }
+    if (take.isEmpty) return;
+    if (ref.read(attachmentApiProvider) == null) {
+      setState(() => _pending.addAll(take));
+      return;
+    }
+    if (_attachments.room <= 0) {
+      _say(l.attachLimit(kMaxAttachments));
+      return;
+    }
+    final left = _attachments.addAll(take);
+    if (left > 0) _say(l.attachLeftOut(left, kMaxAttachments));
+  }
+
+  /// Ctrl+V: an image or copied files are attached; text is pasted.
+  Future<void> _paste() async {
+    final content = await ref.read(desktopPasteboardProvider).read();
+    if (!mounted) return;
+    final picked = pickedOfPaste(content);
+    if (picked != null) {
+      _addPicked(picked);
+      return;
+    }
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus == null || !focus.mounted) return;
+    Actions.maybeInvoke(
+      focus,
+      const PasteTextIntent(SelectionChangedCause.keyboard),
+    );
+  }
+
+  void _dropped(List<String> paths) =>
+      _addPicked([for (final p in paths) ?pickedFromPath(p)]);
+
+  /// Region: the window goes off the screen, `slurp` chooses a region,
+  /// `grim` takes it, the window comes back with the image under the field.
+  /// [atStart] (`--quick --region`): a cancelled choice closes Quick ask –
+  /// its window never showed.
+  Future<void> _region({bool atStart = false}) async {
+    if (_capturing) return;
+    final l = AppLocalizations.of(context);
+    final capture = ref.read(regionCaptureProvider);
+    setState(() => _capturing = true);
+    Uint8List? png;
+    var failed = false;
+    try {
+      await widget.window.hide();
+      png = await capture.capture();
+    } on RegionFailed {
+      failed = true;
+    }
+    if (!mounted) return;
+    if (atStart && png == null && !failed) {
+      widget.onClose();
+      return;
+    }
+    await widget.window.show();
+    if (!mounted) return;
+    _shownAt = DateTime.now();
+    // the runner places the window again: its height is said once more
+    _height = null;
+    setState(() => _capturing = false);
+    if (failed) _say(l.quickRegionFailed);
+    if (png case final bytes?) {
+      final stamp = DateFormat('HHmmss').format(DateTime.now());
+      _addPicked([
+        PickedAttachment(
+          kind: 'image',
+          name: 'region-$stamp.png',
+          mime: 'image/png',
+          size: bytes.length,
+          read: () async => bytes,
+        ),
+      ]);
+    }
+    if (_field.canRequestFocus) _field.requestFocus();
+  }
+
+  /// The window lost the focus: while nothing was asked, typed or attached,
+  /// Quick ask closes (like rofi); once there is something, it stays.
+  void _focusOut() {
+    if (!mounted || _capturing) return;
+    if (DateTime.now().difference(_shownAt) < widget.focusGrace) return;
+    final idle =
+        _firstClientMsgId == null &&
+        _conversationId == null &&
+        _text.text.trim().isEmpty &&
+        _attachments.isEmpty &&
+        _pending.isEmpty;
+    if (idle) widget.onClose();
   }
 
   void _close() => widget.onClose();
@@ -237,18 +474,30 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
     });
   }
 
+  /// Text or attachments; attachments only once all are uploaded, and over a
+  /// live connection (as in the app's composer).
+  bool get _canSend {
+    final hasText = _text.text.trim().isNotEmpty;
+    if (_attachments.isEmpty) return hasText;
+    final live =
+        ref.read(connectionStatusProvider).value?.phase == ConnectionPhase.live;
+    return !_attachments.busy && !_attachments.hasFailed && live;
+  }
+
   Future<void> _send() async {
     final text = _text.text.trim();
     final actions = ref.read(chatActionsProvider);
-    if (text.isEmpty || actions == null || _sending) return;
+    if (!_canSend || actions == null || _sending) return;
     setState(() => _sending = true);
     try {
       final id = await actions.send(
         text,
         conversationId: _conversationId,
         thinking: _conversationId == null ? _thinking : null,
+        attachments: _attachments.ready,
       );
       _text.clear();
+      _attachments.clear();
       if (_conversationId == null && _firstClientMsgId == null && mounted) {
         setState(() => _firstClientMsgId = id);
       }
@@ -329,7 +578,11 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
       if (data != null)
         ..._items(data, liveRun, connected: live)
       else if (created != null)
-        UserBubble(key: ValueKey('msg.${created.id}'), text: created.content)
+        UserBubble(
+          key: ValueKey('msg.${created.id}'),
+          text: created.content,
+          attachments: created.attachments,
+        )
       else if (current ?? (first != null ? _lastOutbox : null)
           case final outbox?)
         OutboxBubble(
@@ -356,33 +609,57 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
     if (paired && !_focused) {
       _focused = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _field.requestFocus();
+        if (mounted && !_capturing) _field.requestFocus();
       });
+    }
+    // whether the loaded model reads images (asked once)
+    if (paired && !_systemAsked) {
+      _systemAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ref.read(systemProvider).info != null) return;
+        unawaited(
+          ref.read(systemProvider.notifier).refresh().catchError((Object _) {}),
+        );
+      });
+    }
+    // what was picked before uploads could go
+    final canUpload = ref.watch(attachmentApiProvider) != null;
+    if (canUpload && _pending.isNotEmpty) {
+      final waiting = List.of(_pending);
+      _pending.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _addPicked(waiting));
     }
     final field = _QuickField(
       controller: _text,
       focus: _field,
       enabled: paired,
-      hint: switch (session) {
-        SessionPaired() => l.quickHint,
-        SessionServerTooOld() => l.quickServerTooOld,
-        SessionUnpaired() => l.quickNotPaired,
-        SessionLoading() => '',
-      },
+      hint: _dragOver
+          ? l.desktopDropToAttach
+          : switch (session) {
+              SessionPaired() => l.quickHint,
+              SessionServerTooOld() => l.quickServerTooOld,
+              SessionUnpaired() => l.quickNotPaired,
+              SessionLoading() => '',
+            },
+      dropping: _dragOver,
       connecting: paired && !live,
       thinking: thinking,
       onThinking: paired ? () => _toggleThinking(thinking) : null,
+      onRegion: paired && !_capturing ? () => unawaited(_region()) : null,
       onStop: stopTarget == null
           ? null
           : () => unawaited(_stop(stopTarget.runId)),
       onSend: () => unawaited(_send()),
+      onPaste: () => unawaited(_paste()),
     );
 
     // what the window shows, at its own height: the runner makes the window
     // as tall (the answer scrolls once the window cannot grow any more)
+    final extra =
+        (_attachments.isEmpty ? 0.0 : 64.0) + (_note == null ? 0.0 : 28.0);
     final answerMax = math.max(
       120.0,
-      _maxHeight - _QuickField.height - _QuickKeys.height - 1,
+      _maxHeight - _QuickField.height - _QuickKeys.height - 1 - extra,
     );
     final content = Column(
       key: _content,
@@ -390,6 +667,34 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         field,
+        if (!_attachments.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DelveTokens.space3,
+              0,
+              DelveTokens.space3,
+              DelveTokens.space2,
+            ),
+            child: DraftAttachmentStrip(controller: _attachments),
+          ),
+        if (_note case final note?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DelveTokens.space4,
+              0,
+              DelveTokens.space4,
+              DelveTokens.space2,
+            ),
+            child: Text(
+              note,
+              key: const Key('quick.note'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium!.copyWith(
+                color: context.delve.textMuted,
+              ),
+            ),
+          ),
         if (items.isNotEmpty) ...[
           Container(height: DelveTokens.hairline, color: cs.outlineVariant),
           ConstrainedBox(
@@ -427,19 +732,33 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
         autofocus: true,
         child: Scaffold(
           backgroundColor: cs.surfaceContainerHigh,
-          body: NotificationListener<SizeChangedLayoutNotification>(
-            onNotification: (_) {
-              _fit();
-              return true;
+          // files dropped on the window are attached (the field says so
+          // while they are dragged over it)
+          body: DropTarget(
+            enable: paired,
+            onDragEntered: (_) => setState(() => _dragOver = true),
+            onDragExited: (_) => setState(() => _dragOver = false),
+            onDragDone: (details) {
+              setState(() => _dragOver = false);
+              _dropped([
+                for (final f in details.files)
+                  if (f.path.isNotEmpty) f.path,
+              ]);
             },
-            child: Align(
-              alignment: Alignment.topCenter,
-              // laid out at its own height whatever the window's is now
-              child: OverflowBox(
+            child: NotificationListener<SizeChangedLayoutNotification>(
+              onNotification: (_) {
+                _fit();
+                return true;
+              },
+              child: Align(
                 alignment: Alignment.topCenter,
-                minHeight: 0,
-                maxHeight: double.infinity,
-                child: SizeChangedLayoutNotifier(child: content),
+                // laid out at its own height whatever the window's is now
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: 0,
+                  maxHeight: double.infinity,
+                  child: SizeChangedLayoutNotifier(child: content),
+                ),
               ),
             ),
           ),
@@ -489,19 +808,23 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
 
 /// The palette's field (52 tall, the Delve mark instead of the magnifier):
 /// the question (up to four lines), “connecting…” while the socket is not
-/// live, Thinking (a toggle) and Stop while a run goes. Enter sends,
-/// Shift+Enter is a new line.
+/// live, Region (Ú2b), Thinking (a toggle) and Stop while a run goes.
+/// Enter sends, Shift+Enter is a new line, Ctrl+V attaches an image or
+/// copied files (text is pasted). Tinted while files are dragged over it.
 class _QuickField extends StatelessWidget {
   const _QuickField({
     required this.controller,
     required this.focus,
     required this.enabled,
     required this.hint,
+    required this.dropping,
     required this.connecting,
     required this.thinking,
     required this.onThinking,
+    required this.onRegion,
     required this.onStop,
     required this.onSend,
+    required this.onPaste,
   });
 
   static const double height = 52;
@@ -510,11 +833,14 @@ class _QuickField extends StatelessWidget {
   final FocusNode focus;
   final bool enabled;
   final String hint;
+  final bool dropping;
   final bool connecting;
   final bool thinking;
   final VoidCallback? onThinking;
+  final VoidCallback? onRegion;
   final VoidCallback? onStop;
   final VoidCallback onSend;
+  final VoidCallback onPaste;
 
   @override
   Widget build(BuildContext context) {
@@ -528,8 +854,9 @@ class _QuickField extends StatelessWidget {
     );
     // 32 dp buttons: the field's row, not a touch target, sets the height
     const compact = BoxConstraints.tightFor(width: 32, height: 32);
-    return ConstrainedBox(
+    return Container(
       constraints: const BoxConstraints(minHeight: height),
+      color: dropping ? cs.primaryContainer.withValues(alpha: 0.55) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space4),
         child: Row(
@@ -545,6 +872,10 @@ class _QuickField extends StatelessWidget {
                     const SingleActivator(LogicalKeyboardKey.enter): onSend,
                     const SingleActivator(LogicalKeyboardKey.numpadEnter):
                         onSend,
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyV,
+                      control: true,
+                    ): onPaste,
                   },
                   child: TextField(
                     key: const Key('quick.field'),
@@ -579,6 +910,14 @@ class _QuickField extends StatelessWidget {
               ),
             ],
             const SizedBox(width: DelveTokens.space2),
+            IconButton(
+              key: const Key('quick.region'),
+              tooltip: l.quickRegion,
+              constraints: compact,
+              padding: EdgeInsets.zero,
+              onPressed: onRegion,
+              icon: SymbolIcon(DelveIcons.region, size: 20, color: muted),
+            ),
             IconButton(
               key: const Key('quick.thinking'),
               tooltip: l.composerThinking,
