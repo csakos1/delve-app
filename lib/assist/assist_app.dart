@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui' show lerpDouble;
@@ -34,6 +35,7 @@ import '../ui/widgets/page_scaffolds.dart';
 import '../ui/widgets/status_ui.dart';
 import 'assist_card.dart';
 import 'assist_pill.dart';
+import 'assist_screen.dart';
 import 'assist_window.dart';
 
 final _assistCreatedProvider = StreamProvider.autoDispose
@@ -127,6 +129,27 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   ChatActions? _opened;
   late final ComposerAttachments _attachments;
 
+  // --- the screen (V1b) ------------------------------------------------------
+
+  /// What this call saw of the screen (null: not handed over yet, or none).
+  AssistScreen? _screen;
+
+  /// Bumped by every call, so a late answer of an earlier one is dropped.
+  int _screenCall = 0;
+
+  /// The Screen chip is attached; [_screenShot]: with the screenshot.
+  bool _screenAttached = false;
+  bool _screenShot = true;
+
+  /// The screen's files (screen.md, screen.jpg), uploaded once attached.
+  late final ComposerAttachments _screenFiles;
+
+  /// The screen went with a question: the chip goes, the question's bubble
+  /// shows its tag (the uploaded ids, the label, the miniature).
+  final Set<String> _sentScreenIds = {};
+  String? _sentScreenLabel;
+  Uint8List? _sentScreenShot;
+
   /// A short note above the chip row (the voice to come, a failure);
   /// gone after a few seconds.
   String? _note;
@@ -186,6 +209,11 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       prep: ref.read(imagePrepProvider),
       cache: ref.read(attachmentCacheProvider),
     )..addListener(_attachmentsChanged);
+    _screenFiles = ComposerAttachments(
+      api: () => mounted ? ref.read(attachmentApiProvider) : null,
+      prep: ref.read(imagePrepProvider),
+      cache: ref.read(attachmentCacheProvider),
+    )..addListener(_screenFilesChanged);
     _open = AnimationController(vsync: this, duration: DelveAssistant.opening);
     _close = AnimationController(
       vsync: this,
@@ -194,6 +222,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _drag = AnimationController.unbounded(vsync: this);
     _expand = AnimationController.unbounded(vsync: this);
     widget.window.listen(onShow: _restart, onDisplayed: _displayed);
+    unawaited(_loadScreen());
     _graceTimer = Timer(widget.connectionGrace, () {
       if (mounted) setState(() => _graceOver = true);
     });
@@ -218,6 +247,9 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _attachments
       ..removeListener(_attachmentsChanged)
       ..dispose();
+    _screenFiles
+      ..removeListener(_screenFilesChanged)
+      ..dispose();
     _open.dispose();
     _close.dispose();
     _drag.dispose();
@@ -230,6 +262,120 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
 
   void _attachmentsChanged() {
     if (mounted) setState(() {});
+  }
+
+  // --- the screen ---------------------------------------------------------------
+
+  /// Asks the activity what this call saw of the screen (the system hands it
+  /// over just after the call; the activity waits for it).
+  Future<void> _loadScreen() async {
+    final call = ++_screenCall;
+    final screen = await widget.window.screen();
+    if (!mounted || call != _screenCall) return;
+    setState(() {
+      _screen = screen;
+      _screenShot = screen?.screenshotByDefault ?? true;
+    });
+  }
+
+  /// Forgets the screen of the call before (a new call while up).
+  void _resetScreen() {
+    _screenFiles.clear();
+    _attachments.reserved = 0;
+    _screen = null;
+    _screenAttached = false;
+    _sentScreenIds.clear();
+    _sentScreenLabel = null;
+    _sentScreenShot = null;
+  }
+
+  bool get _readsImages {
+    final llama = ref.read(systemProvider).info?.llama;
+    return llama?.vision != false;
+  }
+
+  String? get _noImagesModel {
+    final llama = ref.read(systemProvider).info?.llama;
+    if (llama?.vision != false) return null;
+    return llama?.model ?? AppLocalizations.of(context).modelThisModel;
+  }
+
+  /// The screen's files as they go: screen.md, and the screenshot when it is
+  /// sent – uploaded now, so Send only binds them.
+  void _attachScreen({required bool shot}) {
+    final screen = _screen;
+    if (screen == null) return;
+    final l = AppLocalizations.of(context);
+    final sendShot = screen.sendsShot(choice: shot, readsImages: _readsImages);
+    final count = sendShot ? 2 : 1;
+    if (_attachments.items.length + count > kMaxAttachments) {
+      _say(l.assistScreenNoRoom(kMaxAttachments), kind: StatusKind.alert);
+      return;
+    }
+    final md = utf8.encode(screenMarkdown(screen, shot: sendShot));
+    _screenFiles
+      ..clear()
+      ..addAll([
+        PickedAttachment(
+          kind: 'file',
+          name: 'screen.md',
+          mime: 'text/markdown',
+          size: md.length,
+          read: () async => md,
+        ),
+        if (sendShot)
+          PickedAttachment(
+            kind: 'image',
+            name: 'screen.jpg',
+            mime: 'image/jpeg',
+            size: screen.jpeg!.length,
+            read: () async => screen.jpeg!,
+          ),
+      ]);
+    _attachments.reserved = count;
+    setState(() {
+      _screenAttached = true;
+      _screenShot = sendShot;
+    });
+  }
+
+  void _removeScreen() {
+    _screenFiles.clear();
+    _attachments.reserved = 0;
+    setState(() => _screenAttached = false);
+  }
+
+  /// The chip's menu: Text only / Text and screenshot; choosing attaches.
+  Future<void> _screenMenu(Rect anchor) async {
+    final screen = _screen;
+    if (screen == null) return;
+    _finishOpening();
+    _field.unfocus();
+    final shot = await showScreenMenu(
+      context,
+      anchor: anchor,
+      screen: screen,
+      shot: screen.sendsShot(choice: _screenShot, readsImages: _readsImages),
+      noImagesModel: _noImagesModel,
+    );
+    if (!mounted || shot == null) return;
+    if (_screenAttached && shot == _screenShot) return;
+    _attachScreen(shot: shot);
+  }
+
+  /// An upload of the screen failed: it comes off, with a note (the chip
+  /// can be tapped again).
+  void _screenFilesChanged() {
+    if (!mounted) return;
+    if (_screenFiles.hasFailed) {
+      _removeScreen();
+      _say(
+        AppLocalizations.of(context).assistScreenFailed,
+        kind: StatusKind.alert,
+      );
+      return;
+    }
+    setState(() {});
   }
 
   // --- opening and closing ---------------------------------------------------
@@ -276,6 +422,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _attachments.clear();
     _field.unfocus();
     _noteTimer?.cancel();
+    _resetScreen();
     setState(() {
       _conversationId = null;
       _firstClientMsgId = null;
@@ -285,6 +432,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       _overflow = false;
     });
     _startOpening();
+    unawaited(_loadScreen());
   }
 
   /// A tap on the scrim, back: the entrance reversed, faster; from the
@@ -404,10 +552,14 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
 
   bool get _canSend {
     final hasText = _text.text.trim().isNotEmpty;
-    if (_attachments.isEmpty) return hasText;
+    final screen = _screenAttached;
+    if (_attachments.isEmpty && !screen) return hasText;
     final live =
         ref.read(connectionStatusProvider).value?.phase == ConnectionPhase.live;
-    return !_attachments.busy && !_attachments.hasFailed && live;
+    return !_attachments.busy &&
+        !_attachments.hasFailed &&
+        !(screen && (_screenFiles.busy || _screenFiles.hasFailed)) &&
+        live;
   }
 
   Future<void> _send() async {
@@ -415,21 +567,63 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final actions = ref.read(chatActionsProvider);
     if (!_canSend || actions == null || _sending) return;
     setState(() => _sending = true);
+    // the screen first: the agent reads what the question is about
+    final screen = _screenAttached ? _screenFiles.ready : const <Attachment>[];
     try {
       final id = await actions.send(
         text,
         conversationId: _conversationId,
         thinking: _conversationId == null ? _thinking : null,
-        attachments: _attachments.ready,
+        attachments: [...screen, ..._attachments.ready],
       );
       _text.clear();
       _attachments.clear();
+      if (mounted) {
+        if (screen.isNotEmpty) _screenSent(screen);
+        // the keyboard goes down: the answer gets the room (N768)
+        _field.unfocus();
+      }
       if (_conversationId == null && _firstClientMsgId == null && mounted) {
         setState(() => _firstClientMsgId = id);
       }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  /// The screen went with a question: the chip goes (a follow-up does not
+  /// send it again), the bubble shows its tag.
+  void _screenSent(List<Attachment> sent) {
+    final screen = _screen;
+    _sentScreenIds.addAll(sent.map((a) => a.id));
+    _sentScreenLabel = [
+      screen?.app ?? AppLocalizations.of(context).assistScreenThisApp,
+      ?screen?.site,
+    ].join(' · ');
+    _sentScreenShot = _screenShot ? screen?.jpeg : null;
+    _screenFiles.clear();
+    _attachments.reserved = 0;
+    _screenAttached = false;
+    _screen = null;
+  }
+
+  /// A question's bubble: the screen that went with it as its tag, the
+  /// other attachments as before.
+  Widget _question(Key key, String text, List<Attachment> attachments) {
+    final screen = attachments
+        .where((a) => _sentScreenIds.contains(a.id))
+        .isNotEmpty;
+    return AssistQuestion(
+      key: key,
+      text: text,
+      attachments: [
+        for (final a in attachments)
+          if (!_sentScreenIds.contains(a.id)) a,
+      ],
+      screen: screen && _sentScreenLabel != null
+          ? AssistScreenTag(label: _sentScreenLabel!, jpeg: _sentScreenShot)
+          : null,
+    );
   }
 
   /// The chat exists: the surface follows it, the socket streams it.
@@ -558,10 +752,10 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       if (data != null)
         ..._items(data, liveRun, connected: live, llama: llama)
       else if (created != null)
-        AssistQuestion(
-          key: ValueKey('msg.${created.id}'),
-          text: created.content,
-          attachments: created.attachments,
+        _question(
+          ValueKey('msg.${created.id}'),
+          created.content,
+          created.attachments,
         )
       else if (current ?? (first != null ? _lastOutbox : null)
           case final outbox?)
@@ -571,7 +765,10 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final stopTarget = data?.openRuns.firstOrNull;
     final thinking = data?.conversation?.thinking ?? _thinking;
     final canAttach = ref.watch(attachmentApiProvider) != null;
-    final hasDraft = _text.text.trim().isNotEmpty || !_attachments.isEmpty;
+    final hasDraft =
+        _text.text.trim().isNotEmpty ||
+        !_attachments.isEmpty ||
+        _screenAttached;
     final action = hasDraft
         ? AssistAction.send
         : stopTarget != null
@@ -738,23 +935,50 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
                 : DelveIcons.info,
             text: _note!,
           );
+    final screen = paired ? _screen : null;
     final hasChips =
-        paired && (!_attachments.isEmpty || _conversationId != null);
+        paired &&
+        (screen != null || !_attachments.isEmpty || _conversationId != null);
+    // the Screen chip at the left (its own width, at most about half the
+    // row when more chips share it), the attachments, Continue at the right
+    final others = !_attachments.isEmpty || _conversationId != null;
     final chipRow = !hasChips
         ? null
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: _attachments.isEmpty
-                    ? const SizedBox.shrink()
-                    : DraftAttachmentStrip(controller: _attachments),
-              ),
-              if (_conversationId != null) ...[
-                const SizedBox(width: DelveTokens.space2),
-                AssistContinueChip(onPressed: _continue),
+        : LayoutBuilder(
+            builder: (context, box) => Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (screen != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: box.maxWidth * (others ? 0.55 : 1),
+                    ),
+                    child: AssistScreenChip(
+                      screen: screen,
+                      attached: _screenAttached,
+                      shot: _screenShot,
+                      busy: _screenAttached && _screenFiles.busy,
+                      unavailable: screen.unavailable(
+                        readsImages: _readsImages,
+                      ),
+                      onAttach: () => _attachScreen(shot: _screenShot),
+                      onRemove: _removeScreen,
+                      onMenu: (anchor) => unawaited(_screenMenu(anchor)),
+                    ),
+                  ),
+                if (screen != null && !_attachments.isEmpty)
+                  const SizedBox(width: DelveTokens.space2),
+                Expanded(
+                  child: _attachments.isEmpty
+                      ? const SizedBox.shrink()
+                      : DraftAttachmentStrip(controller: _attachments),
+                ),
+                if (_conversationId != null) ...[
+                  const SizedBox(width: DelveTokens.space2),
+                  AssistContinueChip(onPressed: _continue),
+                ],
               ],
-            ],
+            ),
           );
 
     final lower = _MeasuredLower(
@@ -960,10 +1184,10 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     return [
       for (final m in data.messages)
         switch (m.role) {
-          'user' => AssistQuestion(
-            key: ValueKey('msg.${m.id}'),
-            text: m.content,
-            attachments: m.attachments,
+          'user' => _question(
+            ValueKey('msg.${m.id}'),
+            m.content,
+            m.attachments,
           ),
           'assistant' => _run(
             data,

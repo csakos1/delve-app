@@ -1,7 +1,11 @@
 package hu.csakos.delve
 
+import android.annotation.TargetApi
+import android.app.assist.AssistContent
+import android.app.assist.AssistStructure
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.service.voice.VoiceInteractionService
@@ -26,10 +30,14 @@ class DelveSessionService : VoiceInteractionSessionService() {
  * One call of the assistant: no window of its own – it starts
  * AssistActivity at once, which draws the surface over the app on screen.
  * The session lives until that activity goes (AssistActivity finishes it).
- * The screen's text and screenshot the system hands over are not used yet
- * (V1b).
+ * The screen's text and screenshot the system hands over are kept in
+ * [screen] (V1b) until the surface asks for them.
  */
 class DelveSession(context: Context) : VoiceInteractionSession(context) {
+    /** What this call saw of the screen; a new show starts it again. */
+    var screen = ScreenCapture(context, 0)
+        private set
+
     override fun onCreate() {
         super.onCreate()
         current = this
@@ -39,6 +47,35 @@ class DelveSession(context: Context) : VoiceInteractionSession(context) {
         super.onPrepareShow(args, showFlags)
         // the surface is an activity of its own
         if (Build.VERSION.SDK_INT >= 26) setUiEnabled(false)
+        // a new call: what the last one saw goes
+        screen.drop()
+        screen = ScreenCapture(context, showFlags)
+    }
+
+    /** Android 10+: once per window on screen (the focused one is kept). */
+    @TargetApi(29)
+    override fun onHandleAssist(state: VoiceInteractionSession.AssistState) {
+        screen.onAssist(
+            state.assistStructure,
+            state.assistContent,
+            state.index,
+            state.count,
+            state.isFocused,
+        )
+    }
+
+    /** Before Android 10. */
+    @Deprecated("Deprecated in Java")
+    override fun onHandleAssist(data: Bundle?, structure: AssistStructure?, content: AssistContent?) {
+        screen.onAssist(structure, content, 0, 1, true)
+    }
+
+    override fun onAssistStructureFailure(failure: Throwable) {
+        screen.onAssistFailed()
+    }
+
+    override fun onHandleScreenshot(screenshot: Bitmap?) {
+        screen.onScreenshot(screenshot)
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
@@ -61,6 +98,7 @@ class DelveSession(context: Context) : VoiceInteractionSession(context) {
     }
 
     override fun onDestroy() {
+        screen.drop()
         if (current === this) current = null
         super.onDestroy()
     }

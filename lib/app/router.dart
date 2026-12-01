@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../api/models/models.dart' show AlertTarget;
 import '../ui/screens/approvals_screen.dart';
 import '../ui/screens/archived_chats_screen.dart';
+import '../ui/screens/assistant_settings_screen.dart';
 import '../ui/screens/chat_screen.dart';
 import '../ui/screens/chats_screen.dart';
 import '../ui/screens/clipboard_screen.dart';
@@ -138,6 +139,9 @@ abstract final class Routes {
 
   /// 24g Settings → General (the OpenRouter key).
   static const generalSettings = '/more/settings/general';
+
+  /// 28P-k Settings → Assistant (V1b, the phone).
+  static const assistantSettings = '/more/settings/assistant';
   static const archived = '/more/archived';
 
   /// The desktop's clipboard (DA1): from More.
@@ -346,6 +350,11 @@ GoRouter buildRouter({
                             path: 'general',
                             parentNavigatorKey: rootKey,
                             builder: (_, _) => const GeneralSettingsScreen(),
+                          ),
+                          GoRoute(
+                            path: 'assistant',
+                            parentNavigatorKey: rootKey,
+                            builder: (_, _) => const AssistantSettingsScreen(),
                           ),
                         ],
                         if (page == MorePage.news) ...[

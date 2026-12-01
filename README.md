@@ -372,7 +372,7 @@ reached over Tailscale only.
   scrim, back or a swipe down closes it and a run goes on. While llama-server is
   stopped the question waits with Start llama-server; without a connection (after 2 s)
   a note and a disabled pill; unpaired, one card that opens the app. The microphone only says
-  that voice is coming (V3); the screen is not attached yet (V1b). Android side:
+  that voice is coming (V3). Android side:
   `AssistService.kt` (`DelveInteractionService`, a session that starts
   `AssistActivity` at once, a recognizer stub that answers busy),
   `AssistActivity.kt` (translucent `FlutterActivity`, its own engine with `--assist`,
@@ -380,6 +380,27 @@ reached over Tailscale only.
   `hu.csakos.delve/assist`), and `MainActivity`'s `delve/launch` channel for the chat
   to open. Dart: `lib/assist/` (an in-memory
   database like Quick ask), values in `lib/theme/delve_assistant.dart`.
+
+- V1b: the assistant sees the screen. The call keeps what the system hands over (in
+  memory, dropped with the call): the text of the app on screen – only what is inside
+  the window, by its parents' offsets, scrolls and transformations (the launcher keeps
+  every home page in the tree), passwords and blocked nodes left out, at most 6000
+  characters –, the app's name, the page's address only when the web domains on the
+  screen confirm it (a browser's address can be the last page), and the screenshot at
+  1024 px. A **Screen chip** at the left of the chip row (“Screen · Firefox”) attaches it
+  with a tap; nothing leaves the phone before. Attached, screen.md (app, page, time, the
+  text) and screen.jpg upload at once and go first with the question; its menu (the
+  chevron or a long press) is Text only / Text and screenshot, the second off for a
+  model that cannot read images. Greyed when a switch is off or the app gives nothing
+  (a secure window). Sent once: the chip goes and the question's bubble shows the
+  screen's tag; a follow-up does not send it again. Send lets the keyboard go down, so
+  the answer gets the room. **Settings → Assistant** (the phone): whether Delve is the
+  default assistant and a button to the system's page; Voice (Listen when opened, Send
+  what I said, Read answers aloud – kept for V3); Screen (Let Delve see the screen;
+  When attached, send: Text and screenshot / Text only). Android side: `ScreenText.kt`,
+  `ScreenCapture.kt` (the session's part), `AssistPrefs.kt` (the switches, read by the
+  session; `MainActivity`'s `hu.csakos.delve/assistant` channel), and the activity's
+  "screen" call.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
@@ -436,7 +457,9 @@ lib/
   terminal/desktop_clipboard.dart  the desktop's clipboard over that connection: the two
                              commands, their failures, the two transfers (ClipboardSync)
   assist/                    the assistant over another app (V): the surface and its
-                             motion, the pill, the answer card, the activity's channel
+                             motion, the pill, the answer card, the activity's channel,
+                             the Screen chip and screen.md (V1b), Settings → Assistant's
+                             channel
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

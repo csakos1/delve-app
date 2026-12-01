@@ -400,6 +400,12 @@ abstract final class DelveIcons {
   static const IconData filter = Symbols.filter_alt_rounded;
   static const IconData onHold = Symbols.pause_circle_rounded;
   static const IconData mic = Symbols.mic_rounded;
+  static const IconData screenShare = Symbols.mobile_screen_share_rounded;
+  static const IconData volume = Symbols.volume_up_rounded;
+  static const IconData assistant = Symbols.assistant_rounded;
+  static const IconData notes = Symbols.notes_rounded;
+  static const IconData radioOn = Symbols.radio_button_checked_rounded;
+  static const IconData radioOff = Symbols.radio_button_unchecked_rounded;
   static const IconData openOutward = Symbols.arrow_outward_rounded;
   static const IconData pause = Symbols.pause_rounded;
   static const IconData openLink = Symbols.open_in_new_rounded;

@@ -5159,5 +5159,74 @@
   "assistOpenToPair": "Open Delve to pair",
   "assistServerTooOldTitle": "The server is too old",
   "assistServerTooOldText": "Update the server, then open Delve once.",
-  "assistOpenDelve": "Open Delve"
+  "assistOpenDelve": "Open Delve",
+  "assistScreenChip": "Screen · {app}",
+  "@assistScreenChip": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "assistScreenThisApp": "this app",
+  "assistScreenOff": "Screen · turned off in Settings",
+  "assistScreenBlocked": "Screen · not allowed by this app",
+  "assistScreenUnreadable": "Screen · nothing the model can read",
+  "assistScreenTextTag": "{label} · text",
+  "@assistScreenTextTag": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "assistScreenAttach": "Attach the screen",
+  "assistScreenRemove": "Remove the screen",
+  "assistScreenOptions": "What goes with the screen",
+  "assistScreenMenuText": "Text only",
+  "assistScreenMenuTextSub": "Fast · {count} characters",
+  "@assistScreenMenuTextSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistScreenMenuNoText": "No text on this screen",
+  "assistScreenMenuShot": "Text and screenshot",
+  "assistScreenMenuShotSub": "The model needs 4-10 s to read it",
+  "assistScreenMenuNoShot": "No screenshot of this screen",
+  "assistScreenFailed": "Couldn't attach the screen - tap it to try again.",
+  "assistScreenNoRoom": "At most {max} attachments go with a question - remove one to add the screen.",
+  "@assistScreenNoRoom": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAssistant": "Assistant",
+  "settingsAssistantSub": "The phone's assistant: screen and voice",
+  "assistantIsDefault": "Default assistant",
+  "assistantNotDefault": "Not the default assistant",
+  "assistantIsDefaultText": "Holding the power button opens Delve over the app on screen.",
+  "assistantNotDefaultText": "Choose Delve as the digital assistant app; then holding the power button opens it over the app on screen.",
+  "assistantOpenSystem": "Open the system setting",
+  "assistantUnavailable": "The assistant is only on the phone.",
+  "assistantSaveFailed": "Couldn't save the setting.",
+  "assistantSystemFailed": "Couldn't open the system setting.",
+  "assistantVoice": "Voice",
+  "assistantVoiceSoon": "Voice comes with the next update; these apply then.",
+  "assistantListen": "Listen when opened",
+  "assistantListenSub": "The assistant starts listening as it opens.",
+  "assistantSendSpoken": "Send what I said",
+  "assistantSendSpokenSub": "After 1 s, with Undo.",
+  "assistantReadAloud": "Read answers aloud",
+  "assistantReadAloudSub": "Only when the question was spoken.",
+  "assistantScreen": "Screen",
+  "assistantSeeScreen": "Let Delve see the screen",
+  "assistantSeeScreenSub": "Sent only when attached with the Screen chip.",
+  "assistantWhenAttached": "When attached, send",
+  "assistantShotSub": "The text and a picture - the model needs 4-10 s to read it.",
+  "assistantTextSub": "Fast; pictures, maps and games say little as text."
 }

@@ -182,6 +182,9 @@ void main() {
               )
               .first,
         );
+        // the list's length was only estimated: a jump past its real end
+        // (THINKING ROUTE to the top) settles back before the next label
+        await t.pumpAndSettle();
         expect(t.getTopLeft(find.text(label)).dx, 16, reason: label);
       }
     });

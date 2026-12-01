@@ -19,7 +19,9 @@ import io.flutter.plugin.common.MethodChannel
  *
  * The channel (CHANNEL): "close" – the surface has finished its closing
  * motion; "open" (a chat id or null) – Continue in Delve: MainActivity
- * opens it, the surface goes. To Dart: "show" – the assistant was called
+ * opens it, the surface goes; "screen" – what this call saw of the screen
+ * (ScreenCapture: the app, its text, the screenshot, Delve's switch), once
+ * the system has handed it over. To Dart: "show" – the assistant was called
  * again while the surface is up; "displayed" – the window shows Flutter's
  * first frame, the opening motion starts (it would run unseen before).
  */
@@ -51,6 +53,10 @@ class AssistActivity : FlutterActivity() {
                     "open" -> {
                         result.success(null)
                         openDelve(call.arguments as? String)
+                    }
+                    "screen" -> {
+                        val s = session
+                        if (s == null) result.success(null) else s.screen.whenReady { result.success(it) }
                     }
                     else -> result.notImplemented()
                 }

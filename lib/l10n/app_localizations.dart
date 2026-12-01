@@ -10934,6 +10934,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Delve'**
   String get assistOpenDelve;
+
+  /// No description provided for @assistScreenChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen · {app}'**
+  String assistScreenChip(String app);
+
+  /// No description provided for @assistScreenThisApp.
+  ///
+  /// In en, this message translates to:
+  /// **'this app'**
+  String get assistScreenThisApp;
+
+  /// No description provided for @assistScreenOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen · turned off in Settings'**
+  String get assistScreenOff;
+
+  /// No description provided for @assistScreenBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen · not allowed by this app'**
+  String get assistScreenBlocked;
+
+  /// No description provided for @assistScreenUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen · nothing the model can read'**
+  String get assistScreenUnreadable;
+
+  /// No description provided for @assistScreenTextTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} · text'**
+  String assistScreenTextTag(String label);
+
+  /// No description provided for @assistScreenAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the screen'**
+  String get assistScreenAttach;
+
+  /// No description provided for @assistScreenRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the screen'**
+  String get assistScreenRemove;
+
+  /// No description provided for @assistScreenOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'What goes with the screen'**
+  String get assistScreenOptions;
+
+  /// No description provided for @assistScreenMenuText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only'**
+  String get assistScreenMenuText;
+
+  /// No description provided for @assistScreenMenuTextSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast · {count} characters'**
+  String assistScreenMenuTextSub(int count);
+
+  /// No description provided for @assistScreenMenuNoText.
+  ///
+  /// In en, this message translates to:
+  /// **'No text on this screen'**
+  String get assistScreenMenuNoText;
+
+  /// No description provided for @assistScreenMenuShot.
+  ///
+  /// In en, this message translates to:
+  /// **'Text and screenshot'**
+  String get assistScreenMenuShot;
+
+  /// No description provided for @assistScreenMenuShotSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The model needs 4-10 s to read it'**
+  String get assistScreenMenuShotSub;
+
+  /// No description provided for @assistScreenMenuNoShot.
+  ///
+  /// In en, this message translates to:
+  /// **'No screenshot of this screen'**
+  String get assistScreenMenuNoShot;
+
+  /// No description provided for @assistScreenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t attach the screen - tap it to try again.'**
+  String get assistScreenFailed;
+
+  /// No description provided for @assistScreenNoRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {max} attachments go with a question - remove one to add the screen.'**
+  String assistScreenNoRoom(int max);
+
+  /// No description provided for @settingsAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get settingsAssistant;
+
+  /// No description provided for @settingsAssistantSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s assistant: screen and voice'**
+  String get settingsAssistantSub;
+
+  /// No description provided for @assistantIsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default assistant'**
+  String get assistantIsDefault;
+
+  /// No description provided for @assistantNotDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Not the default assistant'**
+  String get assistantNotDefault;
+
+  /// No description provided for @assistantIsDefaultText.
+  ///
+  /// In en, this message translates to:
+  /// **'Holding the power button opens Delve over the app on screen.'**
+  String get assistantIsDefaultText;
+
+  /// No description provided for @assistantNotDefaultText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Delve as the digital assistant app; then holding the power button opens it over the app on screen.'**
+  String get assistantNotDefaultText;
+
+  /// No description provided for @assistantOpenSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the system setting'**
+  String get assistantOpenSystem;
+
+  /// No description provided for @assistantUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant is only on the phone.'**
+  String get assistantUnavailable;
+
+  /// No description provided for @assistantSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the setting.'**
+  String get assistantSaveFailed;
+
+  /// No description provided for @assistantSystemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the system setting.'**
+  String get assistantSystemFailed;
+
+  /// No description provided for @assistantVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get assistantVoice;
+
+  /// No description provided for @assistantVoiceSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice comes with the next update; these apply then.'**
+  String get assistantVoiceSoon;
+
+  /// No description provided for @assistantListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen when opened'**
+  String get assistantListen;
+
+  /// No description provided for @assistantListenSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant starts listening as it opens.'**
+  String get assistantListenSub;
+
+  /// No description provided for @assistantSendSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Send what I said'**
+  String get assistantSendSpoken;
+
+  /// No description provided for @assistantSendSpokenSub.
+  ///
+  /// In en, this message translates to:
+  /// **'After 1 s, with Undo.'**
+  String get assistantSendSpokenSub;
+
+  /// No description provided for @assistantReadAloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Read answers aloud'**
+  String get assistantReadAloud;
+
+  /// No description provided for @assistantReadAloudSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when the question was spoken.'**
+  String get assistantReadAloudSub;
+
+  /// No description provided for @assistantScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen'**
+  String get assistantScreen;
+
+  /// No description provided for @assistantSeeScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Delve see the screen'**
+  String get assistantSeeScreen;
+
+  /// No description provided for @assistantSeeScreenSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent only when attached with the Screen chip.'**
+  String get assistantSeeScreenSub;
+
+  /// No description provided for @assistantWhenAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'When attached, send'**
+  String get assistantWhenAttached;
+
+  /// No description provided for @assistantShotSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The text and a picture - the model needs 4-10 s to read it.'**
+  String get assistantShotSub;
+
+  /// No description provided for @assistantTextSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast; pictures, maps and games say little as text.'**
+  String get assistantTextSub;
 }
 
 class _AppLocalizationsDelegate

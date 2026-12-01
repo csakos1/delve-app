@@ -77,7 +77,11 @@ class ComposerAttachments extends ChangeNotifier {
 
   List<DraftAttachment> get items => List.unmodifiable(_items);
   bool get isEmpty => _items.isEmpty;
-  int get room => kMaxAttachments - _items.length;
+
+  /// Places another part of the same message takes (the assistant's
+  /// screen, V1b): fewer are left for these.
+  int reserved = 0;
+  int get room => kMaxAttachments - reserved - _items.length;
 
   /// Something is still being prepared or uploaded.
   bool get busy => _items.any(

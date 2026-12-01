@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
+import 'package:delve/api/models/models.dart';
 import 'package:delve/app/launch.dart';
 import 'package:delve/assist/assist_app.dart';
+import 'package:delve/assist/assist_screen.dart';
 import 'package:delve/assist/assist_window.dart';
 import 'package:delve/data/db/database.dart';
 import 'package:delve/data/db/store.dart';
@@ -9,16 +13,21 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'attachments_test.dart'
+    show FakeAttachmentApi, FakePicker, FakePrep, png;
 import 'chat_screen_test.dart'
     show FakeChatActions, conversation, message, seedApproval;
 import 'support/harness.dart';
 
 /// The assistant's activity as the surface sees it: closes, Continue in
-/// Delve (with the chat or null), a new call ([show]), the first frame on
-/// screen ([displayed]).
+/// Delve (with the chat or null), what the call saw of the screen
+/// ([nextScreen]), a new call ([show]), the first frame on screen
+/// ([displayed]).
 class FakeAssistWindow implements AssistWindow {
   int closed = 0;
   final opened = <String?>[];
+  AssistScreen? nextScreen;
+  int screenAsked = 0;
   void Function()? _onShow;
   void Function()? _onDisplayed;
 
@@ -27,6 +36,12 @@ class FakeAssistWindow implements AssistWindow {
 
   @override
   Future<void> openInDelve(String? chatId) async => opened.add(chatId);
+
+  @override
+  Future<AssistScreen?> screen() async {
+    screenAsked++;
+    return nextScreen;
+  }
 
   @override
   void listen({
@@ -63,11 +78,13 @@ void main() {
       bool paired = true,
       ConnectionStatus? status,
       bool display = true,
+      AttachmentFakes? attachments,
     }) async {
       final env = TestEnv(
         credentials: paired ? pairedCredentials() : null,
         actions: fake,
         status: status,
+        attachments: attachments,
       );
       fake.db = env.db;
       addTearDown(env.dispose);
@@ -108,6 +125,7 @@ void main() {
       String id,
       String text, {
       String runId = 'r_q',
+      List<Attachment> attachments = const [],
     }) async {
       final db = env.db;
       await db.putConversation(conversation(id, title: null));
@@ -121,7 +139,7 @@ void main() {
               conversationId: id,
               clientMsgId: 'cm_1',
               runId: runId,
-            ),
+            ).copyWith(attachments: Value(attachments)),
           );
       await db.forgetOutbox('cm_1');
     }
@@ -530,6 +548,237 @@ void main() {
         }
       }
       expect(find.textContaining('Line 46 of the answer.'), findsOneWidget);
+    });
+
+    group('the screen (V1b)', () {
+      AssistScreen firefox({String? text, Uint8List? jpeg}) => AssistScreen(
+        state: 'ok',
+        package: 'org.mozilla.firefox',
+        app: 'Firefox',
+        url: 'https://hardverapro.hu/apro/asus_rtx_3060.html',
+        text: text ?? 'ASUS Dual RTX 3060 12 GB\n78 000 Ft\nMessage the seller',
+        jpeg: jpeg ?? png,
+      );
+
+      AttachmentFakes fakes(FakeAttachmentApi api) =>
+          AttachmentFakes(api: api, picker: FakePicker(), prep: FakePrep());
+
+      Finder chip() => find.byKey(const Key('assist.screen'));
+      Finder attached() => find.byKey(const Key('assist.screen.attached'));
+
+      testWidgets('the chip names the app; nothing leaves until a tap '
+          'attaches it – screen.md and the screenshot upload at once, go '
+          'first with the question, then the chip goes, the bubble shows its '
+          'tag and the keyboard goes down (N768)', (t) async {
+        final api = FakeAttachmentApi();
+        window.nextScreen = firefox();
+        final env = await open(t, status: liveStatus, attachments: fakes(api));
+        expect(window.screenAsked, 1);
+        expect(chip(), findsOneWidget);
+        expect(find.text('Screen · Firefox'), findsOneWidget);
+        expect(api.uploads, isEmpty);
+
+        await t.tap(chip());
+        await t.pumpAndSettle();
+        expect(attached(), findsOneWidget);
+        expect(find.text('Firefox · hardverapro.hu'), findsOneWidget);
+        expect(find.byKey(const Key('assist.screen.thumb')), findsOneWidget);
+        expect(api.uploads.map((u) => (u.$1, u.$2, u.$3)), [
+          ('file', 'screen.md', 'text/markdown'),
+          ('image', 'screen.jpg', 'image/jpeg'),
+        ]);
+        // the screen alone can be sent: the disc is Send
+        expect(find.byKey(const Key('assist.action.send')), findsOneWidget);
+
+        await t.enterText(field(), 'is this a good price?');
+        await t.pump();
+        expect(t.widget<TextField>(field()).focusNode!.hasFocus, isTrue);
+        await t.tap(find.byKey(const Key('assist.action.send')));
+        await t.pumpAndSettle();
+        final sent = RegExp(
+          r'^send is this a good price\? null \[(att_\d),(att_\d)\]$',
+        ).firstMatch(fake.calls.single);
+        expect(sent, isNotNull, reason: fake.calls.single);
+        expect(t.widget<TextField>(field()).focusNode!.hasFocus, isFalse);
+        expect(chip(), findsNothing);
+        expect(attached(), findsNothing);
+
+        await serverMakes(
+          env,
+          'c_s',
+          'is this a good price?',
+          attachments: [
+            Attachment(
+              id: sent!.group(1)!,
+              kind: 'file',
+              mime: 'text/markdown',
+              filename: 'screen.md',
+              sizeBytes: 1,
+            ),
+            Attachment(
+              id: sent.group(2)!,
+              kind: 'image',
+              mime: 'image/jpeg',
+              filename: 'screen.jpg',
+              sizeBytes: 1,
+            ),
+          ],
+        );
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.question.screen')), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('assist.question.screen')),
+            matching: find.text('Firefox · hardverapro.hu'),
+          ),
+          findsOneWidget,
+        );
+        // its files are the tag, not "2 attachments"
+        expect(find.text('2 attachments'), findsNothing);
+
+        // a follow-up does not send the screen again
+        await ask(t, 'and the other one?');
+        expect(fake.calls.last, 'send and the other one? c_s');
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('the menu: Text only sends screen.md alone and the chip '
+          'says so; × takes it off', (t) async {
+        final api = FakeAttachmentApi();
+        window.nextScreen = firefox();
+        await open(t, status: liveStatus, attachments: fakes(api));
+        await t.tap(find.byKey(const Key('assist.screen.menu')));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const Key('assist.screen.menuSheet')),
+          findsOneWidget,
+        );
+        expect(find.text('Text and screenshot'), findsOneWidget);
+        expect(find.text('Fast · 53 characters'), findsOneWidget);
+        await t.tap(find.byKey(const Key('assist.screen.menu.text')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.screen.menuSheet')), findsNothing);
+        expect(attached(), findsOneWidget);
+        expect(find.text('Firefox · hardverapro.hu · text'), findsOneWidget);
+        expect(find.byKey(const Key('assist.screen.thumb')), findsNothing);
+        expect(api.uploads.map((u) => u.$2), ['screen.md']);
+
+        await t.tap(find.byKey(const Key('assist.screen.remove')));
+        await t.pumpAndSettle();
+        expect(attached(), findsNothing);
+        expect(chip(), findsOneWidget);
+        // nothing to send now
+        expect(find.byKey(const Key('assist.action.mic')), findsOneWidget);
+      });
+
+      testWidgets('a switch off, or an app that gives nothing: the chip is '
+          'greyed with the reason and does not attach', (t) async {
+        final api = FakeAttachmentApi();
+        window.nextScreen = const AssistScreen(state: 'off');
+        await open(t, status: liveStatus, attachments: fakes(api));
+        expect(
+          find.byKey(const Key('assist.screen.unavailable')),
+          findsOneWidget,
+        );
+        expect(find.text('Screen · turned off in Settings'), findsOneWidget);
+        await t.tap(find.byKey(const Key('assist.screen.unavailable')));
+        await t.pumpAndSettle();
+        expect(attached(), findsNothing);
+        expect(api.uploads, isEmpty);
+
+        // a new call over a secure window: neither text nor screenshot
+        window.nextScreen = const AssistScreen(state: 'blocked', app: 'Bank');
+        window.show();
+        await t.pumpAndSettle();
+        expect(find.text('Screen · not allowed by this app'), findsOneWidget);
+      });
+
+      testWidgets('a new call while it is up asks for its own screen; the '
+          'attached one is let go', (t) async {
+        final api = FakeAttachmentApi();
+        window.nextScreen = firefox();
+        await open(t, status: liveStatus, attachments: fakes(api));
+        await t.tap(chip());
+        await t.pumpAndSettle();
+        expect(attached(), findsOneWidget);
+
+        window.nextScreen = const AssistScreen(
+          state: 'ok',
+          package: 'com.google.android.gm',
+          app: 'Gmail',
+          text: 'Inbox',
+        );
+        window.show();
+        await t.pumpAndSettle();
+        expect(window.screenAsked, 2);
+        expect(attached(), findsNothing);
+        expect(find.text('Screen · Gmail'), findsOneWidget);
+        expect(find.byKey(const Key('assist.action.mic')), findsOneWidget);
+      });
+    });
+
+    test('screen.md: the app, the page, the time, what went, the text', () {
+      final md = screenMarkdown(
+        const AssistScreen(
+          state: 'ok',
+          package: 'org.mozilla.firefox',
+          app: 'Firefox',
+          url: 'https://hardverapro.hu/apro/x.html',
+          text: 'ASUS Dual RTX 3060\n78 000 Ft',
+          truncated: true,
+        ),
+        shot: false,
+        at: DateTime(2026, 12, 1, 18, 40),
+      );
+      expect(md, contains('- app: Firefox (org.mozilla.firefox)'));
+      expect(md, contains('- page: https://hardverapro.hu/apro/x.html'));
+      expect(md, contains('- at: 2026-12-01 18:40'));
+      expect(md, contains('- screenshot: not sent (text only)'));
+      expect(md, contains('ASUS Dual RTX 3060\n78 000 Ft'));
+      expect(md, contains('(cut at 28 characters)'));
+      final noText = screenMarkdown(
+        const AssistScreen(state: 'ok', app: 'Game'),
+        shot: true,
+        at: DateTime(2026, 12, 1),
+      );
+      expect(noText, contains('- screenshot: attached as an image'));
+      expect(noText, contains('No text came from this app'));
+    });
+
+    test('the screen from the channel; which half can go', () {
+      final s = AssistScreen.fromMap({
+        'state': 'ok',
+        'package': 'org.mozilla.firefox',
+        'app': 'Firefox',
+        'url': 'https://www.hardverapro.hu/x',
+        'text': 'hello',
+        'truncated': false,
+        'jpeg': Uint8List.fromList([1, 2, 3]),
+        'screenshot': false,
+      })!;
+      expect(s.site, 'hardverapro.hu');
+      expect(s.hasShot, isTrue);
+      expect(s.screenshotByDefault, isFalse);
+      expect(s.unavailable(readsImages: true), isNull);
+      expect(s.sendsShot(choice: true, readsImages: false), isFalse);
+      expect(s.sendsShot(choice: false, readsImages: true), isFalse);
+      expect(s.sendsShot(choice: true, readsImages: true), isTrue);
+
+      const picture = AssistScreen(state: 'ok', text: ' ');
+      expect(picture.unavailable(readsImages: true), ScreenUnavailable.blocked);
+      final onlyShot = AssistScreen(state: 'ok', jpeg: png);
+      expect(
+        onlyShot.unavailable(readsImages: false),
+        ScreenUnavailable.unreadable,
+      );
+      expect(onlyShot.sendsShot(choice: false, readsImages: true), isTrue);
+      expect(
+        AssistScreen.fromMap({
+          'state': 'systemOff',
+        })!.unavailable(readsImages: true),
+        ScreenUnavailable.off,
+      );
+      expect(AssistScreen.fromMap(null), isNull);
     });
 
     testWidgets('a new call while it is up starts a new chat', (t) async {

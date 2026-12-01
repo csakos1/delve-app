@@ -7014,4 +7014,143 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistOpenDelve => 'Open Delve';
+
+  @override
+  String assistScreenChip(String app) {
+    return 'Screen · $app';
+  }
+
+  @override
+  String get assistScreenThisApp => 'this app';
+
+  @override
+  String get assistScreenOff => 'Screen · turned off in Settings';
+
+  @override
+  String get assistScreenBlocked => 'Screen · not allowed by this app';
+
+  @override
+  String get assistScreenUnreadable => 'Screen · nothing the model can read';
+
+  @override
+  String assistScreenTextTag(String label) {
+    return '$label · text';
+  }
+
+  @override
+  String get assistScreenAttach => 'Attach the screen';
+
+  @override
+  String get assistScreenRemove => 'Remove the screen';
+
+  @override
+  String get assistScreenOptions => 'What goes with the screen';
+
+  @override
+  String get assistScreenMenuText => 'Text only';
+
+  @override
+  String assistScreenMenuTextSub(int count) {
+    return 'Fast · $count characters';
+  }
+
+  @override
+  String get assistScreenMenuNoText => 'No text on this screen';
+
+  @override
+  String get assistScreenMenuShot => 'Text and screenshot';
+
+  @override
+  String get assistScreenMenuShotSub => 'The model needs 4-10 s to read it';
+
+  @override
+  String get assistScreenMenuNoShot => 'No screenshot of this screen';
+
+  @override
+  String get assistScreenFailed =>
+      'Couldn\'t attach the screen - tap it to try again.';
+
+  @override
+  String assistScreenNoRoom(int max) {
+    return 'At most $max attachments go with a question - remove one to add the screen.';
+  }
+
+  @override
+  String get settingsAssistant => 'Assistant';
+
+  @override
+  String get settingsAssistantSub => 'The phone\'s assistant: screen and voice';
+
+  @override
+  String get assistantIsDefault => 'Default assistant';
+
+  @override
+  String get assistantNotDefault => 'Not the default assistant';
+
+  @override
+  String get assistantIsDefaultText =>
+      'Holding the power button opens Delve over the app on screen.';
+
+  @override
+  String get assistantNotDefaultText =>
+      'Choose Delve as the digital assistant app; then holding the power button opens it over the app on screen.';
+
+  @override
+  String get assistantOpenSystem => 'Open the system setting';
+
+  @override
+  String get assistantUnavailable => 'The assistant is only on the phone.';
+
+  @override
+  String get assistantSaveFailed => 'Couldn\'t save the setting.';
+
+  @override
+  String get assistantSystemFailed => 'Couldn\'t open the system setting.';
+
+  @override
+  String get assistantVoice => 'Voice';
+
+  @override
+  String get assistantVoiceSoon =>
+      'Voice comes with the next update; these apply then.';
+
+  @override
+  String get assistantListen => 'Listen when opened';
+
+  @override
+  String get assistantListenSub =>
+      'The assistant starts listening as it opens.';
+
+  @override
+  String get assistantSendSpoken => 'Send what I said';
+
+  @override
+  String get assistantSendSpokenSub => 'After 1 s, with Undo.';
+
+  @override
+  String get assistantReadAloud => 'Read answers aloud';
+
+  @override
+  String get assistantReadAloudSub => 'Only when the question was spoken.';
+
+  @override
+  String get assistantScreen => 'Screen';
+
+  @override
+  String get assistantSeeScreen => 'Let Delve see the screen';
+
+  @override
+  String get assistantSeeScreenSub =>
+      'Sent only when attached with the Screen chip.';
+
+  @override
+  String get assistantWhenAttached => 'When attached, send';
+
+  @override
+  String get assistantShotSub =>
+      'The text and a picture - the model needs 4-10 s to read it.';
+
+  @override
+  String get assistantTextSub =>
+      'Fast; pictures, maps and games say little as text.';
 }

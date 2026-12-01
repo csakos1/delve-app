@@ -14,6 +14,7 @@ import '../../app/news.dart';
 import '../../app/platform.dart';
 import '../../app/router.dart';
 import '../../app/session.dart';
+import '../../assist/assistant_settings.dart';
 import '../../general/general_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../push/push_controller.dart';
@@ -39,6 +40,7 @@ enum SettingsSection {
   server,
   device,
   notifications,
+  assistant,
   desktopTools,
   terminal,
   general,
@@ -55,6 +57,7 @@ enum SettingsSection {
     server => l.settingsServer,
     device => l.settingsThisDevice,
     notifications => l.settingsNotifications,
+    assistant => l.settingsAssistant,
     desktopTools => l.settingsDesktopTools,
     terminal => l.settingsTerminal,
     general => l.settingsGeneralSection,
@@ -66,6 +69,7 @@ enum SettingsSection {
     server => DelveIcons.server,
     device => DelveIcons.device,
     notifications => DelveIcons.notifications,
+    assistant => DelveIcons.assistant,
     desktopTools => DelveIcons.desktop,
     terminal => DelveIcons.terminal,
     general => DelveIcons.cloud,
@@ -74,9 +78,10 @@ enum SettingsSection {
   };
 }
 
-/// The sections this app shows: Notifications where it gets them, Desktop
-/// tools where Terminal and Files are a choice (and in the desktop layout,
-/// which has its own settings there), Terminal once the tools are on.
+/// The sections this app shows: Notifications where it gets them, the
+/// Assistant on the phone (V1b), Desktop tools where Terminal and Files are
+/// a choice (and in the desktop layout, which has its own settings there),
+/// Terminal once the tools are on.
 List<SettingsSection> settingsSections({
   required PlatformCaps caps,
   required bool tools,
@@ -85,6 +90,7 @@ List<SettingsSection> settingsSections({
   for (final s in SettingsSection.values)
     if (switch (s) {
       SettingsSection.notifications => caps.notifications,
+      SettingsSection.assistant => caps.phone,
       SettingsSection.desktopTools => !caps.desktopToolsByDefault || desktop,
       SettingsSection.terminal => tools,
       _ => true,
@@ -200,6 +206,7 @@ class SettingsScreen extends ConsumerWidget {
       ],
       // the phone (FCM) and the desktop (the socket, L3)
       SettingsSection.notifications => [_Notifications(device: device)],
+      SettingsSection.assistant => [const _AssistantRow()],
       SettingsSection.desktopTools => [
         if (!caps.desktopToolsByDefault)
           _Item(
@@ -826,6 +833,34 @@ class _TerminalRowState extends ConsumerState<_TerminalRow> {
             DelveIcons.chevronRight,
             color: context.colors.onSurfaceVariant,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings → Assistant (V1b): whether Delve is the default assistant.
+class _AssistantRow extends ConsumerWidget {
+  const _AssistantRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final s = ref.watch(assistantSettingsProvider).value;
+    return InkWell(
+      key: const Key('settings.assistant'),
+      onTap: () => context.open(Routes.assistantSettings),
+      child: _Item(
+        icon: DelveIcons.assistant,
+        title: l.settingsAssistant,
+        subtitle: switch (s?.isDefault) {
+          true => l.assistantIsDefault,
+          false => l.assistantNotDefault,
+          null => l.settingsAssistantSub,
+        },
+        trailing: SymbolIcon(
+          DelveIcons.chevronRight,
+          color: context.colors.onSurfaceVariant,
         ),
       ),
     );

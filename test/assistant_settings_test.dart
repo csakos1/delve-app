@@ -1,0 +1,151 @@
+import 'package:delve/app/platform.dart';
+import 'package:delve/assist/assistant_settings.dart';
+import 'package:delve/ui/screens/settings_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/assistant_fakes.dart';
+import 'support/harness.dart';
+
+void main() {
+  Finder settingsList() => find
+      .descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+
+  Future<void> openSettings(WidgetTester t) async {
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Settings'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tapShown(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  group('Settings → Assistant (V1b)', () {
+    testWidgets('the row says whether Delve is the default; the page opens '
+        'the system setting and keeps the screen and voice switches', (
+      t,
+    ) async {
+      final assistant = FakeAssistant();
+      await pumpDelve(t, assistant: assistant);
+      await openSettings(t);
+      final row = find.byKey(const Key('settings.assistant'));
+      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('Not the default assistant'),
+        ),
+        findsOneWidget,
+      );
+
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('assistant.status')), findsOneWidget);
+      expect(find.text('Not the default assistant'), findsOneWidget);
+      await tapShown(t, find.byKey(const Key('assistant.openSystem')));
+      expect(assistant.systemOpened, 1);
+
+      // the design's defaults
+      bool on(String key) =>
+          t.widget<SwitchListTile>(find.byKey(Key('assistant.$key'))).value;
+      expect(on('seeScreen'), isTrue);
+      expect(on('listenWhenOpened'), isFalse);
+      expect(on('sendWhatISaid'), isTrue);
+      expect(on('readAloud'), isTrue);
+
+      await tapShown(t, find.byKey(const Key('assistant.attach.text')));
+      expect(assistant.current.screenshot, isFalse);
+      await tapShown(t, find.byKey(const Key('assistant.readAloud')));
+      expect(assistant.current.readAloud, isFalse);
+      expect(on('readAloud'), isFalse);
+
+      // off: the screen is not read, the choice waits
+      await tapShown(t, find.byKey(const Key('assistant.seeScreen')));
+      expect(assistant.current.seeScreen, isFalse);
+      expect(
+        t
+            .widget<ListTile>(
+              find.descendant(
+                of: find.byKey(const Key('assistant.attach.shot')),
+                matching: find.byType(ListTile),
+              ),
+            )
+            .enabled,
+        isFalse,
+      );
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the default assistant: the row and the card say so', (
+      t,
+    ) async {
+      await pumpDelve(
+        t,
+        assistant: FakeAssistant(
+          current: const AssistantSettings(isDefault: true),
+        ),
+      );
+      await openSettings(t);
+      final row = find.byKey(const Key('settings.assistant'));
+      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      expect(
+        find.descendant(of: row, matching: find.text('Default assistant')),
+        findsOneWidget,
+      );
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('Holding the power button opens Delve'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a setting the phone does not save comes back, with a note', (
+      t,
+    ) async {
+      final assistant = FakeAssistant()..failSet = true;
+      await pumpDelve(t, assistant: assistant);
+      await openSettings(t);
+      final row = find.byKey(const Key('settings.assistant'));
+      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      await t.tap(row);
+      await t.pumpAndSettle();
+      await tapShown(t, find.byKey(const Key('assistant.listenWhenOpened')));
+      expect(
+        t
+            .widget<SwitchListTile>(
+              find.byKey(const Key('assistant.listenWhenOpened')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(find.text("Couldn't save the setting."), findsOneWidget);
+    });
+
+    test('the desktop has no Assistant section', () {
+      final l = settingsSections(
+        caps: PlatformCaps.linux(),
+        tools: true,
+        desktop: false,
+      );
+      expect(l, isNot(contains(SettingsSection.assistant)));
+      expect(
+        settingsSections(
+          caps: PlatformCaps.android,
+          tools: true,
+          desktop: false,
+        ),
+        contains(SettingsSection.assistant),
+      );
+    });
+  });
+}

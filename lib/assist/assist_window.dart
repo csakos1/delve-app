@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import 'assist_screen.dart';
+
 /// The assistant's Android activity (`AssistActivity.kt`), as the surface
 /// talks to it: the activity is translucent and full screen, the surface
 /// draws everything on it.
@@ -11,6 +13,10 @@ abstract class AssistWindow {
   /// Continue in Delve: the app opens [chatId] (null: the app as it is,
   /// e.g. to pair), then the surface goes.
   Future<void> openInDelve(String? chatId);
+
+  /// What this call saw of the screen (V1b), once the system has handed it
+  /// over (at most ~1 s); null: not known here.
+  Future<AssistScreen?> screen();
 
   /// [onShow]: the assistant was called again while the surface is up (the
   /// power button held again) – a new call starts a new chat.
@@ -47,6 +53,18 @@ class ChannelAssistWindow implements AssistWindow {
       // no activity
     } on PlatformException {
       // the chat is on the server: the app's list has it anyway
+    }
+  }
+
+  @override
+  Future<AssistScreen?> screen() async {
+    try {
+      final map = await _channel.invokeMapMethod<Object?, Object?>('screen');
+      return AssistScreen.fromMap(map);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
     }
   }
 

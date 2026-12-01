@@ -62,6 +62,8 @@ import java.util.concurrent.Executors
  * A sixth one (LAUNCH_CHANNEL) hands Dart the chat the assistant's
  * Continue in Delve asked for (V): kept until "take", or "openChat" to a
  * running app.
+ *
+ * A seventh one (AssistantChannel) is Settings → Assistant (V1b).
  */
 class MainActivity : FlutterFragmentActivity() {
     private var channel: MethodChannel? = null
@@ -70,6 +72,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var transfers: MethodChannel? = null
     private var mirror: MethodChannel? = null
     private var launch: MethodChannel? = null
+    private var assistant: MethodChannel? = null
 
     /** The chat the assistant's Continue in Delve asked for (until Dart takes it). */
     private var launchChat: String? = null
@@ -302,6 +305,7 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+        assistant = AssistantChannel.attach(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     /** Runs a mirror call off the main thread (preferences, the Keystore), answers on it. */
@@ -588,6 +592,7 @@ class MainActivity : FlutterFragmentActivity() {
         transfers?.setMethodCallHandler(null)
         mirror?.setMethodCallHandler(null)
         launch?.setMethodCallHandler(null)
+        assistant?.setMethodCallHandler(null)
         // the transfers run in this activity's Flutter engine, which goes too
         TransfersService.listener = null
         TransfersService.stop(this)

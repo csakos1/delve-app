@@ -5,6 +5,7 @@ import 'package:delve/app/chat.dart';
 import 'package:delve/app/platform.dart';
 import 'package:delve/app/providers.dart';
 import 'package:delve/app/session.dart';
+import 'package:delve/assist/assistant_settings.dart';
 import 'package:delve/attachments/attachment_store.dart';
 import 'package:delve/attachments/image_prep.dart';
 import 'package:delve/attachments/picker.dart';
@@ -30,6 +31,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'assistant_fakes.dart';
 import 'fake_openrouter.dart';
 import 'fake_server.dart';
 import 'files_fakes.dart';
@@ -64,9 +66,11 @@ class TestEnv {
     TerminalFakes? terminal,
     String? generalKey,
     FakeMirror? mirror,
+    FakeAssistant? assistant,
     this.caps,
   }) : terminal = terminal ?? TerminalFakes(),
        mirror = mirror ?? FakeMirror(),
+       assistant = assistant ?? FakeAssistant(),
        db = memoryDb(),
        store = MemoryCredentialStore(credentials),
        server = FakeServer(),
@@ -118,6 +122,9 @@ class TestEnv {
   /// The Android side of notification mirroring (no platform channel).
   final FakeMirror mirror;
 
+  /// The Android side of Settings → Assistant (no platform channel).
+  final FakeAssistant assistant;
+
   /// The platform the app thinks it runs on (default: the phone).
   final PlatformCaps? caps;
 
@@ -148,6 +155,7 @@ class TestEnv {
       generalKeyStoreProvider.overrideWithValue(generalKeys),
       openRouterAdapterProvider.overrideWithValue(openRouter),
       mirrorPlatformProvider.overrideWithValue(mirror),
+      assistantPlatformProvider.overrideWithValue(assistant),
       desktopPasteboardProvider.overrideWithValue(pasteboard),
       regionCaptureProvider.overrideWithValue(region),
       desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
@@ -192,6 +200,7 @@ class TestEnv {
         generalKeyStoreProvider.overrideWithValue(generalKeys),
         openRouterAdapterProvider.overrideWithValue(openRouter),
         mirrorPlatformProvider.overrideWithValue(mirror),
+        assistantPlatformProvider.overrideWithValue(assistant),
         desktopPasteboardProvider.overrideWithValue(pasteboard),
         regionCaptureProvider.overrideWithValue(region),
         desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
@@ -247,6 +256,7 @@ Future<TestEnv> pumpDelve(
   TerminalFakes? terminal,
   String? generalKey,
   FakeMirror? mirror,
+  FakeAssistant? assistant,
   PlatformCaps? caps,
   Future<void> Function(TestEnv env)? before,
   bool settle = true,
@@ -262,6 +272,7 @@ Future<TestEnv> pumpDelve(
     terminal: terminal,
     generalKey: generalKey,
     mirror: mirror,
+    assistant: assistant,
     caps: caps,
   );
   addTearDown(env.dispose);

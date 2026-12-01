@@ -18,17 +18,22 @@ import '../ui/widgets/page_scaffolds.dart';
 import '../ui/widgets/status_ui.dart';
 
 /// Ákos's question in the answer card: right-aligned, at most 86 % wide,
-/// what went with it above the text.
+/// what went with it above the text – the screen's tag (V1b), the other
+/// attachments.
 class AssistQuestion extends StatelessWidget {
   const AssistQuestion({
     super.key,
     required this.text,
     this.attachments = const [],
+    this.screen,
     this.footer,
   });
 
   final String text;
   final List<Attachment> attachments;
+
+  /// The screen that went with it (its files are not in [attachments]).
+  final Widget? screen;
 
   /// Under the text: the outbox state of a question not yet sent.
   final Widget? footer;
@@ -64,6 +69,10 @@ class AssistQuestion extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (screen case final tag?) ...[
+                  tag,
+                  const SizedBox(height: DelveTokens.space1),
+                ],
                 if (attachments.isNotEmpty) ...[
                   Row(
                     mainAxisSize: MainAxisSize.min,
