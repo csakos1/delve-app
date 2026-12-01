@@ -6,6 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// (Ú2), the small window of its own application, instead of the app.
 bool isQuickLaunch(List<String> args) => args.contains('--quick');
 
+/// `--assist`: the Android build's assistant (V) – the surface over another
+/// app, started by `AssistActivity` with its own engine, instead of the app.
+bool isAssistLaunch(List<String> args) => args.contains('--assist');
+
 /// `--quick --region`: Quick ask starts by cutting out a region of the
 /// screen (Ú2b); its window shows once the region is attached.
 bool isRegionLaunch(List<String> args) =>
@@ -36,14 +40,21 @@ final launchChatProvider = NotifierProvider<LaunchChat, String?>(
   LaunchChat.new,
 );
 
-/// The Linux runner's channel (`linux/runner/my_application.cc`): a running
-/// app is told `openChat <id>` when a later launch asks for a chat.
+/// The Linux runner's channel (`linux/runner/my_application.cc`) and the
+/// Android `MainActivity`'s: a running app is told `openChat <id>` when a
+/// later launch asks for a chat (Quick ask's or the assistant's Continue in
+/// Delve).
 const MethodChannel launchChannel = MethodChannel('delve/launch');
 
-/// Hands what the runner says on [launchChannel] to [onChat]. Only the Linux
-/// build has the channel.
+bool get _launchesHere =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.android);
+
+/// Hands what the runner (Linux) or the activity (Android) says on
+/// [launchChannel] to [onChat].
 void listenForLaunches(void Function(String id) onChat) {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux) return;
+  if (!_launchesHere) return;
   launchChannel.setMethodCallHandler((call) async {
     if (call.method == 'openChat' && call.arguments is String) {
       final id = (call.arguments as String).trim();
@@ -51,4 +62,17 @@ void listenForLaunches(void Function(String id) onChat) {
     }
     return null;
   });
+}
+
+/// Android: the chat the app was started with from outside (the assistant's
+/// Continue in Delve started it); null: none. The activity keeps it until
+/// asked once.
+Future<String?> takeLaunchChat() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+  try {
+    final id = (await launchChannel.invokeMethod<String>('take'))?.trim();
+    return id == null || id.isEmpty ? null : id;
+  } on Object {
+    return null;
+  }
 }

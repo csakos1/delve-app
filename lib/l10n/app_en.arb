@@ -5114,5 +5114,50 @@
   "quickNotPaired": "This computer is not paired yet - open Delve and pair it first.",
   "quickServerTooOld": "The server is too old for this app - update it, then open Delve.",
   "quickRegion": "Region of the screen",
-  "quickRegionFailed": "Could not cut out a region - slurp and grim are needed"
+  "quickRegionFailed": "Could not cut out a region - slurp and grim are needed",
+  "assistTitle": "Delve assistant",
+  "assistHint": "Ask the agent…",
+  "assistFollowUpHint": "Ask a follow-up…",
+  "assistContinue": "Continue in Delve",
+  "assistAdd": "Attach",
+  "assistThinking": "Thinking",
+  "assistVoice": "Speak",
+  "assistSend": "Send",
+  "assistStop": "Stop the run",
+  "assistVoiceSoon": "Voice is coming soon - type the question for now.",
+  "assistWaiting": "waiting for the agent · {clock}",
+  "@assistWaiting": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "assistAttachments": "{count, plural, =1{1 attachment} other{{count} attachments}}",
+  "@assistAttachments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistQueuedStopped": "llama-server is stopped - the question waits until it runs.",
+  "assistQueuedLoading": "The model is loading - the question waits.",
+  "assistStartLlama": "Start llama-server",
+  "assistStartFailed": "Couldn't start llama-server: {reason}",
+  "@assistStartFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "assistCancelMessage": "Cancel message",
+  "assistNoConnection": "No connection to the server - check Tailscale.",
+  "assistNotPairedTitle": "Delve is not paired yet",
+  "assistNotPairedText": "Pair this phone with your server in the app first; then the assistant answers here.",
+  "assistOpenToPair": "Open Delve to pair",
+  "assistServerTooOldTitle": "The server is too old",
+  "assistServerTooOldText": "Update the server, then open Delve once.",
+  "assistOpenDelve": "Open Delve"
 }

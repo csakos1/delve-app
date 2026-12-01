@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V: the assistant (Settings → Default digital assistant app) -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="hu.csakos.delve.DelveSessionService"
+    android:recognitionService="hu.csakos.delve.DelveRecognitionService"
+    android:settingsActivity="hu.csakos.delve.MainActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:supportsLocalInteraction="false"/>

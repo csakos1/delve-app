@@ -58,6 +58,10 @@ import java.util.concurrent.Executors
  * what NotificationMirrorService is allowed and doing, its switch and chosen
  * apps (MirrorStore), and the server's address and token for it – the
  * service itself runs without this activity.
+ *
+ * A sixth one (LAUNCH_CHANNEL) hands Dart the chat the assistant's
+ * Continue in Delve asked for (V): kept until "take", or "openChat" to a
+ * running app.
  */
 class MainActivity : FlutterFragmentActivity() {
     private var channel: MethodChannel? = null
@@ -65,6 +69,10 @@ class MainActivity : FlutterFragmentActivity() {
     private var files: MethodChannel? = null
     private var transfers: MethodChannel? = null
     private var mirror: MethodChannel? = null
+    private var launch: MethodChannel? = null
+
+    /** The chat the assistant's Continue in Delve asked for (until Dart takes it). */
+    private var launchChat: String? = null
 
     /** The app was opened from a transfers notification (until Dart asks). */
     private var openTransfers = false
@@ -276,6 +284,20 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "openAccess" -> result.success(openMirrorAccess())
                     "requestBatteryExempt" -> result.success(requestBatteryExempt())
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        launch = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LAUNCH_CHANNEL,
+        ).also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "take" -> {
+                        result.success(launchChat)
+                        launchChat = null
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -535,6 +557,7 @@ class MainActivity : FlutterFragmentActivity() {
             }
             keep(intent)
             if (intent?.action == TransfersService.ACTION_OPEN) openTransfers = true
+            launchChat = chatOf(intent)
         }
     }
 
@@ -545,6 +568,17 @@ class MainActivity : FlutterFragmentActivity() {
             val ch = transfers
             if (ch == null) openTransfers = true else ch.invokeMethod("open", null)
         }
+        chatOf(intent)?.let { id ->
+            val ch = launch
+            if (ch == null) launchChat = id else ch.invokeMethod("openChat", id)
+        }
+    }
+
+    /** The assistant's Continue in Delve (V): the chat to open; not when replayed from the recents. */
+    private fun chatOf(intent: Intent?): String? {
+        if (intent == null) return null
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
+        return intent.getStringExtra(EXTRA_OPEN_CHAT)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     override fun onDestroy() {
@@ -553,6 +587,7 @@ class MainActivity : FlutterFragmentActivity() {
         files?.setMethodCallHandler(null)
         transfers?.setMethodCallHandler(null)
         mirror?.setMethodCallHandler(null)
+        launch?.setMethodCallHandler(null)
         // the transfers run in this activity's Flutter engine, which goes too
         TransfersService.listener = null
         TransfersService.stop(this)
@@ -719,6 +754,12 @@ class MainActivity : FlutterFragmentActivity() {
         private const val FILES_CHANNEL = "hu.csakos.delve/files"
         private const val TRANSFERS_CHANNEL = "hu.csakos.delve/transfers"
         private const val MIRROR_CHANNEL = "hu.csakos.delve/mirror"
+
+        /** The Linux runner's name too (`lib/app/launch.dart`). */
+        private const val LAUNCH_CHANNEL = "delve/launch"
+
+        /** AssistActivity's Continue in Delve: the chat id to open. */
+        const val EXTRA_OPEN_CHAT = "hu.csakos.delve.OPEN_CHAT"
         private const val FILES_DIR = "files"
         private const val SHARED_DIR = "shared"
 

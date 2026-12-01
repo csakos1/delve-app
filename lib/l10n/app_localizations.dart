@@ -10790,6 +10790,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not cut out a region - slurp and grim are needed'**
   String get quickRegionFailed;
+
+  /// No description provided for @assistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delve assistant'**
+  String get assistTitle;
+
+  /// No description provided for @assistHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the agent…'**
+  String get assistHint;
+
+  /// No description provided for @assistFollowUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a follow-up…'**
+  String get assistFollowUpHint;
+
+  /// No description provided for @assistContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in Delve'**
+  String get assistContinue;
+
+  /// No description provided for @assistAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach'**
+  String get assistAdd;
+
+  /// No description provided for @assistThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get assistThinking;
+
+  /// No description provided for @assistVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak'**
+  String get assistVoice;
+
+  /// No description provided for @assistSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get assistSend;
+
+  /// No description provided for @assistStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the run'**
+  String get assistStop;
+
+  /// No description provided for @assistVoiceSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice is coming soon - type the question for now.'**
+  String get assistVoiceSoon;
+
+  /// No description provided for @assistWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting for the agent · {clock}'**
+  String assistWaiting(String clock);
+
+  /// No description provided for @assistAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment} other{{count} attachments}}'**
+  String assistAttachments(int count);
+
+  /// No description provided for @assistQueuedStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'llama-server is stopped - the question waits until it runs.'**
+  String get assistQueuedStopped;
+
+  /// No description provided for @assistQueuedLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'The model is loading - the question waits.'**
+  String get assistQueuedLoading;
+
+  /// No description provided for @assistStartLlama.
+  ///
+  /// In en, this message translates to:
+  /// **'Start llama-server'**
+  String get assistStartLlama;
+
+  /// No description provided for @assistStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start llama-server: {reason}'**
+  String assistStartFailed(String reason);
+
+  /// No description provided for @assistCancelMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel message'**
+  String get assistCancelMessage;
+
+  /// No description provided for @assistNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server - check Tailscale.'**
+  String get assistNoConnection;
+
+  /// No description provided for @assistNotPairedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delve is not paired yet'**
+  String get assistNotPairedTitle;
+
+  /// No description provided for @assistNotPairedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair this phone with your server in the app first; then the assistant answers here.'**
+  String get assistNotPairedText;
+
+  /// No description provided for @assistOpenToPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Delve to pair'**
+  String get assistOpenToPair;
+
+  /// No description provided for @assistServerTooOldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is too old'**
+  String get assistServerTooOldTitle;
+
+  /// No description provided for @assistServerTooOldText.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the server, then open Delve once.'**
+  String get assistServerTooOldText;
+
+  /// No description provided for @assistOpenDelve.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Delve'**
+  String get assistOpenDelve;
 }
 
 class _AppLocalizationsDelegate

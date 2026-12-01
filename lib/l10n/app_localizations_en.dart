@@ -6924,4 +6924,94 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get quickRegionFailed =>
       'Could not cut out a region - slurp and grim are needed';
+
+  @override
+  String get assistTitle => 'Delve assistant';
+
+  @override
+  String get assistHint => 'Ask the agent…';
+
+  @override
+  String get assistFollowUpHint => 'Ask a follow-up…';
+
+  @override
+  String get assistContinue => 'Continue in Delve';
+
+  @override
+  String get assistAdd => 'Attach';
+
+  @override
+  String get assistThinking => 'Thinking';
+
+  @override
+  String get assistVoice => 'Speak';
+
+  @override
+  String get assistSend => 'Send';
+
+  @override
+  String get assistStop => 'Stop the run';
+
+  @override
+  String get assistVoiceSoon =>
+      'Voice is coming soon - type the question for now.';
+
+  @override
+  String assistWaiting(String clock) {
+    return 'waiting for the agent · $clock';
+  }
+
+  @override
+  String assistAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attachments',
+      one: '1 attachment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistQueuedStopped =>
+      'llama-server is stopped - the question waits until it runs.';
+
+  @override
+  String get assistQueuedLoading =>
+      'The model is loading - the question waits.';
+
+  @override
+  String get assistStartLlama => 'Start llama-server';
+
+  @override
+  String assistStartFailed(String reason) {
+    return 'Couldn\'t start llama-server: $reason';
+  }
+
+  @override
+  String get assistCancelMessage => 'Cancel message';
+
+  @override
+  String get assistNoConnection =>
+      'No connection to the server - check Tailscale.';
+
+  @override
+  String get assistNotPairedTitle => 'Delve is not paired yet';
+
+  @override
+  String get assistNotPairedText =>
+      'Pair this phone with your server in the app first; then the assistant answers here.';
+
+  @override
+  String get assistOpenToPair => 'Open Delve to pair';
+
+  @override
+  String get assistServerTooOldTitle => 'The server is too old';
+
+  @override
+  String get assistServerTooOldText =>
+      'Update the server, then open Delve once.';
+
+  @override
+  String get assistOpenDelve => 'Open Delve';
 }

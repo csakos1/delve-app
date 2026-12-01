@@ -355,6 +355,32 @@ reached over Tailscale only.
   in the colour of the worst; it opens the Machine screen; in a compact window it gives
   way to the approvals).
 
+- V1a: the assistant — Delve as the phone's **default digital assistant** (Settings →
+  Apps → Default apps → Digital assistant app → Delve; holding the power button calls
+  it). The surface (design “28 Assistant – Pill”) opens over the app on screen: a 50 %
+  scrim, and at the bottom the pill – “+” (the attachment sheet), the field (“Ask the
+  agent…”), Thinking (off) and one accent disc that is the microphone while the field is
+  empty, Send with text and Stop while a run goes. It opens once the window shows its
+  first frame, the way it closes (320 ms: the disc, then the pill leftwards out of the
+  bottom-right corner, then its contents; the scrim sweeps in from the right behind a
+  soft edge; a touch ends the motion); the keyboard comes only with a tap on the field.
+  Each call is a new Agent chat: the question, the steps one line each, an approval as
+  the chat's card, the answer with model · context and Copy grow in one card above the
+  pill, up to 65 % of the screen (its frame follows the text, its top edge and the text
+  rise together); then the card scrolls and a handle extends it to the top. **Continue
+  in Delve** (a chip from the first question on) opens the chat in the app. A tap on the
+  scrim, back or a swipe down closes it and a run goes on. While llama-server is
+  stopped the question waits with Start llama-server; without a connection (after 2 s)
+  a note and a disabled pill; unpaired, one card that opens the app. The microphone only says
+  that voice is coming (V3); the screen is not attached yet (V1b). Android side:
+  `AssistService.kt` (`DelveInteractionService`, a session that starts
+  `AssistActivity` at once, a recognizer stub that answers busy),
+  `AssistActivity.kt` (translucent `FlutterActivity`, its own engine with `--assist`,
+  no window animations – `FLAG_ACTIVITY_NO_ANIMATION` on the way in; channel
+  `hu.csakos.delve/assist`), and `MainActivity`'s `delve/launch` channel for the chat
+  to open. Dart: `lib/assist/` (an in-memory
+  database like Quick ask), values in `lib/theme/delve_assistant.dart`.
+
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
 target, W3 the watches, T2a–T3 the terminal. (A home-screen widget was planned and dropped.)
@@ -409,6 +435,8 @@ lib/
                              the connection trace (terminal_trace.dart)
   terminal/desktop_clipboard.dart  the desktop's clipboard over that connection: the two
                              commands, their failures, the two transfers (ClipboardSync)
+  assist/                    the assistant over another app (V): the surface and its
+                             motion, the pill, the answer card, the activity's channel
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

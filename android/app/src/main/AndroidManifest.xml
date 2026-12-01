@@ -51,6 +51,52 @@
                 <data android:mimeType="*/*"/>
             </intent-filter>
         </activity>
+        <!-- V: the assistant's surface over the app on screen (DelveSession
+             starts it); translucent, its own task, never in the recents. Not
+             noHistory: the "+" sheet's pickers open over it and come back to
+             it; Home / Recents finish it (onUserLeaveHint) -->
+        <activity
+            android:name=".AssistActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="hu.csakos.delve.assist"
+            android:excludeFromRecents="true"
+            android:theme="@style/AssistTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden"/>
+        <!-- V: Delve as the default digital assistant (holding the power
+             button); bound by the system while it is the default -->
+        <service
+            android:name=".DelveInteractionService"
+            android:label="Delve"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/interaction_service"/>
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name=".DelveSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"/>
+        <!-- Every assistant must name a recognizer; Delve's answers busy until
+             its speech comes (V3) -->
+        <service
+            android:name=".DelveRecognitionService"
+            android:label="Delve"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/recognition_service"/>
+        </service>
         <!-- T4: keeps the terminal's SSH connection while the app is in the
              background, when the user turns it on (Settings → Terminal) -->
         <service

@@ -1,0 +1,1186 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../api/models/models.dart';
+import '../api/protocol.dart';
+import '../app/chat.dart';
+import '../app/providers.dart';
+import '../app/session.dart';
+import '../app/system.dart';
+import '../attachments/attachment_store.dart';
+import '../attachments/composer_attachments.dart';
+import '../attachments/image_prep.dart';
+import '../attachments/picker.dart';
+import '../data/db/database.dart';
+import '../l10n/app_localizations.dart';
+import '../sync/connection_status.dart';
+import '../sync/live_runs.dart';
+import '../sync/sync_lifecycle.dart';
+import '../sync/sync_providers.dart';
+import '../theme/delve_assistant.dart';
+import '../theme/delve_theme.dart';
+import '../ui/chat/attachments.dart';
+import '../ui/chat/chat_items.dart';
+import '../ui/widgets/page_scaffolds.dart';
+import '../ui/widgets/status_ui.dart';
+import 'assist_card.dart';
+import 'assist_pill.dart';
+import 'assist_window.dart';
+
+final _assistCreatedProvider = StreamProvider.autoDispose
+    .family<MessageRow?, String>(
+      (ref, clientMsgId) =>
+          ref.watch(databaseProvider).watchMessageByClientId(clientMsgId),
+    );
+
+final _assistOutboxProvider = StreamProvider.autoDispose
+    .family<OutboxRow?, String>(
+      (ref, clientMsgId) =>
+          ref.watch(databaseProvider).watchOutboxRow(clientMsgId),
+    );
+
+/// The assistant (V): Delve as the phone's default digital assistant.
+/// Holding the power button opens `AssistActivity` (translucent, full
+/// screen) over the app on screen; this is its Flutter side, started with
+/// `--assist` – a database of its own in memory (main.dart), the app's
+/// pairing and its socket. One question to the local agent, always a new
+/// Agent chat; the run, an approval and the answer grow in a card above
+/// the pill. Design: “28 Assistant – Pill”.
+class AssistApp extends StatelessWidget {
+  const AssistApp({super.key, this.window = const ChannelAssistWindow()});
+
+  final AssistWindow window;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = buildDelveTheme().copyWith(
+      scaffoldBackgroundColor: Colors.transparent,
+    );
+    return MaterialApp(
+      onGenerateTitle: (context) => AppLocalizations.of(context).assistTitle,
+      debugShowCheckedModeBanner: false,
+      color: Colors.transparent,
+      theme: theme,
+      darkTheme: theme,
+      themeMode: ThemeMode.dark,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: SyncLifecycle(child: AssistSurface(window: window)),
+    );
+  }
+}
+
+/// The surface: the scrim over the other app and, bottom up, the pill, the
+/// chip row (attachments, Continue in Delve) and the answer card – at most
+/// 65 % of the screen, then the card scrolls and gets a handle that
+/// extends it to the top. Opens out of the microphone once the window shows
+/// (320 ms: the pill leftwards from the bottom-right corner, the dim in from
+/// the right); closes by a swipe down, a tap on the scrim or back, and a run
+/// goes on meanwhile.
+class AssistSurface extends ConsumerStatefulWidget {
+  const AssistSurface({
+    super.key,
+    required this.window,
+    this.connectionGrace = const Duration(seconds: 2),
+  });
+
+  final AssistWindow window;
+
+  /// A socket still coming up this soon after the surface opened is not
+  /// “no connection” yet.
+  final Duration connectionGrace;
+
+  @override
+  ConsumerState<AssistSurface> createState() => _AssistSurfaceState();
+}
+
+class _AssistSurfaceState extends ConsumerState<AssistSurface>
+    with TickerProviderStateMixin {
+  final _text = TextEditingController();
+  final _field = FocusNode(debugLabel: 'assist.field');
+  final _cardScroll = ScrollController();
+
+  /// The chat once the server has made it.
+  String? _conversationId;
+
+  /// The outbox entry of the first message.
+  String? _firstClientMsgId;
+  OutboxRow? _lastOutbox;
+
+  /// Thinking for the new chat; off by default.
+  bool _thinking = false;
+  bool _sending = false;
+  ChatActions? _opened;
+  late final ComposerAttachments _attachments;
+
+  /// A short note above the chip row (the voice to come, a failure);
+  /// gone after a few seconds.
+  String? _note;
+  StatusKind _noteKind = StatusKind.info;
+  Timer? _noteTimer;
+
+  /// The socket had its time to come up.
+  bool _graceOver = false;
+  Timer? _graceTimer;
+  bool _systemAsked = false;
+
+  // --- motion ---------------------------------------------------------------
+
+  /// The opening, 0 → 1 over 320 ms (reduced motion: a plain fade). It
+  /// starts when the activity's first frame is on screen ([_displayed]).
+  late final AnimationController _open;
+
+  /// The closing by a tap on the scrim or back, 0 → 1 over 160 ms.
+  late final AnimationController _close;
+
+  /// How far the surface is dragged (or swiped) down, dp.
+  late final AnimationController _drag;
+
+  /// The card between its two heights: 0 = the 65 % limit, 1 = extended to
+  /// the top.
+  late final AnimationController _expand;
+
+  bool _started = false;
+  bool _reduced = false;
+  bool _closing = false;
+
+  /// The window shows the surface's first frame (or the fallback ran out).
+  bool _windowShown = false;
+  Timer? _openFallback;
+
+  /// The pill's width when the closing started (it closes from there).
+  double _closeFromWidth = 1;
+
+  /// The surface's height under the card: the note, the chip row and the
+  /// pill with their gaps (measured).
+  double _lower = DelveAssistant.pillHeight + DelveAssistant.sideMargin;
+
+  /// The card's content is taller than the card: it scrolls, the handle
+  /// shows.
+  bool _overflow = false;
+
+  /// The vertical drag that started on the handle extends the card (false:
+  /// it closes the surface).
+  bool _dragExpands = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => setState(() {}));
+    _attachments = ComposerAttachments(
+      api: () => mounted ? ref.read(attachmentApiProvider) : null,
+      prep: ref.read(imagePrepProvider),
+      cache: ref.read(attachmentCacheProvider),
+    )..addListener(_attachmentsChanged);
+    _open = AnimationController(vsync: this, duration: DelveAssistant.opening);
+    _close = AnimationController(
+      vsync: this,
+      duration: DelveAssistant.closeReverse,
+    );
+    _drag = AnimationController.unbounded(vsync: this);
+    _expand = AnimationController.unbounded(vsync: this);
+    widget.window.listen(onShow: _restart, onDisplayed: _displayed);
+    _graceTimer = Timer(widget.connectionGrace, () {
+      if (mounted) setState(() => _graceOver = true);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    if (_started) return;
+    _started = true;
+    // everything waits, invisible, for the window to show
+    _openFallback = Timer(DelveAssistant.openFallback, _displayed);
+  }
+
+  @override
+  void dispose() {
+    _opened?.close();
+    _noteTimer?.cancel();
+    _graceTimer?.cancel();
+    _openFallback?.cancel();
+    _attachments
+      ..removeListener(_attachmentsChanged)
+      ..dispose();
+    _open.dispose();
+    _close.dispose();
+    _drag.dispose();
+    _expand.dispose();
+    _cardScroll.dispose();
+    _text.dispose();
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _attachmentsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  // --- opening and closing ---------------------------------------------------
+
+  /// The activity's first frame is on screen: the opening can be seen.
+  /// Before it, Android may still be bringing the window in, and an opening
+  /// started then would run unseen.
+  void _displayed() {
+    _openFallback?.cancel();
+    if (!mounted || _windowShown) return;
+    _windowShown = true;
+    // a touch may already have finished it
+    if (!_closing && _open.value == 0) _startOpening();
+  }
+
+  void _startOpening() {
+    _closing = false;
+    _close.value = 0;
+    _drag.value = 0;
+    _expand.value = 0;
+    _open.duration = _reduced
+        ? DelveAssistant.reducedFade
+        : DelveAssistant.opening;
+    unawaited(_open.forward(from: 0));
+  }
+
+  /// The pill's width in the opening, 0 → 1 (64 dp → the full width).
+  double get _openWidth =>
+      _reduced ? 1 : DelveAssistant.pillOpen.transform(_open.value);
+
+  /// A touch during the opening: the motion jumps to its end (the touch
+  /// then acts where everything already is).
+  void _finishOpening() {
+    if (_closing || _open.isCompleted) return;
+    _open.value = 1;
+  }
+
+  /// A new call while the surface is up: a new chat, the opening again.
+  void _restart() {
+    if (!mounted) return;
+    _opened?.close();
+    _opened = null;
+    _text.clear();
+    _attachments.clear();
+    _field.unfocus();
+    _noteTimer?.cancel();
+    setState(() {
+      _conversationId = null;
+      _firstClientMsgId = null;
+      _lastOutbox = null;
+      _thinking = false;
+      _note = null;
+      _overflow = false;
+    });
+    _startOpening();
+  }
+
+  /// A tap on the scrim, back: the entrance reversed, faster; from the
+  /// extended card, back first returns it to 65 %.
+  Future<void> _dismiss() async {
+    if (_closing) return;
+    if (_expand.value > 0.01) {
+      _settleExpand(0);
+      return;
+    }
+    _closing = true;
+    _field.unfocus();
+    _open.stop();
+    _closeFromWidth = _openWidth;
+    _close.duration = _reduced
+        ? DelveAssistant.reducedClose
+        : DelveAssistant.closeReverse;
+    await _close.forward(from: 0);
+    await widget.window.close();
+  }
+
+  /// The surface follows a downward drag 1 : 1.
+  void _dragUpdate(DragUpdateDetails d) {
+    if (_closing) return;
+    _finishOpening();
+    _drag.stop();
+    _drag.value = math.max(0, _drag.value + d.delta.dy);
+  }
+
+  /// Released past 96 dp or fast enough: it leaves downwards; otherwise it
+  /// springs back.
+  Future<void> _dragEnd(DragEndDetails d) async {
+    if (_closing) return;
+    final v = d.velocity.pixelsPerSecond.dy;
+    if (_drag.value > DelveAssistant.closeDistance ||
+        v > DelveAssistant.closeVelocity) {
+      _closing = true;
+      _field.unfocus();
+      final height = MediaQuery.sizeOf(context).height;
+      await _drag.animateTo(
+        height,
+        duration: DelveAssistant.closeOut,
+        curve: Curves.easeInCubic,
+      );
+      await widget.window.close();
+      return;
+    }
+    unawaited(
+      _drag.animateWith(
+        SpringSimulation(DelveAssistant.springBack, _drag.value, 0, v),
+      ),
+    );
+  }
+
+  /// The handle: up extends the card, down returns it to 65 % – and from
+  /// 65 % a downward drag closes the surface like anywhere else.
+  void _handleStart(DragStartDetails _) {
+    _expand.stop();
+    _dragExpands = true;
+  }
+
+  void _handleUpdate(DragUpdateDetails d, double span) {
+    if (_closing) return;
+    if (_dragExpands &&
+        _expand.value <= 0 &&
+        d.delta.dy > 0 &&
+        _drag.value <= 0) {
+      _dragExpands = false;
+    }
+    if (!_dragExpands) {
+      _dragUpdate(d);
+      return;
+    }
+    if (span <= 0) return;
+    _expand.value = (_expand.value - d.delta.dy / span).clamp(0.0, 1.0);
+  }
+
+  void _handleEnd(DragEndDetails d) {
+    if (!_dragExpands) {
+      unawaited(_dragEnd(d));
+      return;
+    }
+    final v = d.velocity.pixelsPerSecond.dy;
+    final double target;
+    if (v < -DelveAssistant.detentVelocity) {
+      target = 1;
+    } else if (v > DelveAssistant.detentVelocity) {
+      target = 0;
+    } else {
+      target = _expand.value >= 0.5 ? 1 : 0;
+    }
+    _settleExpand(target);
+  }
+
+  void _settleExpand(double target) {
+    unawaited(
+      _expand.animateWith(
+        SpringSimulation(DelveAssistant.detentSpring, _expand.value, target, 0),
+      ),
+    );
+  }
+
+  // --- notes -----------------------------------------------------------------
+
+  void _say(String text, {StatusKind kind = StatusKind.info}) {
+    _noteTimer?.cancel();
+    setState(() {
+      _note = text;
+      _noteKind = kind;
+    });
+    _noteTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _note = null);
+    });
+  }
+
+  // --- the chat ----------------------------------------------------------------
+
+  bool get _canSend {
+    final hasText = _text.text.trim().isNotEmpty;
+    if (_attachments.isEmpty) return hasText;
+    final live =
+        ref.read(connectionStatusProvider).value?.phase == ConnectionPhase.live;
+    return !_attachments.busy && !_attachments.hasFailed && live;
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    final actions = ref.read(chatActionsProvider);
+    if (!_canSend || actions == null || _sending) return;
+    setState(() => _sending = true);
+    try {
+      final id = await actions.send(
+        text,
+        conversationId: _conversationId,
+        thinking: _conversationId == null ? _thinking : null,
+        attachments: _attachments.ready,
+      );
+      _text.clear();
+      _attachments.clear();
+      if (_conversationId == null && _firstClientMsgId == null && mounted) {
+        setState(() => _firstClientMsgId = id);
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// The chat exists: the surface follows it, the socket streams it.
+  void _follow(String id) {
+    if (_conversationId != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _conversationId != null) return;
+      setState(() => _conversationId = id);
+      final actions = ref.read(chatActionsProvider);
+      _opened = actions;
+      unawaited(actions?.open(id));
+    });
+  }
+
+  void _toggleThinking(bool on) {
+    final id = _conversationId;
+    if (id == null) {
+      setState(() => _thinking = !on);
+      return;
+    }
+    unawaited(
+      ref
+          .read(chatActionsProvider)
+          ?.setThinking(id, thinking: !on)
+          .catchError((Object _) {}),
+    );
+  }
+
+  Future<void> _stop(String runId) async {
+    try {
+      await ref.read(chatActionsProvider)?.stop(runId);
+    } on Exception {
+      // the run's state says what became of it
+    }
+  }
+
+  Future<void> _answer(ApprovalRow approval, ApprovalChoice choice) async {
+    final l = AppLocalizations.of(context);
+    try {
+      await ref.read(chatActionsProvider)?.answer(approval.requestId, choice);
+    } on Exception catch (e) {
+      if (mounted) _say(l.approvalFailed('$e'), kind: StatusKind.alert);
+    }
+  }
+
+  Future<void> _startLlama() async {
+    final l = AppLocalizations.of(context);
+    try {
+      await ref.read(systemProvider.notifier).llama(LlamaAction.start);
+    } on Exception catch (e) {
+      if (mounted) _say(l.assistStartFailed('$e'), kind: StatusKind.alert);
+    }
+  }
+
+  void _retry(MessageRow asked) {
+    final id = _conversationId;
+    final actions = ref.read(chatActionsProvider);
+    if (id == null || actions == null) return;
+    unawaited(actions.send(asked.content, conversationId: id));
+  }
+
+  void _copy(String text) {
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
+    _say(AppLocalizations.of(context).chatCopied);
+  }
+
+  Future<void> _add() {
+    final llama = ref.read(systemProvider).info?.llama;
+    _field.unfocus();
+    return pickAttachmentsInto(
+      context,
+      ref.read(attachmentPickerProvider),
+      _attachments,
+      noImagesModel: llama?.vision == false
+          ? (llama!.model ?? AppLocalizations.of(context).modelThisModel)
+          : null,
+    );
+  }
+
+  void _continue() {
+    unawaited(widget.window.openInDelve(_conversationId));
+  }
+
+  // --- build -------------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final session = ref.watch(sessionProvider);
+    final paired = session is SessionPaired;
+    final phase = ref.watch(
+      connectionStatusProvider.select((s) => s.value?.phase),
+    );
+    final live = phase == ConnectionPhase.live;
+    final noConnection =
+        paired &&
+        (phase == ConnectionPhase.authFailed ||
+            (_graceOver && phase == ConnectionPhase.backoff));
+
+    // the system view: whether the model reads images, llama-server's state
+    if (paired && !_systemAsked) {
+      _systemAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          ref.read(systemProvider.notifier).refresh().catchError((Object _) {}),
+        );
+      });
+    }
+    final llama = ref.watch(systemProvider.select((v) => v.info?.llama));
+
+    final id = _conversationId;
+    final first = _firstClientMsgId;
+    final data = id == null ? null : ref.watch(chatProvider(id)).value;
+    final liveRun = id == null ? null : ref.watch(liveRunsProvider)[id];
+    final created = first == null
+        ? null
+        : ref.watch(_assistCreatedProvider(first)).value;
+    if (created != null) _follow(created.conversationId);
+    final current = first == null || id != null
+        ? null
+        : ref.watch(_assistOutboxProvider(first)).value;
+    if (current != null) _lastOutbox = current;
+
+    final items = <Widget>[
+      if (data != null)
+        ..._items(data, liveRun, connected: live, llama: llama)
+      else if (created != null)
+        AssistQuestion(
+          key: ValueKey('msg.${created.id}'),
+          text: created.content,
+          attachments: created.attachments,
+        )
+      else if (current ?? (first != null ? _lastOutbox : null)
+          case final outbox?)
+        _outbox(outbox, forget: true),
+    ];
+
+    final stopTarget = data?.openRuns.firstOrNull;
+    final thinking = data?.conversation?.thinking ?? _thinking;
+    final canAttach = ref.watch(attachmentApiProvider) != null;
+    final hasDraft = _text.text.trim().isNotEmpty || !_attachments.isEmpty;
+    final action = hasDraft
+        ? AssistAction.send
+        : stopTarget != null
+        ? AssistAction.stop
+        : AssistAction.mic;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_dismiss());
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: false,
+        body: AnimatedBuilder(
+          animation: Listenable.merge([_open, _close, _drag, _expand]),
+          builder: (context, _) => _layout(
+            context,
+            session: session,
+            paired: paired,
+            noConnection: noConnection,
+            items: items,
+            pill: (reveal) => AssistPill(
+              controller: _text,
+              focus: _field,
+              enabled: paired && !noConnection,
+              hint: id == null && first == null
+                  ? l.assistHint
+                  : l.assistFollowUpHint,
+              thinking: thinking,
+              onThinking: () => _toggleThinking(thinking),
+              onAdd: canAttach ? () => unawaited(_add()) : null,
+              action: action,
+              onAction: switch (action) {
+                AssistAction.send => () => unawaited(_send()),
+                AssistAction.stop => () => unawaited(_stop(stopTarget!.runId)),
+                AssistAction.mic => () => _say(l.assistVoiceSoon),
+              },
+              reveal: reveal,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Everything placed for the current motion values.
+  Widget _layout(
+    BuildContext context, {
+    required SessionState session,
+    required bool paired,
+    required bool noConnection,
+    required List<Widget> items,
+    required Widget Function(PillReveal reveal) pill,
+  }) {
+    final l = AppLocalizations.of(context);
+    final mq = MediaQuery.of(context);
+    final height = mq.size.height;
+    final keyboard = mq.viewInsets.bottom;
+    final bottom = math.max(keyboard, mq.viewPadding.bottom);
+
+    // --- where the motion stands
+    final t = _open.value;
+    final c = _close.value;
+    // opening: the microphone, the pill leftwards out of it, its contents;
+    // the dim sweeps in from the right (reduced motion: everything fades)
+    final double scrimAlpha;
+    final double scrimSweep;
+    final double contents;
+    final double chips;
+    final double discScale;
+    final double discOpacity;
+    final double background;
+    if (_reduced) {
+      scrimAlpha = t;
+      scrimSweep = 1;
+      contents = t;
+      chips = t;
+      discScale = 1;
+      discOpacity = t;
+      background = t;
+    } else {
+      scrimAlpha = t > 0 ? 1 : 0;
+      scrimSweep = DelveAssistant.scrimSweep.transform(t);
+      contents = DelveAssistant.contentsFade.transform(t);
+      chips = DelveAssistant.chipFade.transform(t);
+      discScale = 0.6 + 0.4 * DelveAssistant.micScale.transform(t);
+      discOpacity = DelveAssistant.micFade.transform(t);
+      background = DelveAssistant.pillFade.transform(t);
+    }
+    // closing by tap / back: contents fade in 60 ms, the pill closes to the
+    // microphone, the scrim fades
+    final fadeOut = 1 - const Interval(0, 0.375).transform(c);
+    final width = _closing && c > 0
+        ? lerpDouble(_closeFromWidth, 0, Curves.easeInCubic.transform(c))!
+        : _openWidth;
+    final dragFade = (1 - _drag.value / DelveAssistant.scrimDragSpan).clamp(
+      0.0,
+      1.0,
+    );
+    final scrim = DelveAssistant.scrimOpacity * scrimAlpha * (1 - c) * dragFade;
+    final reveal = PillReveal(
+      width: _reduced ? 1 : width,
+      background: background * (_reduced ? 1 - c : 1),
+      contents: contents * fadeOut,
+      discScale: discScale,
+      discOpacity: discOpacity * (1 - const Interval(0.6, 1).transform(c)),
+    );
+
+    // --- heights: the surface at most 65 % of the screen above the bottom
+    // inset (the keyboard's top when it is up); extended, up to the status
+    // bar
+    final space = height - keyboard;
+    final limit = DelveAssistant.heightLimitFraction * space;
+    final cardAt65 = math.max(
+      0.0,
+      limit - DelveAssistant.sideMargin - _lower - DelveAssistant.gap,
+    );
+    final cardAtTop = math.max(
+      cardAt65,
+      height -
+          bottom -
+          mq.viewPadding.top -
+          8 -
+          DelveAssistant.sideMargin -
+          _lower -
+          DelveAssistant.gap,
+    );
+    final cardMax = lerpDouble(
+      cardAt65,
+      cardAtTop,
+      _expand.value.clamp(0.0, 1.0),
+    )!;
+
+    final Widget? card;
+    if (session is SessionUnpaired || session is SessionServerTooOld) {
+      final tooOld = session is SessionServerTooOld;
+      card = AssistPairCard(
+        title: tooOld ? l.assistServerTooOldTitle : l.assistNotPairedTitle,
+        text: tooOld ? l.assistServerTooOldText : l.assistNotPairedText,
+        action: tooOld ? l.assistOpenDelve : l.assistOpenToPair,
+        onAction: () => unawaited(widget.window.openInDelve(null)),
+      );
+    } else if (items.isNotEmpty) {
+      card = _card(items, cardMax, cardAtTop - cardAt65);
+    } else {
+      card = null;
+    }
+
+    final note = noConnection
+        ? AssistNote(
+            key: const Key('assist.noConnection'),
+            kind: StatusKind.alert,
+            icon: DelveIcons.offline,
+            text: l.assistNoConnection,
+          )
+        : _note == null
+        ? null
+        : AssistNote(
+            key: const Key('assist.note'),
+            kind: _noteKind,
+            icon: _noteKind == StatusKind.alert
+                ? DelveIcons.error
+                : DelveIcons.info,
+            text: _note!,
+          );
+    final hasChips =
+        paired && (!_attachments.isEmpty || _conversationId != null);
+    final chipRow = !hasChips
+        ? null
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: _attachments.isEmpty
+                    ? const SizedBox.shrink()
+                    : DraftAttachmentStrip(controller: _attachments),
+              ),
+              if (_conversationId != null) ...[
+                const SizedBox(width: DelveTokens.space2),
+                AssistContinueChip(onPressed: _continue),
+              ],
+            ],
+          );
+
+    final lower = _MeasuredLower(
+      onHeight: (h) {
+        if ((h - _lower).abs() > 0.5) setState(() => _lower = h);
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (note != null) ...[
+            Opacity(opacity: (chips * fadeOut).clamp(0.0, 1.0), child: note),
+            const SizedBox(height: DelveAssistant.gap),
+          ],
+          if (chipRow != null) ...[
+            Opacity(opacity: (chips * fadeOut).clamp(0.0, 1.0), child: chipRow),
+            const SizedBox(height: DelveAssistant.gap),
+          ],
+          if (paired || session is SessionLoading) pill(reveal),
+        ],
+      ),
+    );
+
+    final surface = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // the card grows by itself (_GrowingCard): nothing around it may
+        // clip it
+        if (card != null)
+          Opacity(
+            opacity: (contents * fadeOut).clamp(0.0, 1.0),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: DelveAssistant.gap),
+              child: card,
+            ),
+          ),
+        // the lower part takes the drags that close the surface
+        GestureDetector(
+          key: const Key('assist.lower'),
+          behavior: HitTestBehavior.translucent,
+          onVerticalDragUpdate: _dragUpdate,
+          onVerticalDragEnd: (d) => unawaited(_dragEnd(d)),
+          child: Listener(onPointerDown: (_) => _finishOpening(), child: lower),
+        ),
+      ],
+    );
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            key: const Key('assist.scrim'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => unawaited(_dismiss()),
+            child: CustomPaint(
+              key: const Key('assist.scrim.paint'),
+              painter: AssistScrimPainter(alpha: scrim, sweep: scrimSweep),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+        Positioned(
+          left: DelveAssistant.sideMargin,
+          right: DelveAssistant.sideMargin,
+          bottom: bottom + DelveAssistant.sideMargin,
+          child: Transform.translate(
+            offset: Offset(0, _drag.value),
+            child: surface,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The answer card: one card for the whole exchange, newest at the
+  /// bottom; past its limit it scrolls inside and gets the handle. Its
+  /// frame stays whole while it grows ([_GrowingCard]).
+  Widget _card(List<Widget> items, double maxHeight, double span) {
+    final cs = context.colors;
+    final scroll = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) {
+        // only the card's own scroll view: the answer's selectable text has
+        // scrollables of its own that never overflow, and their reports
+        // took the handle away and back with every streamed word
+        if (n.depth == 0) _checkOverflow();
+        return false;
+      },
+      child: SingleChildScrollView(
+        key: const Key('assist.card.scroll'),
+        controller: _cardScroll,
+        // the newest at the bottom, kept in view while it streams
+        reverse: true,
+        padding: EdgeInsets.fromLTRB(
+          DelveAssistant.cardPadding,
+          _overflow ? 0 : DelveAssistant.cardPadding,
+          DelveAssistant.cardPadding,
+          DelveAssistant.cardPadding,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, item) in items.indexed) ...[
+              if (i > 0) const SizedBox(height: DelveAssistant.cardGap),
+              item,
+            ],
+          ],
+        ),
+      ),
+    );
+    return _GrowingCard(
+      frame: (body) => Container(
+        key: const Key('assist.card'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(DelveAssistant.cardRadius),
+          border: Border.all(
+            color: cs.outlineVariant,
+            width: DelveTokens.hairline,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x73000000),
+              blurRadius: 24,
+              offset: Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_overflow)
+                GestureDetector(
+                  key: const Key('assist.handle'),
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragStart: _handleStart,
+                  onVerticalDragUpdate: (d) => _handleUpdate(d, span),
+                  onVerticalDragEnd: _handleEnd,
+                  child: SizedBox(
+                    height: DelveAssistant.handleZone + 8,
+                    child: Center(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 150),
+                        builder: (context, o, child) =>
+                            Opacity(opacity: o, child: child),
+                        child: Container(
+                          width: DelveAssistant.handle.width,
+                          height: DelveAssistant.handle.height,
+                          decoration: BoxDecoration(
+                            color: cs.outline,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Flexible(child: body),
+            ],
+          ),
+        ),
+      ),
+      child: scroll,
+    );
+  }
+
+  /// The handle shows while the card's content is taller than the card –
+  /// read from the card's scroll position as it is now, not from the
+  /// report that asked.
+  void _checkOverflow() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkOverflow());
+      return;
+    }
+    if (!_cardScroll.hasClients) return;
+    final position = _cardScroll.position;
+    if (!position.hasContentDimensions) return;
+    final over = position.maxScrollExtent > 0.5;
+    if (over != _overflow) setState(() => _overflow = over);
+  }
+
+  /// The chat oldest first: the questions, an answer per run, then what is
+  /// still in the outbox.
+  List<Widget> _items(
+    ChatData data,
+    LiveRun? live, {
+    required bool connected,
+    LlamaInfo? llama,
+  }) {
+    final pct = data.conversation?.contextPct;
+    final model = llama == null
+        ? null
+        : llama.model ?? llama.presetNamed(llama.preset)?.model;
+    final meta = [?model, if (pct != null) '${pct.round()}%'].join(' · ');
+    return [
+      for (final m in data.messages)
+        switch (m.role) {
+          'user' => AssistQuestion(
+            key: ValueKey('msg.${m.id}'),
+            text: m.content,
+            attachments: m.attachments,
+          ),
+          'assistant' => _run(
+            data,
+            m,
+            live,
+            connected: connected,
+            llama: llama,
+            meta: meta.isEmpty ? null : meta,
+          ),
+          _ => SystemLine(key: ValueKey('msg.${m.id}'), text: m.content),
+        },
+      for (final o in data.outbox) _outbox(o),
+    ];
+  }
+
+  Widget _run(
+    ChatData data,
+    MessageRow m,
+    LiveRun? live, {
+    required bool connected,
+    LlamaInfo? llama,
+    String? meta,
+  }) {
+    final asked = _askedOf(data, m);
+    return AssistRun(
+      key: ValueKey('msg.${m.id}'),
+      message: m,
+      run: m.runId == null ? null : data.runs[m.runId],
+      steps: m.runId == null
+          ? const <ToolStepRow>[]
+          : data.steps[m.runId] ?? const <ToolStepRow>[],
+      approvals: data.approvals,
+      live: live != null && live.runId == m.runId ? live : null,
+      llamaIntent: llama?.intent,
+      llamaStatus: llama?.status,
+      meta: meta,
+      actions: AssistRunActions(
+        onAnswer: connected ? _answer : null,
+        onStartLlama: () => unawaited(_startLlama()),
+        onCancel: (runId) => unawaited(_stop(runId)),
+        onRetry: asked == null ? null : () => _retry(asked),
+        onCopy: _copy,
+      ),
+    );
+  }
+
+  /// The question that started [answer]'s run.
+  MessageRow? _askedOf(ChatData data, MessageRow answer) {
+    final runId = answer.runId;
+    if (runId == null) return null;
+    return data.messages
+        .where((u) => u.role == 'user' && u.runId == runId)
+        .firstOrNull;
+  }
+
+  /// A question still in the outbox: the bubble with its state; a failed
+  /// one offers Retry and Discard.
+  Widget _outbox(OutboxRow row, {bool forget = false}) {
+    final actions = ref.read(chatActionsProvider);
+    return OutboxBubble(
+      key: ValueKey('outbox.${row.clientMsgId}'),
+      row: row,
+      onRetry: () => unawaited(actions?.retry(row.clientMsgId)),
+      onDiscard: () {
+        unawaited(actions?.discard(row.clientMsgId));
+        if (forget) {
+          setState(() {
+            _firstClientMsgId = null;
+            _lastOutbox = null;
+          });
+        }
+      },
+    );
+  }
+}
+
+/// Tells [onHeight] its child's height after each layout that changed it.
+class _MeasuredLower extends StatefulWidget {
+  const _MeasuredLower({required this.onHeight, required this.child});
+
+  final ValueChanged<double> onHeight;
+  final Widget child;
+
+  @override
+  State<_MeasuredLower> createState() => _MeasuredLowerState();
+}
+
+class _MeasuredLowerState extends State<_MeasuredLower> {
+  final _key = GlobalKey();
+  double? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final h = box.size.height;
+      if (_last == h) return;
+      _last = h;
+      widget.onHeight(h);
+    });
+    return KeyedSubtree(key: _key, child: widget.child);
+  }
+}
+
+/// The answer card's growth. It comes once out of nothing (250 ms: its
+/// height from 0, faded in), then follows its content line by line
+/// (150 ms). Only the height of what is inside the frame moves, and it is
+/// top-aligned: the card's top edge and its text rise together and a new
+/// line is uncovered at the bottom – the corners, the border and the top of
+/// the question are never cut (a streamed answer used to make them flicker).
+class _GrowingCard extends StatefulWidget {
+  const _GrowingCard({required this.frame, required this.child});
+
+  /// The card around [child]'s visible part (decoration, limit, handle).
+  final Widget Function(Widget body) frame;
+  final Widget child;
+
+  @override
+  State<_GrowingCard> createState() => _GrowingCardState();
+}
+
+class _GrowingCardState extends State<_GrowingCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _appear = AnimationController(
+    vsync: this,
+    duration: DelveAssistant.cardAppear,
+  );
+  bool _started = false;
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    if (_started) return;
+    _started = true;
+    if (_reduced) {
+      _appear.value = 1;
+    } else {
+      unawaited(_appear.forward());
+    }
+  }
+
+  @override
+  void dispose() {
+    _appear.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // the same tree all the time: the scroll view keeps its place
+    return AnimatedBuilder(
+      animation: _appear,
+      builder: (context, body) {
+        final t = Curves.easeOutCubic.transform(_appear.value);
+        return Opacity(
+          opacity: t,
+          child: widget.frame(
+            ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: t,
+                child: body,
+              ),
+            ),
+          ),
+        );
+      },
+      child: AnimatedSize(
+        duration: _reduced ? Duration.zero : DelveAssistant.lineGrow,
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// The dim over the other app. In the opening it sweeps in from the right
+/// edge leftwards behind a soft front ([sweep] 0 → 1, the front
+/// [DelveAssistant.scrimFeather] of the width); from then on, and while it
+/// closes or is dragged, it is even.
+class AssistScrimPainter extends CustomPainter {
+  const AssistScrimPainter({required this.alpha, required this.sweep});
+
+  /// The dim's opacity behind the front.
+  final double alpha;
+  final double sweep;
+
+  // a smoothstep over the front: no visible edge where it starts or ends
+  static const _ramp = [0.0, 0.156, 0.5, 0.844, 1.0];
+  static const _stops = [0.0, 0.25, 0.5, 0.75, 1.0];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (alpha <= 0 || sweep <= 0) return;
+    final paint = Paint();
+    if (sweep >= 1) {
+      paint.color = Colors.black.withValues(alpha: alpha);
+    } else {
+      final feather = DelveAssistant.scrimFeather * size.width;
+      // from just off the right edge to just past the left one
+      final front = size.width - sweep * (size.width + feather);
+      paint.shader = ui.Gradient.linear(
+        Offset(front, 0),
+        Offset(front + feather, 0),
+        [for (final a in _ramp) Colors.black.withValues(alpha: alpha * a)],
+        _stops,
+      );
+    }
+    canvas.drawRect(Offset.zero & size, paint);
+  }
+
+  @override
+  bool shouldRepaint(AssistScrimPainter old) =>
+      old.alpha != alpha || old.sweep != sweep;
+}
