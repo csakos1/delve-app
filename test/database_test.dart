@@ -14,7 +14,16 @@ AppDatabase memoryDb() => AppDatabase(
 );
 
 /// What a database before schema 5 lacks.
+/// What schema 6 added (V2b): the phone screen of a message and of an
+/// outbox row.
+Future<void> dropContext(AppDatabase db) async {
+  await db.customStatement('ALTER TABLE messages DROP COLUMN context');
+  await db.customStatement('ALTER TABLE outbox DROP COLUMN context');
+}
+
+/// What schema 5 added (B6), and everything after it.
 Future<void> dropAttachments(AppDatabase db) async {
+  await dropContext(db);
   await db.customStatement('ALTER TABLE messages DROP COLUMN attachments');
   await db.customStatement('ALTER TABLE outbox DROP COLUMN attachments');
 }
@@ -270,6 +279,46 @@ void main() {
     );
     final updated = await v5.select(v5.messages).getSingle();
     expect(updated.attachments.single.filename, 'screen.jpg');
+  });
+
+  test('a version 5 database gets the context columns on upgrade', () async {
+    final dir = await Directory.systemTemp.createTemp('delve-db');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/delve.sqlite');
+    final v5 = AppDatabase(NativeDatabase(file));
+    await dropContext(v5);
+    await v5.customStatement(
+      'INSERT INTO messages (id, conversation_id, role, content, status, created_at) '
+      "VALUES (7, 'c_old', 'user', 'hi', 'final', 0)",
+    );
+    await v5.customStatement('PRAGMA user_version = 5');
+    await v5.close();
+
+    final v6 = AppDatabase(NativeDatabase(file));
+    addTearDown(v6.close);
+    final row = await v6.select(v6.messages).getSingle();
+    expect(row.content, 'hi');
+    expect(row.attachments, isEmpty);
+    expect(row.context, isNull);
+    await v6.putMessage(
+      Message.fromJson(
+        FakeServer.sample('message_user')
+          ..['conversation_id'] = 'c_old'
+          ..['id'] = 7,
+      ),
+    );
+    final updated = await v6.select(v6.messages).getSingle();
+    expect(updated.context!.app, 'Firefox');
+    // an event without a context keeps the stored one
+    await v6.putMessage(
+      Message.fromJson(
+        FakeServer.sample('message_user')
+          ..['conversation_id'] = 'c_old'
+          ..['id'] = 7
+          ..['context'] = null,
+      ),
+    );
+    expect((await v6.select(v6.messages).getSingle()).context, isNotNull);
   });
 
   test('an event without attachments keeps the stored ones', () async {

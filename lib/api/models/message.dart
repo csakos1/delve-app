@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'attachment.dart';
+import 'message_context.dart';
 import 'tool_step.dart';
 
 part 'message.freezed.dart';
@@ -24,6 +25,10 @@ abstract class Message with _$Message {
 
     /// The user's photos and files (API 8); empty for other messages.
     @Default(<Attachment>[]) List<Attachment> attachments,
+
+    /// The phone screen that went with a question (API 29, V2b); null for
+    /// every other message.
+    MessageContext? context,
   }) = _Message;
 
   factory Message.fromJson(Map<String, Object?> json) =>

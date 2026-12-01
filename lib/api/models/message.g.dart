@@ -22,6 +22,9 @@ _Message _$MessageFromJson(Map<String, dynamic> json) => _Message(
           ?.map((e) => Attachment.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <Attachment>[],
+  context: json['context'] == null
+      ? null
+      : MessageContext.fromJson(json['context'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$MessageToJson(_Message instance) => <String, dynamic>{
@@ -36,4 +39,5 @@ Map<String, dynamic> _$MessageToJson(_Message instance) => <String, dynamic>{
   'client_msg_id': instance.clientMsgId,
   'created_at': instance.createdAt.toIso8601String(),
   'attachments': instance.attachments.map((e) => e.toJson()).toList(),
+  'context': instance.context?.toJson(),
 };

@@ -40,13 +40,15 @@ class FakeChatActions implements ChatActions {
     String? conversationId,
     bool? thinking,
     List<Attachment> attachments = const [],
+    MessageContext? context,
   }) async {
     final files = attachments.isEmpty
         ? ''
         : ' [${attachments.map((a) => a.id).join(',')}]';
+    final screen = context == null ? '' : ' screen:${context.app}';
     calls.add(
       'send $text $conversationId${thinking ?? false ? ' thinking' : ''}'
-      '$files',
+      '$files$screen',
     );
     final id = 'cm_${++_n}';
     await db
@@ -58,6 +60,7 @@ class FakeChatActions implements ChatActions {
             body: text,
             createdAt: t0,
             attachments: Value(attachments),
+            context: Value(context),
           ),
         );
     return id;
@@ -361,6 +364,43 @@ void main() {
       // no run is open: Send (disabled), no Stop, no queue note
       expect(find.byKey(const Key('composer.stop')), findsNothing);
       expect(find.byKey(const Key('composer.queued')), findsNothing);
+    });
+
+    testWidgets('the phone screen that went with a question: a tag above '
+        'the bubble, a tap shows what went (V2b)', (t) async {
+      const screen = MessageContext(
+        app: 'Firefox',
+        package: 'org.mozilla.firefox',
+        url: 'https://www.hardverapro.hu/apro/x.html',
+        text: 'ASUS Dual RTX 3060 12 GB\n78 000 Ft',
+        truncated: true,
+        at: '2026-12-01T18:40:00+01:00',
+      );
+      await start(t, (env) async {
+        await seedFinished(env);
+        await (env.db.update(env.db.messages)..where((m) => m.id.equals(1)))
+            .write(const MessagesCompanion(context: Value(screen)));
+      });
+      await openChat(t);
+      expect(find.byKey(const Key('msg.screen')), findsOneWidget);
+      expect(find.text('Screen · Firefox · hardverapro.hu'), findsOneWidget);
+      await t.tap(find.byKey(const Key('msg.screen')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('screen.details')), findsOneWidget);
+      expect(find.text('The phone screen'), findsOneWidget);
+      expect(
+        find.text('https://www.hardverapro.hu/apro/x.html'),
+        findsOneWidget,
+      );
+      expect(find.text('ASUS Dual RTX 3060 12 GB\n78 000 Ft'), findsOneWidget);
+      expect(
+        find.text('There was more text on the screen than this.'),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const Key('screen.copy')));
+      await t.pump();
+      expect(find.text('Copied'), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
 
     testWidgets('Retry sends the message of the failed run again', (t) async {

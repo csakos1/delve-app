@@ -7153,4 +7153,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantTextSub =>
       'Fast; pictures, maps and games say little as text.';
+
+  @override
+  String get screenContextTitle => 'The phone screen';
+
+  @override
+  String get screenContextNoText => 'No text came from this app.';
+
+  @override
+  String get screenContextTruncated =>
+      'There was more text on the screen than this.';
+
+  @override
+  String get screenContextCopy => 'Copy text';
 }

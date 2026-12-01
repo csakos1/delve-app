@@ -482,6 +482,36 @@ void main() {
       await eventually(() async => (await db.select(db.outbox).get()).isEmpty);
     });
 
+    test(
+      'the phone screen: kept in the outbox, sent as context (V2b)',
+      () async {
+        ws.refuse = true;
+        await engine.start();
+        const screen = MessageContext(
+          app: 'Firefox',
+          package: 'org.mozilla.firefox',
+          url: 'https://hardverapro.hu/apro/x.html',
+          text: 'ASUS Dual RTX 3060\n78 000 Ft',
+          at: '2026-12-01T18:40:00+01:00',
+        );
+        await engine.sendMessage(
+          'jó ár?',
+          conversationId: 'c_1',
+          context: screen,
+        );
+        final row = await db.select(db.outbox).getSingle();
+        expect(row.context, screen);
+        ws.refuse = false;
+        final send = await (await ws.nextConnection()).next('chat.send');
+        final data = send['data']! as Map<String, Object?>;
+        expect(data['context'], screen.toJson());
+        expect(data.containsKey('attachment_ids'), isFalse);
+        await eventually(
+          () async => (await db.select(db.outbox).get()).isEmpty,
+        );
+      },
+    );
+
     test('a refused message is marked failed, and can be retried', () async {
       ws.autoAck = false;
       await engine.start();

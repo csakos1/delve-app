@@ -159,12 +159,14 @@ final chatProvider = StreamProvider.autoDispose.family<ChatData, String>(
 abstract class ChatActions {
   /// Queues [text] (outbox) and returns its `client_msg_id`. [thinking] is
   /// for a new chat only: an existing chat runs with its own setting.
-  /// [attachments] are uploads (`POST /attachments`) to send with it.
+  /// [attachments] are uploads (`POST /attachments`) to send with it;
+  /// [context] the phone screen (API 29, V2b).
   Future<String> send(
     String text, {
     String? conversationId,
     bool? thinking,
     List<Attachment> attachments = const [],
+    MessageContext? context,
   });
 
   /// Thinking on/off for [conversationId] (from its next run on). Over REST,
@@ -215,11 +217,13 @@ class EngineChatActions implements ChatActions {
     String? conversationId,
     bool? thinking,
     List<Attachment> attachments = const [],
+    MessageContext? context,
   }) => _engine.sendMessage(
     text,
     conversationId: conversationId,
     thinking: conversationId == null ? thinking : null,
     attachments: attachments,
+    context: context,
   );
 
   @override

@@ -402,6 +402,16 @@ reached over Tailscale only.
   session; `MainActivity`'s `hu.csakos.delve/assistant` channel), and the activity's
   "screen" call.
 
+- V2b: the screen goes as the message's context (API 29, `kScreenContextRevision`):
+  `chat.send` `context` (`message_context`: the app, the page, the text, the time with
+  its offset) – the run gets the text before the question, without a tool step. Only
+  the screenshot is a file; Text only uploads nothing. With an older server the
+  assistant still sends screen.md (V1b), and a screen.md uploaded before the revision
+  was known is left out. Kept with the message (schema 6: `messages.context`,
+  `outbox.context`): every chat shows a tag above the question's bubble (“Screen ·
+  Firefox · hardverapro.hu”), a tap shows what went – the app, the page, the time, the
+  text (selectable, Copy) – as a sheet, on the desktop a dialog.
+
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
 target, W3 the watches, T2a–T3 the terminal. (A home-screen widget was planned and dropped.)

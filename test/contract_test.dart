@@ -58,6 +58,7 @@ void main() {
         <String, Map<String, Object?> Function(Map<String, Object?>)>{
           'conversation': (j) => Conversation.fromJson(j).toJson(),
           'message': (j) => Message.fromJson(j).toJson(),
+          'message_context': (j) => MessageContext.fromJson(j).toJson(),
           'attachment': (j) => Attachment.fromJson(j).toJson(),
           'run': (j) => Run.fromJson(j).toJson(),
           'open_run': (j) => OpenRun.fromJson(j).toJson(),
@@ -542,6 +543,15 @@ void main() {
         Message.fromJson(obj(sampleShapes['message'])).attachments,
         isEmpty,
       );
+      // V2b: the phone screen that went with a question
+      final screen = m.context!;
+      expect(
+        (screen.kind, screen.app, screen.site, screen.truncated),
+        ('screen', 'Firefox', 'hardverapro.hu', false),
+      );
+      expect(screen.text, 'ASUS Dual RTX 3060 12 GB\n78 000 Ft');
+      expect(screen.seenAt, DateTime.utc(2026, 10, 19, 21, 38, 40).toLocal());
+      expect(Message.fromJson(obj(sampleShapes['message'])).context, isNull);
 
       final r = Run.fromJson(obj(sampleShapes['run']));
       expect(r.perf!['gen_tps'], 20.6);
@@ -865,6 +875,7 @@ void main() {
           conversationId: 'c',
           thinking: true,
           attachmentIds: ['a'],
+          context: const MessageContext(text: 't').toJson(),
         ),
         'conversation.set': ClientFrames.conversationSet(
           id: '3',

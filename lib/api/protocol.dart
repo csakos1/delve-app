@@ -32,6 +32,11 @@ const int kTimelineRevision = 27;
 /// server the app shows nothing of it.
 const int kAlertsRevision = 28;
 
+/// The revision that takes the phone screen with a question (`chat.send`
+/// `context`, V2b): the assistant sends it so; with an older server it goes
+/// as a `screen.md` attachment (V1b).
+const int kScreenContextRevision = 29;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -288,12 +293,14 @@ abstract final class ClientFrames {
     String? conversationId,
     bool? thinking,
     List<String> attachmentIds = const [],
+    Map<String, Object?>? context,
   }) => _frame('chat.send', id, {
     'text': text,
     'client_msg_id': clientMsgId,
     'conversation_id': conversationId,
     'thinking': thinking,
     'attachment_ids': attachmentIds.isEmpty ? null : attachmentIds,
+    'context': context,
   });
 
   static Map<String, Object?> conversationSet({

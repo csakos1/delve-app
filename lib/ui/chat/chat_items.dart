@@ -15,6 +15,7 @@ import '../widgets/status_ui.dart';
 import 'approval_card.dart';
 import 'attachments.dart';
 import 'markdown.dart';
+import 'screen_context.dart';
 import 'thinking_block.dart';
 import 'tool_step_card.dart';
 
@@ -28,8 +29,9 @@ void _copyWithNote(BuildContext context, String text) {
 }
 
 /// The user's message: surface-2 bubble on the right (radius 16/16/4/16),
-/// at most 86 % wide, its photos and files above it. Long press copies (the
-/// desktop: right click, Copy).
+/// at most 86 % wide, its photos and files above it, above them the phone
+/// screen that went with it (V2b). Long press copies (the desktop: right
+/// click, Copy).
 class UserBubble extends StatelessWidget {
   const UserBubble({
     super.key,
@@ -37,6 +39,7 @@ class UserBubble extends StatelessWidget {
     this.footer,
     this.attachments = const [],
     this.onOpenAttachment,
+    this.screen,
   });
 
   final String text;
@@ -46,12 +49,24 @@ class UserBubble extends StatelessWidget {
   final List<Attachment> attachments;
   final void Function(Attachment)? onOpenAttachment;
 
+  /// The phone screen sent with it (`message_context`).
+  final MessageContext? screen;
+
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        if (screen case final s?)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: text.isEmpty && attachments.isEmpty
+                  ? 0
+                  : DelveTokens.space2,
+            ),
+            child: ScreenContextTag(screen: s),
+          ),
         if (attachments.isNotEmpty)
           Padding(
             padding: EdgeInsets.only(
@@ -180,6 +195,7 @@ class OutboxBubble extends StatelessWidget {
       footer: footer,
       attachments: row.attachments,
       onOpenAttachment: onOpenAttachment,
+      screen: row.context,
     );
   }
 }

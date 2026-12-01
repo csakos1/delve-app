@@ -8,6 +8,7 @@ export 'inbox.dart';
 export 'jobs.dart';
 export 'machine.dart';
 export 'message.dart';
+export 'message_context.dart';
 export 'mirror.dart';
 export 'news.dart';
 export 'persona.dart';

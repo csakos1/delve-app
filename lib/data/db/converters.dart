@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../api/models/attachment.dart';
+import '../../api/models/message_context.dart';
 
 /// JSON object column (usage, perf, tool results); null stays null.
 class JsonMapConverter extends TypeConverter<Map<String, Object?>, String> {
@@ -42,4 +43,17 @@ class AttachmentListConverter extends TypeConverter<List<Attachment>, String> {
   @override
   String toSql(List<Attachment> value) =>
       jsonEncode([for (final a in value) a.toJson()]);
+}
+
+/// JSON `message_context` (what went with a user message besides its text:
+/// the phone screen, V2b); the column is null for other messages.
+class MessageContextConverter extends TypeConverter<MessageContext, String> {
+  const MessageContextConverter();
+
+  @override
+  MessageContext fromSql(String fromDb) =>
+      MessageContext.fromJson(jsonDecode(fromDb) as Map<String, Object?>);
+
+  @override
+  String toSql(MessageContext value) => jsonEncode(value.toJson());
 }

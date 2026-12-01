@@ -17,6 +17,7 @@ import 'attachments_test.dart'
     show FakeAttachmentApi, FakePicker, FakePrep, png;
 import 'chat_screen_test.dart'
     show FakeChatActions, conversation, message, seedApproval;
+import 'support/fake_server.dart';
 import 'support/harness.dart';
 
 /// The assistant's activity as the surface sees it: closes, Continue in
@@ -79,6 +80,7 @@ void main() {
       ConnectionStatus? status,
       bool display = true,
       AttachmentFakes? attachments,
+      int? revision,
     }) async {
       final env = TestEnv(
         credentials: paired ? pairedCredentials() : null,
@@ -86,6 +88,12 @@ void main() {
         status: status,
         attachments: attachments,
       );
+      if (revision != null) {
+        env.server.json('GET', '/api/v1/meta', {
+          ...FakeServer.meta,
+          'api_revision': revision,
+        });
+      }
       fake.db = env.db;
       addTearDown(env.dispose);
       // the Pixel 9 Pro XL in portrait
@@ -714,6 +722,103 @@ void main() {
         expect(attached(), findsNothing);
         expect(find.text('Screen · Gmail'), findsOneWidget);
         expect(find.byKey(const Key('assist.action.mic')), findsOneWidget);
+      });
+    });
+
+    group('the screen as the message context (V2b, API 29)', () {
+      AssistScreen firefox() => AssistScreen(
+        state: 'ok',
+        package: 'org.mozilla.firefox',
+        app: 'Firefox',
+        url: 'https://hardverapro.hu/apro/asus_rtx_3060.html',
+        text: 'ASUS Dual RTX 3060 12 GB\n78 000 Ft',
+        jpeg: png,
+      );
+
+      testWidgets('the text goes as the context, only the screenshot is a '
+          'file; the bubble tags it from the context', (t) async {
+        final api = FakeAttachmentApi();
+        window.nextScreen = firefox();
+        final env = await open(
+          t,
+          status: liveStatus,
+          revision: 29,
+          attachments: AttachmentFakes(
+            api: api,
+            picker: FakePicker(),
+            prep: FakePrep(),
+          ),
+        );
+        await t.tap(find.byKey(const Key('assist.screen')));
+        await t.pumpAndSettle();
+        expect(api.uploads.map((u) => u.$2), ['screen.jpg']);
+        await t.enterText(field(), 'jó ár ez?');
+        await t.pump();
+        await t.tap(find.byKey(const Key('assist.action.send')));
+        await t.pumpAndSettle();
+        expect(
+          fake.calls.single,
+          matches(RegExp(r'^send jó ár ez\? null \[att_\d\] screen:Firefox$')),
+        );
+        final row = await env.db.select(env.db.outbox).getSingle();
+        expect(row.context!.text, 'ASUS Dual RTX 3060 12 GB\n78 000 Ft');
+        expect(row.context!.site, 'hardverapro.hu');
+        expect(row.context!.at, matches(RegExp(r'[+-]\d\d:\d\d$')));
+
+        // the server's message: the tag from its context, the shot hidden
+        await env.db.putConversation(conversation('c_s', title: null));
+        await env.db
+            .into(env.db.messages)
+            .insert(
+              message(
+                9,
+                'user',
+                'jó ár ez?',
+                conversationId: 'c_s',
+                clientMsgId: 'cm_1',
+                runId: 'r_q',
+              ).copyWith(
+                attachments: Value(row.attachments),
+                context: Value(row.context),
+              ),
+            );
+        await env.db.forgetOutbox('cm_1');
+        await t.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('assist.question.screen')),
+            matching: find.text('Firefox · hardverapro.hu'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('1 attachment'), findsNothing);
+      });
+
+      testWidgets('Text only: nothing is uploaded, the context alone goes', (
+        t,
+      ) async {
+        final api = FakeAttachmentApi();
+        window.nextScreen = firefox();
+        await open(
+          t,
+          status: liveStatus,
+          revision: 29,
+          attachments: AttachmentFakes(
+            api: api,
+            picker: FakePicker(),
+            prep: FakePrep(),
+          ),
+        );
+        await t.tap(find.byKey(const Key('assist.screen.menu')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('assist.screen.menu.text')));
+        await t.pumpAndSettle();
+        expect(find.text('Firefox · hardverapro.hu · text'), findsOneWidget);
+        expect(api.uploads, isEmpty);
+        // the screen alone is a question
+        await t.tap(find.byKey(const Key('assist.action.send')));
+        await t.pumpAndSettle();
+        expect(fake.calls.single, 'send  null screen:Firefox');
       });
     });
 

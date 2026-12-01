@@ -28,6 +28,7 @@ from delve import timeline as tl
 from delve.db.models import TimelineEvent
 from delve import alerts as al
 from delve.db.models import Alert
+from delve.screen import parse_context
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -39,9 +40,13 @@ conv = Conversation(id="c_5f2a9e1b7c3d4e6f", title="Kernel and CPU count", creat
 msg = Message(id=412, conversation_id=conv.id, run_id="run_8e4b1c2d3a4f5e6b", role="assistant",
     content="Kernel 7.2.11, 24 CPUs.", interim="I'll check uname and nproc.", reasoning=None,
     client_msg_id=None, status="final", created_at=t0 + timedelta(seconds=2))
+screen_ctx = parse_context({"kind": "screen", "app": "Firefox", "package": "org.mozilla.firefox",
+    "url": "https://hardverapro.hu/apro/asus_rtx_3060.html", "text": "ASUS Dual RTX 3060 12 GB\n78 000 Ft",
+    "truncated": False, "at": "2026-10-19T23:38:40+02:00"})
 umsg = Message(id=411, conversation_id=conv.id, run_id="run_8e4b1c2d3a4f5e6b", role="user",
     content="uname -r && nproc", interim=None, reasoning=None,
-    client_msg_id=uuid.UUID("0b8f3c52-7a1e-4d2b-9c61-2f5e8a7d3b10"), status="final", created_at=t0)
+    client_msg_id=uuid.UUID("0b8f3c52-7a1e-4d2b-9c61-2f5e8a7d3b10"), status="final", created_at=t0,
+    context=screen_ctx)
 att = Attachment(id=uuid.UUID("5d0c7e2a-41b9-4c8e-9f3a-6b2d1e0f9a87"), kind="image", mime="image/jpeg",
     filename="screen.jpg", size_bytes=64895, sha256="0" * 64, conversation_id=conv.id, message_id=411,
     created_at=t0 - timedelta(seconds=20))
@@ -410,6 +415,7 @@ shapes = {
     "conversation": conversation_out(conv),
     "message": message_out(msg),
     "message_user": message_out(umsg, [attachment_out(att)]),
+    "message_context": screen_ctx,
     "attachment": attachment_out(att),
     "run": run_out(run),
     "open_run": {**run_out(Run(**{**{c: getattr(run, c) for c in ("run_id","conversation_id","thinking","origin","queued_at")},

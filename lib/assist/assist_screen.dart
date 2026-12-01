@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../api/models/models.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/delve_assistant.dart';
 import '../theme/delve_theme.dart';
@@ -77,6 +78,17 @@ class AssistScreen {
     return null;
   }
 
+  /// What goes with the question when the server takes it (API 29): the
+  /// screen as the message's context; [at]: when the call saw it.
+  MessageContext toContext({required DateTime at}) => MessageContext(
+    text: text,
+    truncated: truncated,
+    app: app,
+    package: package,
+    url: url,
+    at: isoWithOffset(at),
+  );
+
   /// Whether the screenshot goes when attached: the choice where both can,
   /// else the one that can.
   bool sendsShot({required bool choice, required bool readsImages}) {
@@ -97,6 +109,20 @@ enum ScreenUnavailable {
 
   /// Only a screenshot, and the loaded model cannot read images.
   unreadable,
+}
+
+/// The name of the file an older server gets the screen's text in (V1b).
+const String kScreenMarkdownName = 'screen.md';
+
+/// [t] as ISO 8601 with its UTC offset (`2026-12-01T18:40:05+01:00`).
+String isoWithOffset(DateTime t) {
+  final local = t.toLocal();
+  final offset = local.timeZoneOffset;
+  final minutes = offset.inMinutes.abs();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final base = local.toIso8601String().split('.').first;
+  return '$base${offset.isNegative ? '-' : '+'}'
+      '${two(minutes ~/ 60)}:${two(minutes % 60)}';
 }
 
 /// The `screen.md` that goes with the question: what the agent reads.

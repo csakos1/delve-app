@@ -134,6 +134,9 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   /// What this call saw of the screen (null: not handed over yet, or none).
   AssistScreen? _screen;
 
+  /// When this call's screen was handed over (the context's `at`).
+  DateTime _screenAt = DateTime.now();
+
   /// Bumped by every call, so a late answer of an earlier one is dropped.
   int _screenCall = 0;
 
@@ -273,6 +276,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final screen = await widget.window.screen();
     if (!mounted || call != _screenCall) return;
     setState(() {
+      _screenAt = DateTime.now();
       _screen = screen;
       _screenShot = screen?.screenshotByDefault ?? true;
     });
@@ -307,22 +311,18 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     if (screen == null) return;
     final l = AppLocalizations.of(context);
     final sendShot = screen.sendsShot(choice: shot, readsImages: _readsImages);
-    final count = sendShot ? 2 : 1;
+    // API 29 takes the text as the message's context: only the screenshot
+    // is a file; an older server reads screen.md (V1b)
+    final viaContext = _contextSupported;
+    final count = (sendShot ? 1 : 0) + (viaContext ? 0 : 1);
     if (_attachments.items.length + count > kMaxAttachments) {
       _say(l.assistScreenNoRoom(kMaxAttachments), kind: StatusKind.alert);
       return;
     }
-    final md = utf8.encode(screenMarkdown(screen, shot: sendShot));
     _screenFiles
       ..clear()
       ..addAll([
-        PickedAttachment(
-          kind: 'file',
-          name: 'screen.md',
-          mime: 'text/markdown',
-          size: md.length,
-          read: () async => md,
-        ),
+        if (!viaContext) _screenMarkdownFile(screen, shot: sendShot),
         if (sendShot)
           PickedAttachment(
             kind: 'image',
@@ -337,6 +337,30 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       _screenAttached = true;
       _screenShot = sendShot;
     });
+  }
+
+  /// The server takes the screen as the message's context (API 29).
+  bool get _contextSupported {
+    final session = ref.read(sessionProvider);
+    final revision = session is SessionPaired
+        ? session.meta?.apiRevision
+        : null;
+    return revision != null && revision >= kScreenContextRevision;
+  }
+
+  /// screen.md for an older server (V1b): what the agent reads with a tool.
+  static PickedAttachment _screenMarkdownFile(
+    AssistScreen screen, {
+    required bool shot,
+  }) {
+    final md = utf8.encode(screenMarkdown(screen, shot: shot));
+    return PickedAttachment(
+      kind: 'file',
+      name: kScreenMarkdownName,
+      mime: 'text/markdown',
+      size: md.length,
+      read: () async => md,
+    );
   }
 
   void _removeScreen() {
@@ -567,19 +591,32 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final actions = ref.read(chatActionsProvider);
     if (!_canSend || actions == null || _sending) return;
     setState(() => _sending = true);
-    // the screen first: the agent reads what the question is about
-    final screen = _screenAttached ? _screenFiles.ready : const <Attachment>[];
+    // the screen first: the agent reads what the question is about. API 29
+    // gets it as the message's context (its screenshot stays a file); a
+    // screen.md uploaded before the revision was known is left out then
+    final attached = _screenAttached ? _screen : null;
+    final screenContext = attached != null && _contextSupported
+        ? attached.toContext(at: _screenAt)
+        : null;
+    final viaContext = screenContext != null;
+    final screen = attached == null
+        ? const <Attachment>[]
+        : [
+            for (final a in _screenFiles.ready)
+              if (!viaContext || a.filename != kScreenMarkdownName) a,
+          ];
     try {
       final id = await actions.send(
         text,
         conversationId: _conversationId,
         thinking: _conversationId == null ? _thinking : null,
         attachments: [...screen, ..._attachments.ready],
+        context: screenContext,
       );
       _text.clear();
       _attachments.clear();
       if (mounted) {
-        if (screen.isNotEmpty) _screenSent(screen);
+        if (attached != null) _screenSent(screen);
         // the keyboard goes down: the answer gets the room (N768)
         _field.unfocus();
       }
@@ -607,12 +644,27 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _screen = null;
   }
 
-  /// A question's bubble: the screen that went with it as its tag, the
-  /// other attachments as before.
-  Widget _question(Key key, String text, List<Attachment> attachments) {
-    final screen = attachments
-        .where((a) => _sentScreenIds.contains(a.id))
-        .isNotEmpty;
+  /// A question's bubble: the screen that went with it as its tag (its
+  /// context, API 29, or its files), the other attachments as before.
+  Widget _question(
+    Key key,
+    String text,
+    List<Attachment> attachments,
+    MessageContext? screenContext,
+  ) {
+    final String? label;
+    if (screenContext != null) {
+      label = [
+        screenContext.app ??
+            screenContext.package ??
+            AppLocalizations.of(context).assistScreenThisApp,
+        ?screenContext.site,
+      ].join(' · ');
+    } else if (attachments.any((a) => _sentScreenIds.contains(a.id))) {
+      label = _sentScreenLabel;
+    } else {
+      label = null;
+    }
     return AssistQuestion(
       key: key,
       text: text,
@@ -620,9 +672,9 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         for (final a in attachments)
           if (!_sentScreenIds.contains(a.id)) a,
       ],
-      screen: screen && _sentScreenLabel != null
-          ? AssistScreenTag(label: _sentScreenLabel!, jpeg: _sentScreenShot)
-          : null,
+      screen: label == null
+          ? null
+          : AssistScreenTag(label: label, jpeg: _sentScreenShot),
     );
   }
 
@@ -756,6 +808,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
           ValueKey('msg.${created.id}'),
           created.content,
           created.attachments,
+          created.context,
         )
       else if (current ?? (first != null ? _lastOutbox : null)
           case final outbox?)
@@ -1188,6 +1241,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             ValueKey('msg.${m.id}'),
             m.content,
             m.attachments,
+            m.context,
           ),
           'assistant' => _run(
             data,

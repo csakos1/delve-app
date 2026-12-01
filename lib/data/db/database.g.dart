@@ -1149,6 +1149,15 @@ class $MessagesTable extends Messages
     defaultValue: const Constant('[]'),
   ).withConverter<List<Attachment>>($MessagesTable.$converterattachments);
   @override
+  late final GeneratedColumnWithTypeConverter<MessageContext?, String> context =
+      GeneratedColumn<String>(
+        'context',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<MessageContext?>($MessagesTable.$convertercontextn);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     conversationId,
@@ -1161,6 +1170,7 @@ class $MessagesTable extends Messages
     clientMsgId,
     createdAt,
     attachments,
+    context,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1302,6 +1312,12 @@ class $MessagesTable extends Messages
           data['${effectivePrefix}attachments'],
         )!,
       ),
+      context: $MessagesTable.$convertercontextn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}context'],
+        ),
+      ),
     );
   }
 
@@ -1312,6 +1328,10 @@ class $MessagesTable extends Messages
 
   static TypeConverter<List<Attachment>, String> $converterattachments =
       const AttachmentListConverter();
+  static TypeConverter<MessageContext, String> $convertercontext =
+      const MessageContextConverter();
+  static TypeConverter<MessageContext?, String?> $convertercontextn =
+      NullAwareTypeConverter.wrap($convertercontext);
 }
 
 class MessageRow extends DataClass implements Insertable<MessageRow> {
@@ -1328,6 +1348,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
 
   /// The user's photos and files (schema 5, B6).
   final List<Attachment> attachments;
+
+  /// The phone screen that went with a question (schema 6, V2b).
+  final MessageContext? context;
   const MessageRow({
     required this.id,
     required this.conversationId,
@@ -1340,6 +1363,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     this.clientMsgId,
     required this.createdAt,
     required this.attachments,
+    this.context,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1367,6 +1391,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
         $MessagesTable.$converterattachments.toSql(attachments),
       );
     }
+    if (!nullToAbsent || context != null) {
+      map['context'] = Variable<String>(
+        $MessagesTable.$convertercontextn.toSql(context),
+      );
+    }
     return map;
   }
 
@@ -1391,6 +1420,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           : Value(clientMsgId),
       createdAt: Value(createdAt),
       attachments: Value(attachments),
+      context: context == null && nullToAbsent
+          ? const Value.absent()
+          : Value(context),
     );
   }
 
@@ -1411,6 +1443,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       clientMsgId: serializer.fromJson<String?>(json['clientMsgId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       attachments: serializer.fromJson<List<Attachment>>(json['attachments']),
+      context: serializer.fromJson<MessageContext?>(json['context']),
     );
   }
   @override
@@ -1428,6 +1461,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'clientMsgId': serializer.toJson<String?>(clientMsgId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'attachments': serializer.toJson<List<Attachment>>(attachments),
+      'context': serializer.toJson<MessageContext?>(context),
     };
   }
 
@@ -1443,6 +1477,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     Value<String?> clientMsgId = const Value.absent(),
     DateTime? createdAt,
     List<Attachment>? attachments,
+    Value<MessageContext?> context = const Value.absent(),
   }) => MessageRow(
     id: id ?? this.id,
     conversationId: conversationId ?? this.conversationId,
@@ -1455,6 +1490,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     clientMsgId: clientMsgId.present ? clientMsgId.value : this.clientMsgId,
     createdAt: createdAt ?? this.createdAt,
     attachments: attachments ?? this.attachments,
+    context: context.present ? context.value : this.context,
   );
   MessageRow copyWithCompanion(MessagesCompanion data) {
     return MessageRow(
@@ -1475,6 +1511,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       attachments: data.attachments.present
           ? data.attachments.value
           : this.attachments,
+      context: data.context.present ? data.context.value : this.context,
     );
   }
 
@@ -1491,7 +1528,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('status: $status, ')
           ..write('clientMsgId: $clientMsgId, ')
           ..write('createdAt: $createdAt, ')
-          ..write('attachments: $attachments')
+          ..write('attachments: $attachments, ')
+          ..write('context: $context')
           ..write(')'))
         .toString();
   }
@@ -1509,6 +1547,7 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     clientMsgId,
     createdAt,
     attachments,
+    context,
   );
   @override
   bool operator ==(Object other) =>
@@ -1524,7 +1563,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.status == this.status &&
           other.clientMsgId == this.clientMsgId &&
           other.createdAt == this.createdAt &&
-          other.attachments == this.attachments);
+          other.attachments == this.attachments &&
+          other.context == this.context);
 }
 
 class MessagesCompanion extends UpdateCompanion<MessageRow> {
@@ -1539,6 +1579,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<String?> clientMsgId;
   final Value<DateTime> createdAt;
   final Value<List<Attachment>> attachments;
+  final Value<MessageContext?> context;
   const MessagesCompanion({
     this.id = const Value.absent(),
     this.conversationId = const Value.absent(),
@@ -1551,6 +1592,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.clientMsgId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.attachments = const Value.absent(),
+    this.context = const Value.absent(),
   });
   MessagesCompanion.insert({
     this.id = const Value.absent(),
@@ -1564,6 +1606,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.clientMsgId = const Value.absent(),
     required DateTime createdAt,
     this.attachments = const Value.absent(),
+    this.context = const Value.absent(),
   }) : conversationId = Value(conversationId),
        role = Value(role),
        content = Value(content),
@@ -1581,6 +1624,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Expression<String>? clientMsgId,
     Expression<DateTime>? createdAt,
     Expression<String>? attachments,
+    Expression<String>? context,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1594,6 +1638,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       if (clientMsgId != null) 'client_msg_id': clientMsgId,
       if (createdAt != null) 'created_at': createdAt,
       if (attachments != null) 'attachments': attachments,
+      if (context != null) 'context': context,
     });
   }
 
@@ -1609,6 +1654,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Value<String?>? clientMsgId,
     Value<DateTime>? createdAt,
     Value<List<Attachment>>? attachments,
+    Value<MessageContext?>? context,
   }) {
     return MessagesCompanion(
       id: id ?? this.id,
@@ -1622,6 +1668,7 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       clientMsgId: clientMsgId ?? this.clientMsgId,
       createdAt: createdAt ?? this.createdAt,
       attachments: attachments ?? this.attachments,
+      context: context ?? this.context,
     );
   }
 
@@ -1663,6 +1710,11 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
         $MessagesTable.$converterattachments.toSql(attachments.value),
       );
     }
+    if (context.present) {
+      map['context'] = Variable<String>(
+        $MessagesTable.$convertercontextn.toSql(context.value),
+      );
+    }
     return map;
   }
 
@@ -1679,7 +1731,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
           ..write('status: $status, ')
           ..write('clientMsgId: $clientMsgId, ')
           ..write('createdAt: $createdAt, ')
-          ..write('attachments: $attachments')
+          ..write('attachments: $attachments, ')
+          ..write('context: $context')
           ..write(')'))
         .toString();
   }
@@ -4193,6 +4246,15 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     defaultValue: const Constant('[]'),
   ).withConverter<List<Attachment>>($OutboxTable.$converterattachments);
   @override
+  late final GeneratedColumnWithTypeConverter<MessageContext?, String> context =
+      GeneratedColumn<String>(
+        'context',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<MessageContext?>($OutboxTable.$convertercontextn);
+  @override
   List<GeneratedColumn> get $columns => [
     clientMsgId,
     conversationId,
@@ -4203,6 +4265,7 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     attempts,
     lastError,
     attachments,
+    context,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4323,6 +4386,12 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
           data['${effectivePrefix}attachments'],
         )!,
       ),
+      context: $OutboxTable.$convertercontextn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}context'],
+        ),
+      ),
     );
   }
 
@@ -4333,6 +4402,10 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
 
   static TypeConverter<List<Attachment>, String> $converterattachments =
       const AttachmentListConverter();
+  static TypeConverter<MessageContext, String> $convertercontext =
+      const MessageContextConverter();
+  static TypeConverter<MessageContext?, String?> $convertercontextn =
+      NullAwareTypeConverter.wrap($convertercontext);
 }
 
 class OutboxRow extends DataClass implements Insertable<OutboxRow> {
@@ -4350,6 +4423,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
 
   /// Uploaded photos and files sent with the message (schema 5, B6).
   final List<Attachment> attachments;
+
+  /// The phone screen sent with it (schema 6, V2b).
+  final MessageContext? context;
   const OutboxRow({
     required this.clientMsgId,
     this.conversationId,
@@ -4360,6 +4436,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     required this.attempts,
     this.lastError,
     required this.attachments,
+    this.context,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4383,6 +4460,11 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
         $OutboxTable.$converterattachments.toSql(attachments),
       );
     }
+    if (!nullToAbsent || context != null) {
+      map['context'] = Variable<String>(
+        $OutboxTable.$convertercontextn.toSql(context),
+      );
+    }
     return map;
   }
 
@@ -4403,6 +4485,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ? const Value.absent()
           : Value(lastError),
       attachments: Value(attachments),
+      context: context == null && nullToAbsent
+          ? const Value.absent()
+          : Value(context),
     );
   }
 
@@ -4421,6 +4506,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       attempts: serializer.fromJson<int>(json['attempts']),
       lastError: serializer.fromJson<String?>(json['lastError']),
       attachments: serializer.fromJson<List<Attachment>>(json['attachments']),
+      context: serializer.fromJson<MessageContext?>(json['context']),
     );
   }
   @override
@@ -4436,6 +4522,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       'attempts': serializer.toJson<int>(attempts),
       'lastError': serializer.toJson<String?>(lastError),
       'attachments': serializer.toJson<List<Attachment>>(attachments),
+      'context': serializer.toJson<MessageContext?>(context),
     };
   }
 
@@ -4449,6 +4536,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     int? attempts,
     Value<String?> lastError = const Value.absent(),
     List<Attachment>? attachments,
+    Value<MessageContext?> context = const Value.absent(),
   }) => OutboxRow(
     clientMsgId: clientMsgId ?? this.clientMsgId,
     conversationId: conversationId.present
@@ -4461,6 +4549,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     attempts: attempts ?? this.attempts,
     lastError: lastError.present ? lastError.value : this.lastError,
     attachments: attachments ?? this.attachments,
+    context: context.present ? context.value : this.context,
   );
   OutboxRow copyWithCompanion(OutboxCompanion data) {
     return OutboxRow(
@@ -4479,6 +4568,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       attachments: data.attachments.present
           ? data.attachments.value
           : this.attachments,
+      context: data.context.present ? data.context.value : this.context,
     );
   }
 
@@ -4493,7 +4583,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ..write('state: $state, ')
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
-          ..write('attachments: $attachments')
+          ..write('attachments: $attachments, ')
+          ..write('context: $context')
           ..write(')'))
         .toString();
   }
@@ -4509,6 +4600,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     attempts,
     lastError,
     attachments,
+    context,
   );
   @override
   bool operator ==(Object other) =>
@@ -4522,7 +4614,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           other.state == this.state &&
           other.attempts == this.attempts &&
           other.lastError == this.lastError &&
-          other.attachments == this.attachments);
+          other.attachments == this.attachments &&
+          other.context == this.context);
 }
 
 class OutboxCompanion extends UpdateCompanion<OutboxRow> {
@@ -4535,6 +4628,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   final Value<int> attempts;
   final Value<String?> lastError;
   final Value<List<Attachment>> attachments;
+  final Value<MessageContext?> context;
   final Value<int> rowid;
   const OutboxCompanion({
     this.clientMsgId = const Value.absent(),
@@ -4546,6 +4640,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
     this.attachments = const Value.absent(),
+    this.context = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OutboxCompanion.insert({
@@ -4558,6 +4653,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
     this.attachments = const Value.absent(),
+    this.context = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : clientMsgId = Value(clientMsgId),
        body = Value(body),
@@ -4572,6 +4668,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Expression<int>? attempts,
     Expression<String>? lastError,
     Expression<String>? attachments,
+    Expression<String>? context,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4584,6 +4681,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
       if (attempts != null) 'attempts': attempts,
       if (lastError != null) 'last_error': lastError,
       if (attachments != null) 'attachments': attachments,
+      if (context != null) 'context': context,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4598,6 +4696,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Value<int>? attempts,
     Value<String?>? lastError,
     Value<List<Attachment>>? attachments,
+    Value<MessageContext?>? context,
     Value<int>? rowid,
   }) {
     return OutboxCompanion(
@@ -4610,6 +4709,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
       attempts: attempts ?? this.attempts,
       lastError: lastError ?? this.lastError,
       attachments: attachments ?? this.attachments,
+      context: context ?? this.context,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4646,6 +4746,11 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
         $OutboxTable.$converterattachments.toSql(attachments.value),
       );
     }
+    if (context.present) {
+      map['context'] = Variable<String>(
+        $OutboxTable.$convertercontextn.toSql(context.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4664,6 +4769,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
           ..write('attachments: $attachments, ')
+          ..write('context: $context, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6242,6 +6348,7 @@ typedef $$MessagesTableCreateCompanionBuilder =
       Value<String?> clientMsgId,
       required DateTime createdAt,
       Value<List<Attachment>> attachments,
+      Value<MessageContext?> context,
     });
 typedef $$MessagesTableUpdateCompanionBuilder =
     MessagesCompanion Function({
@@ -6256,6 +6363,7 @@ typedef $$MessagesTableUpdateCompanionBuilder =
       Value<String?> clientMsgId,
       Value<DateTime> createdAt,
       Value<List<Attachment>> attachments,
+      Value<MessageContext?> context,
     });
 
 class $$MessagesTableFilterComposer
@@ -6320,6 +6428,12 @@ class $$MessagesTableFilterComposer
   ColumnWithTypeConverterFilters<List<Attachment>, List<Attachment>, String>
   get attachments => $composableBuilder(
     column: $table.attachments,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MessageContext?, MessageContext, String>
+  get context => $composableBuilder(
+    column: $table.context,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 }
@@ -6387,6 +6501,11 @@ class $$MessagesTableOrderingComposer
     column: $table.attachments,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get context => $composableBuilder(
+    column: $table.context,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MessagesTableAnnotationComposer
@@ -6437,6 +6556,9 @@ class $$MessagesTableAnnotationComposer
         column: $table.attachments,
         builder: (column) => column,
       );
+
+  GeneratedColumnWithTypeConverter<MessageContext?, String> get context =>
+      $composableBuilder(column: $table.context, builder: (column) => column);
 }
 
 class $$MessagesTableTableManager
@@ -6481,6 +6603,7 @@ class $$MessagesTableTableManager
                 Value<String?> clientMsgId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<List<Attachment>> attachments = const Value.absent(),
+                Value<MessageContext?> context = const Value.absent(),
               }) => MessagesCompanion(
                 id: id,
                 conversationId: conversationId,
@@ -6493,6 +6616,7 @@ class $$MessagesTableTableManager
                 clientMsgId: clientMsgId,
                 createdAt: createdAt,
                 attachments: attachments,
+                context: context,
               ),
           createCompanionCallback:
               ({
@@ -6507,6 +6631,7 @@ class $$MessagesTableTableManager
                 Value<String?> clientMsgId = const Value.absent(),
                 required DateTime createdAt,
                 Value<List<Attachment>> attachments = const Value.absent(),
+                Value<MessageContext?> context = const Value.absent(),
               }) => MessagesCompanion.insert(
                 id: id,
                 conversationId: conversationId,
@@ -6519,6 +6644,7 @@ class $$MessagesTableTableManager
                 clientMsgId: clientMsgId,
                 createdAt: createdAt,
                 attachments: attachments,
+                context: context,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -7673,6 +7799,7 @@ typedef $$OutboxTableCreateCompanionBuilder =
       Value<int> attempts,
       Value<String?> lastError,
       Value<List<Attachment>> attachments,
+      Value<MessageContext?> context,
       Value<int> rowid,
     });
 typedef $$OutboxTableUpdateCompanionBuilder =
@@ -7686,6 +7813,7 @@ typedef $$OutboxTableUpdateCompanionBuilder =
       Value<int> attempts,
       Value<String?> lastError,
       Value<List<Attachment>> attachments,
+      Value<MessageContext?> context,
       Value<int> rowid,
     });
 
@@ -7743,6 +7871,12 @@ class $$OutboxTableFilterComposer
     column: $table.attachments,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<MessageContext?, MessageContext, String>
+  get context => $composableBuilder(
+    column: $table.context,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 }
 
 class $$OutboxTableOrderingComposer
@@ -7798,6 +7932,11 @@ class $$OutboxTableOrderingComposer
     column: $table.attachments,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get context => $composableBuilder(
+    column: $table.context,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutboxTableAnnotationComposer
@@ -7842,6 +7981,9 @@ class $$OutboxTableAnnotationComposer
         column: $table.attachments,
         builder: (column) => column,
       );
+
+  GeneratedColumnWithTypeConverter<MessageContext?, String> get context =>
+      $composableBuilder(column: $table.context, builder: (column) => column);
 }
 
 class $$OutboxTableTableManager
@@ -7881,6 +8023,7 @@ class $$OutboxTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 Value<List<Attachment>> attachments = const Value.absent(),
+                Value<MessageContext?> context = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutboxCompanion(
                 clientMsgId: clientMsgId,
@@ -7892,6 +8035,7 @@ class $$OutboxTableTableManager
                 attempts: attempts,
                 lastError: lastError,
                 attachments: attachments,
+                context: context,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7905,6 +8049,7 @@ class $$OutboxTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 Value<List<Attachment>> attachments = const Value.absent(),
+                Value<MessageContext?> context = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutboxCompanion.insert(
                 clientMsgId: clientMsgId,
@@ -7916,6 +8061,7 @@ class $$OutboxTableTableManager
                 attempts: attempts,
                 lastError: lastError,
                 attachments: attachments,
+                context: context,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -1844,7 +1844,8 @@
       "status": "final",
       "client_msg_id": null,
       "created_at": "2026-10-19T21:39:02.123456+00:00",
-      "attachments": []
+      "attachments": [],
+      "context": null
     },
     "message_user": {
       "id": 411,
@@ -1868,7 +1869,25 @@
           "available": true,
           "created_at": "2026-10-19T21:38:40.123456+00:00"
         }
-      ]
+      ],
+      "context": {
+        "kind": "screen",
+        "text": "ASUS Dual RTX 3060 12 GB\n78 000 Ft",
+        "truncated": false,
+        "app": "Firefox",
+        "package": "org.mozilla.firefox",
+        "url": "https://hardverapro.hu/apro/asus_rtx_3060.html",
+        "at": "2026-10-19T23:38:40+02:00"
+      }
+    },
+    "message_context": {
+      "kind": "screen",
+      "text": "ASUS Dual RTX 3060 12 GB\n78 000 Ft",
+      "truncated": false,
+      "app": "Firefox",
+      "package": "org.mozilla.firefox",
+      "url": "https://hardverapro.hu/apro/asus_rtx_3060.html",
+      "at": "2026-10-19T23:38:40+02:00"
     },
     "attachment": {
       "id": "5d0c7e2a-41b9-4c8e-9f3a-6b2d1e0f9a87",
@@ -6750,7 +6769,8 @@
         "status": "final",
         "client_msg_id": null,
         "created_at": "2026-10-19T21:39:02.123456+00:00",
-        "attachments": []
+        "attachments": [],
+        "context": null
       }
     },
     "message.updated": {
@@ -6766,7 +6786,8 @@
         "status": "streaming",
         "client_msg_id": null,
         "created_at": "2026-10-19T21:39:02.123456+00:00",
-        "attachments": []
+        "attachments": [],
+        "context": null
       }
     },
     "message.delta": {
@@ -7214,7 +7235,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 28,
+      "api_revision": 29,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7229,7 +7250,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 28,
+      "api_revision": 29,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -7237,7 +7258,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 28,
+      "api_revision": 29,
       "revision": null,
       "hermes": null,
       "hermes_version": null,
@@ -7255,6 +7276,7 @@
       "client_msg_id": null,
       "created_at": "2026-10-19T21:39:02.123456+00:00",
       "attachments": [],
+      "context": null,
       "tool_steps": [
         {
           "id": 97,

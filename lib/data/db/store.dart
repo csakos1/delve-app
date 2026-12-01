@@ -60,6 +60,8 @@ extension Store on AppDatabase {
       attachments: m.attachments.isEmpty
           ? const Value.absent()
           : Value(m.attachments),
+      // and so the screen that went with it (V2b)
+      context: m.context == null ? const Value.absent() : Value(m.context),
     ),
   );
 

@@ -523,6 +523,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     text: m.content,
     attachments: m.attachments,
     onOpenAttachment: _openAttachment,
+    screen: m.context,
   );
 
   /// A plain new chat offers Agent / General (not one opened with a draft
@@ -867,6 +868,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               text: m.content,
               attachments: m.attachments,
               onOpenAttachment: _openAttachment,
+              screen: m.context,
             ),
           );
         case 'assistant':

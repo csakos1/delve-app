@@ -11180,6 +11180,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fast; pictures, maps and games say little as text.'**
   String get assistantTextSub;
+
+  /// No description provided for @screenContextTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone screen'**
+  String get screenContextTitle;
+
+  /// No description provided for @screenContextNoText.
+  ///
+  /// In en, this message translates to:
+  /// **'No text came from this app.'**
+  String get screenContextNoText;
+
+  /// No description provided for @screenContextTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'There was more text on the screen than this.'**
+  String get screenContextTruncated;
+
+  /// No description provided for @screenContextCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy text'**
+  String get screenContextCopy;
 }
 
 class _AppLocalizationsDelegate

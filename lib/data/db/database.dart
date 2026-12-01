@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../api/models/approval.dart' show answerableApprovalStatuses;
 import '../../api/models/attachment.dart';
+import '../../api/models/message_context.dart';
 import '../../api/models/run.dart' show openRunStatuses;
 import 'converters.dart';
 import 'tables.dart';
@@ -29,9 +30,10 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'delve'));
 
   /// 1: A1 tables. 2: connection log (A3). 3: list preview. 4: cards.
-  /// 5: attachments of messages and outbox rows (B6).
+  /// 5: attachments of messages and outbox rows (B6). 6: the phone screen
+  /// that went with a message (V2b).
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// Entries the connection log keeps.
   static const int connectionLogLimit = 500;
@@ -49,6 +51,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await m.addColumn(messages, messages.attachments);
         await m.addColumn(outbox, outbox.attachments);
+      }
+      if (from < 6) {
+        await m.addColumn(messages, messages.context);
+        await m.addColumn(outbox, outbox.context);
       }
     },
   );

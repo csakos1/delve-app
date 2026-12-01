@@ -53,6 +53,10 @@ class Messages extends Table {
       .map(const AttachmentListConverter())
       .withDefault(const Constant('[]'))();
 
+  /// The phone screen that went with a question (schema 6, V2b).
+  TextColumn get context =>
+      text().map(const MessageContextConverter()).nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -144,6 +148,10 @@ class Outbox extends Table {
   TextColumn get attachments => text()
       .map(const AttachmentListConverter())
       .withDefault(const Constant('[]'))();
+
+  /// The phone screen sent with it (schema 6, V2b).
+  TextColumn get context =>
+      text().map(const MessageContextConverter()).nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {clientMsgId};
