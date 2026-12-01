@@ -6890,4 +6890,31 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get quickTitle => 'Ask Delve';
+
+  @override
+  String get quickHint => 'Ask the agent';
+
+  @override
+  String get quickContinue => 'Continue in Delve';
+
+  @override
+  String get quickKeys =>
+      'Enter sends · Shift+Enter new line · Esc closes · Ctrl+O continues in Delve';
+
+  @override
+  String get quickStop => 'Stop';
+
+  @override
+  String get quickConnecting => 'connecting…';
+
+  @override
+  String get quickNotPaired =>
+      'This computer is not paired yet - open Delve and pair it first.';
+
+  @override
+  String get quickServerTooOld =>
+      'The server is too old for this app - update it, then open Delve.';
 }

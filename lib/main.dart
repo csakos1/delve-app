@@ -1,11 +1,35 @@
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
+import 'app/launch.dart';
+import 'app/providers.dart';
+import 'data/db/database.dart';
+import 'quick/quick_app.dart';
 
-void main() {
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
+  // Quick ask (Ú2, the Linux build's `--quick`): the small window beside the
+  // app, with a database of its own in memory - the chat is on the server,
+  // the app's own database is never opened twice
+  if (isQuickLaunch(args)) {
+    runApp(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWith((ref) {
+            final db = AppDatabase(DatabaseConnection(NativeDatabase.memory()));
+            ref.onDispose(db.close);
+            return db;
+          }),
+        ],
+        child: const QuickApp(),
+      ),
+    );
+    return;
+  }
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -15,5 +39,16 @@ void main() {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  runApp(const ProviderScope(child: DelveApp()));
+  final container = ProviderContainer();
+  // a chat asked for from outside (Ú2): at the start, or later from the
+  // Linux runner
+  if (openChatArg(args) case final id?) {
+    container.read(launchChatProvider.notifier).request(id);
+  }
+  listenForLaunches(
+    (id) => container.read(launchChatProvider.notifier).request(id),
+  );
+  runApp(
+    UncontrolledProviderScope(container: container, child: const DelveApp()),
+  );
 }

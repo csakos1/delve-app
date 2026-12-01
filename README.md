@@ -565,6 +565,24 @@ and leaves what the app wrote (its settings and databases, the token in the keyr
 `--bundle DIR` installs another bundle, for example the CI's `delve-linux-x64` artifact
 (`tar xzf delve-linux-x64.tar.gz`, then `--bundle bundle`).
 
+**Quick ask (Ú2):** `~/.local/opt/delve/delve --quick` is a spotlight over the desktop – a
+window of its own (a second application id, `hu.csakos.delve.quick`, its window class; one
+instance of it beside the app, a second `--quick` brings it to the front). It is only the
+command palette's field (660 × 52, the Delve mark) until something is asked, then grows
+downwards with the chat: the runner sizes the window to its content over `delve/quick`
+(GTK, and under Hyprland `hyprctl` resize + move by the class – centred, its top at 28 % of
+the monitor –, at most 16 times a second; `resize`, `maxHeight` – 60 % of the monitor; beyond
+that the chat scrolls). It
+asks the agent in a new chat with the app's pairing (keyring) and socket but a database of
+its own in memory (`lib/quick/`): Enter sends, Shift+Enter is a new line, Esc closes (a run
+goes on on the server, the chat stays), Thinking starts off, follow-ups go to the same chat,
+an approval is answered there like in the app. **Continue in Delve** (Ctrl+O) starts
+`delve --open-chat <id>`: a running app gets the chat over D-Bus (the runner's `open-chat`
+action, then the `delve/launch` channel – `lib/app/launch.dart`), a new one opens it once
+paired; Quick ask closes. The key and the floating are the compositor's: a `bind` for
+`~/.local/opt/delve/delve --quick` and a window rule on the class (float, pin, move to 28 %
+from the top, no border, no shadow, rounding 16, dim around) in the Hyprland config.
+
 From a window of 720 dp the desktop app uses the desktop layout (design "27 Desktop –
 Workbench"; below 720 the phone layout, unchanged): a rail of areas, the area's panes (list
 column · content · inspector, `lib/ui/desktop/panes.dart`) and a status bar. It has a router

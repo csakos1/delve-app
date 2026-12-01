@@ -10,13 +10,126 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // Quick ask (Delve): the small window, an application of its own
+  gboolean quick;
+  // `delve/launch`: a chat to open, from a later launch (Delve)
+  FlMethodChannel* launch;
+  // `delve/quick`: Quick ask's window follows its content's height (Delve)
+  FlMethodChannel* quick_channel;
+  // the height asked for last and the one applied; the timeout that
+  // applies it (a streaming answer asks many times a second)
+  gint quick_wanted;
+  gint quick_applied;
+  guint quick_resize_source;
 };
+
+// The id of the main window's application and of Quick ask's (Delve).
+#define QUICK_APPLICATION_ID APPLICATION_ID ".quick"
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+}
+
+// Quick ask's place (Delve): its top at 28 % of the monitor's height, the
+// window's bottom at most at 88 % (it grows downwards, then scrolls).
+#define QUICK_TOP_PERCENT 28
+#define QUICK_MAX_PERCENT 60
+
+// The monitor Quick ask is on (the primary one before it is shown).
+static GdkMonitor* quick_monitor(GtkWindow* window) {
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(window));
+  GdkMonitor* monitor =
+      gdk_window != nullptr
+          ? gdk_display_get_monitor_at_window(display, gdk_window)
+          : nullptr;
+  if (monitor == nullptr) monitor = gdk_display_get_primary_monitor(display);
+  if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+  return monitor;
+}
+
+// The height Quick ask may grow to: 60 % of its monitor's height (Delve).
+static gint quick_max_height(GtkWindow* window) {
+  GdkMonitor* monitor = quick_monitor(window);
+  if (monitor == nullptr) return 480;
+  GdkRectangle geometry;
+  gdk_monitor_get_geometry(monitor, &geometry);
+  return MAX(200, geometry.height * QUICK_MAX_PERCENT / 100);
+}
+
+// Applies the height Quick ask asked for last (Delve). GTK asks the
+// compositor; Hyprland does not take a size from a floating window's client,
+// so under Hyprland the window is resized by its class as well and put back
+// in its place – centred, its top at 28 % (a resize alone moves it up).
+// Errors do not matter.
+static gboolean quick_apply_resize(gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->quick_resize_source = 0;
+  GList* open = gtk_application_get_windows(GTK_APPLICATION(self));
+  if (open == nullptr) return G_SOURCE_REMOVE;
+  GtkWindow* window = GTK_WINDOW(open->data);
+  const gint wanted = self->quick_wanted;
+  if (wanted <= 0 || wanted == self->quick_applied) return G_SOURCE_REMOVE;
+  self->quick_applied = wanted;
+  gint width = 0;
+  gint height = 0;
+  gtk_window_get_size(window, &width, &height);
+  gtk_window_resize(window, width, wanted);
+  GdkMonitor* monitor = quick_monitor(window);
+  if (g_getenv("HYPRLAND_INSTANCE_SIGNATURE") != nullptr && monitor != nullptr) {
+    GdkRectangle geometry;
+    gdk_monitor_get_geometry(monitor, &geometry);
+    const gint x = geometry.x + (geometry.width - width) / 2;
+    const gint y = geometry.y + geometry.height * QUICK_TOP_PERCENT / 100;
+    g_autofree gchar* batch = g_strdup_printf(
+        "dispatch resizewindowpixel exact %d %d,class:^(%s)$ ; "
+        "dispatch movewindowpixel exact %d %d,class:^(%s)$",
+        width, wanted, QUICK_APPLICATION_ID, x, y, QUICK_APPLICATION_ID);
+    const gchar* argv[] = {"hyprctl", "--batch", batch, nullptr};
+    g_spawn_async(nullptr, (gchar**)argv, nullptr,
+                  (GSpawnFlags)(G_SPAWN_SEARCH_PATH |
+                                G_SPAWN_STDOUT_TO_DEV_NULL |
+                                G_SPAWN_STDERR_TO_DEV_NULL),
+                  nullptr, nullptr, nullptr, nullptr);
+  }
+  return G_SOURCE_REMOVE;
+}
+
+// `delve/quick` (Delve): `resize <height>` sets the window's height to its
+// content's (the width stays; at most 16 times a second), `maxHeight` says
+// how tall it may grow.
+static void my_application_quick_call(FlMethodChannel* channel,
+                                      FlMethodCall* call,
+                                      gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  GList* open = gtk_application_get_windows(GTK_APPLICATION(self));
+  GtkWindow* window = open != nullptr ? GTK_WINDOW(open->data) : nullptr;
+  const gchar* method = fl_method_call_get_name(call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (window == nullptr) {
+    response = FL_METHOD_RESPONSE(
+        fl_method_error_response_new("no_window", "no window", nullptr));
+  } else if (g_strcmp0(method, "resize") == 0) {
+    FlValue* args = fl_method_call_get_args(call);
+    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_INT) {
+      self->quick_wanted =
+          CLAMP((gint)fl_value_get_int(args), 40, quick_max_height(window));
+      if (self->quick_resize_source == 0) {
+        self->quick_resize_source =
+            g_timeout_add(60, quick_apply_resize, self);
+      }
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(method, "maxHeight") == 0) {
+    g_autoptr(FlValue) max = fl_value_new_int(quick_max_height(window));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(max));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(call, response, nullptr);
 }
 
 // Implements GApplication::activate.
@@ -53,17 +166,25 @@ static void my_application_activate(GApplication* application) {
   if (g_getenv("HYPRLAND_INSTANCE_SIGNATURE") != nullptr) {
     use_header_bar = FALSE;
   }
+  const gchar* title = self->quick ? "Delve - Quick ask" : "Delve";
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "Delve");
+    gtk_header_bar_set_title(header_bar, title);
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "Delve");
+    gtk_window_set_title(window, title);
   }
 
-  gtk_window_set_default_size(window, 1100, 860);
+  // Quick ask: the palette's width and the field's height; it grows with
+  // the answer (`delve/quick` resize), under Hyprland its window rule
+  // floats and places it
+  if (self->quick) {
+    gtk_window_set_default_size(window, 660, 52);
+  } else {
+    gtk_window_set_default_size(window, 1100, 860);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -86,7 +207,41 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  // a chat to open from a later launch (Quick ask's Continue in Delve)
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  g_clear_object(&self->launch);
+  self->launch = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)), "delve/launch",
+      FL_METHOD_CODEC(codec));
+
+  if (self->quick) {
+    g_autoptr(FlStandardMethodCodec) quick_codec =
+        fl_standard_method_codec_new();
+    g_clear_object(&self->quick_channel);
+    self->quick_channel = fl_method_channel_new(
+        fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+        "delve/quick", FL_METHOD_CODEC(quick_codec));
+    fl_method_channel_set_method_call_handler(
+        self->quick_channel, my_application_quick_call, self, nullptr);
+  }
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
+}
+
+// The `open-chat` action (Delve): a later `delve --open-chat <id>` asks the
+// running app to open that chat; its window comes to the front.
+static void my_application_open_chat(GSimpleAction* action,
+                                     GVariant* parameter,
+                                     gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* id = g_variant_get_string(parameter, nullptr);
+  if (self->launch != nullptr && id != nullptr && id[0] != '\0') {
+    g_autoptr(FlValue) arg = fl_value_new_string(id);
+    fl_method_channel_invoke_method(self->launch, "openChat", arg, nullptr,
+                                    nullptr, nullptr);
+  }
+  GList* open = gtk_application_get_windows(GTK_APPLICATION(self));
+  if (open != nullptr) gtk_window_present(GTK_WINDOW(open->data));
 }
 
 // Implements GApplication::local_command_line.
@@ -96,6 +251,15 @@ static gboolean my_application_local_command_line(GApplication* application,
   MyApplication* self = MY_APPLICATION(application);
   // Strip out the first argument as it is the binary name.
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
+  // `--open-chat <id>` (Delve): the chat to open (Quick ask's Continue in
+  // Delve); the Dart side reads it from its arguments on a first start
+  const gchar* chat = nullptr;
+  for (gchar** arg = *arguments + 1; *arg != nullptr; arg++) {
+    if (g_strcmp0(*arg, "--open-chat") == 0 && arg[1] != nullptr) {
+      chat = arg[1];
+      break;
+    }
+  }
 
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
@@ -104,15 +268,22 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
+  const gboolean remote = g_application_get_is_remote(application);
+  // the running app opens the chat (its action runs over D-Bus there)
+  if (remote && chat != nullptr && chat[0] != '\0') {
+    g_action_group_activate_action(G_ACTION_GROUP(application), "open-chat",
+                                   g_variant_new_string(chat));
+  }
   g_application_activate(application);
   // One instance (Delve): this was a second launch, the running one has been
   // told to show its window. A Wayland compositor may refuse that without an
   // activation token (Hyprland marks the window urgent instead), so under
   // Hyprland the window is focused by its class; errors do not matter.
-  if (g_application_get_is_remote(application) &&
-      g_getenv("HYPRLAND_INSTANCE_SIGNATURE") != nullptr) {
-    g_spawn_command_line_async(
-        "hyprctl dispatch focuswindow class:^(" APPLICATION_ID ")$", nullptr);
+  if (remote && g_getenv("HYPRLAND_INSTANCE_SIGNATURE") != nullptr) {
+    g_autofree gchar* focus = g_strdup_printf(
+        "hyprctl dispatch focuswindow class:^(%s)$",
+        self->quick ? QUICK_APPLICATION_ID : APPLICATION_ID);
+    g_spawn_command_line_async(focus, nullptr);
   }
   *exit_status = 0;
 
@@ -121,11 +292,18 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
+  MyApplication* self = MY_APPLICATION(application);
 
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+
+  // the main window's app opens a chat for a later launch (Delve)
+  if (!self->quick) {
+    g_autoptr(GSimpleAction) open_chat =
+        g_simple_action_new("open-chat", G_VARIANT_TYPE_STRING);
+    g_signal_connect(open_chat, "activate",
+                     G_CALLBACK(my_application_open_chat), self);
+    g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(open_chat));
+  }
 }
 
 // Implements GApplication::shutdown.
@@ -141,6 +319,9 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->launch);
+  g_clear_object(&self->quick_channel);
+  g_clear_handle_id(&self->quick_resize_source, g_source_remove);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -155,14 +336,19 @@ static void my_application_class_init(MyApplicationClass* klass) {
 
 static void my_application_init(MyApplication* self) {}
 
-MyApplication* my_application_new() {
+MyApplication* my_application_new(gboolean quick) {
   // Set the program name to the application ID, which helps various systems
   // like GTK and desktop environments map this running application to its
   // corresponding .desktop file. This ensures better integration by allowing
-  // the application to be recognized beyond its binary name.
-  g_set_prgname(APPLICATION_ID);
+  // the application to be recognized beyond its binary name. Quick ask has
+  // an id of its own (Delve): a window class for Hyprland's rule, one
+  // instance of it beside the main window.
+  const gchar* id = quick ? QUICK_APPLICATION_ID : APPLICATION_ID;
+  g_set_prgname(id);
 
-  return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
+  MyApplication* app = MY_APPLICATION(
+      g_object_new(my_application_get_type(), "application-id", id, "flags",
+                   G_APPLICATION_DEFAULT_FLAGS, nullptr));
+  app->quick = quick;
+  return app;
 }

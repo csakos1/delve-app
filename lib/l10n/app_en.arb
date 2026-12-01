@@ -5104,5 +5104,13 @@
         "type": "int"
       }
     }
-  }
+  },
+  "quickTitle": "Ask Delve",
+  "quickHint": "Ask the agent",
+  "quickContinue": "Continue in Delve",
+  "quickKeys": "Enter sends · Shift+Enter new line · Esc closes · Ctrl+O continues in Delve",
+  "quickStop": "Stop",
+  "quickConnecting": "connecting…",
+  "quickNotPaired": "This computer is not paired yet - open Delve and pair it first.",
+  "quickServerTooOld": "The server is too old for this app - update it, then open Delve."
 }

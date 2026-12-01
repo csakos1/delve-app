@@ -10730,6 +10730,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n, plural, =1{1 alert} other{{n} alerts}}'**
   String desktopStatusAlerts(int n);
+
+  /// No description provided for @quickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Delve'**
+  String get quickTitle;
+
+  /// No description provided for @quickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the agent'**
+  String get quickHint;
+
+  /// No description provided for @quickContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in Delve'**
+  String get quickContinue;
+
+  /// No description provided for @quickKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter sends · Shift+Enter new line · Esc closes · Ctrl+O continues in Delve'**
+  String get quickKeys;
+
+  /// No description provided for @quickStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get quickStop;
+
+  /// No description provided for @quickConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'connecting…'**
+  String get quickConnecting;
+
+  /// No description provided for @quickNotPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer is not paired yet - open Delve and pair it first.'**
+  String get quickNotPaired;
+
+  /// No description provided for @quickServerTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is too old for this app - update it, then open Delve.'**
+  String get quickServerTooOld;
 }
 
 class _AppLocalizationsDelegate

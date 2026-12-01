@@ -14,8 +14,10 @@ import '../sync/sync_lifecycle.dart';
 import '../theme/delve_theme.dart';
 import '../ui/desktop/desktop_prefs.dart';
 import 'desktop_router.dart';
+import 'launch.dart';
 import 'layout.dart';
 import 'router.dart';
+import 'session.dart';
 
 /// The app: the phone layout, or on a computer with a window of 720 dp and
 /// more the desktop layout (L2) with its own router and denser theme. A
@@ -69,6 +71,17 @@ class _DelveAppState extends ConsumerState<DelveApp>
     });
     final desktop = ref.watch(desktopLayoutProvider);
     final theme = desktop ? _desktopTheme : _theme;
+    // a chat asked for from outside (Ú2: Quick ask's Continue in Delve),
+    // opened once the app is paired
+    final launch = ref.watch(launchChatProvider);
+    final paired = ref.watch(sessionProvider.select((s) => s is SessionPaired));
+    if (launch != null && paired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ref.read(launchChatProvider) != launch) return;
+        ref.read(launchChatProvider.notifier).done();
+        ref.read(routerProvider).go(Routes.chat(launch));
+      });
+    }
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
