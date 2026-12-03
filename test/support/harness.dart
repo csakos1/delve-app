@@ -25,6 +25,7 @@ import 'package:delve/terminal/terminal_providers.dart';
 import 'package:delve/ui/desktop/desktop_prefs.dart';
 import 'package:delve/ui/desktop/intake.dart';
 import 'package:delve/ui/links.dart';
+import 'package:delve/voice/voice_input.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
@@ -37,6 +38,7 @@ import 'fake_server.dart';
 import 'files_fakes.dart';
 import 'mirror_fakes.dart';
 import 'terminal_fakes.dart';
+import 'voice_fakes.dart';
 
 AppDatabase memoryDb() => AppDatabase(
   DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
@@ -67,10 +69,12 @@ class TestEnv {
     String? generalKey,
     FakeMirror? mirror,
     FakeAssistant? assistant,
+    FakeVoice? voice,
     this.caps,
   }) : terminal = terminal ?? TerminalFakes(),
        mirror = mirror ?? FakeMirror(),
        assistant = assistant ?? FakeAssistant(),
+       voice = voice ?? FakeVoice(),
        db = memoryDb(),
        store = MemoryCredentialStore(credentials),
        server = FakeServer(),
@@ -125,6 +129,9 @@ class TestEnv {
   /// The Android side of Settings → Assistant (no platform channel).
   final FakeAssistant assistant;
 
+  /// The microphone (V3).
+  final FakeVoice voice;
+
   /// The platform the app thinks it runs on (default: the phone).
   final PlatformCaps? caps;
 
@@ -156,6 +163,7 @@ class TestEnv {
       openRouterAdapterProvider.overrideWithValue(openRouter),
       mirrorPlatformProvider.overrideWithValue(mirror),
       assistantPlatformProvider.overrideWithValue(assistant),
+      voiceInputProvider.overrideWithValue(voice),
       desktopPasteboardProvider.overrideWithValue(pasteboard),
       regionCaptureProvider.overrideWithValue(region),
       desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
@@ -201,6 +209,7 @@ class TestEnv {
         openRouterAdapterProvider.overrideWithValue(openRouter),
         mirrorPlatformProvider.overrideWithValue(mirror),
         assistantPlatformProvider.overrideWithValue(assistant),
+        voiceInputProvider.overrideWithValue(voice),
         desktopPasteboardProvider.overrideWithValue(pasteboard),
         regionCaptureProvider.overrideWithValue(region),
         desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),

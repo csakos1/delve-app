@@ -24,9 +24,15 @@ import io.flutter.plugin.common.MethodChannel
  * the system has handed it over. To Dart: "show" – the assistant was called
  * again while the surface is up; "displayed" – the window shows Flutter's
  * first frame, the opening motion starts (it would run unseen before).
+ *
+ * The same engine also gets VoiceChannel (the microphone, V3) and
+ * AssistantChannel (Settings → Assistant's switches: Listen when opened,
+ * Send what I said).
  */
 class AssistActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private var voice: VoiceChannel? = null
+    private var switches: MethodChannel? = null
 
     /** The call this surface belongs to (finished when the surface goes). */
     private var session: DelveSession? = null
@@ -62,6 +68,9 @@ class AssistActivity : FlutterActivity() {
                 }
             }
         }
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        voice = VoiceChannel(this, messenger)
+        switches = AssistantChannel.attach(this, messenger)
     }
 
     /** The first frame is on screen (again after a picker: Dart ignores that). */
@@ -73,6 +82,10 @@ class AssistActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         channel?.setMethodCallHandler(null)
         channel = null
+        voice?.dispose()
+        voice = null
+        switches?.setMethodCallHandler(null)
+        switches = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -86,10 +99,24 @@ class AssistActivity : FlutterActivity() {
     /** Home or Recents: the surface goes (a picker opened from it does not count). */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // the microphone's permission dialog is not the user leaving
+        if (voice?.asking == true) return
         close()
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (voice?.onPermissionResult(requestCode, grantResults) == true) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
     override fun onDestroy() {
+        // a take in progress ends with the surface
+        voice?.dispose()
+        voice = null
         // the call is over with its surface; a newer call keeps its own
         if (!isChangingConfigurations) {
             val s = session

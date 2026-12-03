@@ -16,6 +16,7 @@ export 'run.dart';
 export 'schedule.dart';
 export 'server_info.dart';
 export 'stats.dart';
+export 'stt_result.dart';
 export 'system_info.dart';
 export 'timeline.dart';
 export 'tool_step.dart';

@@ -3,12 +3,17 @@ import 'dart:typed_data';
 import 'package:delve/api/models/models.dart';
 import 'package:delve/app/launch.dart';
 import 'package:delve/assist/assist_app.dart';
+import 'package:delve/assist/assist_pill.dart';
 import 'package:delve/assist/assist_screen.dart';
 import 'package:delve/assist/assist_window.dart';
+import 'package:delve/assist/assistant_settings.dart';
 import 'package:delve/data/db/database.dart';
 import 'package:delve/data/db/store.dart';
+import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/theme/delve_assistant.dart';
+import 'package:delve/theme/delve_theme.dart';
+import 'package:delve/voice/voice_input.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,8 +22,10 @@ import 'attachments_test.dart'
     show FakeAttachmentApi, FakePicker, FakePrep, png;
 import 'chat_screen_test.dart'
     show FakeChatActions, conversation, message, seedApproval;
+import 'support/assistant_fakes.dart';
 import 'support/fake_server.dart';
 import 'support/harness.dart';
+import 'support/voice_fakes.dart';
 
 /// The assistant's activity as the surface sees it: closes, Continue in
 /// Delve (with the chat or null), what the call saw of the screen
@@ -81,17 +88,23 @@ void main() {
       bool display = true,
       AttachmentFakes? attachments,
       int? revision,
+      double? sttMaxS,
+      FakeVoice? voice,
+      FakeAssistant? assistant,
     }) async {
       final env = TestEnv(
         credentials: paired ? pairedCredentials() : null,
         actions: fake,
         status: status,
         attachments: attachments,
+        voice: voice,
+        assistant: assistant,
       );
       if (revision != null) {
         env.server.json('GET', '/api/v1/meta', {
           ...FakeServer.meta,
           'api_revision': revision,
+          'stt_max_s': ?sttMaxS,
         });
       }
       fake.db = env.db;
@@ -212,17 +225,448 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('the microphone says the voice comes later', (t) async {
-      await open(t);
-      await t.tap(find.byKey(const Key('assist.action.mic')));
-      await t.pump();
-      expect(find.byKey(const Key('assist.note')), findsOneWidget);
-      expect(find.textContaining('Voice is coming soon'), findsOneWidget);
-      expect(fake.calls, isEmpty);
-      // the note goes by itself
-      await t.pump(const Duration(seconds: 5));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('assist.note')), findsNothing);
+    group('the voice (V3a)', () {
+      Finder disc(String name) => find.byKey(Key('assist.action.$name'));
+
+      /// What `POST /stt` got (the WAV bodies, their content types).
+      late List<Uint8List> heard;
+      late List<String?> types;
+
+      /// `POST /stt` answers [replies] in turn (a map: 200 with it; an int:
+      /// that status with [code]).
+      void stt(TestEnv env, List<Object> replies, {String code = ''}) {
+        heard = [];
+        types = [];
+        var n = 0;
+        env.server.on('POST', '/api/v1/stt', (r) {
+          heard.add(r.data as Uint8List);
+          types.add(r.contentType);
+          final reply = replies[n < replies.length ? n : replies.length - 1];
+          n++;
+          return switch (reply) {
+            final int status => FakeReply(status, FakeServer.detail(code)),
+            _ => FakeReply(200, reply),
+          };
+        });
+      }
+
+      Map<String, Object?> said(String text) => {
+        'text': text,
+        'seconds': 2.1,
+        'ms': 340,
+      };
+
+      /// The answer comes back (the request, the response, the frame).
+      Future<void> settle(WidgetTester t) async {
+        for (var i = 0; i < 6; i++) {
+          await t.pump(const Duration(milliseconds: 10));
+        }
+      }
+
+      testWidgets('the microphone listens: Listening…, the bars, the time '
+          'and Stop in the pill; silence ends it, the recording goes as WAV, '
+          'the text comes back and goes after 1 s', (t) async {
+        final voice = FakeVoice();
+        final env = await open(t, revision: 30, voice: voice);
+        stt(env, [said('Mennyi most a Balaton vízállása Siófoknál?')]);
+
+        await t.tap(disc('mic'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 120));
+        expect(voice.starts, [60.0]);
+        expect(voice.haptics, 1);
+        expect(find.byKey(const Key('assist.voice.listening')), findsOneWidget);
+        expect(find.byKey(const Key('assist.voice.bars')), findsOneWidget);
+        expect(find.text('0:00'), findsOneWidget);
+        expect(disc('listening'), findsOneWidget);
+        // the field, “+” and Thinking make room for it
+        expect(field(), findsNothing);
+        expect(find.byKey(const Key('assist.thinking')), findsNothing);
+
+        voice
+          ..silence(5)
+          ..speak(15);
+        await t.pump();
+        expect(find.text('0:01'), findsOneWidget);
+        expect(voice.recording, isTrue);
+
+        voice.silence(); // 1.2 s of silence after speech
+        await t.pump();
+        expect(voice.recording, isFalse);
+        expect(voice.stops, 1);
+        expect(voice.haptics, 2); // stopped by itself
+        await settle(t);
+        expect(heard, hasLength(1));
+        expect(String.fromCharCodes(heard.single.sublist(0, 4)), 'RIFF');
+        expect(heard.single.length, 44 + voice.samples.length);
+        expect(types.single, startsWith('audio/wav'));
+
+        // recognised: the text, the line, Sending… and Undo; nothing sent yet
+        expect(find.byKey(const Key('assist.voice.text')), findsOneWidget);
+        expect(
+          find.text('Mennyi most a Balaton vízállása Siófoknál?'),
+          findsOneWidget,
+        );
+        expect(find.text('Sending…'), findsOneWidget);
+        expect(find.byKey(const Key('assist.voice.undo')), findsOneWidget);
+        expect(fake.calls, isEmpty);
+
+        await t.pump(const Duration(seconds: 1));
+        await t.pumpAndSettle();
+        expect(fake.calls, [
+          'send Mennyi most a Balaton vízállása Siófoknál? null',
+        ]);
+        expect(find.byKey(const Key('assist.card')), findsOneWidget);
+        expect(t.widget<TextField>(field()).controller!.text, isEmpty);
+        expect(disc('mic'), findsOneWidget);
+      });
+
+      testWidgets('Stop ends it at once; Undo keeps the text in the field and '
+          'sends nothing; a tap on the text keeps it too, with the keyboard', (
+        t,
+      ) async {
+        final voice = FakeVoice();
+        final env = await open(t, revision: 30, voice: voice);
+        stt(env, [said('írd meg röviden')]);
+
+        await t.tap(disc('mic'));
+        await t.pump();
+        voice
+          ..silence(5)
+          ..speak(8);
+        await t.pump();
+        await t.tap(disc('listening'));
+        await t.pump();
+        expect(voice.stops, 1);
+        expect(voice.haptics, 1); // Stop by hand: no tick
+        await settle(t);
+        await t.tap(find.byKey(const Key('assist.voice.undo')));
+        await t.pump(const Duration(seconds: 2));
+        await t.pumpAndSettle();
+        expect(fake.calls, isEmpty);
+        final f = t.widget<TextField>(field());
+        expect(f.controller!.text, 'írd meg röviden');
+        expect(f.focusNode!.hasFocus, isFalse);
+        expect(disc('send'), findsOneWidget);
+
+        // again, and a tap on the text: the field takes it with the focus
+        f.controller!.clear();
+        await t.pump();
+        await t.tap(disc('mic'));
+        await t.pump();
+        voice.question();
+        await t.pump();
+        await settle(t);
+        await t.tap(find.byKey(const Key('assist.voice.text')));
+        await t.pump(const Duration(seconds: 2));
+        await t.pumpAndSettle();
+        expect(fake.calls, isEmpty);
+        final g = t.widget<TextField>(field());
+        expect(g.controller!.text, 'írd meg röviden');
+        expect(g.focusNode!.hasFocus, isTrue);
+      });
+
+      testWidgets('Send what I said off: the text waits in the field', (
+        t,
+      ) async {
+        final voice = FakeVoice();
+        final env = await open(
+          t,
+          revision: 30,
+          voice: voice,
+          assistant: FakeAssistant(
+            current: const AssistantSettings(sendWhatISaid: false),
+          ),
+        );
+        stt(env, [said('kell-e újraindítani a gépet?')]);
+        await t.tap(disc('mic'));
+        await t.pump();
+        voice.question();
+        await t.pump();
+        await settle(t);
+        expect(find.byKey(const Key('assist.voice.recognised')), findsNothing);
+        await t.pump(const Duration(seconds: 2));
+        await t.pumpAndSettle();
+        expect(fake.calls, isEmpty);
+        expect(
+          t.widget<TextField>(field()).controller!.text,
+          'kell-e újraindítani a gépet?',
+        );
+        await t.tap(disc('send'));
+        await t.pumpAndSettle();
+        expect(fake.calls, ['send kell-e újraindítani a gépet? null']);
+      });
+
+      testWidgets('the first tap asks for the microphone; denied: a note for '
+          'a moment and nothing records; denied for good: Open settings', (
+        t,
+      ) async {
+        final voice = FakeVoice(
+          state: MicPermission.denied,
+          dialog: MicPermission.denied,
+        );
+        await open(t, revision: 30, voice: voice);
+        await t.tap(disc('mic'));
+        await t.pumpAndSettle();
+        expect(voice.requested, 1);
+        expect(voice.starts, isEmpty);
+        expect(find.textContaining('needs the microphone'), findsOneWidget);
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.note')), findsNothing);
+
+        voice.dialog = MicPermission.blocked;
+        await t.tap(disc('mic'));
+        await t.pumpAndSettle();
+        expect(voice.requested, 2);
+        expect(find.byKey(const Key('assist.voice.note')), findsOneWidget);
+        expect(find.textContaining("phone's settings"), findsOneWidget);
+        await t.tap(find.byKey(const Key('assist.voice.settings')));
+        await t.pumpAndSettle();
+        expect(voice.settingsOpened, 1);
+        expect(window.closed, 1);
+      });
+
+      testWidgets('allowed in the dialog: it listens at once', (t) async {
+        final voice = FakeVoice(state: MicPermission.denied);
+        await open(t, revision: 30, voice: voice);
+        await t.tap(disc('mic'));
+        await t.pump();
+        expect(voice.requested, 1);
+        expect(voice.starts, [60.0]);
+        expect(find.byKey(const Key('assist.voice.listening')), findsOneWidget);
+      });
+
+      testWidgets('an older server: the microphone says it needs an update', (
+        t,
+      ) async {
+        final voice = FakeVoice();
+        await open(t, revision: 29, voice: voice);
+        await t.tap(disc('mic'));
+        await t.pump();
+        expect(find.textContaining('needs a newer server'), findsOneWidget);
+        expect(voice.starts, isEmpty);
+        expect(voice.requested, 0);
+      });
+
+      testWidgets('the longest recording comes from /meta', (t) async {
+        final voice = FakeVoice();
+        final env = await open(t, revision: 30, sttMaxS: 30, voice: voice);
+        stt(env, [said('a hosszú kérdés vége')]);
+        await t.tap(disc('mic'));
+        await t.pump();
+        expect(voice.starts, [30.0]);
+        // the recorder reached it by itself: the recording goes
+        voice.end('limit');
+        await t.pump();
+        expect(voice.stops, 1);
+        expect(voice.haptics, 2);
+        // the request ends before the test does (no timer left behind)
+        await settle(t);
+        expect(heard, hasLength(1));
+        await t.pump(const Duration(seconds: 1));
+        await t.pumpAndSettle();
+        expect(fake.calls, ['send a hosszú kérdés vége null']);
+      });
+
+      testWidgets('speech recognition not running (503): a note with Retry, '
+          'which sends the same recording again', (t) async {
+        final voice = FakeVoice();
+        final env = await open(t, revision: 30, voice: voice);
+        stt(env, [503, said('mehet')], code: 'stt_unavailable');
+        await t.tap(disc('mic'));
+        await t.pump();
+        voice.question();
+        await t.pump();
+        await settle(t);
+        expect(find.byKey(const Key('assist.voice.note')), findsOneWidget);
+        expect(
+          find.textContaining("isn't running on the computer"),
+          findsOneWidget,
+        );
+        // it stays until something else happens
+        await t.pump(const Duration(seconds: 6));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.voice.note')), findsOneWidget);
+        expect(disc('mic'), findsOneWidget);
+
+        await t.tap(find.byKey(const Key('assist.voice.retry')));
+        await t.pump();
+        await settle(t);
+        expect(heard, hasLength(2));
+        expect(heard[1], heard[0]);
+        expect(voice.starts, hasLength(1)); // nothing recorded again
+        expect(find.byKey(const Key('assist.voice.note')), findsNothing);
+        await t.pump(const Duration(seconds: 1));
+        await t.pumpAndSettle();
+        expect(fake.calls, ['send mehet null']);
+      });
+
+      testWidgets('nothing heard: it gives up after 6 s with a note, nothing '
+          'goes to the computer; an empty text back says the same', (t) async {
+        final voice = FakeVoice();
+        final env = await open(t, revision: 30, voice: voice);
+        stt(env, [said('  ')]);
+        await t.tap(disc('mic'));
+        await t.pump();
+        voice.silence(100);
+        await t.pump();
+        expect(voice.recording, isFalse);
+        expect(voice.cancels, 1);
+        expect(voice.haptics, 2);
+        expect(find.textContaining("Didn't catch that"), findsOneWidget);
+        expect(env.server.calls, isNot(contains('POST /api/v1/stt')));
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+
+        await t.tap(disc('mic'));
+        await t.pump();
+        voice.question();
+        await t.pump();
+        await settle(t);
+        expect(heard, hasLength(1));
+        expect(find.textContaining("Didn't catch that"), findsOneWidget);
+        expect(find.byKey(const Key('assist.voice.recognised')), findsNothing);
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+        expect(fake.calls, isEmpty);
+      });
+
+      testWidgets('Listen when opened: it listens as it opens, only when the '
+          'microphone is allowed already', (t) async {
+        final voice = FakeVoice();
+        await open(
+          t,
+          revision: 30,
+          voice: voice,
+          assistant: FakeAssistant(
+            current: const AssistantSettings(listenWhenOpened: true),
+          ),
+        );
+        expect(voice.starts, [60.0]);
+        expect(find.byKey(const Key('assist.voice.listening')), findsOneWidget);
+        expect(voice.requested, 0);
+      });
+
+      testWidgets('Listen when opened without the permission: it waits for a '
+          'tap, no dialog by itself', (t) async {
+        final voice = FakeVoice(state: MicPermission.denied);
+        await open(
+          t,
+          revision: 30,
+          voice: voice,
+          assistant: FakeAssistant(
+            current: const AssistantSettings(listenWhenOpened: true),
+          ),
+        );
+        expect(voice.starts, isEmpty);
+        expect(voice.requested, 0);
+        expect(disc('mic'), findsOneWidget);
+      });
+
+      testWidgets('closing while it listens drops the recording; nothing goes '
+          'to the computer', (t) async {
+        final voice = FakeVoice();
+        final env = await open(t, revision: 30, voice: voice);
+        await t.tap(disc('mic'));
+        await t.pump();
+        voice
+          ..silence(5)
+          ..speak(5);
+        await t.tapAt(const Offset(224, 120));
+        await t.pumpAndSettle();
+        expect(window.closed, 1);
+        expect(voice.cancels, 1);
+        expect(voice.recording, isFalse);
+        expect(env.server.calls, isNot(contains('POST /api/v1/stt')));
+      });
+
+      testWidgets('the pill while the recording is on its way: '
+          'Transcribing…, the bars flat, the disc neutral and inert; '
+          'listening: the bars follow the newest levels', (t) async {
+        var taps = 0;
+        Widget pill(PillVoice voice, AssistAction action) => MaterialApp(
+          theme: buildDelveTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: 424,
+                child: AssistPill(
+                  controller: TextEditingController(),
+                  focus: FocusNode(),
+                  enabled: true,
+                  hint: 'Ask the agent…',
+                  thinking: false,
+                  onThinking: null,
+                  onAdd: null,
+                  action: action,
+                  onAction: () => taps++,
+                  voice: voice,
+                ),
+              ),
+            ),
+          ),
+        );
+        VoiceBarsPainter bars() =>
+            t
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: find.byKey(const Key('assist.voice.bars')),
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as VoiceBarsPainter;
+
+        final levels = [for (var i = 0; i < 60; i++) i / 60];
+        await t.pumpWidget(
+          pill(
+            PillListening(
+              levels: levels,
+              elapsed: const Duration(milliseconds: 4200),
+            ),
+            AssistAction.listening,
+          ),
+        );
+        expect(find.text('Listening…'), findsOneWidget);
+        expect(find.text('0:04'), findsOneWidget);
+        expect(bars().lift, 1);
+        expect(bars().levels, levels);
+        await t.tap(find.byKey(const Key('assist.action.listening')));
+        expect(taps, 1);
+
+        await t.pumpWidget(
+          pill(
+            PillTranscribing(
+              levels: levels,
+              elapsed: const Duration(milliseconds: 4200),
+            ),
+            AssistAction.transcribing,
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('Transcribing…'), findsOneWidget);
+        expect(bars().lift, 0);
+        await t.tap(find.byKey(const Key('assist.action.transcribing')));
+        expect(taps, 1);
+        expect(field(), findsNothing);
+      });
+
+      testWidgets('a new call while it listens: the recording is dropped and '
+          'the new call starts clean', (t) async {
+        final voice = FakeVoice();
+        await open(t, revision: 30, voice: voice);
+        await t.tap(disc('mic'));
+        await t.pump();
+        window.show();
+        await t.pumpAndSettle();
+        expect(voice.cancels, 1);
+        expect(disc('mic'), findsOneWidget);
+        expect(field(), findsOneWidget);
+      });
     });
 
     testWidgets('Thinking is off; on, the new chat thinks', (t) async {

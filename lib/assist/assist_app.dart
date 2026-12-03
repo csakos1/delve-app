@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api/api_error.dart';
 import '../api/models/models.dart';
 import '../api/protocol.dart';
 import '../app/chat.dart';
@@ -33,10 +34,13 @@ import '../ui/chat/attachments.dart';
 import '../ui/chat/chat_items.dart';
 import '../ui/widgets/page_scaffolds.dart';
 import '../ui/widgets/status_ui.dart';
+import '../voice/voice_input.dart';
+import '../voice/voice_take.dart';
 import 'assist_card.dart';
 import 'assist_pill.dart';
 import 'assist_screen.dart';
 import 'assist_window.dart';
+import 'assistant_settings.dart';
 
 final _assistCreatedProvider = StreamProvider.autoDispose
     .family<MessageRow?, String>(
@@ -92,7 +96,10 @@ class AssistApp extends StatelessWidget {
 /// extends it to the top. Opens out of the microphone once the window shows
 /// (320 ms: the pill leftwards from the bottom-right corner, the dim in from
 /// the right); closes by a swipe down, a tap on the scrim or back, and a run
-/// goes on meanwhile.
+/// goes on meanwhile. The microphone (V3a) listens in the pill until the
+/// question is over (silence or Stop), the computer turns the recording into
+/// text, and the text goes after 1 s unless Undo (Settings → Assistant: Send
+/// what I said; Listen when opened starts it with the opening).
 class AssistSurface extends ConsumerStatefulWidget {
   const AssistSurface({
     super.key,
@@ -153,11 +160,27 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   String? _sentScreenLabel;
   Uint8List? _sentScreenShot;
 
-  /// A short note above the chip row (the voice to come, a failure);
-  /// gone after a few seconds.
+  /// A short note above the chip row (a failure, something the voice
+  /// says for a moment); gone after a few seconds.
   String? _note;
   StatusKind _noteKind = StatusKind.info;
   Timer? _noteTimer;
+
+  // --- the voice (V3a) -------------------------------------------------------
+
+  /// The microphone, the recording to text.
+  late final VoiceTake _voice;
+
+  /// Settings → Assistant as this call found it (Listen when opened, Send
+  /// what I said); read again by every call.
+  Future<AssistantSettings?> _settings = Future.value();
+  bool _sendSpoken = true;
+
+  /// Recognised: the text goes when this fires (Undo cancels it).
+  Timer? _sendSpokenTimer;
+
+  /// Listen when opened: from the opening's 160 ms on.
+  Timer? _autoListen;
 
   /// The socket had its time to come up.
   bool _graceOver = false;
@@ -206,7 +229,13 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   @override
   void initState() {
     super.initState();
-    _text.addListener(() => setState(() {}));
+    _text.addListener(_textChanged);
+    _voice = VoiceTake(
+      input: ref.read(voiceInputProvider),
+      transcribe: _transcribe,
+      onText: _heard,
+    )..addListener(_voiceChanged);
+    _loadSettings();
     _attachments = ComposerAttachments(
       api: () => mounted ? ref.read(attachmentApiProvider) : null,
       prep: ref.read(imagePrepProvider),
@@ -244,6 +273,11 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   @override
   void dispose() {
     _opened?.close();
+    _autoListen?.cancel();
+    _sendSpokenTimer?.cancel();
+    _voice
+      ..removeListener(_voiceChanged)
+      ..dispose();
     _noteTimer?.cancel();
     _graceTimer?.cancel();
     _openFallback?.cancel();
@@ -264,6 +298,14 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   }
 
   void _attachmentsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Typing after a failed recording: the note about it goes.
+  void _textChanged() {
+    if (_text.text.isNotEmpty && _voice.failure != null && !_voice.busy) {
+      _voice.clearFailure();
+    }
     if (mounted) setState(() {});
   }
 
@@ -424,6 +466,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         ? DelveAssistant.reducedFade
         : DelveAssistant.opening;
     unawaited(_open.forward(from: 0));
+    _scheduleAutoListen();
   }
 
   /// The pill's width in the opening, 0 → 1 (64 dp → the full width).
@@ -442,6 +485,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     if (!mounted) return;
     _opened?.close();
     _opened = null;
+    _stopVoice();
+    _loadSettings();
     _text.clear();
     _attachments.clear();
     _field.unfocus();
@@ -468,6 +513,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       return;
     }
     _closing = true;
+    _stopVoice();
     _field.unfocus();
     _open.stop();
     _closeFromWidth = _openWidth;
@@ -494,6 +540,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     if (_drag.value > DelveAssistant.closeDistance ||
         v > DelveAssistant.closeVelocity) {
       _closing = true;
+      _stopVoice();
       _field.unfocus();
       final height = MediaQuery.sizeOf(context).height;
       await _drag.animateTo(
@@ -616,6 +663,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       _text.clear();
       _attachments.clear();
       if (mounted) {
+        _voice.clearFailure();
         if (attached != null) _screenSent(screen);
         // the keyboard goes down: the answer gets the room (N768)
         _field.unfocus();
@@ -759,6 +807,195 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     unawaited(widget.window.openInDelve(_conversationId));
   }
 
+  // --- the voice ---------------------------------------------------------------
+
+  void _loadSettings() {
+    final settings = ref.read(assistantPlatformProvider).state();
+    _settings = settings;
+    unawaited(
+      settings.then((s) {
+        if (s != null) _sendSpoken = s.sendWhatISaid;
+      }),
+    );
+  }
+
+  /// The server recognises speech (API 30); not known yet: it is tried.
+  bool get _sttSupported {
+    final session = ref.read(sessionProvider);
+    final revision = session is SessionPaired
+        ? session.meta?.apiRevision
+        : null;
+    return revision == null || revision >= kSttRevision;
+  }
+
+  /// The longest recording the server takes (`/meta`'s `stt_max_s`).
+  double get _sttMaxS {
+    final session = ref.read(sessionProvider);
+    final max = session is SessionPaired ? session.meta?.sttMaxS : null;
+    return max ?? kSttDefaultMaxS;
+  }
+
+  Future<SttResult> _transcribe(Uint8List wav) async {
+    final api = ref.read(apiProvider);
+    if (api == null) throw const ApiUnreachable('', 'not paired');
+    return api.transcribe(wav);
+  }
+
+  /// The microphone: listening until silence or Stop, then the text.
+  Future<void> _listen() async {
+    _finishOpening();
+    if (!_sttSupported) {
+      _say(AppLocalizations.of(context).assistVoiceServerOld);
+      return;
+    }
+    _noteTimer?.cancel();
+    _field.unfocus();
+    setState(() => _note = null);
+    await _voice.start(maxSeconds: _sttMaxS);
+  }
+
+  /// Listen when opened (Settings → Assistant): from the opening's 160 ms
+  /// on, only when the microphone is allowed already – the surface never
+  /// asks for it by itself.
+  void _scheduleAutoListen() {
+    _autoListen?.cancel();
+    _autoListen = Timer(
+      DelveAssistant.listenAfterOpen,
+      () => unawaited(_autoListenNow()),
+    );
+  }
+
+  Future<void> _autoListenNow() async {
+    _autoListen = null;
+    final settings = await _settings;
+    if (!mounted || _closing) return;
+    if (settings == null || !settings.listenWhenOpened || !_mayListen) return;
+    if (await _voice.input.permission() != MicPermission.granted) return;
+    if (!mounted || _closing || !_mayListen) return;
+    await _listen();
+  }
+
+  /// Nothing else is going on: paired, the server takes speech, an empty
+  /// field, nothing being sent.
+  bool get _mayListen {
+    if (ref.read(sessionProvider) is! SessionPaired || !_sttSupported) {
+      return false;
+    }
+    return _voice.phase == VoicePhase.idle &&
+        !_sending &&
+        _text.text.trim().isEmpty &&
+        _attachments.isEmpty;
+  }
+
+  /// The text is back: into the field; with Send what I said it goes after
+  /// 1 s unless Undo or a tap on it, otherwise it waits there.
+  void _heard(String text) {
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    if (!_sendSpoken) {
+      _voice.done();
+      return;
+    }
+    _sendSpokenTimer?.cancel();
+    _sendSpokenTimer = Timer(
+      DelveAssistant.recognisedSend,
+      () => unawaited(_sendSpokenNow()),
+    );
+  }
+
+  Future<void> _sendSpokenNow() async {
+    _sendSpokenTimer = null;
+    if (!mounted || _voice.phase != VoicePhase.recognised) return;
+    _voice.done();
+    await _send();
+  }
+
+  /// Undo, or a tap on the recognised text ([edit]: the keyboard comes for
+  /// it): the text stays in the field, nothing is sent.
+  void _keepSpoken({bool edit = false}) {
+    _sendSpokenTimer?.cancel();
+    _sendSpokenTimer = null;
+    _voice.done();
+    if (!edit) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _field.requestFocus();
+    });
+  }
+
+  /// The surface goes or a new call came: whatever the voice was doing
+  /// ends, nothing is sent.
+  void _stopVoice() {
+    _autoListen?.cancel();
+    _autoListen = null;
+    _sendSpokenTimer?.cancel();
+    _sendSpokenTimer = null;
+    unawaited(_voice.cancel());
+  }
+
+  void _voiceChanged() {
+    if (!mounted) return;
+    final failure = _voice.failure;
+    if (failure != null && failure.passing) {
+      // said for a moment, like any note
+      _say(_failureText(failure));
+      _voice.clearFailure();
+      return;
+    }
+    setState(() {});
+  }
+
+  String _failureText(VoiceFailure failure) {
+    final l = AppLocalizations.of(context);
+    return switch (failure) {
+      VoiceFailure.micDenied => l.assistMicDenied,
+      VoiceFailure.micBlocked => l.assistMicBlocked,
+      VoiceFailure.micBusy => l.assistMicBusy,
+      VoiceFailure.nothingHeard => l.assistVoiceNothing,
+      VoiceFailure.sttUnavailable => l.assistVoiceUnavailable,
+      VoiceFailure.sttFailed => l.assistVoiceFailed,
+      VoiceFailure.badAudio => l.assistVoiceBadAudio,
+      VoiceFailure.unreachable => l.assistVoiceUnreachable,
+      VoiceFailure.serverTooOld => l.assistVoiceServerOld,
+    };
+  }
+
+  /// A failure that stays until something else happens: the recognizer or
+  /// the server (Retry sends the same recording again), the microphone
+  /// blocked (the app's settings) or held by another app.
+  Widget _voiceNote(VoiceFailure failure) {
+    final l = AppLocalizations.of(context);
+    return AssistNote(
+      key: const Key('assist.voice.note'),
+      kind: StatusKind.alert,
+      icon: DelveIcons.error,
+      text: _failureText(failure),
+      actions: [
+        if (_voice.canRetry)
+          FilledButton.tonal(
+            key: const Key('assist.voice.retry'),
+            onPressed: () => unawaited(_voice.retry()),
+            child: Text(l.assistVoiceRetry),
+          ),
+        if (failure == VoiceFailure.micBlocked)
+          FilledButton.tonal(
+            key: const Key('assist.voice.settings'),
+            onPressed: () => unawaited(_openMicSettings()),
+            child: Text(l.assistMicSettings),
+          ),
+      ],
+    );
+  }
+
+  /// The app's page in the system settings; the surface goes meanwhile.
+  Future<void> _openMicSettings() async {
+    await _voice.input.openSettings();
+    if (!mounted) return;
+    _voice.clearFailure();
+    await _dismiss();
+  }
+
   // --- build -------------------------------------------------------------------
 
   @override
@@ -822,11 +1059,33 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         _text.text.trim().isNotEmpty ||
         !_attachments.isEmpty ||
         _screenAttached;
-    final action = hasDraft
-        ? AssistAction.send
-        : stopTarget != null
-        ? AssistAction.stop
-        : AssistAction.mic;
+    final voice = _voice.phase;
+    final action = switch (voice) {
+      VoicePhase.listening => AssistAction.listening,
+      VoicePhase.transcribing => AssistAction.transcribing,
+      _ =>
+        hasDraft
+            ? AssistAction.send
+            : stopTarget != null
+            ? AssistAction.stop
+            : AssistAction.mic,
+    };
+    final PillVoice? pillVoice = switch (voice) {
+      VoicePhase.idle => null,
+      VoicePhase.listening => PillListening(
+        levels: _voice.levels,
+        elapsed: _voice.elapsed,
+      ),
+      VoicePhase.transcribing => PillTranscribing(
+        levels: _voice.levels,
+        elapsed: _voice.elapsed,
+      ),
+      VoicePhase.recognised => PillRecognised(
+        text: _voice.text ?? _text.text,
+        onEdit: () => _keepSpoken(edit: true),
+        onUndo: _keepSpoken,
+      ),
+    };
 
     return PopScope(
       canPop: false,
@@ -858,9 +1117,12 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
               onAction: switch (action) {
                 AssistAction.send => () => unawaited(_send()),
                 AssistAction.stop => () => unawaited(_stop(stopTarget!.runId)),
-                AssistAction.mic => () => _say(l.assistVoiceSoon),
+                AssistAction.mic => () => unawaited(_listen()),
+                AssistAction.listening => () => unawaited(_voice.finish()),
+                AssistAction.transcribing => null,
               },
               reveal: reveal,
+              voice: pillVoice,
             ),
           ),
         ),
@@ -971,6 +1233,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       card = null;
     }
 
+    final failure = paired ? _voice.failure : null;
     final note = noConnection
         ? AssistNote(
             key: const Key('assist.noConnection'),
@@ -978,6 +1241,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             icon: DelveIcons.offline,
             text: l.assistNoConnection,
           )
+        : failure != null
+        ? _voiceNote(failure)
         : _note == null
         ? null
         : AssistNote(

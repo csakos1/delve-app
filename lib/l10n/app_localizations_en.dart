@@ -6953,8 +6953,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistStop => 'Stop the run';
 
   @override
-  String get assistVoiceSoon =>
-      'Voice is coming soon - type the question for now.';
+  String get assistListening => 'Listening…';
+
+  @override
+  String get assistTranscribing => 'Transcribing…';
+
+  @override
+  String get assistVoiceStop => 'Stop listening';
+
+  @override
+  String get assistSending => 'Sending…';
+
+  @override
+  String get assistUndo => 'Undo';
+
+  @override
+  String get assistEditSpoken => 'Edit what you said';
+
+  @override
+  String get assistVoiceServerOld =>
+      'Voice needs a newer server - update it, then try again.';
+
+  @override
+  String get assistVoiceNothing =>
+      'Didn\'t catch that - tap the microphone and try again.';
+
+  @override
+  String get assistVoiceUnavailable =>
+      'Speech recognition isn\'t running on the computer.';
+
+  @override
+  String get assistVoiceFailed => 'Couldn\'t recognise that.';
+
+  @override
+  String get assistVoiceBadAudio =>
+      'The computer couldn\'t take that recording - try again.';
+
+  @override
+  String get assistVoiceUnreachable =>
+      'Couldn\'t reach the server with the recording.';
+
+  @override
+  String get assistVoiceRetry => 'Retry';
+
+  @override
+  String get assistMicDenied =>
+      'Delve needs the microphone to hear you - allow it when asked.';
+
+  @override
+  String get assistMicBlocked =>
+      'The microphone is off for Delve in the phone\'s settings.';
+
+  @override
+  String get assistMicSettings => 'Open settings';
+
+  @override
+  String get assistMicBusy => 'The microphone is in use by another app.';
 
   @override
   String assistWaiting(String clock) {
@@ -7111,10 +7165,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantVoice => 'Voice';
 
   @override
-  String get assistantVoiceSoon =>
-      'Voice comes with the next update; these apply then.';
-
-  @override
   String get assistantListen => 'Listen when opened';
 
   @override
@@ -7131,7 +7181,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantReadAloud => 'Read answers aloud';
 
   @override
-  String get assistantReadAloudSub => 'Only when the question was spoken.';
+  String get assistantReadAloudSub =>
+      'Only when the question was spoken - comes with a later update.';
 
   @override
   String get assistantScreen => 'Screen';

@@ -37,6 +37,14 @@ const int kAlertsRevision = 28;
 /// as a `screen.md` attachment (V1b).
 const int kScreenContextRevision = 29;
 
+/// The revision that recognises speech (`POST /stt`, V3a): the assistant's
+/// microphone sends the recording there; with an older server it says the
+/// server needs an update.
+const int kSttRevision = 30;
+
+/// How long one recording may be when `/meta` does not say (`stt_max_s`).
+const double kSttDefaultMaxS = 60;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -157,6 +165,10 @@ abstract final class ApiRoutes {
   static const alerts = ('GET', '/api/v1/alerts');
   static const alert = ('GET', '/api/v1/alerts/{alert_id}');
   static const ackAlert = ('POST', '/api/v1/alerts/{alert_id}/ack');
+
+  /// Speech to text (V3a, API 30): the recording as the raw body (WAV) →
+  /// `stt_result`.
+  static const stt = ('POST', '/api/v1/stt');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -232,6 +244,7 @@ abstract final class ApiRoutes {
     alerts,
     alert,
     ackAlert,
+    stt,
     ws,
   ];
 

@@ -371,8 +371,7 @@ reached over Tailscale only.
   in Delve** (a chip from the first question on) opens the chat in the app. A tap on the
   scrim, back or a swipe down closes it and a run goes on. While llama-server is
   stopped the question waits with Start llama-server; without a connection (after 2 s)
-  a note and a disabled pill; unpaired, one card that opens the app. The microphone only says
-  that voice is coming (V3). Android side:
+  a note and a disabled pill; unpaired, one card that opens the app. Android side:
   `AssistService.kt` (`DelveInteractionService`, a session that starts
   `AssistActivity` at once, a recognizer stub that answers busy),
   `AssistActivity.kt` (translucent `FlutterActivity`, its own engine with `--assist`,
@@ -396,7 +395,7 @@ reached over Tailscale only.
   screen's tag; a follow-up does not send it again. Send lets the keyboard go down, so
   the answer gets the room. **Settings → Assistant** (the phone): whether Delve is the
   default assistant and a button to the system's page; Voice (Listen when opened, Send
-  what I said, Read answers aloud – kept for V3); Screen (Let Delve see the screen;
+  what I said, Read answers aloud – the last one waits for V3c); Screen (Let Delve see the screen;
   When attached, send: Text and screenshot / Text only). Android side: `ScreenText.kt`,
   `ScreenCapture.kt` (the session's part), `AssistPrefs.kt` (the switches, read by the
   session; `MainActivity`'s `hu.csakos.delve/assistant` channel), and the activity's
@@ -411,6 +410,27 @@ reached over Tailscale only.
   `outbox.context`): every chat shows a tag above the question's bubble (“Screen ·
   Firefox · hardverapro.hu”), a tap shows what went – the app, the page, the time, the
   text (selectable, Copy) – as a sheet, on the desktop a dialog.
+
+- V3a: the assistant listens (API 30, `kSttRevision`). The microphone on the pill's
+  disc records 16 kHz mono into memory (`VoiceRecorder.kt`: `AudioRecord`, the voice
+  recognition source, other apps' sound paused meanwhile; asked for at the first tap –
+  RECORD_AUDIO); the pill shows **Listening…**, bars that follow the level every 60 ms
+  and the time, the disc is Stop. The question ends by itself after ~1.2 s of silence
+  once speech was heard (`lib/voice/silence.dart`: the room's noise followed down at
+  once and up slowly), by Stop, or at `/meta`'s `stt_max_s` (60 s); nothing heard in
+  6 s gives up. A short haptic tick when it starts and when it stops by itself. Then
+  **Transcribing…** (the bars fall flat, the disc inert): the recording goes as WAV to
+  `POST /stt` – the computer's Parakeet, the server's corrections –, and the text comes
+  back **Recognised**: it is sent after 1 s, with the screen when attached, unless Undo
+  or a tap on it keeps it in the field (Send what I said off: always the field).
+  Listen when opened starts listening at the opening's 160 ms when the microphone is
+  allowed already. Failures: the recognizer not running (503), the server unreachable
+  or a failed recognition keep the recording for **Retry** while the surface is up; a
+  blocked microphone offers the app's settings; nothing heard, a refused recording or
+  an older server say so for a moment. Nothing is written anywhere: the recording is
+  dropped once the text is back, or with the surface. Dart: `lib/voice/` (the channel
+  `hu.csakos.delve/voice`, the silence detector, WAV, `VoiceTake`), shared with the
+  chat composer's microphone to come (V3b).
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
@@ -470,6 +490,9 @@ lib/
                              motion, the pill, the answer card, the activity's channel,
                              the Screen chip and screen.md (V1b), Settings → Assistant's
                              channel
+  voice/                     the microphone (V3): its channel (voice_input.dart), the
+                             end of a spoken question by silence (silence.dart), WAV,
+                             one take from the microphone to the text (voice_take.dart)
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

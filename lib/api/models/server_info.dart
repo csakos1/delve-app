@@ -12,6 +12,9 @@ abstract class ServerMeta with _$ServerMeta {
     String? revision,
     String? hermesExpectedVersion,
     int? approvalTimeoutS,
+
+    /// The longest recording speech to text takes, seconds (API 30).
+    double? sttMaxS,
   }) = _ServerMeta;
 
   factory ServerMeta.fromJson(Map<String, Object?> json) =>

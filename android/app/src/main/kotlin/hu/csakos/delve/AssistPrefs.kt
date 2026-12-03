@@ -14,8 +14,10 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * The assistant's switches (V1b, Settings → Assistant). Kept here rather
  * than in the app's database: the assistant's surface runs an engine of its
- * own with a database in memory, and DelveSession reads "Let Delve see the
- * screen" before any Flutter runs. The voice switches wait for V3.
+ * own with a database in memory (it reads these through AssistantChannel
+ * too), and DelveSession reads "Let Delve see the screen" before any Flutter
+ * runs. Listen when opened and Send what I said act from V3a; Read answers
+ * aloud waits for V3c.
  */
 object AssistPrefs {
     const val SEE_SCREEN = "seeScreen"

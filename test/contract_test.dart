@@ -126,6 +126,7 @@ void main() {
           'alerts': (j) => AlertList.fromJson(j).toJson(),
           'alert': (j) => Alert.fromJson(j).toJson(),
           'brief_alert': (j) => BriefAlert.fromJson(j).toJson(),
+          'stt_result': (j) => SttResult.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -176,6 +177,12 @@ void main() {
       expect(src.lastItemAt, isNotNull);
       final t = NewsTopic.fromJson(obj(sampleShapes['news_topic']));
       expect((t.items24h, t.sources), (5, 7));
+    });
+
+    test('stt_result keeps its values', () {
+      final r = SttResult.fromJson(obj(sampleShapes['stt_result']));
+      expect(r.text, startsWith('Nézd meg, mennyi most a Balaton'));
+      expect((r.seconds, r.ms), (6.7, 339));
     });
 
     test('the Inbox keeps its values', () {
@@ -855,6 +862,7 @@ void main() {
       final meta = ServerMeta.fromJson(obj(connection['meta']));
       expect(meta.apiRevision, contract['api_revision']);
       expect(meta.revision, 'eb4045ed6a94');
+      expect(meta.sttMaxS, 60.0);
       final status = ServerStatus.fromJson(obj(connection['status']));
       expect((status.hermes, status.thinkingRoute), (null, null));
     });

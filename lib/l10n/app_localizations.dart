@@ -10845,11 +10845,107 @@ abstract class AppLocalizations {
   /// **'Stop the run'**
   String get assistStop;
 
-  /// No description provided for @assistVoiceSoon.
+  /// No description provided for @assistListening.
   ///
   /// In en, this message translates to:
-  /// **'Voice is coming soon - type the question for now.'**
-  String get assistVoiceSoon;
+  /// **'Listening…'**
+  String get assistListening;
+
+  /// No description provided for @assistTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing…'**
+  String get assistTranscribing;
+
+  /// No description provided for @assistVoiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop listening'**
+  String get assistVoiceStop;
+
+  /// No description provided for @assistSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get assistSending;
+
+  /// No description provided for @assistUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get assistUndo;
+
+  /// No description provided for @assistEditSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit what you said'**
+  String get assistEditSpoken;
+
+  /// No description provided for @assistVoiceServerOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice needs a newer server - update it, then try again.'**
+  String get assistVoiceServerOld;
+
+  /// No description provided for @assistVoiceNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t catch that - tap the microphone and try again.'**
+  String get assistVoiceNothing;
+
+  /// No description provided for @assistVoiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech recognition isn\'t running on the computer.'**
+  String get assistVoiceUnavailable;
+
+  /// No description provided for @assistVoiceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t recognise that.'**
+  String get assistVoiceFailed;
+
+  /// No description provided for @assistVoiceBadAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer couldn\'t take that recording - try again.'**
+  String get assistVoiceBadAudio;
+
+  /// No description provided for @assistVoiceUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server with the recording.'**
+  String get assistVoiceUnreachable;
+
+  /// No description provided for @assistVoiceRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get assistVoiceRetry;
+
+  /// No description provided for @assistMicDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Delve needs the microphone to hear you - allow it when asked.'**
+  String get assistMicDenied;
+
+  /// No description provided for @assistMicBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is off for Delve in the phone\'s settings.'**
+  String get assistMicBlocked;
+
+  /// No description provided for @assistMicSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get assistMicSettings;
+
+  /// No description provided for @assistMicBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is in use by another app.'**
+  String get assistMicBusy;
 
   /// No description provided for @assistWaiting.
   ///
@@ -11103,12 +11199,6 @@ abstract class AppLocalizations {
   /// **'Voice'**
   String get assistantVoice;
 
-  /// No description provided for @assistantVoiceSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Voice comes with the next update; these apply then.'**
-  String get assistantVoiceSoon;
-
   /// No description provided for @assistantListen.
   ///
   /// In en, this message translates to:
@@ -11142,7 +11232,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantReadAloudSub.
   ///
   /// In en, this message translates to:
-  /// **'Only when the question was spoken.'**
+  /// **'Only when the question was spoken - comes with a later update.'**
   String get assistantReadAloudSub;
 
   /// No description provided for @assistantScreen.

@@ -805,6 +805,22 @@ class DelveApi {
     Attachment.fromJson,
   );
 
+  /// Speech to text (V3a, API 30): [wav] is the recording; the answer is
+  /// the text the computer heard. 503 `stt_unavailable`: the recognizer
+  /// does not run; 422 `empty` / `bad_audio` / `too_long`, 413 `too_large`.
+  /// The first request after the computer started also waits for the model
+  /// to load (~0.5 s).
+  Future<SttResult> transcribe(Uint8List wav) async => _parse(
+    await _json(
+      ApiRoutes.stt,
+      body: wav,
+      contentType: 'audio/wav',
+      sendTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 45),
+    ),
+    SttResult.fromJson,
+  );
+
   /// The bytes of an attachment; 410 `attachment_gone` once deleted.
   Future<Uint8List> attachmentBytes(String id) async {
     try {

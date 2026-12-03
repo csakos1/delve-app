@@ -1,5 +1,6 @@
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -8,9 +9,49 @@ import '../theme/delve_assistant.dart';
 import '../theme/delve_theme.dart';
 import '../ui/widgets/page_scaffolds.dart';
 
-/// What the pill's one accent disc shows: an empty field → the microphone,
-/// text → Send, an empty field while a run is live → Stop.
-enum AssistAction { mic, send, stop }
+/// What the pill's one disc shows: an empty field → the microphone, text →
+/// Send, an empty field while a run is live → Stop; while it listens →
+/// Stop listening; while the recording is on its way → a neutral, inert
+/// disc.
+enum AssistAction { mic, send, stop, listening, transcribing }
+
+/// What the pill shows in place of its field while the voice is in use
+/// (28P-d); null: the field.
+@immutable
+sealed class PillVoice {
+  const PillVoice();
+}
+
+/// Listening: “Listening…”, the bars following the level (0 – 1, oldest
+/// first), the time so far.
+final class PillListening extends PillVoice {
+  const PillListening({required this.levels, required this.elapsed});
+
+  final List<double> levels;
+  final Duration elapsed;
+}
+
+/// The recording is on its way: the bars fall flat, “Transcribing…”.
+final class PillTranscribing extends PillVoice {
+  const PillTranscribing({required this.levels, required this.elapsed});
+
+  final List<double> levels;
+  final Duration elapsed;
+}
+
+/// The text is back: it goes by itself once the line under it has filled
+/// (1 s); [onUndo] or a tap on the text ([onEdit]) keeps it in the field.
+final class PillRecognised extends PillVoice {
+  const PillRecognised({
+    required this.text,
+    required this.onEdit,
+    required this.onUndo,
+  });
+
+  final String text;
+  final VoidCallback onEdit;
+  final VoidCallback onUndo;
+}
 
 /// Where the opening (or closing) motion stands for the pill. [width] runs
 /// 0 → 1 (64 dp → the full width), the others are opacities and the disc's
@@ -58,6 +99,7 @@ class AssistPill extends StatefulWidget {
     required this.action,
     required this.onAction,
     this.reveal = PillReveal.done,
+    this.voice,
   });
 
   final TextEditingController controller;
@@ -73,6 +115,9 @@ class AssistPill extends StatefulWidget {
   final AssistAction action;
   final VoidCallback? onAction;
   final PillReveal reveal;
+
+  /// The voice in place of the field (null: the field).
+  final PillVoice? voice;
 
   @override
   State<AssistPill> createState() => _AssistPillState();
@@ -109,78 +154,41 @@ class _AssistPillState extends State<AssistPill> {
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
     final cs = context.colors;
-    final d = context.delve;
     final r = widget.reveal;
     final radius = _multiline
         ? DelveAssistant.pillRadiusMultiline
         : DelveAssistant.pillRadius;
 
+    final voice = widget.voice;
+    final Widget row = switch (voice) {
+      null => _fieldRow(context),
+      PillListening(:final levels, :final elapsed) => _voiceRow(
+        context,
+        listening: true,
+        levels: levels,
+        elapsed: elapsed,
+      ),
+      PillTranscribing(:final levels, :final elapsed) => _voiceRow(
+        context,
+        listening: false,
+        levels: levels,
+        elapsed: elapsed,
+      ),
+      final PillRecognised recognised => _Recognised(
+        key: const ValueKey('assist.voice.recognised'),
+        voice: recognised,
+      ),
+    };
     final contents = Padding(
       padding: const EdgeInsets.all(DelveAssistant.pillPadding),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          _RoundButton(
-            key: const Key('assist.add'),
-            icon: DelveIcons.add,
-            tooltip: l.assistAdd,
-            filled: true,
-            onPressed: widget.enabled ? widget.onAdd : null,
-          ),
-          const SizedBox(width: DelveTokens.space1),
-          Expanded(
-            child: TextField(
-              key: const Key('assist.field'),
-              controller: widget.controller,
-              focusNode: widget.focus,
-              enabled: widget.enabled,
-              minLines: 1,
-              maxLines: 5,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-              cursorColor: cs.primary,
-              cursorWidth: 2,
-              style: context.text.bodyLarge!.copyWith(
-                fontSize: 16,
-                height: 1.5,
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                filled: false,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 12,
-                ),
-                hintText: widget.hint,
-                hintStyle: context.text.bodyLarge!.copyWith(
-                  fontSize: 16,
-                  height: 1.5,
-                  color: d.textMuted,
-                ),
-              ),
-            ),
-          ),
-          _RoundButton(
-            key: const Key('assist.thinking'),
-            icon: DelveIcons.thinking,
-            tooltip: l.assistThinking,
-            selected: widget.thinking,
-            onPressed: widget.enabled ? widget.onThinking : null,
-          ),
-          const SizedBox(width: DelveTokens.space1),
-          // the disc's place: the disc itself is drawn on top (it has a
-          // motion of its own)
-          const SizedBox(
-            width: DelveAssistant.action,
-            height: DelveAssistant.action,
-          ),
-        ],
+      child: AnimatedSwitcher(
+        duration: DelveAssistant.voiceSwap,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.bottomCenter,
+          children: [...previous, ?current],
+        ),
+        child: row,
       ),
     );
 
@@ -239,29 +247,313 @@ class _AssistPillState extends State<AssistPill> {
                 ),
               ),
             ),
-            Positioned(
-              right: DelveAssistant.pillPadding,
-              bottom: DelveAssistant.pillPadding,
-              child: Opacity(
-                opacity: r.discOpacity.clamp(0.0, 1.0),
-                child: Transform.scale(
-                  scale: r.discScale,
-                  child: _ActionDisc(
-                    action: widget.action,
-                    enabled: widget.enabled,
-                    onPressed: widget.onAction,
+            // recognised: no disc – the text goes by itself
+            if (voice is! PillRecognised)
+              Positioned(
+                right: DelveAssistant.pillPadding,
+                bottom: DelveAssistant.pillPadding,
+                child: Opacity(
+                  opacity: r.discOpacity.clamp(0.0, 1.0),
+                  child: Transform.scale(
+                    scale: r.discScale,
+                    child: _ActionDisc(
+                      action: widget.action,
+                      enabled: widget.enabled,
+                      onPressed: widget.onAction,
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         );
       },
     );
   }
+
+  /// “+” · the field · Thinking · the disc's place.
+  Widget _fieldRow(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final d = context.delve;
+    return Row(
+      key: const ValueKey('assist.pill.field'),
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        _RoundButton(
+          key: const Key('assist.add'),
+          icon: DelveIcons.add,
+          tooltip: l.assistAdd,
+          filled: true,
+          onPressed: widget.enabled ? widget.onAdd : null,
+        ),
+        const SizedBox(width: DelveTokens.space1),
+        Expanded(
+          child: TextField(
+            key: const Key('assist.field'),
+            controller: widget.controller,
+            focusNode: widget.focus,
+            enabled: widget.enabled,
+            minLines: 1,
+            maxLines: 5,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            cursorColor: cs.primary,
+            cursorWidth: 2,
+            style: context.text.bodyLarge!.copyWith(fontSize: 16, height: 1.5),
+            decoration: InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              filled: false,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: 12,
+              ),
+              hintText: widget.hint,
+              hintStyle: context.text.bodyLarge!.copyWith(
+                fontSize: 16,
+                height: 1.5,
+                color: d.textMuted,
+              ),
+            ),
+          ),
+        ),
+        _RoundButton(
+          key: const Key('assist.thinking'),
+          icon: DelveIcons.thinking,
+          tooltip: l.assistThinking,
+          selected: widget.thinking,
+          onPressed: widget.enabled ? widget.onThinking : null,
+        ),
+        const SizedBox(width: DelveTokens.space1),
+        // the disc's place: the disc itself is drawn on top (it has a
+        // motion of its own)
+        const SizedBox(
+          width: DelveAssistant.action,
+          height: DelveAssistant.action,
+        ),
+      ],
+    );
+  }
+
+  /// Listening / transcribing: the label, the bars, the time, the disc's
+  /// place. One row for both (the bars fall flat in it, nothing swaps).
+  Widget _voiceRow(
+    BuildContext context, {
+    required bool listening,
+    required List<double> levels,
+    required Duration elapsed,
+  }) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final d = context.delve;
+    return SizedBox(
+      key: const ValueKey('assist.pill.voice'),
+      height: DelveAssistant.action,
+      child: Row(
+        children: [
+          const SizedBox(width: DelveTokens.space3),
+          Text(
+            listening ? l.assistListening : l.assistTranscribing,
+            key: Key(
+              listening
+                  ? 'assist.voice.listening'
+                  : 'assist.voice.transcribing',
+            ),
+            style: context.text.labelLarge!.copyWith(
+              fontSize: 13,
+              color: listening ? cs.primary : cs.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: DelveTokens.space3),
+          Expanded(
+            child: _VoiceBars(levels: levels, flat: !listening),
+          ),
+          const SizedBox(width: DelveTokens.space3),
+          Text(
+            voiceClock(elapsed),
+            key: const Key('assist.voice.clock'),
+            style: DelveText.monoSmall.copyWith(color: d.textMuted),
+          ),
+          const SizedBox(width: DelveTokens.space3),
+          const SizedBox(width: DelveAssistant.action),
+        ],
+      ),
+    );
+  }
 }
 
-/// The one 48 dp accent disc: microphone, Send or Stop.
+/// `m:ss` of a recording.
+String voiceClock(Duration d) {
+  final s = d.inSeconds;
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+/// The waveform: bars 3 wide, 3 apart, 4 – 36 high, the newest at the
+/// right; [flat] (transcribing) brings them down to 4 dp at 55 % in 150 ms.
+class _VoiceBars extends StatelessWidget {
+  const _VoiceBars({required this.levels, required this.flat});
+
+  final List<double> levels;
+  final bool flat;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.colors.primary;
+    return SizedBox(
+      key: const Key('assist.voice.bars'),
+      height: DelveAssistant.voiceBarMax,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: flat ? 0 : 1),
+        duration: DelveAssistant.voiceFlatten,
+        builder: (context, lift, _) => CustomPaint(
+          painter: VoiceBarsPainter(levels: levels, lift: lift, color: color),
+        ),
+      ),
+    );
+  }
+}
+
+/// Paints [levels] (0 – 1) as bars from the right; [lift] 1 = live, 0 =
+/// flat at 4 dp and 55 %.
+class VoiceBarsPainter extends CustomPainter {
+  const VoiceBarsPainter({
+    required this.levels,
+    required this.lift,
+    required this.color,
+  });
+
+  final List<double> levels;
+  final double lift;
+  final Color color;
+
+  /// How many bars fit in [width].
+  static int countFor(double width) {
+    const step = DelveAssistant.voiceBar + DelveAssistant.voiceBarGap;
+    return ((width + DelveAssistant.voiceBarGap) / step).floor();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final count = countFor(size.width);
+    if (count <= 0) return;
+    final opacity = lerpDouble(DelveAssistant.voiceFlatOpacity, 1, lift)!;
+    final paint = Paint()..color = color.withValues(alpha: opacity);
+    final shown = levels.length > count
+        ? levels.sublist(levels.length - count)
+        : levels;
+    final pad = count - shown.length;
+    final mid = size.height / 2;
+    const span = DelveAssistant.voiceBarMax - DelveAssistant.voiceBarMin;
+    for (var i = 0; i < count; i++) {
+      final v = i < pad ? 0.0 : shown[i - pad].clamp(0.0, 1.0);
+      final h = DelveAssistant.voiceBarMin + span * v * lift;
+      final x = i * (DelveAssistant.voiceBar + DelveAssistant.voiceBarGap);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, mid - h / 2, DelveAssistant.voiceBar, h),
+          const Radius.circular(DelveAssistant.voiceBar / 2),
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(VoiceBarsPainter old) =>
+      old.lift != lift || old.color != color || !listEquals(old.levels, levels);
+}
+
+/// Recognised: the text (a tap keeps it for editing), under it the 2 dp
+/// line that fills in 1 s, “Sending…” and Undo.
+class _Recognised extends StatelessWidget {
+  const _Recognised({super.key, required this.voice});
+
+  final PillRecognised voice;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: DelveAssistant.action),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 6, 4, 0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              label: l.assistEditSpoken,
+              child: GestureDetector(
+                key: const Key('assist.voice.text'),
+                behavior: HitTestBehavior.opaque,
+                onTap: voice.onEdit,
+                child: Text(
+                  voice.text,
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.bodyLarge!.copyWith(
+                    fontSize: 16,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: DelveTokens.space1),
+            Row(
+              children: [
+                Expanded(
+                  child: TweenAnimationBuilder<double>(
+                    key: const Key('assist.voice.line'),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: DelveAssistant.recognisedSend,
+                    builder: (context, t, _) => Container(
+                      height: DelveAssistant.recognisedLine,
+                      decoration: BoxDecoration(
+                        color: cs.outlineVariant,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: t,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: cs.primary,
+                            borderRadius: BorderRadius.circular(1),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: DelveTokens.space3),
+                Text(
+                  l.assistSending,
+                  style: context.text.labelMedium!.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+                TextButton(
+                  key: const Key('assist.voice.undo'),
+                  onPressed: voice.onUndo,
+                  child: Text(l.assistUndo),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one 48 dp disc: microphone, Send or Stop (accent); while listening,
+/// Stop listening (accent, usable without a connection); while the
+/// recording is on its way, neutral (`surface-4`) and inert.
 class _ActionDisc extends StatelessWidget {
   const _ActionDisc({
     required this.action,
@@ -282,14 +574,28 @@ class _ActionDisc extends StatelessWidget {
       AssistAction.mic => (DelveIcons.mic, l.assistVoice, true),
       AssistAction.send => (DelveIcons.send, l.assistSend, false),
       AssistAction.stop => (DelveIcons.stop, l.assistStop, true),
+      AssistAction.listening => (DelveIcons.stop, l.assistVoiceStop, true),
+      AssistAction.transcribing => (
+        DelveIcons.more,
+        l.assistTranscribing,
+        false,
+      ),
     };
-    final on = enabled && onPressed != null;
+    final neutral = action == AssistAction.transcribing;
+    final on =
+        !neutral &&
+        onPressed != null &&
+        (enabled || action == AssistAction.listening);
     return Semantics(
       button: true,
       label: label,
       child: Material(
         key: Key('assist.action.${action.name}'),
-        color: on ? cs.primary : cs.onSurface.withValues(alpha: 0.12),
+        color: neutral
+            ? cs.surfaceContainerHighest
+            : on
+            ? cs.primary
+            : cs.onSurface.withValues(alpha: 0.12),
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -312,7 +618,11 @@ class _ActionDisc extends StatelessWidget {
                   key: ValueKey(action),
                   size: DelveAssistant.actionIcon,
                   filled: filled,
-                  color: on ? cs.onPrimary : d.textDisabled,
+                  color: neutral
+                      ? cs.onSurfaceVariant
+                      : on
+                      ? cs.onPrimary
+                      : d.textDisabled,
                 ),
               ),
             ),

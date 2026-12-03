@@ -88,6 +88,29 @@ abstract final class DelveAssistant {
   /// a new line is uncovered at the bottom (nothing is cut at the top).
   static const Duration lineGrow = Duration(milliseconds: 150); // easeOutCubic
   static const Duration micToSend = Duration(milliseconds: 100);
+
+  // Voice (28P-d, V3a): listening, transcribing, recognised.
+  static const double voiceBar = 3; // wide, radius 1.5
+  static const double voiceBarGap = 3;
+  static const double voiceBarMin = 4;
+  static const double voiceBarMax = 36;
+  static const double voiceFlatOpacity = 0.55; // transcribing
+  /// The field goes, “Listening…” and the bars come (the field fades in
+  /// 80 ms, the bars in 100).
+  static const Duration voiceSwap = Duration(milliseconds: 100);
+
+  /// Transcribing: the bars fall to 4 dp.
+  static const Duration voiceFlatten = Duration(milliseconds: 150);
+
+  /// Recognised: the text fades in, a 2 dp line fills in 1 s, then it is
+  /// sent (unless Undo or a tap on the text).
+  static const Duration recognisedFade = Duration(milliseconds: 120);
+  static const Duration recognisedSend = Duration(seconds: 1);
+  static const double recognisedLine = 2;
+
+  /// Listen when opened: listening starts at the opening's 160 ms, its last
+  /// 160 ms are not waited for.
+  static const Duration listenAfterOpen = Duration(milliseconds: 160);
   static const Duration reducedFade = Duration(milliseconds: 120);
   static const Duration reducedClose = Duration(milliseconds: 100);
 }

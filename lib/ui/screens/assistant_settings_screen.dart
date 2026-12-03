@@ -160,15 +160,6 @@ class _AssistantSettingsScreenState
           ),
         ),
         _Section(l.assistantVoice),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            DelveTokens.space4,
-            0,
-            DelveTokens.space4,
-            DelveTokens.space2,
-          ),
-          child: Text(l.assistantVoiceSoon, style: muted),
-        ),
         toggle(
           AssistantSwitch.listenWhenOpened,
           icon: DelveIcons.mic,

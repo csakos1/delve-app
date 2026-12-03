@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:delve/api/api_error.dart';
 import 'package:delve/api/protocol.dart';
 import 'package:delve/api/rest_client.dart';
+import 'package:delve/voice/wav.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_server.dart';
@@ -125,6 +128,38 @@ void main() {
     await expectLater(api().meta(), throwsA(isA<ApiBadResponse>()));
     server.json('GET', '/api/v1/meta', [1, 2, 3]);
     await expectLater(api().meta(), throwsA(isA<ApiBadResponse>()));
+  });
+
+  test('speech to text: the WAV as the raw body, the text back; the '
+      "recognizer's failures by their codes", () async {
+    final wav = wavOf(Uint8List(3200));
+    server.json('POST', '/api/v1/stt', {
+      'text': 'Nézd meg a vízállást.',
+      'seconds': 0.1,
+      'ms': 40,
+    });
+    final r = await api(token: 'dlv_x').transcribe(wav);
+    expect((r.text, r.seconds, r.ms), ('Nézd meg a vízállást.', 0.1, 40));
+    final req = server.requests.single;
+    expect(req.uri.path, '/api/v1/stt');
+    expect(req.contentType, startsWith('audio/wav'));
+    expect(req.data, same(wav));
+    expect(req.headers['Authorization'], 'Bearer dlv_x');
+
+    server.json(
+      'POST',
+      '/api/v1/stt',
+      FakeServer.detail('stt_unavailable'),
+      status: 503,
+    );
+    await expectLater(
+      api(token: 'dlv_x').transcribe(wav),
+      throwsA(
+        isA<ApiRequestError>()
+            .having((e) => e.status, 'status', 503)
+            .having((e) => e.code, 'code', 'stt_unavailable'),
+      ),
+    );
   });
 
   test('unpair is a DELETE with the token and accepts 204', () async {

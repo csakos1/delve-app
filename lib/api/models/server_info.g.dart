@@ -12,6 +12,7 @@ _ServerMeta _$ServerMetaFromJson(Map<String, dynamic> json) => _ServerMeta(
   revision: json['revision'] as String?,
   hermesExpectedVersion: json['hermes_expected_version'] as String?,
   approvalTimeoutS: (json['approval_timeout_s'] as num?)?.toInt(),
+  sttMaxS: (json['stt_max_s'] as num?)?.toDouble(),
 );
 
 Map<String, dynamic> _$ServerMetaToJson(_ServerMeta instance) =>
@@ -21,6 +22,7 @@ Map<String, dynamic> _$ServerMetaToJson(_ServerMeta instance) =>
       'revision': instance.revision,
       'hermes_expected_version': instance.hermesExpectedVersion,
       'approval_timeout_s': instance.approvalTimeoutS,
+      'stt_max_s': instance.sttMaxS,
     };
 
 _ThinkingRoute _$ThinkingRouteFromJson(Map<String, dynamic> json) =>
