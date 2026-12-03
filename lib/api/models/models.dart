@@ -20,4 +20,5 @@ export 'stt_result.dart';
 export 'system_info.dart';
 export 'timeline.dart';
 export 'tool_step.dart';
+export 'tts_plan.dart';
 export 'watch.dart';

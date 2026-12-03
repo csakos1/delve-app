@@ -30,6 +30,8 @@ from delve import alerts as al
 from delve.db.models import Alert
 from delve.screen import parse_context
 from delve.stt import Transcript, stt_out
+from delve.speech_text import plan_out
+from delve.speech_text import prepare as prepare_speech
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -465,6 +467,10 @@ shapes = {
     "stt_result": stt_out(Transcript(
         text="Nézd meg, mennyi most a Balaton vízállása Siófoknál, és írd meg röviden.",
         seconds=6.7, ms=339)),
+    # V3c: POST /api/v1/tts/prepare (a short answer as the voice reads it)
+    "tts_plan": plan_out(prepare_speech(
+        "A Balaton vízállása Siófoknál **118 cm**, 2 cm-rel magasabb, mint tegnap.\n\n"
+        "```bash\ncurl -s https://www.vizugy.hu/\n```")),
 }
 c, m, a = shapes["conversation"], shapes["message"], shapes["approval"]
 base = {"conversation_id": conv.id, "run_id": run.run_id}
@@ -509,7 +515,8 @@ connection = {
                  "hermes_version": "0.22.2", "thinking_route": {"ok": True, "run_id": run.run_id, "at": t0.isoformat()},
                  "epoch": "9f8e7d6c5b4a3921", "seq": 1042, "resync_required": False},
     "meta": {"server_version": "0.1.0", "api_revision": API_REVISION, "revision": "eb4045ed6a94", "python": "3.14.8",
-             "hermes_expected_version": "0.22.2", "approval_timeout_s": 300, "stt_max_s": 60.0},
+             "hermes_expected_version": "0.22.2", "approval_timeout_s": 300, "stt_max_s": 60.0,
+             "tts": True},
     "status": {"server_version": "0.1.0", "api_revision": API_REVISION, "revision": None, "hermes": None,
                "hermes_version": None, "thinking_route": None},
     "history_message": {**m, "tool_steps": [shapes["tool_step"]]},

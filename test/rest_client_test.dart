@@ -162,6 +162,53 @@ void main() {
     );
   });
 
+  test('speech (V3c): speak=1 wakes the voice with the recording; an answer '
+      'cut into segments; one segment as WAV bytes; the voice\'s failures by '
+      'their codes', () async {
+    final wav = wavOf(Uint8List(3200));
+    server.json('POST', '/api/v1/stt', {
+      'text': 'Mennyi?',
+      'seconds': 0.1,
+      'ms': 40,
+    });
+    await api(token: 'dlv_x').transcribe(wav, speak: true);
+    expect(server.requests.last.uri.queryParameters, {'speak': '1'});
+    await api(token: 'dlv_x').transcribe(wav);
+    expect(server.requests.last.uri.queryParameters, isEmpty);
+
+    server.json('POST', '/api/v1/tts/prepare', {
+      'segments': ['Első.', ' ', 'Második.'],
+      'cut': true,
+    });
+    final plan = await api(token: 'dlv_x').ttsPrepare('**Első.** Második.');
+    expect(plan.segments, ['Első.', 'Második.']);
+    expect(plan.cut, isTrue);
+    expect(server.requests.last.data, {'text': '**Első.** Második.'});
+
+    final voice = wavOf(Uint8List(4800), rate: 24000);
+    server.on('POST', '/api/v1/tts', (_) => FakeReply(200, voice));
+    final bytes = await api(token: 'dlv_x').tts('Első.');
+    expect(bytes, voice);
+    expect(readWav(bytes)!.rate, 24000);
+    expect(server.requests.last.data, {'text': 'Első.'});
+    expect(server.requests.last.headers['Authorization'], 'Bearer dlv_x');
+
+    server.json(
+      'POST',
+      '/api/v1/tts',
+      FakeServer.detail('tts_busy'),
+      status: 503,
+    );
+    await expectLater(
+      api(token: 'dlv_x').tts('Első.'),
+      throwsA(
+        isA<ApiRequestError>()
+            .having((e) => e.status, 'status', 503)
+            .having((e) => e.code, 'code', 'tts_busy'),
+      ),
+    );
+  });
+
   test('unpair is a DELETE with the token and accepts 204', () async {
     await api(token: 'dlv_x').unpair();
     expect(server.calls, ['DELETE /api/v1/devices/me']);

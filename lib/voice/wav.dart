@@ -36,3 +36,48 @@ Uint8List wavOf(Uint8List pcm, {int rate = kVoiceRate}) {
 /// How long [bytes] of 16-bit mono samples at [rate] play.
 Duration pcmLength(int bytes, {int rate = kVoiceRate}) =>
     Duration(microseconds: (bytes ~/ 2) * 1000000 ~/ rate);
+
+/// A WAV's samples: 16-bit little endian PCM, mono, at [rate].
+final class WavAudio {
+  const WavAudio({required this.pcm, required this.rate});
+
+  final Uint8List pcm;
+  final int rate;
+
+  Duration get length => pcmLength(pcm.length, rate: rate);
+}
+
+/// The samples of a WAV the computer's voice sent (V3c): PCM, mono, 16-bit;
+/// null for anything else (or a broken file). The chunks are walked, so a
+/// `LIST` chunk before `data` is fine.
+WavAudio? readWav(Uint8List bytes) {
+  if (bytes.length < 44) return null;
+  final b = ByteData.sublistView(bytes);
+  String tag(int at) => String.fromCharCodes(bytes.sublist(at, at + 4));
+  if (tag(0) != 'RIFF' || tag(8) != 'WAVE') return null;
+  int? rate;
+  var at = 12;
+  while (at + 8 <= bytes.length) {
+    final id = tag(at);
+    final size = b.getUint32(at + 4, Endian.little);
+    final body = at + 8;
+    if (id == 'fmt ') {
+      if (body + 16 > bytes.length) return null;
+      final format = b.getUint16(body, Endian.little);
+      final channels = b.getUint16(body + 2, Endian.little);
+      final bits = b.getUint16(body + 14, Endian.little);
+      if (format != 1 || channels != 1 || bits != 16) return null;
+      rate = b.getUint32(body + 4, Endian.little);
+    } else if (id == 'data') {
+      if (rate == null || rate <= 0) return null;
+      final end = body + size > bytes.length ? bytes.length : body + size;
+      final whole = end - (end - body) % 2;
+      return WavAudio(
+        pcm: Uint8List.sublistView(bytes, body, whole),
+        rate: rate,
+      );
+    }
+    at = body + size + size % 2; // chunks are padded to even sizes
+  }
+  return null;
+}

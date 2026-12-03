@@ -25,13 +25,15 @@ import io.flutter.plugin.common.MethodChannel
  * again while the surface is up; "displayed" – the window shows Flutter's
  * first frame, the opening motion starts (it would run unseen before).
  *
- * The same engine also gets VoiceChannel (the microphone, V3) and
- * AssistantChannel (Settings → Assistant's switches: Listen when opened,
- * Send what I said).
+ * The same engine also gets VoiceChannel (the microphone, V3),
+ * SpeechChannel (reading answers aloud, V3c) and AssistantChannel
+ * (Settings → Assistant's switches: Listen when opened, Send what I said,
+ * Read answers aloud).
  */
 class AssistActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var voice: VoiceChannel? = null
+    private var speech: SpeechChannel? = null
     private var switches: MethodChannel? = null
 
     /** The call this surface belongs to (finished when the surface goes). */
@@ -70,6 +72,7 @@ class AssistActivity : FlutterActivity() {
         }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         voice = VoiceChannel(this, messenger)
+        speech = SpeechChannel(this, messenger)
         switches = AssistantChannel.attach(this, messenger)
     }
 
@@ -84,6 +87,8 @@ class AssistActivity : FlutterActivity() {
         channel = null
         voice?.dispose()
         voice = null
+        speech?.dispose()
+        speech = null
         switches?.setMethodCallHandler(null)
         switches = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -114,9 +119,11 @@ class AssistActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        // a take in progress ends with the surface
+        // a take in progress and an answer being read end with the surface
         voice?.dispose()
         voice = null
+        speech?.dispose()
+        speech = null
         // the call is over with its surface; a newer call keeps its own
         if (!isChangingConfigurations) {
             val s = session

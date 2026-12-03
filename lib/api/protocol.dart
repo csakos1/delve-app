@@ -45,6 +45,12 @@ const int kSttRevision = 30;
 /// How long one recording may be when `/meta` does not say (`stt_max_s`).
 const double kSttDefaultMaxS = 60;
 
+/// The revision that reads answers aloud (`POST /tts/prepare`, `POST /tts`,
+/// `/stt?speak=1`, `/meta` `tts`; V3c): the assistant speaks with the
+/// computer's voice; with an older server the phone's own voice reads the
+/// answer, cut up by the app.
+const int kTtsRevision = 31;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -169,6 +175,11 @@ abstract final class ApiRoutes {
   /// Speech to text (V3a, API 30): the recording as the raw body (WAV) →
   /// `stt_result`.
   static const stt = ('POST', '/api/v1/stt');
+
+  /// Speech (V3c, API 31): an answer as the voice reads it (`{text}` →
+  /// `tts_plan`), and one of its segments as WAV.
+  static const ttsPrepare = ('POST', '/api/v1/tts/prepare');
+  static const tts = ('POST', '/api/v1/tts');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -245,6 +256,8 @@ abstract final class ApiRoutes {
     alert,
     ackAlert,
     stt,
+    ttsPrepare,
+    tts,
     ws,
   ];
 

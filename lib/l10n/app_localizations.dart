@@ -10947,6 +10947,36 @@ abstract class AppLocalizations {
   /// **'The microphone is in use by another app.'**
   String get assistMicBusy;
 
+  /// No description provided for @assistReadingAloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading aloud'**
+  String get assistReadingAloud;
+
+  /// No description provided for @assistReadingPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading aloud · phone voice'**
+  String get assistReadingPhone;
+
+  /// No description provided for @assistReadAloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Read aloud'**
+  String get assistReadAloud;
+
+  /// No description provided for @assistStopReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading'**
+  String get assistStopReading;
+
+  /// No description provided for @assistReadNoVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t read aloud - the computer\'s voice is off and the phone has no Hungarian voice.'**
+  String get assistReadNoVoice;
+
   /// No description provided for @assistWaiting.
   ///
   /// In en, this message translates to:
@@ -11232,7 +11262,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantReadAloudSub.
   ///
   /// In en, this message translates to:
-  /// **'Only when the question was spoken - comes with a later update.'**
+  /// **'Only when the question was spoken - the computer\'s voice, or the phone\'s when it can\'t.'**
   String get assistantReadAloudSub;
 
   /// No description provided for @assistantScreen.

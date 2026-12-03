@@ -127,6 +127,7 @@ void main() {
           'alert': (j) => Alert.fromJson(j).toJson(),
           'brief_alert': (j) => BriefAlert.fromJson(j).toJson(),
           'stt_result': (j) => SttResult.fromJson(j).toJson(),
+          'tts_plan': (j) => TtsPlan.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -183,6 +184,15 @@ void main() {
       final r = SttResult.fromJson(obj(sampleShapes['stt_result']));
       expect(r.text, startsWith('Nézd meg, mennyi most a Balaton'));
       expect((r.seconds, r.ms), (6.7, 339));
+    });
+
+    test('tts_plan keeps its segments: numbers written out, a code block '
+        'as one sentence', () {
+      final p = TtsPlan.fromJson(obj(sampleShapes['tts_plan']));
+      expect(p.segments, hasLength(2));
+      expect(p.segments.first, contains('118 centiméter'));
+      expect(p.segments.last, 'A kódot a képernyőn látod.');
+      expect(p.cut, isFalse);
     });
 
     test('the Inbox keeps its values', () {
@@ -863,6 +873,7 @@ void main() {
       expect(meta.apiRevision, contract['api_revision']);
       expect(meta.revision, 'eb4045ed6a94');
       expect(meta.sttMaxS, 60.0);
+      expect(meta.tts, isTrue);
       final status = ServerStatus.fromJson(obj(connection['status']));
       expect((status.hermes, status.thinkingRoute), (null, null));
     });

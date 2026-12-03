@@ -7011,6 +7011,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistMicBusy => 'The microphone is in use by another app.';
 
   @override
+  String get assistReadingAloud => 'Reading aloud';
+
+  @override
+  String get assistReadingPhone => 'Reading aloud · phone voice';
+
+  @override
+  String get assistReadAloud => 'Read aloud';
+
+  @override
+  String get assistStopReading => 'Stop reading';
+
+  @override
+  String get assistReadNoVoice =>
+      'Can\'t read aloud - the computer\'s voice is off and the phone has no Hungarian voice.';
+
+  @override
   String assistWaiting(String clock) {
     return 'waiting for the agent · $clock';
   }
@@ -7182,7 +7198,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantReadAloudSub =>
-      'Only when the question was spoken - comes with a later update.';
+      'Only when the question was spoken - the computer\'s voice, or the phone\'s when it can\'t.';
 
   @override
   String get assistantScreen => 'Screen';

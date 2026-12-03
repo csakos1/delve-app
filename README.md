@@ -432,6 +432,26 @@ reached over Tailscale only.
   `hu.csakos.delve/voice`, the silence detector, WAV, `VoiceTake`), shared with the
   chat composer's microphone to come (V3b).
 
+- V3c: the assistant reads answers aloud (API 31, `kTtsRevision`). The answer to a
+  spoken question (from the microphone, edited or not) is read by itself once its run
+  has finished – the run's final answer, once – when Settings → Assistant → Read
+  answers aloud is on; the meta line's `volume_up` reads any finished answer (Stop
+  reading while it reads). `POST /tts/prepare` cuts the answer up the way the voice
+  reads it (numbers, units, dates written out; a code block or a table one sentence;
+  ~1500 characters, then “the rest is on the screen”), `POST /tts` speaks one segment
+  as WAV (24 kHz) – the next one is fetched while one plays, and the segments play
+  without a gap through one `AudioTrack` (`SpeechChannel.kt`, the channel
+  `hu.csakos.delve/speech`; other apps' sound ducks meanwhile). When the computer
+  cannot speak (`/meta`'s `tts` false, `tts_busy`, `tts_unavailable`, no answer – at
+  the start or halfway) the phone's own Hungarian voice (`TextToSpeech`) reads the
+  rest, after what was already sent has been heard; a server older than API 31 gets
+  the answer cut up by the app (`lib/voice/speech_text.dart`). Under the answer a row
+  (28P-i): **Reading aloud** (“· phone voice”), a 2 dp line (moving while the first
+  words come, then how far it is), the time and Stop. Stop, the meta line's button,
+  the microphone (it then listens), a new question and closing the surface silence it;
+  typing does not. With Read answers aloud on, the recording already asks the
+  computer to load its voice (`/stt?speak=1`), so it is ready when the run ends.
+
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
 target, W3 the watches, T2a–T3 the terminal. (A home-screen widget was planned and dropped.)
@@ -492,7 +512,10 @@ lib/
                              channel
   voice/                     the microphone (V3): its channel (voice_input.dart), the
                              end of a spoken question by silence (silence.dart), WAV,
-                             one take from the microphone to the text (voice_take.dart)
+                             one take from the microphone to the text (voice_take.dart);
+                             reading aloud (V3c): the speaker's channel
+                             (speech_output.dart), the app's own cutting up
+                             (speech_text.dart), one answer read (read_aloud.dart)
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

@@ -113,4 +113,9 @@ abstract final class DelveAssistant {
   static const Duration listenAfterOpen = Duration(milliseconds: 160);
   static const Duration reducedFade = Duration(milliseconds: 120);
   static const Duration reducedClose = Duration(milliseconds: 100);
+
+  /// Reading aloud (V3c, 28P-i): a `surface-3` row under the answer,
+  /// radius 12, with a 36 dp Stop.
+  static const double readingRadius = 12;
+  static const double readingStop = 36;
 }

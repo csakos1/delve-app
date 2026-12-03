@@ -13,7 +13,9 @@ import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/theme/delve_assistant.dart';
 import 'package:delve/theme/delve_theme.dart';
+import 'package:delve/voice/speech_output.dart';
 import 'package:delve/voice/voice_input.dart';
+import 'package:delve/voice/wav.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,7 +91,9 @@ void main() {
       AttachmentFakes? attachments,
       int? revision,
       double? sttMaxS,
+      bool? tts,
       FakeVoice? voice,
+      FakeSpeech? speech,
       FakeAssistant? assistant,
     }) async {
       final env = TestEnv(
@@ -98,6 +102,7 @@ void main() {
         status: status,
         attachments: attachments,
         voice: voice,
+        speech: speech,
         assistant: assistant,
       );
       if (revision != null) {
@@ -105,6 +110,7 @@ void main() {
           ...FakeServer.meta,
           'api_revision': revision,
           'stt_max_s': ?sttMaxS,
+          'tts': ?tts,
         });
       }
       fake.db = env.db;
@@ -666,6 +672,306 @@ void main() {
         expect(voice.cancels, 1);
         expect(disc('mic'), findsOneWidget);
         expect(field(), findsOneWidget);
+      });
+
+      group('reading aloud (V3c)', () {
+        /// What `POST /tts/prepare` and `POST /tts` were asked.
+        late List<String> prepared;
+        late List<String> spoken;
+
+        /// The computer cuts every answer into [segments] and speaks each in
+        /// 0.1 s (24 kHz) – from segment [busyFrom] on it is busy (503).
+        void voiceOn(TestEnv env, List<String> segments, {int? busyFrom}) {
+          prepared = [];
+          spoken = [];
+          env.server
+            ..on('POST', '/api/v1/tts/prepare', (r) {
+              prepared.add((r.data as Map<String, Object?>)['text']! as String);
+              return FakeReply(200, {'segments': segments, 'cut': false});
+            })
+            ..on('POST', '/api/v1/tts', (r) {
+              final text = (r.data as Map<String, Object?>)['text']! as String;
+              spoken.add(text);
+              final i = segments.indexOf(text);
+              if (busyFrom != null && i >= busyFrom) {
+                return FakeReply(503, FakeServer.detail('tts_busy'));
+              }
+              return FakeReply(200, wavOf(Uint8List(4800), rate: 24000));
+            });
+        }
+
+        /// Requests, answers and frames of a reading step go through (the
+        /// row's line moves meanwhile: no pumpAndSettle).
+        Future<void> hear(WidgetTester t) async {
+          for (var i = 0; i < 40; i++) {
+            await t.pump(const Duration(milliseconds: 10));
+          }
+        }
+
+        Finder row() => find.byKey(const Key('assist.reading'));
+
+        /// The server makes the chat of [question] (`cm_1`) and its run
+        /// ends with [answer] (message 10).
+        Future<void> answerIn(
+          WidgetTester t,
+          TestEnv env,
+          String question,
+          String answer,
+        ) async {
+          await serverMakes(env, 'c_q', question);
+          await t.pumpAndSettle();
+          final db = env.db;
+          await db
+              .into(db.runs)
+              .insert(
+                RunsCompanion.insert(
+                  runId: 'r_q',
+                  conversationId: 'c_q',
+                  status: 'completed',
+                ),
+              );
+          await db
+              .into(db.messages)
+              .insert(
+                message(
+                  10,
+                  'assistant',
+                  answer,
+                  conversationId: 'c_q',
+                  runId: 'r_q',
+                ),
+              );
+          await hear(t);
+        }
+
+        /// A spoken question goes after 1 s, and [answer] comes back.
+        Future<void> spokenAnswer(
+          WidgetTester t,
+          TestEnv env,
+          FakeVoice voice,
+          String answer,
+        ) async {
+          stt(env, [said('Mennyi a vízállás?')]);
+          await t.tap(disc('mic'));
+          await t.pump();
+          voice.question();
+          await t.pump();
+          await settle(t);
+          await t.pump(const Duration(seconds: 1));
+          await t.pumpAndSettle();
+          expect(fake.calls, ['send Mennyi a vízállás? null']);
+          await answerIn(t, env, 'Mennyi a vízállás?', answer);
+        }
+
+        String? speakAsked(TestEnv env) => env.server.requests
+            .lastWhere((r) => r.uri.path == '/api/v1/stt')
+            .uri
+            .queryParameters['speak'];
+
+        testWidgets('the answer to a spoken question is read with the '
+            "computer's voice: the segments in order, the next one fetched "
+            'while one plays; Reading aloud, the time and Stop under it; '
+            'the recording already woke the voice', (t) async {
+          final voice = FakeVoice();
+          final speech = FakeSpeech(hold: true);
+          final env = await open(
+            t,
+            revision: 31,
+            tts: true,
+            voice: voice,
+            speech: speech,
+          );
+          voiceOn(env, ['Első mondat.', 'Második mondat.']);
+          await spokenAnswer(t, env, voice, 'A vízállás **118 cm**.');
+          expect(speakAsked(env), '1');
+          expect(prepared, ['A vízállás **118 cm**.']);
+          expect(spoken, ['Első mondat.', 'Második mondat.']);
+          expect(speech.log, ['begin', 'write 4800@24000']);
+          expect(row(), findsOneWidget);
+          expect(find.text('Reading aloud'), findsOneWidget);
+          expect(find.byKey(const Key('assist.reading.time')), findsOneWidget);
+          expect(find.byKey(const Key('assist.reading.stop')), findsOneWidget);
+          // the meta line's button is Stop reading meanwhile
+          expect(find.byTooltip('Stop reading'), findsNWidgets(2));
+
+          speech.finish();
+          await hear(t);
+          expect(speech.log, hasLength(3));
+          expect(speech.log.last, 'write 4800@24000');
+          speech.finish();
+          await hear(t);
+          expect(speech.log.last, 'drain');
+          speech.finish();
+          await hear(t);
+          expect(speech.log.last, 'end');
+          expect(row(), findsNothing);
+          expect(find.byTooltip('Read aloud'), findsOneWidget);
+          // read by itself once
+          await t.pump(const Duration(seconds: 1));
+          expect(speech.log.where((l) => l == 'begin'), hasLength(1));
+          expect(t.takeException(), isNull);
+        });
+
+        testWidgets('a typed question stays quiet; its meta line reads it; '
+            'Stop in the row and the button again silence it', (t) async {
+          final speech = FakeSpeech(hold: true);
+          final env = await open(t, revision: 31, tts: true, speech: speech);
+          voiceOn(env, ['Egy.', 'Kettő.']);
+          await ask(t, 'mennyi?');
+          await answerIn(t, env, 'mennyi?', 'Sok.');
+          expect(speech.log, isEmpty);
+          expect(row(), findsNothing);
+
+          await t.tap(find.byKey(const Key('assist.read')));
+          await hear(t);
+          expect(speech.log, ['begin', 'write 4800@24000']);
+          expect(row(), findsOneWidget);
+          await t.tap(find.byKey(const Key('assist.reading.stop')));
+          await hear(t);
+          expect(speech.log.sublist(2), ['stop', 'end']);
+          expect(row(), findsNothing);
+
+          await t.tap(find.byKey(const Key('assist.read')));
+          await hear(t);
+          expect(row(), findsOneWidget);
+          await t.tap(find.byKey(const Key('assist.read')));
+          await hear(t);
+          expect(row(), findsNothing);
+          expect(speech.log.where((l) => l == 'stop'), hasLength(2));
+          expect(t.takeException(), isNull);
+        });
+
+        testWidgets('the computer is busy halfway: what was written is heard, '
+            "then the phone's own voice reads the rest and the row says so", (
+          t,
+        ) async {
+          final speech = FakeSpeech(hold: true);
+          final env = await open(t, revision: 31, tts: true, speech: speech);
+          voiceOn(env, ['Egy.', 'Kettő.', 'Három.'], busyFrom: 1);
+          await ask(t, 'x');
+          await answerIn(t, env, 'x', 'Egy. Kettő. Három.');
+          await t.tap(find.byKey(const Key('assist.read')));
+          await hear(t);
+          expect(speech.log, ['begin', 'write 4800@24000']);
+          expect(find.text('Reading aloud'), findsOneWidget);
+          speech.finish();
+          await hear(t);
+          expect(speech.log.last, 'drain');
+          speech.finish();
+          await hear(t);
+          expect(speech.log.last, 'say Kettő.');
+          expect(find.text('Reading aloud · phone voice'), findsOneWidget);
+          speech.finish();
+          await hear(t);
+          expect(speech.log.last, 'say Három.');
+          speech.finish();
+          await hear(t);
+          expect(speech.log.last, 'end');
+          // busy once: not asked again
+          expect(spoken, ['Egy.', 'Kettő.']);
+          expect(row(), findsNothing);
+        });
+
+        testWidgets("an older server (API 30): the phone's voice reads the "
+            "app's own segments, nothing asks the computer to speak", (
+          t,
+        ) async {
+          final voice = FakeVoice();
+          final speech = FakeSpeech();
+          final env = await open(t, revision: 30, voice: voice, speech: speech);
+          voiceOn(env, ['never']);
+          await spokenAnswer(t, env, voice, 'Első mondat. Második mondat.');
+          expect(speakAsked(env), isNull);
+          expect(prepared, isEmpty);
+          expect(spoken, isEmpty);
+          expect(speech.said, ['Első mondat.', 'Második mondat.']);
+          expect(speech.log.last, 'end');
+        });
+
+        testWidgets('Read answers aloud off: the answer to a spoken question '
+            'stays quiet and the recording does not wake the voice', (t) async {
+          final voice = FakeVoice();
+          final speech = FakeSpeech();
+          final env = await open(
+            t,
+            revision: 31,
+            tts: true,
+            voice: voice,
+            speech: speech,
+            assistant: FakeAssistant(
+              current: const AssistantSettings(
+                isDefault: true,
+                readAloud: false,
+              ),
+            ),
+          );
+          voiceOn(env, ['Egy.']);
+          await spokenAnswer(t, env, voice, 'Egy.');
+          expect(speakAsked(env), isNull);
+          expect(speech.log, isEmpty);
+          expect(find.byKey(const Key('assist.read')), findsOneWidget);
+        });
+
+        testWidgets('the microphone silences the reading and listens; a '
+            'tap on the scrim silences it too', (t) async {
+          final voice = FakeVoice();
+          final speech = FakeSpeech(hold: true);
+          final env = await open(
+            t,
+            revision: 31,
+            tts: true,
+            voice: voice,
+            speech: speech,
+          );
+          voiceOn(env, ['Egy.', 'Kettő.']);
+          await spokenAnswer(t, env, voice, 'Egy. Kettő.');
+          expect(row(), findsOneWidget);
+          await t.tap(disc('mic'));
+          await hear(t);
+          expect(speech.log, contains('stop'));
+          expect(row(), findsNothing);
+          expect(voice.starts, hasLength(2));
+          expect(voice.recording, isTrue);
+          voice
+            ..silence(5)
+            ..speak(8);
+          await t.pump();
+          await t.tap(disc('listening'));
+          await settle(t);
+          await t.tap(find.byKey(const Key('assist.voice.undo')));
+          await t.pump();
+
+          await t.tap(find.byKey(const Key('assist.read')));
+          await hear(t);
+          expect(row(), findsOneWidget);
+          await t.tapAt(const Offset(224, 120));
+          await hear(t);
+          expect(speech.log.where((l) => l == 'stop'), hasLength(2));
+        });
+
+        testWidgets('no voice anywhere: a note says so', (t) async {
+          final voice = FakeVoice();
+          final speech = FakeSpeech()..phone = SayResult.unavailable;
+          final env = await open(
+            t,
+            revision: 31,
+            tts: false,
+            voice: voice,
+            speech: speech,
+          );
+          voiceOn(env, ['Egy.']);
+          await spokenAnswer(t, env, voice, 'Egy.');
+          expect(speakAsked(env), isNull);
+          expect(spoken, isEmpty);
+          expect(
+            find.text(
+              "Can't read aloud - the computer's voice is off and the phone "
+              'has no Hungarian voice.',
+            ),
+            findsOneWidget,
+          );
+          expect(row(), findsNothing);
+        });
       });
     });
 

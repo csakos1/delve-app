@@ -5141,6 +5141,11 @@
   "assistMicBlocked": "The microphone is off for Delve in the phone's settings.",
   "assistMicSettings": "Open settings",
   "assistMicBusy": "The microphone is in use by another app.",
+  "assistReadingAloud": "Reading aloud",
+  "assistReadingPhone": "Reading aloud · phone voice",
+  "assistReadAloud": "Read aloud",
+  "assistStopReading": "Stop reading",
+  "assistReadNoVoice": "Can't read aloud - the computer's voice is off and the phone has no Hungarian voice.",
   "assistWaiting": "waiting for the agent · {clock}",
   "@assistWaiting": {
     "placeholders": {
@@ -5237,7 +5242,7 @@
   "assistantSendSpoken": "Send what I said",
   "assistantSendSpokenSub": "After 1 s, with Undo.",
   "assistantReadAloud": "Read answers aloud",
-  "assistantReadAloudSub": "Only when the question was spoken - comes with a later update.",
+  "assistantReadAloudSub": "Only when the question was spoken - the computer's voice, or the phone's when it can't.",
   "assistantScreen": "Screen",
   "assistantSeeScreen": "Let Delve see the screen",
   "assistantSeeScreenSub": "Sent only when attached with the Screen chip.",

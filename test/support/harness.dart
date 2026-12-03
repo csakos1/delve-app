@@ -25,6 +25,7 @@ import 'package:delve/terminal/terminal_providers.dart';
 import 'package:delve/ui/desktop/desktop_prefs.dart';
 import 'package:delve/ui/desktop/intake.dart';
 import 'package:delve/ui/links.dart';
+import 'package:delve/voice/speech_output.dart';
 import 'package:delve/voice/voice_input.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
@@ -70,11 +71,13 @@ class TestEnv {
     FakeMirror? mirror,
     FakeAssistant? assistant,
     FakeVoice? voice,
+    FakeSpeech? speech,
     this.caps,
   }) : terminal = terminal ?? TerminalFakes(),
        mirror = mirror ?? FakeMirror(),
        assistant = assistant ?? FakeAssistant(),
        voice = voice ?? FakeVoice(),
+       speech = speech ?? FakeSpeech(),
        db = memoryDb(),
        store = MemoryCredentialStore(credentials),
        server = FakeServer(),
@@ -132,6 +135,9 @@ class TestEnv {
   /// The microphone (V3).
   final FakeVoice voice;
 
+  /// The speaker (V3c).
+  final FakeSpeech speech;
+
   /// The platform the app thinks it runs on (default: the phone).
   final PlatformCaps? caps;
 
@@ -164,6 +170,7 @@ class TestEnv {
       mirrorPlatformProvider.overrideWithValue(mirror),
       assistantPlatformProvider.overrideWithValue(assistant),
       voiceInputProvider.overrideWithValue(voice),
+      speechOutputProvider.overrideWithValue(speech),
       desktopPasteboardProvider.overrideWithValue(pasteboard),
       regionCaptureProvider.overrideWithValue(region),
       desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
@@ -210,6 +217,7 @@ class TestEnv {
         mirrorPlatformProvider.overrideWithValue(mirror),
         assistantPlatformProvider.overrideWithValue(assistant),
         voiceInputProvider.overrideWithValue(voice),
+        speechOutputProvider.overrideWithValue(speech),
         desktopPasteboardProvider.overrideWithValue(pasteboard),
         regionCaptureProvider.overrideWithValue(region),
         desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),

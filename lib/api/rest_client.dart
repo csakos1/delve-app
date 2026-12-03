@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -810,16 +811,77 @@ class DelveApi {
   /// does not run; 422 `empty` / `bad_audio` / `too_long`, 413 `too_large`.
   /// The first request after the computer started also waits for the model
   /// to load (~0.5 s).
-  Future<SttResult> transcribe(Uint8List wav) async => _parse(
-    await _json(
-      ApiRoutes.stt,
-      body: wav,
-      contentType: 'audio/wav',
-      sendTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 45),
-    ),
-    SttResult.fromJson,
+  ///
+  /// [speak] (API 31): the answer will be read aloud – the computer's voice
+  /// starts loading now, so that it is ready when the run ends.
+  Future<SttResult> transcribe(Uint8List wav, {bool speak = false}) async =>
+      _parse(
+        await _json(
+          ApiRoutes.stt,
+          query: {if (speak) 'speak': 1},
+          body: wav,
+          contentType: 'audio/wav',
+          sendTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 45),
+        ),
+        SttResult.fromJson,
+      );
+
+  /// An answer as the computer's voice reads it (V3c, API 31): [text] is
+  /// the answer as written (Markdown); the plan's segments go to [tts] one
+  /// by one. 422 `empty`, 413 `too_long` (64 KiB).
+  Future<TtsPlan> ttsPrepare(String text) async => _parse(
+    await _json(ApiRoutes.ttsPrepare, body: {'text': text}),
+    TtsPlan.fromJson,
   );
+
+  /// One segment of [ttsPrepare] spoken by the computer: a WAV (24 kHz
+  /// mono PCM16). 503 `tts_busy` (no room on the card, or llama-server is
+  /// starting), 503 `tts_unavailable`, 502 `tts_failed`; the first request
+  /// after a while also waits for the voice to load (up to ~20 s).
+  /// [cancel] gives up a request the answer no longer needs.
+  Future<Uint8List> tts(String text, {CancelToken? cancel}) async {
+    try {
+      final res = await _dio.request<List<int>>(
+        ApiRoutes.tts.$2,
+        data: {'text': text},
+        cancelToken: cancel,
+        options: Options(
+          method: ApiRoutes.tts.$1,
+          responseType: ResponseType.bytes,
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
+      final data = res.data ?? const <int>[];
+      return data is Uint8List ? data : Uint8List.fromList(data);
+    } on DioException catch (e) {
+      final err = ApiError.fromDio(_jsonError(e));
+      if (err is ApiUnauthorized && token != null) onUnauthorized?.call();
+      throw err;
+    }
+  }
+
+  /// An error of a request that expected bytes: its JSON body (`detail`'s
+  /// code) came as bytes too.
+  static DioException _jsonError(DioException e) {
+    final res = e.response;
+    final body = res?.data;
+    if (res == null || body is! List<int>) return e;
+    Object? json;
+    try {
+      json = jsonDecode(utf8.decode(body));
+    } on FormatException {
+      return e;
+    }
+    return e.copyWith(
+      response: Response<Object?>(
+        requestOptions: res.requestOptions,
+        statusCode: res.statusCode,
+        headers: res.headers,
+        data: json,
+      ),
+    );
+  }
 
   /// The bytes of an attachment; 410 `attachment_gone` once deleted.
   Future<Uint8List> attachmentBytes(String id) async {

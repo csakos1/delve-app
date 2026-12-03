@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:delve/voice/speech_output.dart';
 import 'package:delve/voice/voice_input.dart';
 
 /// The microphone as `VoiceRecorder.kt` would be: the permission and what
@@ -110,4 +112,70 @@ class FakeVoice implements VoiceInput {
 
   /// The recorder stopped by itself (`limit` / `failed`).
   void end(String why) => _onEnd!(why);
+}
+
+/// The speaker as `SpeechChannel.kt` would be: every call in [log]; with
+/// [hold] a write, a drain and the phone's voice wait until the test lets
+/// the oldest one finish ([finish]), and a stop answers them “stopped”.
+/// [phone]: what the phone's voice answers (no Hungarian voice:
+/// [SayResult.unavailable]).
+class FakeSpeech implements SpeechOutput {
+  FakeSpeech({this.hold = false});
+
+  bool hold;
+  SayResult phone = SayResult.ok;
+
+  final log = <String>[];
+  final written = <Uint8List>[];
+  final said = <String>[];
+  final _waiting = <Completer<bool>>[];
+
+  /// Calls that wait for [finish].
+  int get waiting => _waiting.length;
+
+  /// The oldest waiting call is over (heard to the end).
+  void finish() => _waiting.removeAt(0).complete(true);
+
+  Future<bool> _answer() {
+    if (!hold) return Future.value(true);
+    final c = Completer<bool>();
+    _waiting.add(c);
+    return c.future;
+  }
+
+  @override
+  Future<void> begin() async => log.add('begin');
+
+  @override
+  Future<bool> write(Uint8List pcm, int rate) {
+    log.add('write ${pcm.length}@$rate');
+    written.add(pcm);
+    return _answer();
+  }
+
+  @override
+  Future<bool> drain() {
+    log.add('drain');
+    return _answer();
+  }
+
+  @override
+  Future<SayResult> say(String text) async {
+    log.add('say $text');
+    said.add(text);
+    if (phone != SayResult.ok) return phone;
+    return await _answer() ? SayResult.ok : SayResult.stopped;
+  }
+
+  @override
+  Future<void> stop() async {
+    log.add('stop');
+    for (final c in _waiting) {
+      c.complete(false);
+    }
+    _waiting.clear();
+  }
+
+  @override
+  Future<void> end() async => log.add('end');
 }

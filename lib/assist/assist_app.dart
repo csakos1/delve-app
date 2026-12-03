@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui' show lerpDouble;
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/api_error.dart';
 import '../api/models/models.dart';
 import '../api/protocol.dart';
+import '../api/rest_client.dart';
 import '../app/chat.dart';
 import '../app/providers.dart';
 import '../app/session.dart';
@@ -34,8 +36,11 @@ import '../ui/chat/attachments.dart';
 import '../ui/chat/chat_items.dart';
 import '../ui/widgets/page_scaffolds.dart';
 import '../ui/widgets/status_ui.dart';
+import '../voice/read_aloud.dart';
+import '../voice/speech_output.dart';
 import '../voice/voice_input.dart';
 import '../voice/voice_take.dart';
+import '../voice/wav.dart';
 import 'assist_card.dart';
 import 'assist_pill.dart';
 import 'assist_screen.dart';
@@ -99,7 +104,9 @@ class AssistApp extends StatelessWidget {
 /// goes on meanwhile. The microphone (V3a) listens in the pill until the
 /// question is over (silence or Stop), the computer turns the recording into
 /// text, and the text goes after 1 s unless Undo (Settings → Assistant: Send
-/// what I said; Listen when opened starts it with the opening).
+/// what I said; Listen when opened starts it with the opening). The answer
+/// to a spoken question is read aloud (V3c; Read answers aloud), any
+/// finished answer by its meta line's button.
 class AssistSurface extends ConsumerStatefulWidget {
   const AssistSurface({
     super.key,
@@ -182,6 +189,23 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   /// Listen when opened: from the opening's 160 ms on.
   Timer? _autoListen;
 
+  // --- reading aloud (V3c) -------------------------------------------------
+
+  late final ReadAloud _reader;
+
+  /// Settings → Assistant: Read answers aloud (for spoken questions).
+  bool _readAloud = true;
+
+  /// The text in the field came from the microphone (edited or not).
+  bool _fromVoice = false;
+
+  /// The questions that were spoken (their client ids): their answers are
+  /// read aloud.
+  final Set<String> _spokenIds = {};
+
+  /// Answers read aloud by themselves once (or passed over): never again.
+  final Set<int> _readOnce = {};
+
   /// The socket had its time to come up.
   bool _graceOver = false;
   Timer? _graceTimer;
@@ -235,6 +259,10 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       transcribe: _transcribe,
       onText: _heard,
     )..addListener(_voiceChanged);
+    _reader = ReadAloud(
+      output: ref.read(speechOutputProvider),
+      source: _ApiSpeech(api: () => ref.read(apiProvider), meta: () => _meta),
+    )..addListener(_readerChanged);
     _loadSettings();
     _attachments = ComposerAttachments(
       api: () => mounted ? ref.read(attachmentApiProvider) : null,
@@ -278,6 +306,9 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _voice
       ..removeListener(_voiceChanged)
       ..dispose();
+    _reader
+      ..removeListener(_readerChanged)
+      ..dispose();
     _noteTimer?.cancel();
     _graceTimer?.cancel();
     _openFallback?.cancel();
@@ -301,11 +332,13 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     if (mounted) setState(() {});
   }
 
-  /// Typing after a failed recording: the note about it goes.
+  /// Typing after a failed recording: the note about it goes. An emptied
+  /// field is no longer what was said.
   void _textChanged() {
     if (_text.text.isNotEmpty && _voice.failure != null && !_voice.busy) {
       _voice.clearFailure();
     }
+    if (_text.text.trim().isEmpty) _fromVoice = false;
     if (mounted) setState(() {});
   }
 
@@ -492,6 +525,9 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _field.unfocus();
     _noteTimer?.cancel();
     _resetScreen();
+    _fromVoice = false;
+    _spokenIds.clear();
+    _readOnce.clear();
     setState(() {
       _conversationId = null;
       _firstClientMsgId = null;
@@ -637,6 +673,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final text = _text.text.trim();
     final actions = ref.read(chatActionsProvider);
     if (!_canSend || actions == null || _sending) return;
+    final spoken = _fromVoice;
+    unawaited(_reader.stop()); // a new question: the old answer is enough
     setState(() => _sending = true);
     // the screen first: the agent reads what the question is about. API 29
     // gets it as the message's context (its screenshot stays a file); a
@@ -660,6 +698,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         attachments: [...screen, ..._attachments.ready],
         context: screenContext,
       );
+      if (spoken) _spokenIds.add(id);
+      _fromVoice = false;
       _text.clear();
       _attachments.clear();
       if (mounted) {
@@ -782,7 +822,12 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final id = _conversationId;
     final actions = ref.read(chatActionsProvider);
     if (id == null || actions == null) return;
-    unawaited(actions.send(asked.content, conversationId: id));
+    final spoken = _spokenIds.contains(asked.clientMsgId);
+    unawaited(
+      actions.send(asked.content, conversationId: id).then((clientMsgId) {
+        if (spoken) _spokenIds.add(clientMsgId);
+      }),
+    );
   }
 
   void _copy(String text) {
@@ -814,7 +859,9 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _settings = settings;
     unawaited(
       settings.then((s) {
-        if (s != null) _sendSpoken = s.sendWhatISaid;
+        if (s == null) return;
+        _sendSpoken = s.sendWhatISaid;
+        _readAloud = s.readAloud;
       }),
     );
   }
@@ -838,7 +885,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   Future<SttResult> _transcribe(Uint8List wav) async {
     final api = ref.read(apiProvider);
     if (api == null) throw const ApiUnreachable('', 'not paired');
-    return api.transcribe(wav);
+    return api.transcribe(wav, speak: _readAloud && _computerSpeaks);
   }
 
   /// The microphone: listening until silence or Stop, then the text.
@@ -851,6 +898,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _noteTimer?.cancel();
     _field.unfocus();
     setState(() => _note = null);
+    await _reader.stop(); // the microphone: silence first
+    if (!mounted) return;
     await _voice.start(maxSeconds: _sttMaxS);
   }
 
@@ -894,6 +943,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+    _fromVoice = true;
     if (!_sendSpoken) {
       _voice.done();
       return;
@@ -932,6 +982,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _sendSpokenTimer?.cancel();
     _sendSpokenTimer = null;
     unawaited(_voice.cancel());
+    unawaited(_reader.stop());
   }
 
   void _voiceChanged() {
@@ -994,6 +1045,58 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     if (!mounted) return;
     _voice.clearFailure();
     await _dismiss();
+  }
+
+  // --- reading aloud ------------------------------------------------------------
+
+  ServerMeta? get _meta {
+    final session = ref.read(sessionProvider);
+    return session is SessionPaired ? session.meta : null;
+  }
+
+  /// The computer has a voice (API 31 and `/meta`'s `tts`).
+  bool get _computerSpeaks {
+    final meta = _meta;
+    return meta != null &&
+        meta.apiRevision >= kTtsRevision &&
+        (meta.tts ?? false);
+  }
+
+  void _readerChanged() {
+    if (!mounted) return;
+    if (_reader.trouble == ReadTrouble.noVoice) {
+      _reader.clearTrouble();
+      _say(
+        AppLocalizations.of(context).assistReadNoVoice,
+        kind: StatusKind.alert,
+      );
+      return;
+    }
+    setState(() {});
+  }
+
+  /// The answer to a spoken question is read aloud by itself once its run
+  /// has finished (Read answers aloud on) – the run's last answer, once.
+  void _readWhenDone(ChatData data, MessageRow answer, MessageRow? asked) {
+    if (!_readAloud || _readOnce.contains(answer.id)) return;
+    final spoken = asked?.clientMsgId;
+    if (spoken == null || !_spokenIds.contains(spoken)) return;
+    final run = answer.runId == null ? null : data.runs[answer.runId];
+    if (answer.status != 'final' ||
+        (run?.status ?? 'completed') != 'completed') {
+      return;
+    }
+    final last = data.messages
+        .where((m) => m.role == 'assistant' && m.runId == answer.runId)
+        .lastOrNull;
+    if (last?.id != answer.id || answer.content.trim().isEmpty) return;
+    _readOnce.add(answer.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // the microphone or a new question came first: not now
+      if (!mounted || _closing || _sending) return;
+      if (_voice.phase != VoicePhase.idle) return;
+      unawaited(_reader.read(answer.id, answer.content));
+    });
   }
 
   // --- build -------------------------------------------------------------------
@@ -1531,6 +1634,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     String? meta,
   }) {
     final asked = _askedOf(data, m);
+    _readWhenDone(data, m, asked);
     return AssistRun(
       key: ValueKey('msg.${m.id}'),
       message: m,
@@ -1543,12 +1647,15 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       llamaIntent: llama?.intent,
       llamaStatus: llama?.status,
       meta: meta,
+      reading: _reader.viewOf(m.id),
       actions: AssistRunActions(
         onAnswer: connected ? _answer : null,
         onStartLlama: () => unawaited(_startLlama()),
         onCancel: (runId) => unawaited(_stop(runId)),
         onRetry: asked == null ? null : () => _retry(asked),
         onCopy: _copy,
+        onRead: (answer) => unawaited(_reader.read(answer.id, answer.content)),
+        onStopReading: () => unawaited(_reader.stop()),
       ),
     );
   }
@@ -1580,6 +1687,36 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         }
       },
     );
+  }
+}
+
+/// The computer's side of reading aloud: `/tts/prepare` and `/tts` (API
+/// 31); an older server cuts nothing up and has no voice.
+class _ApiSpeech implements SpeechSource {
+  _ApiSpeech({required this.api, required this.meta});
+
+  final DelveApi? Function() api;
+  final ServerMeta? Function() meta;
+
+  int get _revision => meta()?.apiRevision ?? 0;
+
+  DelveApi get _api => api() ?? (throw const ApiUnreachable('', 'not paired'));
+
+  @override
+  bool get hasVoice => _revision >= kTtsRevision && (meta()?.tts ?? false);
+
+  @override
+  Future<List<String>?> prepare(String markdown) async {
+    final api = _api;
+    if (_revision < kTtsRevision) return null;
+    return (await api.ttsPrepare(markdown)).segments;
+  }
+
+  @override
+  Future<WavAudio> speak(String text, CancelToken cancel) async {
+    final wav = readWav(await _api.tts(text, cancel: cancel));
+    if (wav == null) throw const ApiBadResponse('not a PCM16 mono WAV');
+    return wav;
   }
 }
 

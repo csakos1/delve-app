@@ -16,8 +16,8 @@ import io.flutter.plugin.common.MethodChannel
  * than in the app's database: the assistant's surface runs an engine of its
  * own with a database in memory (it reads these through AssistantChannel
  * too), and DelveSession reads "Let Delve see the screen" before any Flutter
- * runs. Listen when opened and Send what I said act from V3a; Read answers
- * aloud waits for V3c.
+ * runs. Listen when opened and Send what I said act from V3a, Read answers
+ * aloud from V3c.
  */
 object AssistPrefs {
     const val SEE_SCREEN = "seeScreen"

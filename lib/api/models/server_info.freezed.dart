@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 mixin _$ServerMeta {
 
  String get serverVersion; int get apiRevision; String? get revision; String? get hermesExpectedVersion; int? get approvalTimeoutS;/// The longest recording speech to text takes, seconds (API 30).
- double? get sttMaxS;
+ double? get sttMaxS;/// The computer has a voice (`delve-tts`'s socket is there, API 31).
+ bool? get tts;
 /// Create a copy of ServerMeta
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +30,16 @@ $ServerMetaCopyWith<ServerMeta> get copyWith => _$ServerMetaCopyWithImpl<ServerM
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerMeta&&(identical(other.serverVersion, serverVersion) || other.serverVersion == serverVersion)&&(identical(other.apiRevision, apiRevision) || other.apiRevision == apiRevision)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.hermesExpectedVersion, hermesExpectedVersion) || other.hermesExpectedVersion == hermesExpectedVersion)&&(identical(other.approvalTimeoutS, approvalTimeoutS) || other.approvalTimeoutS == approvalTimeoutS)&&(identical(other.sttMaxS, sttMaxS) || other.sttMaxS == sttMaxS));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ServerMeta&&(identical(other.serverVersion, serverVersion) || other.serverVersion == serverVersion)&&(identical(other.apiRevision, apiRevision) || other.apiRevision == apiRevision)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.hermesExpectedVersion, hermesExpectedVersion) || other.hermesExpectedVersion == hermesExpectedVersion)&&(identical(other.approvalTimeoutS, approvalTimeoutS) || other.approvalTimeoutS == approvalTimeoutS)&&(identical(other.sttMaxS, sttMaxS) || other.sttMaxS == sttMaxS)&&(identical(other.tts, tts) || other.tts == tts));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,serverVersion,apiRevision,revision,hermesExpectedVersion,approvalTimeoutS,sttMaxS);
+int get hashCode => Object.hash(runtimeType,serverVersion,apiRevision,revision,hermesExpectedVersion,approvalTimeoutS,sttMaxS,tts);
 
 @override
 String toString() {
-  return 'ServerMeta(serverVersion: $serverVersion, apiRevision: $apiRevision, revision: $revision, hermesExpectedVersion: $hermesExpectedVersion, approvalTimeoutS: $approvalTimeoutS, sttMaxS: $sttMaxS)';
+  return 'ServerMeta(serverVersion: $serverVersion, apiRevision: $apiRevision, revision: $revision, hermesExpectedVersion: $hermesExpectedVersion, approvalTimeoutS: $approvalTimeoutS, sttMaxS: $sttMaxS, tts: $tts)';
 }
 
 
@@ -49,7 +50,7 @@ abstract mixin class $ServerMetaCopyWith<$Res>  {
   factory $ServerMetaCopyWith(ServerMeta value, $Res Function(ServerMeta) _then) = _$ServerMetaCopyWithImpl;
 @useResult
 $Res call({
- String serverVersion, int apiRevision, String? revision, String? hermesExpectedVersion, int? approvalTimeoutS, double? sttMaxS
+ String serverVersion, int apiRevision, String? revision, String? hermesExpectedVersion, int? approvalTimeoutS, double? sttMaxS, bool? tts
 });
 
 
@@ -66,7 +67,7 @@ class _$ServerMetaCopyWithImpl<$Res>
 
 /// Create a copy of ServerMeta
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? serverVersion = null,Object? apiRevision = null,Object? revision = freezed,Object? hermesExpectedVersion = freezed,Object? approvalTimeoutS = freezed,Object? sttMaxS = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? serverVersion = null,Object? apiRevision = null,Object? revision = freezed,Object? hermesExpectedVersion = freezed,Object? approvalTimeoutS = freezed,Object? sttMaxS = freezed,Object? tts = freezed,}) {
   return _then(_self.copyWith(
 serverVersion: null == serverVersion ? _self.serverVersion : serverVersion // ignore: cast_nullable_to_non_nullable
 as String,apiRevision: null == apiRevision ? _self.apiRevision : apiRevision // ignore: cast_nullable_to_non_nullable
@@ -74,7 +75,8 @@ as int,revision: freezed == revision ? _self.revision : revision // ignore: cast
 as String?,hermesExpectedVersion: freezed == hermesExpectedVersion ? _self.hermesExpectedVersion : hermesExpectedVersion // ignore: cast_nullable_to_non_nullable
 as String?,approvalTimeoutS: freezed == approvalTimeoutS ? _self.approvalTimeoutS : approvalTimeoutS // ignore: cast_nullable_to_non_nullable
 as int?,sttMaxS: freezed == sttMaxS ? _self.sttMaxS : sttMaxS // ignore: cast_nullable_to_non_nullable
-as double?,
+as double?,tts: freezed == tts ? _self.tts : tts // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 
@@ -159,10 +161,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String serverVersion,  int apiRevision,  String? revision,  String? hermesExpectedVersion,  int? approvalTimeoutS,  double? sttMaxS)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String serverVersion,  int apiRevision,  String? revision,  String? hermesExpectedVersion,  int? approvalTimeoutS,  double? sttMaxS,  bool? tts)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ServerMeta() when $default != null:
-return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.hermesExpectedVersion,_that.approvalTimeoutS,_that.sttMaxS);case _:
+return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.hermesExpectedVersion,_that.approvalTimeoutS,_that.sttMaxS,_that.tts);case _:
   return orElse();
 
 }
@@ -180,10 +182,10 @@ return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.herme
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String serverVersion,  int apiRevision,  String? revision,  String? hermesExpectedVersion,  int? approvalTimeoutS,  double? sttMaxS)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String serverVersion,  int apiRevision,  String? revision,  String? hermesExpectedVersion,  int? approvalTimeoutS,  double? sttMaxS,  bool? tts)  $default,) {final _that = this;
 switch (_that) {
 case _ServerMeta():
-return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.hermesExpectedVersion,_that.approvalTimeoutS,_that.sttMaxS);case _:
+return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.hermesExpectedVersion,_that.approvalTimeoutS,_that.sttMaxS,_that.tts);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +202,10 @@ return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.herme
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String serverVersion,  int apiRevision,  String? revision,  String? hermesExpectedVersion,  int? approvalTimeoutS,  double? sttMaxS)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String serverVersion,  int apiRevision,  String? revision,  String? hermesExpectedVersion,  int? approvalTimeoutS,  double? sttMaxS,  bool? tts)?  $default,) {final _that = this;
 switch (_that) {
 case _ServerMeta() when $default != null:
-return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.hermesExpectedVersion,_that.approvalTimeoutS,_that.sttMaxS);case _:
+return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.hermesExpectedVersion,_that.approvalTimeoutS,_that.sttMaxS,_that.tts);case _:
   return null;
 
 }
@@ -215,7 +217,7 @@ return $default(_that.serverVersion,_that.apiRevision,_that.revision,_that.herme
 @JsonSerializable()
 
 class _ServerMeta implements ServerMeta {
-  const _ServerMeta({required this.serverVersion, required this.apiRevision, this.revision, this.hermesExpectedVersion, this.approvalTimeoutS, this.sttMaxS});
+  const _ServerMeta({required this.serverVersion, required this.apiRevision, this.revision, this.hermesExpectedVersion, this.approvalTimeoutS, this.sttMaxS, this.tts});
   factory _ServerMeta.fromJson(Map<String, dynamic> json) => _$ServerMetaFromJson(json);
 
 @override final  String serverVersion;
@@ -225,6 +227,8 @@ class _ServerMeta implements ServerMeta {
 @override final  int? approvalTimeoutS;
 /// The longest recording speech to text takes, seconds (API 30).
 @override final  double? sttMaxS;
+/// The computer has a voice (`delve-tts`'s socket is there, API 31).
+@override final  bool? tts;
 
 /// Create a copy of ServerMeta
 /// with the given fields replaced by the non-null parameter values.
@@ -239,16 +243,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ServerMeta&&(identical(other.serverVersion, serverVersion) || other.serverVersion == serverVersion)&&(identical(other.apiRevision, apiRevision) || other.apiRevision == apiRevision)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.hermesExpectedVersion, hermesExpectedVersion) || other.hermesExpectedVersion == hermesExpectedVersion)&&(identical(other.approvalTimeoutS, approvalTimeoutS) || other.approvalTimeoutS == approvalTimeoutS)&&(identical(other.sttMaxS, sttMaxS) || other.sttMaxS == sttMaxS));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ServerMeta&&(identical(other.serverVersion, serverVersion) || other.serverVersion == serverVersion)&&(identical(other.apiRevision, apiRevision) || other.apiRevision == apiRevision)&&(identical(other.revision, revision) || other.revision == revision)&&(identical(other.hermesExpectedVersion, hermesExpectedVersion) || other.hermesExpectedVersion == hermesExpectedVersion)&&(identical(other.approvalTimeoutS, approvalTimeoutS) || other.approvalTimeoutS == approvalTimeoutS)&&(identical(other.sttMaxS, sttMaxS) || other.sttMaxS == sttMaxS)&&(identical(other.tts, tts) || other.tts == tts));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,serverVersion,apiRevision,revision,hermesExpectedVersion,approvalTimeoutS,sttMaxS);
+int get hashCode => Object.hash(runtimeType,serverVersion,apiRevision,revision,hermesExpectedVersion,approvalTimeoutS,sttMaxS,tts);
 
 @override
 String toString() {
-  return 'ServerMeta(serverVersion: $serverVersion, apiRevision: $apiRevision, revision: $revision, hermesExpectedVersion: $hermesExpectedVersion, approvalTimeoutS: $approvalTimeoutS, sttMaxS: $sttMaxS)';
+  return 'ServerMeta(serverVersion: $serverVersion, apiRevision: $apiRevision, revision: $revision, hermesExpectedVersion: $hermesExpectedVersion, approvalTimeoutS: $approvalTimeoutS, sttMaxS: $sttMaxS, tts: $tts)';
 }
 
 
@@ -259,7 +263,7 @@ abstract mixin class _$ServerMetaCopyWith<$Res> implements $ServerMetaCopyWith<$
   factory _$ServerMetaCopyWith(_ServerMeta value, $Res Function(_ServerMeta) _then) = __$ServerMetaCopyWithImpl;
 @override @useResult
 $Res call({
- String serverVersion, int apiRevision, String? revision, String? hermesExpectedVersion, int? approvalTimeoutS, double? sttMaxS
+ String serverVersion, int apiRevision, String? revision, String? hermesExpectedVersion, int? approvalTimeoutS, double? sttMaxS, bool? tts
 });
 
 
@@ -276,7 +280,7 @@ class __$ServerMetaCopyWithImpl<$Res>
 
 /// Create a copy of ServerMeta
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? serverVersion = null,Object? apiRevision = null,Object? revision = freezed,Object? hermesExpectedVersion = freezed,Object? approvalTimeoutS = freezed,Object? sttMaxS = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? serverVersion = null,Object? apiRevision = null,Object? revision = freezed,Object? hermesExpectedVersion = freezed,Object? approvalTimeoutS = freezed,Object? sttMaxS = freezed,Object? tts = freezed,}) {
   return _then(_ServerMeta(
 serverVersion: null == serverVersion ? _self.serverVersion : serverVersion // ignore: cast_nullable_to_non_nullable
 as String,apiRevision: null == apiRevision ? _self.apiRevision : apiRevision // ignore: cast_nullable_to_non_nullable
@@ -284,7 +288,8 @@ as int,revision: freezed == revision ? _self.revision : revision // ignore: cast
 as String?,hermesExpectedVersion: freezed == hermesExpectedVersion ? _self.hermesExpectedVersion : hermesExpectedVersion // ignore: cast_nullable_to_non_nullable
 as String?,approvalTimeoutS: freezed == approvalTimeoutS ? _self.approvalTimeoutS : approvalTimeoutS // ignore: cast_nullable_to_non_nullable
 as int?,sttMaxS: freezed == sttMaxS ? _self.sttMaxS : sttMaxS // ignore: cast_nullable_to_non_nullable
-as double?,
+as double?,tts: freezed == tts ? _self.tts : tts // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 

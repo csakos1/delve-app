@@ -3,10 +3,14 @@ import 'dart:typed_data';
 
 import 'package:delve/api/api_error.dart';
 import 'package:delve/api/models/models.dart';
+import 'package:delve/voice/read_aloud.dart';
 import 'package:delve/voice/silence.dart';
+import 'package:delve/voice/speech_output.dart';
+import 'package:delve/voice/speech_text.dart';
 import 'package:delve/voice/voice_input.dart';
 import 'package:delve/voice/voice_take.dart';
 import 'package:delve/voice/wav.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/voice_fakes.dart';
@@ -376,4 +380,267 @@ void main() {
       expect(t.levels, hasLength(5));
     });
   });
+
+  group('reading aloud (V3c)', () {
+    group('the app cuts an answer up itself', () {
+      test('the first sentence alone, then about 200 characters a segment; '
+          'the Markdown marks go, links say their text', () {
+        final segments = speechSegments(
+          '## Vízállás\n\n'
+          'A **Balaton** vízállása ma *118 cm* Siófoknál. '
+          'Tegnap óta 2 cm-t emelkedett. '
+          'A részletek [a vízügy oldalán](https://www.vizugy.hu/) vannak.\n\n'
+          '- első pont\n'
+          '- második `pont`\n',
+        );
+        expect(segments.first, 'Vízállás.');
+        expect(
+          segments.skip(1).join(' '),
+          [
+            'A Balaton vízállása ma 118 cm Siófoknál.',
+            'Tegnap óta 2 cm-t emelkedett.',
+            'A részletek a vízügy oldalán vannak.',
+            'első pont.',
+            'második pont.',
+          ].join(' '),
+        );
+        for (final s in segments) {
+          expect(s.length, lessThanOrEqualTo(kSpeechSegment));
+        }
+      });
+
+      test('a code block and a table are one sentence each; a bare link is '
+          '“a link”', () {
+        final segments = speechSegments(
+          'Futtasd ezt:\n\n'
+          '```bash\nsystemctl restart delve\n```\n\n'
+          '| GPU | °C |\n|---|---|\n| 4070S | 61 |\n\n'
+          'Lásd: https://example.org/docs',
+        );
+        expect(segments.join(' '), contains(kSpeechCode));
+        expect(segments.join(' '), contains(kSpeechTable));
+        expect(segments.join(' '), isNot(contains('systemctl')));
+        expect(segments.join(' '), isNot(contains('4070S')));
+        expect(segments.last, endsWith('Lásd: a link.'));
+      });
+
+      test('a long answer stops after about 1500 characters with a sentence '
+          'that says the rest is on the screen', () {
+        final text = List.filled(
+          60,
+          'Ez egy hosszabb mondat a teszthez.',
+        ).join(' ');
+        final segments = speechSegments(text);
+        expect(segments.last, kSpeechRest);
+        final said = segments.take(segments.length - 1).join(' ');
+        expect(said.length, lessThanOrEqualTo(kSpeechReadMax + 40));
+      });
+
+      test('nothing to say: no segments', () {
+        expect(speechSegments(''), isEmpty);
+        expect(speechSegments('\n\n---\n'), isEmpty);
+      });
+    });
+
+    group('readWav', () {
+      test('the samples and the rate of a PCM16 mono WAV; a LIST chunk '
+          'before the data is passed over', () {
+        final pcm = Uint8List.fromList(List.generate(480, (i) => i % 256));
+        final plain = readWav(wavOf(pcm, rate: 24000))!;
+        expect(plain.rate, 24000);
+        expect(plain.pcm, pcm);
+        expect(plain.length, const Duration(milliseconds: 10));
+
+        final wav = wavOf(pcm, rate: 24000);
+        final list = [...'LIST'.codeUnits, 4, 0, 0, 0, ...'INFO'.codeUnits];
+        final withList = Uint8List.fromList([
+          ...wav.sublist(0, 36),
+          ...list,
+          ...wav.sublist(36),
+        ]);
+        ByteData.sublistView(
+          withList,
+        ).setUint32(4, withList.length - 8, Endian.little);
+        expect(readWav(withList)!.pcm, pcm);
+      });
+
+      test('anything else is null: stereo, 8-bit, not a WAV, cut short', () {
+        final wav = wavOf(Uint8List(100), rate: 24000);
+        final stereo = Uint8List.fromList(wav);
+        ByteData.sublistView(stereo).setUint16(22, 2, Endian.little);
+        expect(readWav(stereo), isNull);
+        final bits8 = Uint8List.fromList(wav);
+        ByteData.sublistView(bits8).setUint16(34, 8, Endian.little);
+        expect(readWav(bits8), isNull);
+        expect(
+          readWav(Uint8List.fromList('not a wav at all'.codeUnits)),
+          isNull,
+        );
+        expect(readWav(wav.sublist(0, 30)), isNull);
+      });
+    });
+
+    group('ReadAloud', () {
+      test('the segments in order, the next one fetched while one plays; '
+          'drained, then over', () async {
+        final speech = FakeSpeech(hold: true);
+        final source = _FakeSource(['Első.', 'Második.', 'Harmadik.']);
+        final r = ReadAloud(output: speech, source: source);
+        addTearDown(r.dispose);
+        unawaited(r.read(7, 'the answer'));
+        await _settle();
+        expect(source.prepared, ['the answer']);
+        expect(r.isReading(7), isTrue);
+        expect(r.viewOf(7)!.phase, ReadPhase.speaking);
+        expect(r.viewOf(7)!.total, 3);
+        // the first plays, the second is already here
+        expect(speech.log, ['begin', 'write 4800@24000']);
+        expect(source.spoken, ['Első.', 'Második.']);
+        speech.finish();
+        await _settle();
+        expect(source.spoken, ['Első.', 'Második.', 'Harmadik.']);
+        expect(r.viewOf(7)!.segment, 1);
+        speech.finish();
+        await _settle();
+        speech.finish();
+        await _settle();
+        expect(speech.log.last, 'drain');
+        expect(r.active, isTrue);
+        speech.finish();
+        await _settle();
+        expect(r.active, isFalse);
+        expect(speech.log.last, 'end');
+        expect(speech.said, isEmpty);
+      });
+
+      test('stop: silence at once, the fetch given up, nothing more', () async {
+        final speech = FakeSpeech(hold: true);
+        final source = _FakeSource(['Első.', 'Második.'])..hold = true;
+        final r = ReadAloud(output: speech, source: source);
+        addTearDown(r.dispose);
+        unawaited(r.read(1, 'x'));
+        await _settle();
+        expect(r.phase, ReadPhase.preparing);
+        await r.stop();
+        expect(r.active, isFalse);
+        expect(speech.log, ['begin', 'stop', 'end']);
+        await _settle();
+        expect(source.cancelled, 1);
+        expect(speech.written, isEmpty);
+      });
+
+      test('the computer fails halfway: what was written is heard, the '
+          'phone reads the rest', () async {
+        final speech = FakeSpeech();
+        final source = _FakeSource(['Első.', 'Második.', 'Harmadik.'])
+          ..failFrom = 1;
+        final r = ReadAloud(output: speech, source: source);
+        addTearDown(r.dispose);
+        await r.read(1, 'x');
+        expect(speech.log, [
+          'begin',
+          'write 4800@24000',
+          'drain',
+          'say Második.',
+          'say Harmadik.',
+          'end',
+        ]);
+        expect(r.active, isFalse);
+      });
+
+      test('no voice on the computer: the phone reads every segment; '
+          'unreachable: the app cuts the answer up itself', () async {
+        final speech = FakeSpeech();
+        final source = _FakeSource(['Egy.'])..voice = false;
+        final r = ReadAloud(output: speech, source: source);
+        addTearDown(r.dispose);
+        await r.read(1, 'x');
+        expect(speech.said, ['Egy.']);
+        expect(source.spoken, isEmpty);
+
+        final away = _FakeSource(['Egy.'])..unreachable = true;
+        final r2 = ReadAloud(output: speech, source: away);
+        addTearDown(r2.dispose);
+        speech.said.clear();
+        await r2.read(2, 'Első mondat. Második mondat.');
+        expect(speech.said, ['Első mondat.', 'Második mondat.']);
+        expect(away.spoken, isEmpty); // no use asking it to speak
+      });
+
+      test('neither the computer nor the phone has a voice: the trouble is '
+          'said once', () async {
+        final speech = FakeSpeech()..phone = SayResult.unavailable;
+        final source = _FakeSource(['Egy.', 'Kettő.'])..voice = false;
+        final r = ReadAloud(output: speech, source: source);
+        addTearDown(r.dispose);
+        await r.read(1, 'x');
+        expect(r.trouble, ReadTrouble.noVoice);
+        expect(speech.said, ['Egy.']);
+        expect(r.active, isFalse);
+        r.clearTrouble();
+        expect(r.trouble, isNull);
+      });
+
+      test('a new answer stops the one being read', () async {
+        final speech = FakeSpeech(hold: true);
+        final source = _FakeSource(['Egy.', 'Kettő.']);
+        final r = ReadAloud(output: speech, source: source);
+        addTearDown(r.dispose);
+        unawaited(r.read(1, 'x'));
+        await _settle();
+        unawaited(r.read(2, 'y'));
+        await _settle();
+        expect(r.isReading(1), isFalse);
+        expect(r.isReading(2), isTrue);
+        expect(speech.log, [
+          'begin',
+          'write 4800@24000',
+          'stop',
+          'begin',
+          'write 4800@24000',
+        ]);
+      });
+    });
+  });
+}
+
+/// The computer's side: [segments] for any answer, a WAV per segment;
+/// [hold]: the speaking waits until cancelled; [failFrom]: that segment and
+/// the later ones fail (busy).
+class _FakeSource implements SpeechSource {
+  _FakeSource(this.segments);
+
+  final List<String> segments;
+  bool voice = true;
+  bool hold = false;
+  bool unreachable = false;
+  int? failFrom;
+  final prepared = <String>[];
+  final spoken = <String>[];
+  int cancelled = 0;
+
+  @override
+  bool get hasVoice => voice;
+
+  @override
+  Future<List<String>?> prepare(String markdown) async {
+    prepared.add(markdown);
+    if (unreachable) throw const ApiUnreachable('pc', 'timeout');
+    return segments;
+  }
+
+  @override
+  Future<WavAudio> speak(String text, CancelToken cancel) async {
+    spoken.add(text);
+    if (hold) {
+      await cancel.whenCancel;
+      cancelled++;
+      throw const ApiCancelled();
+    }
+    final i = segments.indexOf(text);
+    if (failFrom case final from? when i >= from) {
+      throw const ApiRequestError(503, code: 'tts_busy');
+    }
+    return WavAudio(pcm: Uint8List(4800), rate: 24000);
+  }
 }

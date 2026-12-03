@@ -6710,6 +6710,13 @@
       "text": "Nézd meg, mennyi most a Balaton vízállása Siófoknál, és írd meg röviden.",
       "seconds": 6.7,
       "ms": 339
+    },
+    "tts_plan": {
+      "segments": [
+        "A Balaton vízállása Siófoknál 118 centiméter, 2 centiméterrel magasabb, mint tegnap.",
+        "A kódot a képernyőn látod."
+      ],
+      "cut": false
     }
   },
   "events": {
@@ -7240,7 +7247,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 30,
+      "api_revision": 31,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7255,16 +7262,17 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 30,
+      "api_revision": 31,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
       "approval_timeout_s": 300,
-      "stt_max_s": 60.0
+      "stt_max_s": 60.0,
+      "tts": true
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 30,
+      "api_revision": 31,
       "revision": null,
       "hermes": null,
       "hermes_version": null,

@@ -15,6 +15,9 @@ abstract class ServerMeta with _$ServerMeta {
 
     /// The longest recording speech to text takes, seconds (API 30).
     double? sttMaxS,
+
+    /// The computer has a voice (`delve-tts`'s socket is there, API 31).
+    bool? tts,
   }) = _ServerMeta;
 
   factory ServerMeta.fromJson(Map<String, Object?> json) =>
