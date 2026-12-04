@@ -53,19 +53,20 @@ void main() {
     );
   });
 
-  test('the times: it grows 140 ms, lands 270 ms after the jump, the pill '
-      'opens in 180 ms, the chips in 120 – 710 ms; the bounce is over by '
+  test('the times: it grows 140 ms, lands 220 ms after the jump, the pill '
+      'opens in 140 ms, the chips in 120 – 620 ms; the bounce is over by '
       'then', () {
     expect(o.appearMs, 140);
-    expect(o.landMs, 270);
-    expect(o.pillStartMs, 410);
-    expect(o.openedMs, 590);
-    expect(o.totalMs, 710);
-    expect(o.totalMs, greaterThanOrEqualTo(o.appearMs + 270 + 300));
+    expect(o.landMs, 220);
+    expect(o.pillStartMs, 360);
+    expect(o.openedMs, 500);
+    expect(o.totalMs, 620);
+    expect(o.totalMs, greaterThanOrEqualTo(o.appearMs + 220 + 200));
     expect(o.total.inMilliseconds, o.totalMs.round());
   });
 
-  test('the jump can be followed: under half the disc a frame at 120 Hz', () {
+  test('the jump can be followed: under 0.6 of the disc a frame at 120 Hz '
+      '(at 66 dp, more than the disc, it looked as if it just appeared)', () {
     var last = at(o.appearMs).disc;
     var most = 0.0;
     for (var ms = o.appearMs; ms < o.totalMs; ms += 1000 / 120) {
@@ -73,7 +74,7 @@ void main() {
       if ((d - last).distance > most) most = (d - last).distance;
       last = d;
     }
-    expect(most, lessThan(DelveAssistant.pillHeight / 2));
+    expect(most, lessThan(0.6 * DelveAssistant.pillHeight));
     expect(most, greaterThan(10));
   });
 
@@ -175,7 +176,7 @@ void main() {
 
   test(
     'the landing: it comes in with speed, a quick spring catches it – '
-    'past the end and back within ~55 ms, a quarter of that the other way',
+    'past the end and back within ~45 ms, a quarter of that the other way',
     () {
       // the pace into the end: not stopped before it
       final a = at(o.pillStartMs - 8).disc;
@@ -196,8 +197,8 @@ void main() {
         if (mostAt > 0 && along < 0 && back.isInfinite) back = t;
         if (along < 0 && d.distance > other) other = d.distance;
       }
-      expect(mostAt, inInclusiveRange(15, 35));
-      expect(back, inInclusiveRange(45, 80));
+      expect(mostAt, inInclusiveRange(10, 30));
+      expect(back, inInclusiveRange(35, 70));
       expect(other, inInclusiveRange(0.15 * most, 0.35 * most));
     },
   );

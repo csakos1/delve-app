@@ -208,7 +208,7 @@ class AssistOpening {
   /// [flightMs], in a cubic Hermite in time: out of the button at 0.9 × the
   /// mean pace (thrown), fastest midway, into the pill's end at 0.4 × it –
   /// not braked to a stop. Then a spring catches it along the way it came
-  /// in: past the end by [overshootDp] (~20 ms), back, a quarter of that
+  /// in: past the end by [overshootDp] (~16 ms), back, a quarter of that
   /// the other way, and still by the settling's end ([settleMs]).
   Offset _flight(double ms, Offset start, Offset bend, Offset to) {
     if (ms <= flightMs) {

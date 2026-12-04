@@ -51,14 +51,16 @@ abstract final class DelveAssistant {
   // rightwards, the microphone comes at its right end, then the contents
   // and the chips. The dim spreads from the button with the disc and covers
   // the rest once it has landed. All of it runs from the window's first
-  // frame: AssistOpening (lib/assist/assist_opening.dart), 710 ms.
+  // frame: AssistOpening (lib/assist/assist_opening.dart), 620 ms.
   // 12-04 (16:36, the phone's video): a third of the disc shows at the
   // button, not half; the jump took ~100 ms – 66 dp a frame at 120 Hz,
   // more than the disc itself, so it looked as if it just appeared at the
   // bottom – now it takes ~0.3 s (≤ 25 dp a frame). 16:53: it leaves the
   // button sooner, and it comes in with speed and is caught by a quick
   // spring (it crept 14 dp out and back over 0.3 s before). 17:10: the
-  // flight 320 → 270 ms (≤ 29 dp a frame), the pill's opening 220 → 180.
+  // flight 320 → 270 ms (≤ 29 dp a frame), the pill's opening 220 → 180;
+  // 17:17: as much again – 220 ms (≤ 36 dp a frame, a little over half the
+  // disc), 140 ms; the bounce dies out sooner, so the settling 300 → 200.
 
   /// The power button: on the right edge, this far down the screen's long
   /// side (Pixel 9 Pro XL, measured: 890 px of 2992).
@@ -75,11 +77,11 @@ abstract final class DelveAssistant {
   /// The jump: out of the button with speed, fastest midway, into the
   /// pill's end with some speed left (not braked to a stop) this long
   /// after – the pill starts to open then …
-  static const Duration openFlight = Duration(milliseconds: 270);
+  static const Duration openFlight = Duration(milliseconds: 220);
 
   /// … while a quick spring catches the disc: past the end and back in
-  /// ~55 ms, a little the other way, still this long after the landing.
-  static const Duration openSettle = Duration(milliseconds: 300);
+  /// ~45 ms, a little the other way, still this long after the landing.
+  static const Duration openSettle = Duration(milliseconds: 200);
 
   /// How far the way bends: 0 a straight line, 1 out to the corner of the
   /// button's height and the pill's end (leftwards first, then down); below
@@ -96,7 +98,7 @@ abstract final class DelveAssistant {
 
   /// The pill opens out of the landed disc, rightwards (easeOutCubic); the
   /// microphone's disc comes from its 70 %.
-  static const Duration openPill = Duration(milliseconds: 180);
+  static const Duration openPill = Duration(milliseconds: 140);
 
   /// Then the chips above the pill fade in.
   static const Duration openChips = Duration(milliseconds: 120);
