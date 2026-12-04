@@ -366,10 +366,11 @@ reached over Tailscale only.
   scrim, and at the bottom the pill – “+” (the attachment sheet), the field (“Ask the
   agent…”), Thinking (off) and one accent disc that is the microphone while the field is
   empty, Send with text and Stop while a run goes. It opens once the window shows its
-  first frame (~655 ms, `lib/assist/assist_opening.dart`; Ákos, 12-04): a grey disc –
-  the pill's height and colour – grows half out of the right edge where the power
-  button is (890 / 2992 of the screen's long side; it turns with the screen), jumps out
-  of it on a gentle arc to the pill's left end and lands with a small bounce; the pill
+  first frame (~830 ms, `lib/assist/assist_opening.dart`; Ákos, 12-04): a grey disc –
+  the pill's height and colour – grows out of the right edge where the power button is
+  (890 / 2992 of the screen's long side; it turns with the screen), a third of it on
+  the screen, jumps out of it on a gentle arc to the pill's left end (~0.3 s, so that
+  the eye follows it) and lands with a small bounce; the pill
   opens out of it rightwards, the microphone's disc comes at its right end, then the
   contents and the chips; the scrim spreads from the button with the disc behind a soft
   front; a touch ends the motion. It closes as before, into the microphone. Settings →

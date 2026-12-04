@@ -1284,6 +1284,7 @@ void main() {
           .opacity;
       const size = Size(448, 998);
       final button = DelveAssistant.powerButton(size, 0);
+      final start = DelveAssistant.discStart(size, 0);
       final inset = MediaQuery.of(t.element(pillBody())).viewPadding.bottom;
       final target = Offset(
         DelveAssistant.sideMargin + DelveAssistant.pillHeight / 2,
@@ -1298,10 +1299,11 @@ void main() {
       window.displayed();
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
-      // it grows on the power button, half off the right edge
+      // it grows at the power button, a third of it on the screen
       expect(button.dx, 448);
-      expect(t.getCenter(disc()).dx, closeTo(button.dx, 0.5));
+      expect(t.getCenter(disc()).dx, closeTo(start.dx, 0.5));
       expect(t.getCenter(disc()).dy, closeTo(button.dy, 0.5));
+      expect(start.dx, closeTo(448 + DelveAssistant.pillHeight / 6, 1e-9));
       expect(t.getSize(disc()).width, lessThan(DelveAssistant.pillHeight));
       expect(pillOpacity(), 0);
       var s = scrim(t);
@@ -1309,18 +1311,20 @@ void main() {
       expect(s.origin, button);
       expect(s.radius, lessThan(200));
 
-      // jumped: on the way, bent above the straight line, a little bigger
-      await t.pump(const Duration(milliseconds: 150));
-      final mid = t.getCenter(disc());
-      expect(mid.dx, inExclusiveRange(target.dx, button.dx));
-      expect(mid.dy, inExclusiveRange(button.dy, target.dy));
-      final chord =
-          button.dy +
-          (button.dx - mid.dx) /
-              (button.dx - target.dx) *
-              (target.dy - button.dy);
-      expect(mid.dy, lessThan(chord - 50));
+      // jumped: off the edge, a little bigger
+      await t.pump(const Duration(milliseconds: 160));
+      expect(t.getCenter(disc()).dx, lessThan(start.dx - 50));
       expect(t.getSize(disc()).width, greaterThan(DelveAssistant.pillHeight));
+
+      // on the way, bent above the straight line
+      await t.pump(const Duration(milliseconds: 90));
+      final mid = t.getCenter(disc());
+      expect(mid.dx, inExclusiveRange(target.dx, start.dx));
+      expect(mid.dy, inExclusiveRange(start.dy, target.dy));
+      final chord =
+          start.dy +
+          (start.dx - mid.dx) / (start.dx - target.dx) * (target.dy - start.dy);
+      expect(mid.dy, lessThan(chord - 50));
       // the dim's front has come with it
       s = scrim(t);
       expect(
@@ -1329,7 +1333,7 @@ void main() {
       );
 
       // landed: the pill opens rightwards out of it
-      await t.pump(const Duration(milliseconds: 200));
+      await t.pump(const Duration(milliseconds: 275));
       expect(disc(), findsNothing);
       expect(pillOpacity(), 1);
       final full = 448 - 2 * DelveAssistant.sideMargin;

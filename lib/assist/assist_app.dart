@@ -215,7 +215,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
 
   // --- motion ---------------------------------------------------------------
 
-  /// The opening, 0 → 1 over [AssistOpening.total] (~655 ms; reduced
+  /// The opening, 0 → 1 over [AssistOpening.total] (~830 ms; reduced
   /// motion: a plain fade). It starts when the activity's first frame is on
   /// screen ([_displayed]).
   late final AnimationController _open;
@@ -1270,6 +1270,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         : _motion.at(
             t * _motion.totalMs,
             button: button,
+            start: DelveAssistant.discStart(mq.size, _rotation),
             target: Offset(
               DelveAssistant.sideMargin + DelveAssistant.pillHeight / 2,
               height -

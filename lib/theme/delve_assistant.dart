@@ -51,19 +51,31 @@ abstract final class DelveAssistant {
   // rightwards, the microphone comes at its right end, then the contents
   // and the chips. The dim spreads from the button with the disc and covers
   // the rest once it has landed. All of it runs from the window's first
-  // frame: AssistOpening (lib/assist/assist_opening.dart), ~655 ms.
+  // frame: AssistOpening (lib/assist/assist_opening.dart), ~830 ms.
+  // 12-04 (16:36, the phone's video): a third of the disc shows at the
+  // button, not half; the jump took ~100 ms – 66 dp a frame at 120 Hz,
+  // more than the disc itself, so it looked as if it just appeared at the
+  // bottom – now it takes ~0.3 s (≤ 28 dp a frame).
 
   /// The power button: on the right edge, this far down the screen's long
   /// side (Pixel 9 Pro XL, measured: 890 px of 2992).
   static const double powerButtonY = 890 / 2992;
 
+  /// How much of the disc's width shows at the button (its centre is off
+  /// the edge by the rest, so it grows out of the edge).
+  static const double openPeek = 1 / 3;
+
   /// The disc grows at the button (from 0.2 of its size, fading in over the
   /// first 60 %); then it jumps.
   static const Duration openAppear = Duration(milliseconds: 200);
 
-  /// The jump: a spring that has settled by then (it is at the pill's end –
-  /// 97 % of the way – after ~115 ms).
-  static const Duration openFlight = Duration(milliseconds: 380);
+  /// The jump: a spring, a little thrown, that first reaches the pill's end
+  /// after about this long (97 % of the way ~15 ms before – the pill starts
+  /// to open then) …
+  static const Duration openFlight = Duration(milliseconds: 320);
+
+  /// … and has bounced back into place this much later.
+  static const Duration openSettle = Duration(milliseconds: 300);
 
   /// How far the way bends: 0 a straight line, 1 out to the corner of the
   /// button's height and the pill's end (leftwards first, then down); below
@@ -74,7 +86,7 @@ abstract final class DelveAssistant {
   /// pill's end by 4 → 21 dp at most – 0.6: ~14 dp).
   static const double openBounce = 0.6;
 
-  /// The disc swells by this much as it jumps, and is back by the landing.
+  /// The disc swells by this much as it jumps (over the flight's first 40 %).
   static const double openPop = 0.1;
 
   /// The pill opens out of the landed disc, rightwards (easeOutCubic); the
@@ -101,6 +113,19 @@ abstract final class DelveAssistant {
     3 => Offset((1 - powerButtonY) * size.width, size.height),
     _ => Offset(size.width, powerButtonY * size.height),
   };
+
+  /// Where the disc's centre is while it grows at the button: off the edge
+  /// so that [openPeek] of its width shows.
+  static Offset discStart(Size size, int rotation) {
+    const off = (0.5 - openPeek) * pillHeight;
+    final b = powerButton(size, rotation);
+    return switch (rotation) {
+      1 => b.translate(0, -off),
+      2 => b.translate(-off, 0),
+      3 => b.translate(0, off),
+      _ => b.translate(off, 0),
+    };
+  }
 
   // Closing and growing.
   static const double closeDistance = 96;

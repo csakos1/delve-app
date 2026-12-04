@@ -7,13 +7,14 @@ void main() {
   // the Pixel 9 Pro XL in portrait, as the assistant's tests
   const size = Size(448, 998);
   final button = DelveAssistant.powerButton(size, 0);
+  final start = DelveAssistant.discStart(size, 0);
   const target = Offset(
     DelveAssistant.sideMargin + DelveAssistant.pillHeight / 2,
     998 - DelveAssistant.sideMargin - DelveAssistant.pillHeight / 2,
   );
   final o = AssistOpening.standard;
   OpeningFrame at(double ms) =>
-      o.at(ms, button: button, target: target, size: size);
+      o.at(ms, button: button, start: start, target: target, size: size);
 
   test('the power button: 890 px of 2992 down the right edge, turned with '
       'the screen', () {
@@ -29,43 +30,79 @@ void main() {
     );
   });
 
-  test('the times: it grows 200 ms, lands ~115 ms after the jump, the pill '
-      'opens in 220 ms, the chips in 120 – about 655 ms', () {
-    expect(o.landMs, inInclusiveRange(100, 130));
+  test('a third of the disc shows at the button: its centre is off the '
+      'edge, outwards whichever way the screen is turned', () {
+    const off = (0.5 - 1 / 3) * DelveAssistant.pillHeight;
+    expect(start, button.translate(off, 0));
+    expect(
+      start.dx - DelveAssistant.pillHeight / 2,
+      closeTo(448 - 64 / 3, 1e-9),
+    );
+    const wide = Size(998, 448);
+    expect(
+      DelveAssistant.discStart(wide, 1),
+      DelveAssistant.powerButton(wide, 1).translate(0, -off),
+    );
+    expect(
+      DelveAssistant.discStart(size, 2),
+      DelveAssistant.powerButton(size, 2).translate(-off, 0),
+    );
+    expect(
+      DelveAssistant.discStart(wide, 3),
+      DelveAssistant.powerButton(wide, 3).translate(0, off),
+    );
+  });
+
+  test('the times: it grows 200 ms, lands ~285 ms after the jump, the pill '
+      'opens in 220 ms, the chips in 120 – about 825 ms; the bounce is over '
+      'by then', () {
+    expect(o.landMs, inInclusiveRange(270, 300));
     expect(o.pillStartMs, o.appearMs + o.landMs);
     expect(o.openedMs, o.pillStartMs + 220);
-    expect(o.totalMs, closeTo(655, 15));
+    expect(o.totalMs, closeTo(825, 20));
+    expect(o.totalMs, greaterThanOrEqualTo(o.appearMs + 320 + 300));
     expect(o.total.inMilliseconds, o.totalMs.round());
   });
 
-  test('at first nothing shows; the disc grows on the button, then leaves '
+  test('the jump can be followed: under 30 dp a frame at 120 Hz (the '
+      'disc is 64)', () {
+    var last = at(o.appearMs).disc;
+    var most = 0.0;
+    for (var ms = o.appearMs; ms < o.totalMs; ms += 1000 / 120) {
+      final d = at(ms).disc;
+      if ((d - last).distance > most) most = (d - last).distance;
+      last = d;
+    }
+    expect(most, lessThan(30));
+    expect(most, greaterThan(10));
+  });
+
+  test('at first nothing shows; the disc grows at the button, then leaves '
       'it', () {
     final first = at(0);
     expect(first.discOpacity, 0);
     expect(first.scrimAlpha, 0);
     expect(first.pillShown, isFalse);
-    expect(first.disc, button);
+    expect(first.disc, start);
     var last = 0.0;
     for (var ms = 0.0; ms <= o.appearMs; ms += 10) {
       final f = at(ms);
-      expect(f.disc, button);
+      expect(f.disc, start);
       expect(f.discScale, greaterThanOrEqualTo(last));
       expect(f.discScale, lessThanOrEqualTo(1));
       last = f.discScale;
     }
     expect(at(o.appearMs).discScale, 1);
-    expect(at(o.appearMs + 20).disc.dx, lessThan(button.dx - 5));
+    expect(at(o.appearMs + 20).disc.dx, lessThan(start.dx - 5));
   });
 
   test('the way: bent above the straight line, near the pill\'s end at the '
       'landing, past it by ~14 dp at most, exactly there at the end', () {
-    final distance = (target - button).distance;
-    final mid = at(o.appearMs + 50).disc;
+    final distance = (target - start).distance;
+    final mid = at(o.appearMs + 150).disc;
     final chord =
-        button.dy +
-        (button.dx - mid.dx) /
-            (button.dx - target.dx) *
-            (target.dy - button.dy);
+        start.dy +
+        (start.dx - mid.dx) / (start.dx - target.dx) * (target.dy - start.dy);
     expect(mid.dy, lessThan(chord - 50));
     expect(
       (at(o.pillStartMs).disc - target).distance,
@@ -82,7 +119,7 @@ void main() {
     expect(o.overshootDp, closeTo(14.2, 1e-9));
     expect(past, greaterThan(o.overshootDp / 2));
     expect(past, lessThanOrEqualTo(o.overshootDp + 0.5));
-    expect(at(o.appearMs + o.flightMs).pillShift, Offset.zero);
+    expect(at(o.appearMs + o.flightMs + o.settleMs).pillShift, Offset.zero);
   });
 
   test('the pill: from the landing, its width 0 → 1, the microphone from '
@@ -143,7 +180,9 @@ void main() {
     final calm = AssistOpening(bounce: 0);
     expect(calm.overshootDp, 4);
     for (var ms = calm.pillStartMs; ms < calm.totalMs; ms += 1) {
-      final d = calm.at(ms, button: button, target: target, size: size).disc;
+      final d = calm
+          .at(ms, button: button, start: start, target: target, size: size)
+          .disc;
       expect(d.dy, lessThanOrEqualTo(target.dy + 1e-6));
     }
   });

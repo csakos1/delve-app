@@ -71,28 +71,37 @@ class AssistOpening {
   AssistOpening({
     Duration appear = DelveAssistant.openAppear,
     Duration flight = DelveAssistant.openFlight,
+    Duration settle = DelveAssistant.openSettle,
     this.arc = DelveAssistant.openArc,
     double bounce = DelveAssistant.openBounce,
     Duration pill = DelveAssistant.openPill,
     Duration chips = DelveAssistant.openChips,
   }) : appearMs = appear.inMicroseconds / 1000,
        flightMs = flight.inMicroseconds / 1000,
+       settleMs = settle.inMicroseconds / 1000,
        pillMs = pill.inMicroseconds / 1000,
        chipsMs = chips.inMicroseconds / 1000,
        overshootDp = 4 + 17 * bounce.clamp(0.0, 1.0),
        _zeta = 1 - 0.55 * bounce.clamp(0.0, 1.0) {
+    // the spring's stiffness from when it first reaches the end (let go at
+    // rest: (π − atan(√(1−ζ²)/ζ)) / ω_d; critically damped: 97 % there)
     final seconds = flightMs / 1000;
-    // settled (e^-5.8 ≈ 0.3 %) by the flight's end; thrown, not let go
-    _omega = 5.8 / (_zeta * seconds);
-    _v0 = 2.2 / seconds;
-    var land = flightMs;
+    final z = _zeta;
+    _omega = z >= 0.999
+        ? 5.6 / seconds
+        : (math.pi - math.atan(math.sqrt(1 - z * z) / z)) /
+              seconds /
+              math.sqrt(1 - z * z);
+    // a little thrown: the first 10 % in ~40 ms, not ~50
+    _v0 = 0.13 * _omega;
+    var land = -1.0;
     var top = 1.0;
-    for (var ms = 0.0; ms <= flightMs * 1.4; ms += 1) {
+    for (var ms = 0.0; ms <= flightMs + settleMs; ms += 1) {
       final p = _spring(ms);
       if (p > top) top = p;
-      if (land == flightMs && ms < flightMs && p >= 0.97) land = ms;
+      if (land < 0 && p >= 0.97) land = ms;
     }
-    landMs = land;
+    landMs = land < 0 ? flightMs : land;
     _overshoot = top - 1;
   }
 
@@ -100,6 +109,7 @@ class AssistOpening {
 
   final double appearMs;
   final double flightMs;
+  final double settleMs;
   final double pillMs;
   final double chipsMs;
   final double arc;
@@ -122,7 +132,10 @@ class AssistOpening {
   double get openedMs => pillStartMs + pillMs;
   Duration get opened => Duration(microseconds: (openedMs * 1000).round());
 
-  double get totalMs => openedMs + chipsMs;
+  /// The end: the chips are in, and the disc – the pill's left end – has
+  /// stopped bouncing.
+  double get totalMs =>
+      math.max(openedMs + chipsMs, appearMs + flightMs + settleMs);
   Duration get total => Duration(microseconds: (totalMs * 1000).round());
 
   /// The pill's width alone (where a closing during the opening starts).
@@ -132,41 +145,45 @@ class AssistOpening {
           ((ms - pillStartMs) / pillMs).clamp(0.0, 1.0),
         );
 
-  /// The opening [ms] after the first frame, for a disc that starts on
-  /// [button] and lands with its centre on [target] (the pill's left end)
-  /// on a screen of [size].
+  /// The opening [ms] after the first frame, for a disc that grows with its
+  /// centre on [start] (just off the edge at the power button, [button]),
+  /// and lands with it on [target] (the pill's left end), on a screen of
+  /// [size]; the dim spreads from [button].
   OpeningFrame at(
     double ms, {
     required Offset button,
+    required Offset start,
     required Offset target,
     required Size size,
   }) {
     if (ms >= totalMs) return OpeningFrame.done;
     const half = DelveAssistant.pillHeight / 2;
     final fade = (ms / (0.6 * appearMs)).clamp(0.0, 1.0);
-    final distance = (target - button).distance;
-    final bend = _bend(button, target);
+    // the front is measured from the disc's start: it never draws back
+    // while the disc passes over the button's point
+    final lead = (start - button).distance;
+    final bend = _bend(start, target);
 
-    // the disc: it grows on the button, then jumps
+    // the disc: it grows out of the edge at the button, then jumps
     final u = ms - appearMs;
-    var centre = button;
+    var centre = start;
     var scale =
         0.2 +
         0.8 * Curves.easeOutCubic.transform((ms / appearMs).clamp(0.0, 1.0));
     if (u >= 0) {
       // past the end it goes on the way it lands, at twice the last leg
       final speed = 2 * (target - bend).distance;
-      centre = _path(_travel(u, speed), button, bend, target);
-      final pop = (u / (0.32 * flightMs)).clamp(0.0, 1.0);
+      centre = _path(_travel(u, speed), start, bend, target);
+      final pop = (u / (0.4 * flightMs)).clamp(0.0, 1.0);
       scale = 1 + DelveAssistant.openPop * math.sin(math.pi * pop);
     }
 
     // the dim: its front goes with the disc, then over the rest
     const feather = DelveAssistant.scrimFeather;
     final far = _farthest(button, size) + feather;
-    var radius = (centre - button).distance + half * scale + feather / 2;
+    var radius = (centre - start).distance + lead + half * scale + feather / 2;
     if (u >= landMs) {
-      final landed = distance + half + feather / 2;
+      final landed = (target - start).distance + lead + half + feather / 2;
       final rest = (u - landMs) / DelveAssistant.scrimFinish.inMilliseconds;
       radius = math.max(
         radius,
@@ -218,15 +235,16 @@ class AssistOpening {
 
   /// How far along the way the disc is, [ms] after the jump: past the end
   /// by [overshootDp] at most ([speed]: dp per unit of the way there), and
-  /// exactly there by the flight's end.
+  /// exactly there once it has settled.
   double _travel(double ms, double speed) {
-    if (ms >= flightMs) return 1;
+    final end = flightMs + settleMs;
+    if (ms >= end) return 1;
     var p = _spring(ms);
     if (p > 1 && _overshoot > 0.0005 && speed > 0) {
       p = 1 + (p - 1) / _overshoot * overshootDp / speed;
     }
-    // the last fifth eases into the end
-    final settle = (ms - 0.8 * flightMs) / (0.2 * flightMs);
+    // the settling's last 40 % eases into the end
+    final settle = (ms - (end - 0.4 * settleMs)) / (0.4 * settleMs);
     return lerpDouble(
       p,
       1,
