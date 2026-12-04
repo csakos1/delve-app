@@ -53,13 +53,14 @@ void main() {
     );
   });
 
-  test('the times: it grows 200 ms, lands ~285 ms after the jump, the pill '
-      'opens in 220 ms, the chips in 120 – about 825 ms; the bounce is over '
-      'by then', () {
-    expect(o.landMs, inInclusiveRange(270, 300));
-    expect(o.pillStartMs, o.appearMs + o.landMs);
-    expect(o.openedMs, o.pillStartMs + 220);
-    expect(o.totalMs, closeTo(825, 20));
+  test('the times: it grows 140 ms, lands 320 ms after the jump, the pill '
+      'opens in 220 ms, the chips in 120 – 800 ms; the bounce is over by '
+      'then', () {
+    expect(o.appearMs, 140);
+    expect(o.landMs, 320);
+    expect(o.pillStartMs, 460);
+    expect(o.openedMs, 680);
+    expect(o.totalMs, 800);
     expect(o.totalMs, greaterThanOrEqualTo(o.appearMs + 320 + 300));
     expect(o.total.inMilliseconds, o.totalMs.round());
   });
@@ -96,18 +97,16 @@ void main() {
     expect(at(o.appearMs + 20).disc.dx, lessThan(start.dx - 5));
   });
 
-  test('the way: bent above the straight line, near the pill\'s end at the '
-      'landing, past it by ~14 dp at most, exactly there at the end', () {
+  test('the way: bent above the straight line, at the pill\'s end at the '
+      'landing, past it by 14 dp, exactly there at the end', () {
     final distance = (target - start).distance;
     final mid = at(o.appearMs + 150).disc;
     final chord =
         start.dy +
         (start.dx - mid.dx) / (start.dx - target.dx) * (target.dy - start.dy);
     expect(mid.dy, lessThan(chord - 50));
-    expect(
-      (at(o.pillStartMs).disc - target).distance,
-      lessThanOrEqualTo(0.05 * distance),
-    );
+    expect(distance, greaterThan(700));
+    expect(at(o.pillStartMs).disc, target);
     var past = 0.0;
     for (var ms = o.pillStartMs + 1; ms < o.totalMs; ms += 1) {
       final d = at(ms).disc;
@@ -117,8 +116,7 @@ void main() {
       }
     }
     expect(o.overshootDp, closeTo(14.2, 1e-9));
-    expect(past, greaterThan(o.overshootDp / 2));
-    expect(past, lessThanOrEqualTo(o.overshootDp + 0.5));
+    expect(past, closeTo(o.overshootDp, 0.5));
     expect(at(o.appearMs + o.flightMs + o.settleMs).pillShift, Offset.zero);
   });
 
@@ -175,6 +173,35 @@ void main() {
     }
     expect(at(o.pillStartMs + 300).scrimRadius, double.infinity);
   });
+
+  test(
+    'the landing: it comes in with speed, a quick spring catches it – '
+    'past the end and back within ~60 ms, a quarter of that the other way',
+    () {
+      // the pace into the end: not stopped before it
+      final a = at(o.pillStartMs - 8).disc;
+      expect((target - a).distance, greaterThan(8));
+      // the farthest past ~25 ms after the landing, back by ~60 ms
+      var most = 0.0;
+      var mostAt = 0.0;
+      var back = double.infinity;
+      var other = 0.0;
+      final inward = target - DelveAssistant.discStart(size, 0);
+      for (var t = 1.0; t < o.settleMs; t += 1) {
+        final d = at(o.pillStartMs + t).disc - target;
+        final along = d.dx * inward.dx + d.dy * inward.dy;
+        if (along > 0 && d.distance > most) {
+          most = d.distance;
+          mostAt = t;
+        }
+        if (mostAt > 0 && along < 0 && back.isInfinite) back = t;
+        if (along < 0 && d.distance > other) other = d.distance;
+      }
+      expect(mostAt, inInclusiveRange(15, 35));
+      expect(back, inInclusiveRange(45, 80));
+      expect(other, inInclusiveRange(0.15 * most, 0.35 * most));
+    },
+  );
 
   test('no bounce: the disc never goes past the pill\'s end', () {
     final calm = AssistOpening(bounce: 0);

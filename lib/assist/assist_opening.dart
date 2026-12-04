@@ -82,28 +82,8 @@ class AssistOpening {
        pillMs = pill.inMicroseconds / 1000,
        chipsMs = chips.inMicroseconds / 1000,
        overshootDp = 4 + 17 * bounce.clamp(0.0, 1.0),
-       _zeta = 1 - 0.55 * bounce.clamp(0.0, 1.0) {
-    // the spring's stiffness from when it first reaches the end (let go at
-    // rest: (π − atan(√(1−ζ²)/ζ)) / ω_d; critically damped: 97 % there)
-    final seconds = flightMs / 1000;
-    final z = _zeta;
-    _omega = z >= 0.999
-        ? 5.6 / seconds
-        : (math.pi - math.atan(math.sqrt(1 - z * z) / z)) /
-              seconds /
-              math.sqrt(1 - z * z);
-    // a little thrown: the first 10 % in ~40 ms, not ~50
-    _v0 = 0.13 * _omega;
-    var land = -1.0;
-    var top = 1.0;
-    for (var ms = 0.0; ms <= flightMs + settleMs; ms += 1) {
-      final p = _spring(ms);
-      if (p > top) top = p;
-      if (land < 0 && p >= 0.97) land = ms;
-    }
-    landMs = land < 0 ? flightMs : land;
-    _overshoot = top - 1;
-  }
+       _s1 = bounce > 0 ? 0.4 : 0.0,
+       _zeta = 0.7 - 0.5 * bounce.clamp(0.0, 1.0);
 
   static final standard = AssistOpening();
 
@@ -117,13 +97,17 @@ class AssistOpening {
   /// How far the disc goes past the pill's end at most, dp.
   final double overshootDp;
 
-  /// From the jump: the disc is at the pill's end (97 % of the way).
-  late final double landMs;
+  /// The pace it comes into the pill's end at, × the flight's mean (0: it
+  /// arrives at rest – no bounce); out of the button it starts at 0.9.
+  final double _s1;
+  static const _s0 = 0.9;
 
+  /// The landing spring's damping (0.6 bounce: 0.4 – past the end by
+  /// [overshootDp], then a quarter of that the other way).
   final double _zeta;
-  late final double _omega;
-  late final double _v0;
-  late final double _overshoot;
+
+  /// From the jump: the disc is at the pill's end.
+  double get landMs => flightMs;
 
   /// The disc has landed: the pill starts to open.
   double get pillStartMs => appearMs + landMs;
@@ -171,9 +155,7 @@ class AssistOpening {
         0.2 +
         0.8 * Curves.easeOutCubic.transform((ms / appearMs).clamp(0.0, 1.0));
     if (u >= 0) {
-      // past the end it goes on the way it lands, at twice the last leg
-      final speed = 2 * (target - bend).distance;
-      centre = _path(_travel(u, speed), start, bend, target);
+      centre = _flight(u, start, bend, target);
       final pop = (u / (0.4 * flightMs)).clamp(0.0, 1.0);
       scale = 1 + DelveAssistant.openPop * math.sin(math.pi * pop);
     }
@@ -183,7 +165,9 @@ class AssistOpening {
     final far = _farthest(button, size) + feather;
     var radius = (centre - start).distance + lead + half * scale + feather / 2;
     if (u >= landMs) {
-      final landed = (target - start).distance + lead + half + feather / 2;
+      // ahead of the disc's bounce from the landing on
+      final landed =
+          (target - start).distance + lead + half + feather / 2 + overshootDp;
       final rest = (u - landMs) / DelveAssistant.scrimFinish.inMilliseconds;
       radius = math.max(
         radius,
@@ -220,36 +204,35 @@ class AssistOpening {
     );
   }
 
-  /// The spring from 0 to 1, [ms] after the jump: a quick start (the disc
-  /// is thrown), then it settles around 1.
-  double _spring(double ms) {
-    final t = ms / 1000;
-    final z = _zeta;
-    final w = _omega;
-    if (z >= 0.999) return 1 - math.exp(-w * t) * (1 + (w - _v0) * t);
-    final wd = w * math.sqrt(1 - z * z);
-    return 1 -
-        math.exp(-z * w * t) *
-            (math.cos(wd * t) + (z * w - _v0) / wd * math.sin(wd * t));
-  }
-
-  /// How far along the way the disc is, [ms] after the jump: past the end
-  /// by [overshootDp] at most ([speed]: dp per unit of the way there), and
-  /// exactly there once it has settled.
-  double _travel(double ms, double speed) {
-    final end = flightMs + settleMs;
-    if (ms >= end) return 1;
-    var p = _spring(ms);
-    if (p > 1 && _overshoot > 0.0005 && speed > 0) {
-      p = 1 + (p - 1) / _overshoot * overshootDp / speed;
+  /// Where the disc is [ms] after the jump. Along the arc until
+  /// [flightMs], in a cubic Hermite in time: out of the button at 0.9 × the
+  /// mean pace (thrown), fastest midway, into the pill's end at 0.4 × it –
+  /// not braked to a stop. Then a spring catches it along the way it came
+  /// in: past the end by [overshootDp] (~25 ms), back, a quarter of that
+  /// the other way, and still by the settling's end ([settleMs]).
+  Offset _flight(double ms, Offset start, Offset bend, Offset to) {
+    if (ms <= flightMs) {
+      final x = ms / flightMs;
+      final x2 = x * x;
+      final x3 = x2 * x;
+      final p = (x3 - 2 * x2 + x) * _s0 + (3 * x2 - 2 * x3) + (x3 - x2) * _s1;
+      return _path(p, start, bend, to);
     }
-    // the settling's last 40 % eases into the end
-    final settle = (ms - (end - 0.4 * settleMs)) / (0.4 * settleMs);
-    return lerpDouble(
-      p,
-      1,
-      Curves.easeInOut.transform(settle.clamp(0.0, 1.0)),
-    )!;
+    final t = ms - flightMs;
+    final last = to - bend;
+    if (_s1 == 0 || t >= settleMs || last.distance == 0) return to;
+    // it comes in at v (dp/s); a spring of damping ζ stopped from v goes
+    // v/ω · e^(−ζθ/√(1−ζ²)) past (θ = atan(√(1−ζ²)/ζ)): ω for overshootDp
+    final v = _s1 * 2 * last.distance / (flightMs / 1000);
+    final z = _zeta;
+    final rz = math.sqrt(1 - z * z);
+    final w = v * math.exp(-z / rz * math.atan(rz / z)) / overshootDp;
+    final s = t / 1000;
+    var d = v / (w * rz) * math.exp(-z * w * s) * math.sin(w * rz * s);
+    // the settling's last 40 % eases what is left into place
+    final settle = (t - 0.6 * settleMs) / (0.4 * settleMs);
+    d *= 1 - Curves.easeInOut.transform(settle.clamp(0.0, 1.0));
+    return to + last / last.distance * d;
   }
 
   /// The way's control point: towards the corner of the button's height
@@ -261,8 +244,7 @@ class AssistOpening {
     return mid + (corner - mid) * arc.abs();
   }
 
-  /// The way: a quadratic curve through [bend]'s pull; past 1 it goes on
-  /// the way it lands.
+  /// The way: a quadratic curve through [bend]'s pull.
   static Offset _path(double p, Offset from, Offset bend, Offset to) {
     final q = 1 - p;
     return from * (q * q) + bend * (2 * q * p) + to * (p * p);

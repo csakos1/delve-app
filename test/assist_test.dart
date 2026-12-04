@@ -1312,12 +1312,12 @@ void main() {
       expect(s.radius, lessThan(200));
 
       // jumped: off the edge, a little bigger
-      await t.pump(const Duration(milliseconds: 160));
+      await t.pump(const Duration(milliseconds: 100));
       expect(t.getCenter(disc()).dx, lessThan(start.dx - 50));
       expect(t.getSize(disc()).width, greaterThan(DelveAssistant.pillHeight));
 
       // on the way, bent above the straight line
-      await t.pump(const Duration(milliseconds: 90));
+      await t.pump(const Duration(milliseconds: 110));
       final mid = t.getCenter(disc());
       expect(mid.dx, inExclusiveRange(target.dx, start.dx));
       expect(mid.dy, inExclusiveRange(start.dy, target.dy));
@@ -1333,7 +1333,7 @@ void main() {
       );
 
       // landed: the pill opens rightwards out of it
-      await t.pump(const Duration(milliseconds: 275));
+      await t.pump(const Duration(milliseconds: 290));
       expect(disc(), findsNothing);
       expect(pillOpacity(), 1);
       final full = 448 - 2 * DelveAssistant.sideMargin;
