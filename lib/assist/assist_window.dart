@@ -21,10 +21,11 @@ abstract class AssistWindow {
   /// [onShow]: the assistant was called again while the surface is up (the
   /// power button held again) – a new call starts a new chat.
   /// [onDisplayed]: the window shows the surface's first frame – the
-  /// opening starts then, so that it is seen.
+  /// opening starts then, so that it is seen; with how the screen is turned
+  /// (Android's `Display.getRotation`, 0–3: where the power button is).
   void listen({
     required void Function() onShow,
-    required void Function() onDisplayed,
+    required void Function(int rotation) onDisplayed,
   });
 }
 
@@ -71,14 +72,14 @@ class ChannelAssistWindow implements AssistWindow {
   @override
   void listen({
     required void Function() onShow,
-    required void Function() onDisplayed,
+    required void Function(int rotation) onDisplayed,
   }) {
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'show':
           onShow();
         case 'displayed':
-          onDisplayed();
+          onDisplayed(call.arguments is int ? call.arguments as int : 0);
       }
       return null;
     });

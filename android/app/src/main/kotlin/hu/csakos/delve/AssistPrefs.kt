@@ -37,6 +37,15 @@ object AssistPrefs {
         READ_ALOUD to true,
     )
 
+    /** The last opening's times (OpeningTimes), for Settings → Assistant. */
+    private const val LAST_OPENING = "lastOpening"
+
+    fun lastOpening(context: Context): String? = prefs(context).getString(LAST_OPENING, null)
+
+    fun setLastOpening(context: Context, line: String) {
+        prefs(context).edit().putString(LAST_OPENING, line).apply()
+    }
+
     fun get(context: Context, key: String): Boolean =
         prefs(context).getBoolean(key, DEFAULTS[key] ?: false)
 
@@ -85,6 +94,7 @@ object AssistantChannel {
     private fun state(context: Context): Map<String, Any?> {
         val map = HashMap<String, Any?>(AssistPrefs.all(context))
         map["isDefault"] = isDefault(context)
+        map["lastOpening"] = AssistPrefs.lastOpening(context)
         return map
     }
 

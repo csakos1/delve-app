@@ -42,6 +42,7 @@ import '../voice/voice_input.dart';
 import '../voice/voice_take.dart';
 import '../voice/wav.dart';
 import 'assist_card.dart';
+import 'assist_opening.dart';
 import 'assist_pill.dart';
 import 'assist_screen.dart';
 import 'assist_window.dart';
@@ -214,9 +215,15 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
 
   // --- motion ---------------------------------------------------------------
 
-  /// The opening, 0 → 1 over 320 ms (reduced motion: a plain fade). It
-  /// starts when the activity's first frame is on screen ([_displayed]).
+  /// The opening, 0 → 1 over [AssistOpening.total] (~655 ms; reduced
+  /// motion: a plain fade). It starts when the activity's first frame is on
+  /// screen ([_displayed]).
   late final AnimationController _open;
+  final AssistOpening _motion = AssistOpening.standard;
+
+  /// How the screen is turned (where the power button is: the disc starts
+  /// there).
+  int _rotation = 0;
 
   /// The closing by a tap on the scrim or back, 0 → 1 over 160 ms.
   late final AnimationController _close;
@@ -236,8 +243,10 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   bool _windowShown = false;
   Timer? _openFallback;
 
-  /// The pill's width when the closing started (it closes from there).
+  /// The pill's width when the closing started (it closes from there) –
+  /// towards the microphone, or, during the opening, towards its left end.
   double _closeFromWidth = 1;
+  bool _closeFromLeft = false;
 
   /// The surface's height under the card: the note, the chip row and the
   /// pill with their gaps (measured).
@@ -275,7 +284,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       prep: ref.read(imagePrepProvider),
       cache: ref.read(attachmentCacheProvider),
     )..addListener(_screenFilesChanged);
-    _open = AnimationController(vsync: this, duration: DelveAssistant.opening);
+    _open = AnimationController(vsync: this, duration: _motion.total);
     _close = AnimationController(
       vsync: this,
       duration: DelveAssistant.closeReverse,
@@ -296,7 +305,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     if (_started) return;
     _started = true;
     // everything waits, invisible, for the window to show
-    _openFallback = Timer(DelveAssistant.openFallback, _displayed);
+    _openFallback = Timer(DelveAssistant.openFallback, () => _displayed(0));
   }
 
   @override
@@ -482,11 +491,12 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
 
   /// The activity's first frame is on screen: the opening can be seen.
   /// Before it, Android may still be bringing the window in, and an opening
-  /// started then would run unseen.
-  void _displayed() {
+  /// started then would run unseen. [rotation]: how the screen is turned.
+  void _displayed(int rotation) {
     _openFallback?.cancel();
     if (!mounted || _windowShown) return;
     _windowShown = true;
+    _rotation = rotation;
     // a touch may already have finished it
     if (!_closing && _open.value == 0) _startOpening();
   }
@@ -496,16 +506,14 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _close.value = 0;
     _drag.value = 0;
     _expand.value = 0;
-    _open.duration = _reduced
-        ? DelveAssistant.reducedFade
-        : DelveAssistant.opening;
+    _open.duration = _reduced ? DelveAssistant.reducedFade : _motion.total;
     unawaited(_open.forward(from: 0));
     _scheduleAutoListen();
   }
 
   /// The pill's width in the opening, 0 → 1 (64 dp → the full width).
   double get _openWidth =>
-      _reduced ? 1 : DelveAssistant.pillOpen.transform(_open.value);
+      _reduced ? 1 : _motion.pillWidthAt(_open.value * _motion.totalMs);
 
   /// A touch during the opening: the motion jumps to its end (the touch
   /// then acts where everything already is).
@@ -552,6 +560,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _closing = true;
     _stopVoice();
     _field.unfocus();
+    _closeFromLeft = !_open.isCompleted;
     _open.stop();
     _closeFromWidth = _openWidth;
     _close.duration = _reduced
@@ -904,13 +913,13 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     await _voice.start(maxSeconds: _sttMaxS);
   }
 
-  /// Listen when opened (Settings → Assistant): from the opening's 160 ms
-  /// on, only when the microphone is allowed already – the surface never
-  /// asks for it by itself.
+  /// Listen when opened (Settings → Assistant): once the pill has opened
+  /// (reduced motion: with the fade's end), only when the microphone is
+  /// allowed already – the surface never asks for it by itself.
   void _scheduleAutoListen() {
     _autoListen?.cancel();
     _autoListen = Timer(
-      DelveAssistant.listenAfterOpen,
+      _reduced ? DelveAssistant.reducedFade : _motion.opened,
       () => unawaited(_autoListenNow()),
     );
   }
@@ -1252,38 +1261,54 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     // --- where the motion stands
     final t = _open.value;
     final c = _close.value;
-    // opening: the microphone, the pill leftwards out of it, its contents;
-    // the dim sweeps in from the right (reduced motion: everything fades)
+    // opening: a disc from the power button to the pill's left end, the
+    // pill rightwards out of it, the microphone, its contents; the dim
+    // spreads from the button (reduced motion: everything fades)
+    final button = DelveAssistant.powerButton(mq.size, _rotation);
+    final OpeningFrame? f = _reduced
+        ? null
+        : _motion.at(
+            t * _motion.totalMs,
+            button: button,
+            target: Offset(
+              DelveAssistant.sideMargin + DelveAssistant.pillHeight / 2,
+              height -
+                  bottom -
+                  DelveAssistant.sideMargin -
+                  DelveAssistant.pillHeight / 2,
+            ),
+            size: mq.size,
+          );
     final double scrimAlpha;
-    final double scrimSweep;
+    final double scrimRadius;
     final double contents;
     final double chips;
     final double discScale;
     final double discOpacity;
     final double background;
-    if (_reduced) {
+    if (f == null) {
       scrimAlpha = t;
-      scrimSweep = 1;
+      scrimRadius = double.infinity;
       contents = t;
       chips = t;
       discScale = 1;
       discOpacity = t;
       background = t;
     } else {
-      scrimAlpha = t > 0 ? 1 : 0;
-      scrimSweep = DelveAssistant.scrimSweep.transform(t);
-      contents = DelveAssistant.contentsFade.transform(t);
-      chips = DelveAssistant.chipFade.transform(t);
-      discScale = 0.6 + 0.4 * DelveAssistant.micScale.transform(t);
-      discOpacity = DelveAssistant.micFade.transform(t);
-      background = DelveAssistant.pillFade.transform(t);
+      scrimAlpha = f.scrimAlpha;
+      scrimRadius = f.scrimRadius;
+      contents = f.contents;
+      chips = f.chips;
+      discScale = f.micScale;
+      discOpacity = f.micOpacity;
+      background = f.pillShown ? 1 : 0;
     }
     // closing by tap / back: contents fade in 60 ms, the pill closes to the
-    // microphone, the scrim fades
+    // microphone (during the opening: to its left end), the scrim fades
     final fadeOut = 1 - const Interval(0, 0.375).transform(c);
     final width = _closing && c > 0
         ? lerpDouble(_closeFromWidth, 0, Curves.easeInCubic.transform(c))!
-        : _openWidth;
+        : (f?.pillWidth ?? 1);
     final dragFade = (1 - _drag.value / DelveAssistant.scrimDragSpan).clamp(
       0.0,
       1.0,
@@ -1291,6 +1316,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final scrim = DelveAssistant.scrimOpacity * scrimAlpha * (1 - c) * dragFade;
     final reveal = PillReveal(
       width: _reduced ? 1 : width,
+      fromLeft: !_closing || _closeFromLeft,
       background: background * (_reduced ? 1 - c : 1),
       contents: contents * fadeOut,
       discScale: discScale,
@@ -1419,7 +1445,12 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             Opacity(opacity: (chips * fadeOut).clamp(0.0, 1.0), child: chipRow),
             const SizedBox(height: DelveAssistant.gap),
           ],
-          if (paired || session is SessionLoading) pill(reveal),
+          if (paired || session is SessionLoading)
+            // while the landed disc still bounces, the pill goes with it
+            Transform.translate(
+              offset: f?.pillShift ?? Offset.zero,
+              child: pill(reveal),
+            ),
         ],
       ),
     );
@@ -1458,11 +1489,18 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             onTap: () => unawaited(_dismiss()),
             child: CustomPaint(
               key: const Key('assist.scrim.paint'),
-              painter: AssistScrimPainter(alpha: scrim, sweep: scrimSweep),
+              painter: AssistScrimPainter(
+                alpha: scrim,
+                origin: button,
+                radius: scrimRadius,
+              ),
               child: const SizedBox.expand(),
             ),
           ),
         ),
+        // the opening's disc, until the pill takes over
+        if (f != null && !f.pillShown && f.discOpacity > 0)
+          _disc(context, f, fadeOut),
         Positioned(
           left: DelveAssistant.sideMargin,
           right: DelveAssistant.sideMargin,
@@ -1473,6 +1511,27 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
           ),
         ),
       ],
+    );
+  }
+
+  /// The opening's disc: the pill's body, round, around the frame's disc
+  /// centre (half off the edge while it is on the button).
+  Widget _disc(BuildContext context, OpeningFrame f, double fadeOut) {
+    final r = f.discScale * DelveAssistant.pillHeight / 2;
+    return Positioned(
+      left: f.disc.dx - r,
+      top: f.disc.dy - r,
+      width: 2 * r,
+      height: 2 * r,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: (f.discOpacity * fadeOut).clamp(0.0, 1.0),
+          child: DecoratedBox(
+            key: const Key('assist.disc'),
+            decoration: assistPillBody(context.colors, radius: r),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1829,36 +1888,45 @@ class _GrowingCardState extends State<_GrowingCard>
   }
 }
 
-/// The dim over the other app. In the opening it sweeps in from the right
-/// edge leftwards behind a soft front ([sweep] 0 → 1, the front
-/// [DelveAssistant.scrimFeather] of the width); from then on, and while it
-/// closes or is dragged, it is even.
+/// The dim over the other app. In the opening it spreads from the power
+/// button ([origin]) behind a soft front – [radius] its outer edge,
+/// [DelveAssistant.scrimFeather] wide; from then on (an infinite
+/// [radius]), and while it closes or is dragged, it is even.
 class AssistScrimPainter extends CustomPainter {
-  const AssistScrimPainter({required this.alpha, required this.sweep});
+  const AssistScrimPainter({
+    required this.alpha,
+    this.origin = Offset.zero,
+    this.radius = double.infinity,
+  });
 
   /// The dim's opacity behind the front.
   final double alpha;
-  final double sweep;
+  final Offset origin;
+  final double radius;
 
   // a smoothstep over the front: no visible edge where it starts or ends
-  static const _ramp = [0.0, 0.156, 0.5, 0.844, 1.0];
+  static const _ramp = [1.0, 0.844, 0.5, 0.156, 0.0];
   static const _stops = [0.0, 0.25, 0.5, 0.75, 1.0];
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (alpha <= 0 || sweep <= 0) return;
+    if (alpha <= 0 || radius <= 0) return;
     final paint = Paint();
-    if (sweep >= 1) {
+    if (radius.isInfinite) {
       paint.color = Colors.black.withValues(alpha: alpha);
     } else {
-      final feather = DelveAssistant.scrimFeather * size.width;
-      // from just off the right edge to just past the left one
-      final front = size.width - sweep * (size.width + feather);
-      paint.shader = ui.Gradient.linear(
-        Offset(front, 0),
-        Offset(front + feather, 0),
-        [for (final a in _ramp) Colors.black.withValues(alpha: alpha * a)],
-        _stops,
+      final inner = ((radius - DelveAssistant.scrimFeather) / radius).clamp(
+        0.0,
+        1.0,
+      );
+      paint.shader = ui.Gradient.radial(
+        origin,
+        radius,
+        [
+          Colors.black.withValues(alpha: alpha),
+          for (final a in _ramp) Colors.black.withValues(alpha: alpha * a),
+        ],
+        [0.0, for (final s in _stops) inner + (1 - inner) * s],
       );
     }
     canvas.drawRect(Offset.zero & size, paint);
@@ -1866,5 +1934,5 @@ class AssistScrimPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(AssistScrimPainter old) =>
-      old.alpha != alpha || old.sweep != sweep;
+      old.alpha != alpha || old.origin != origin || old.radius != radius;
 }

@@ -366,9 +366,16 @@ reached over Tailscale only.
   scrim, and at the bottom the pill – “+” (the attachment sheet), the field (“Ask the
   agent…”), Thinking (off) and one accent disc that is the microphone while the field is
   empty, Send with text and Stop while a run goes. It opens once the window shows its
-  first frame, the way it closes (320 ms: the disc, then the pill leftwards out of the
-  bottom-right corner, then its contents; the scrim sweeps in from the right behind a
-  soft edge; a touch ends the motion); the keyboard comes only with a tap on the field.
+  first frame (~655 ms, `lib/assist/assist_opening.dart`; Ákos, 12-04): a grey disc –
+  the pill's height and colour – grows half out of the right edge where the power
+  button is (890 / 2992 of the screen's long side; it turns with the screen), jumps out
+  of it on a gentle arc to the pill's left end and lands with a small bounce; the pill
+  opens out of it rightwards, the microphone's disc comes at its right end, then the
+  contents and the chips; the scrim spreads from the button with the disc behind a soft
+  front; a touch ends the motion. It closes as before, into the microphone. Settings →
+  Assistant shows the last opening's times (`OpeningTimes.kt`: the system's call, the
+  first frame, the parts of the phone's buzz) – to set the jump to the buzz. The
+  keyboard comes only with a tap on the field.
   Each call is a new Agent chat: the question, the steps one line each, an approval as
   the chat's card, the answer with model · context and Copy grow in one card above the
   pill, up to 65 % of the screen (its frame follows the text, its top edge and the text
@@ -430,7 +437,7 @@ reached over Tailscale only.
   `POST /stt` – the computer's Parakeet, the server's corrections –, and the text comes
   back **Recognised**: it is sent after 1 s, with the screen when attached, unless Undo
   or a tap on it keeps it in the field (Send what I said off: always the field).
-  Listen when opened starts listening at the opening's 160 ms when the microphone is
+  Listen when opened starts listening once the pill has opened when the microphone is
   allowed already. Failures: the recognizer not running (503), the server unreachable
   or a failed recognition keep the recording for **Retry** while the surface is up; a
   blocked microphone offers the app's settings; nothing heard, a refused recording or

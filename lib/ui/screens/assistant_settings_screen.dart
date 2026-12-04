@@ -219,6 +219,20 @@ class _AssistantSettingsScreenState
               ? () => unawaited(_set(AssistantSwitch.screenshot, on: false))
               : null,
         ),
+        // to set the opening's jump to the phone's buzz (12-04)
+        if (s.lastOpening case final times?) ...[
+          _Section(l.assistantLastOpening),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space4),
+            child: SelectableText(
+              times,
+              key: const Key('assistant.lastOpening'),
+              style: DelveText.monoSmall.copyWith(
+                color: context.delve.textMuted,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

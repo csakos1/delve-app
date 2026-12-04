@@ -5237,6 +5237,7 @@
   "assistantWhenAttached": "When attached, send",
   "assistantShotSub": "The text and a picture - the model needs 4-10 s to read it.",
   "assistantTextSub": "Fast; pictures, maps and games say little as text.",
+  "assistantLastOpening": "Last opening (times)",
   "screenContextTitle": "The phone screen",
   "screenContextNoText": "No text came from this app.",
   "screenContextTruncated": "There was more text on the screen than this.",

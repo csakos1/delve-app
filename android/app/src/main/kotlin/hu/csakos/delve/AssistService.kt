@@ -80,6 +80,7 @@ class DelveSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        OpeningTimes.shown(args)
         current = this
         // no window animation: the system's task opening would slide the
         // whole surface up from the bottom; Flutter draws the opening

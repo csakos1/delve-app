@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -54,12 +55,15 @@ final class PillRecognised extends PillVoice {
 }
 
 /// Where the opening (or closing) motion stands for the pill. [width] runs
-/// 0 → 1 (64 dp → the full width), the others are opacities and the disc's
-/// scale.
+/// 0 → 1 (64 dp → the full width): [fromLeft], its left end stays where the
+/// opening's disc landed and it opens rightwards; else its right end stays
+/// by the microphone (the closing). The others are opacities and the
+/// disc's scale.
 @immutable
 class PillReveal {
   const PillReveal({
     required this.width,
+    this.fromLeft = false,
     required this.background,
     required this.contents,
     required this.discScale,
@@ -75,11 +79,29 @@ class PillReveal {
   );
 
   final double width;
+  final bool fromLeft;
   final double background;
   final double contents;
   final double discScale;
   final double discOpacity;
 }
+
+/// The pill's body – also the opening's disc, which becomes its left end.
+BoxDecoration assistPillBody(
+  ColorScheme cs, {
+  required double radius,
+  bool focused = false,
+}) => BoxDecoration(
+  color: cs.surfaceContainer,
+  borderRadius: BorderRadius.circular(radius),
+  border: Border.all(
+    color: focused ? cs.outline : cs.outlineVariant,
+    width: DelveTokens.hairline,
+  ),
+  boxShadow: const [
+    BoxShadow(color: Color(0x73000000), blurRadius: 24, offset: Offset(0, 8)),
+  ],
+);
 
 /// The assistant's composer (28 Pill): “+” · the field · Thinking · the
 /// action disc, 64 high, growing with the text to five lines. Its contents
@@ -203,32 +225,22 @@ class _AssistPillState extends State<AssistPill> {
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            // the pill's body: right edge fixed, it opens leftwards
+            // the pill's body: opening, its left end fixed (it opens
+            // rightwards out of the disc); closing, its right end
             Positioned(
               top: 0,
               bottom: 0,
-              right: 0,
+              left: r.fromLeft ? 0 : null,
+              right: r.fromLeft ? null : 0,
               width: w,
               child: Opacity(
                 opacity: r.background.clamp(0.0, 1.0),
                 child: DecoratedBox(
                   key: const Key('assist.pill.body'),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainer,
-                    borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(
-                      color: widget.focus.hasFocus
-                          ? cs.outline
-                          : cs.outlineVariant,
-                      width: DelveTokens.hairline,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x73000000),
-                        blurRadius: 24,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
+                  decoration: assistPillBody(
+                    cs,
+                    radius: radius,
+                    focused: widget.focus.hasFocus,
                   ),
                 ),
               ),
@@ -239,7 +251,8 @@ class _AssistPillState extends State<AssistPill> {
                 if (multi != _multiline) setState(() => _multiline = multi);
               },
               child: _RevealClip(
-                left: (full - w).clamp(0.0, full),
+                left: r.fromLeft ? 0 : (full - w).clamp(0.0, full),
+                right: r.fromLeft ? w.clamp(0.0, full) : full,
                 radius: radius,
                 child: Opacity(
                   opacity: r.contents.clamp(0.0, 1.0),
@@ -702,18 +715,24 @@ class _RoundButton extends StatelessWidget {
   }
 }
 
-/// Paints its child only inside a rounded rectangle from [left] to the right
-/// edge (the opening pill's shape); hit testing is not clipped, so the
-/// controls work where they will be before the pill reaches them.
+/// Paints its child only inside a rounded rectangle from [left] to [right]
+/// (the moving pill's shape); hit testing is not clipped, so the controls
+/// work where they will be before the pill reaches them.
 class _RevealClip extends SingleChildRenderObjectWidget {
-  const _RevealClip({required this.left, required this.radius, super.child});
+  const _RevealClip({
+    required this.left,
+    required this.right,
+    required this.radius,
+    super.child,
+  });
 
   final double left;
+  final double right;
   final double radius;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderRevealClip(left, radius);
+      _RenderRevealClip(left, right, radius);
 
   @override
   void updateRenderObject(
@@ -722,17 +741,25 @@ class _RevealClip extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..left = left
+      ..right = right
       ..radius = radius;
   }
 }
 
 class _RenderRevealClip extends RenderProxyBox {
-  _RenderRevealClip(this._left, this._radius);
+  _RenderRevealClip(this._left, this._right, this._radius);
 
   double _left;
   set left(double v) {
     if (v == _left) return;
     _left = v;
+    markNeedsPaint();
+  }
+
+  double _right;
+  set right(double v) {
+    if (v == _right) return;
+    _right = v;
     markNeedsPaint();
   }
 
@@ -746,13 +773,13 @@ class _RenderRevealClip extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     if (child == null) return;
-    if (_left <= 0.5) {
+    if (_left <= 0.5 && _right >= size.width - 0.5) {
       layer = null;
       context.paintChild(child!, offset);
       return;
     }
     final clip = RRect.fromRectAndRadius(
-      Rect.fromLTRB(_left, 0, size.width, size.height),
+      Rect.fromLTRB(_left, 0, math.max(_left, _right), size.height),
       Radius.circular(_radius),
     );
     layer = context.pushClipRRect(

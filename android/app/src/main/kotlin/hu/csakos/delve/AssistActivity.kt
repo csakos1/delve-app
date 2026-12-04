@@ -22,8 +22,9 @@ import io.flutter.plugin.common.MethodChannel
  * opens it, the surface goes; "screen" – what this call saw of the screen
  * (ScreenCapture: the app, its text, the screenshot, Delve's switch), once
  * the system has handed it over. To Dart: "show" – the assistant was called
- * again while the surface is up; "displayed" – the window shows Flutter's
- * first frame, the opening motion starts (it would run unseen before).
+ * again while the surface is up; "displayed" (the screen's rotation, 0–3)
+ * – the window shows Flutter's first frame, the opening motion starts (it
+ * would run unseen before) from where the power button is.
  *
  * The same engine also gets VoiceChannel (the microphone, V3),
  * SpeechChannel (reading answers aloud, V3c) and AssistantChannel
@@ -76,10 +77,23 @@ class AssistActivity : FlutterActivity() {
         switches = AssistantChannel.attach(this, messenger)
     }
 
-    /** The first frame is on screen (again after a picker: Dart ignores that). */
+    /**
+     * The first frame is on screen (again after a picker: Dart ignores
+     * that), with how the screen is turned – the opening starts from the
+     * power button.
+     */
     override fun onFlutterUiDisplayed() {
         super.onFlutterUiDisplayed()
-        channel?.invokeMethod("displayed", null)
+        OpeningTimes.displayed(this)
+        channel?.invokeMethod("displayed", rotation())
+    }
+
+    /** Surface.ROTATION_0 … ROTATION_270 as 0–3. */
+    @Suppress("DEPRECATION")
+    private fun rotation(): Int = try {
+        if (Build.VERSION.SDK_INT >= 30) display?.rotation ?: 0 else windowManager.defaultDisplay.rotation
+    } catch (e: Exception) {
+        0
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

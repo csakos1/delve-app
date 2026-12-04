@@ -11313,6 +11313,12 @@ abstract class AppLocalizations {
   /// **'Fast; pictures, maps and games say little as text.'**
   String get assistantTextSub;
 
+  /// No description provided for @assistantLastOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Last opening (times)'**
+  String get assistantLastOpening;
+
   /// No description provided for @screenContextTitle.
   ///
   /// In en, this message translates to:

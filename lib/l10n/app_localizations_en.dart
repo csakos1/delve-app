@@ -7224,6 +7224,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fast; pictures, maps and games say little as text.';
 
   @override
+  String get assistantLastOpening => 'Last opening (times)';
+
+  @override
   String get screenContextTitle => 'The phone screen';
 
   @override

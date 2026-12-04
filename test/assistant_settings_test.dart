@@ -109,6 +109,42 @@ void main() {
       );
     });
 
+    testWidgets('the last opening\'s times show at the end of the page, '
+        'only once there are some; a switch keeps them', (t) async {
+      const times =
+          '14:58:02 · type 6 · key→show 612 ms · show→frame 94 ms · '
+          'hold 500 ms · rise 150 ms · tick 12 ms · args a,b';
+      final assistant = FakeAssistant(
+        current: const AssistantSettings(isDefault: true, lastOpening: times),
+      );
+      await pumpDelve(t, assistant: assistant);
+      await openSettings(t);
+      final row = find.byKey(const Key('settings.assistant'));
+      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      await t.tap(row);
+      await t.pumpAndSettle();
+      final line = find.byKey(const Key('assistant.lastOpening'));
+      await t.scrollUntilVisible(
+        line,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('assistant.list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('LAST OPENING (TIMES)'), findsOneWidget);
+      expect(t.widget<SelectableText>(line).data, times);
+      await tapShown(t, find.byKey(const Key('assistant.readAloud')));
+      expect(assistant.current.lastOpening, times);
+      expect(
+        AssistantSettings.fromMap(const {'lastOpening': 'x'}).lastOpening,
+        'x',
+      );
+      expect(AssistantSettings.fromMap(const {}).lastOpening, isNull);
+    });
+
     testWidgets('a setting the phone does not save comes back, with a note', (
       t,
     ) async {

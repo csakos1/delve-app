@@ -44,42 +44,63 @@ abstract final class DelveAssistant {
   static const double handleZone = 20;
   static const double bubbleMaxFraction = 0.86;
 
-  // Opening: one 320 ms controller, started when the window shows its first
-  // frame. Ákos (12-01): the pill opens the way it closes – out of the
-  // microphone in the bottom-right corner, leftwards, nothing rises – and
-  // the dim sweeps in from the right with a soft edge.
-  static const Duration opening = Duration(milliseconds: 320);
-  static const Interval scrimSweep = Interval(
-    0,
-    0.875,
-    curve: Curves.easeOutCubic,
-  ); // 0–280 ms, the dim's front from the right edge past the left
-  static const double scrimFeather = 0.45; // the soft front, × the width
-  static const Interval micScale = Interval(
-    0,
-    0.4375,
-    curve: Curves.easeOutBack,
-  ); // 0–140 ms, 0.6 → 1
-  static const Interval micFade = Interval(0, 0.25); // 0–80 ms
-  static const Interval pillFade = Interval(0.125, 0.3125); // 40–100 ms
-  static const Interval pillOpen = Interval(
-    0.125,
-    0.8125,
-    curve: Curves.easeOutCubic,
-  ); // 40–260 ms, 64 dp → full width (the closing's easeInCubic reversed)
-  static const Interval contentsFade = Interval(
-    0.625,
-    0.9375,
-    curve: Curves.easeOut,
-  ); // 200–300 ms
-  static const Interval chipFade = Interval(
-    0.625,
-    0.9375,
-    curve: Curves.easeOut,
-  ); // 200–300 ms
+  // Opening (Ákos, 12-04): a grey disc – the pill's height and colour –
+  // grows out of the power button while the phone gives its first, quiet
+  // buzz, jumps out of it with the sharp one, flies on a gentle arc to the
+  // pill's left end and lands with a small bounce; the pill opens out of it
+  // rightwards, the microphone comes at its right end, then the contents
+  // and the chips. The dim spreads from the button with the disc and covers
+  // the rest once it has landed. All of it runs from the window's first
+  // frame: AssistOpening (lib/assist/assist_opening.dart), ~655 ms.
+
+  /// The power button: on the right edge, this far down the screen's long
+  /// side (Pixel 9 Pro XL, measured: 890 px of 2992).
+  static const double powerButtonY = 890 / 2992;
+
+  /// The disc grows at the button (from 0.2 of its size, fading in over the
+  /// first 60 %); then it jumps.
+  static const Duration openAppear = Duration(milliseconds: 200);
+
+  /// The jump: a spring that has settled by then (it is at the pill's end –
+  /// 97 % of the way – after ~115 ms).
+  static const Duration openFlight = Duration(milliseconds: 380);
+
+  /// How far the way bends: 0 a straight line, 1 out to the corner of the
+  /// button's height and the pill's end (leftwards first, then down); below
+  /// 0 the other way (down first).
+  static const double openArc = 0.5;
+
+  /// 0: no bounce … 1: the most (the spring's damping 1 → 0.45; past the
+  /// pill's end by 4 → 21 dp at most – 0.6: ~14 dp).
+  static const double openBounce = 0.6;
+
+  /// The disc swells by this much as it jumps, and is back by the landing.
+  static const double openPop = 0.1;
+
+  /// The pill opens out of the landed disc, rightwards (easeOutCubic); the
+  /// microphone's disc comes from its 70 %.
+  static const Duration openPill = Duration(milliseconds: 220);
+
+  /// Then the chips above the pill fade in.
+  static const Duration openChips = Duration(milliseconds: 120);
+
+  /// The dim's soft front, dp; from the landing it covers the rest of the
+  /// screen in [scrimFinish].
+  static const double scrimFeather = 150;
+  static const Duration scrimFinish = Duration(milliseconds: 240);
 
   /// No first-frame signal from the activity by then: open anyway.
   static const Duration openFallback = Duration(milliseconds: 250);
+
+  /// Where the power button is on a screen of [size] turned by [rotation]
+  /// (Android's `Display.getRotation`: 1 – the phone turned left, the
+  /// button on top; 2 – upside down; 3 – turned right, at the bottom).
+  static Offset powerButton(Size size, int rotation) => switch (rotation) {
+    1 => Offset(powerButtonY * size.width, 0),
+    2 => Offset(0, (1 - powerButtonY) * size.height),
+    3 => Offset((1 - powerButtonY) * size.width, size.height),
+    _ => Offset(size.width, powerButtonY * size.height),
+  };
 
   // Closing and growing.
   static const double closeDistance = 96;
@@ -125,9 +146,8 @@ abstract final class DelveAssistant {
   static const Duration recognisedSend = Duration(seconds: 1);
   static const double recognisedLine = 2;
 
-  /// Listen when opened: listening starts at the opening's 160 ms, its last
-  /// 160 ms are not waited for.
-  static const Duration listenAfterOpen = Duration(milliseconds: 160);
+  /// Reduced motion: the opening and the closing are fades (Listen when
+  /// opened starts with the fade's end; else once the pill has opened).
   static const Duration reducedFade = Duration(milliseconds: 120);
   static const Duration reducedClose = Duration(milliseconds: 100);
 }

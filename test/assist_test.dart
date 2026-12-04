@@ -39,7 +39,7 @@ class FakeAssistWindow implements AssistWindow {
   AssistScreen? nextScreen;
   int screenAsked = 0;
   void Function()? _onShow;
-  void Function()? _onDisplayed;
+  void Function(int rotation)? _onDisplayed;
 
   @override
   Future<void> close() async => closed++;
@@ -56,7 +56,7 @@ class FakeAssistWindow implements AssistWindow {
   @override
   void listen({
     required void Function() onShow,
-    required void Function() onDisplayed,
+    required void Function(int rotation) onDisplayed,
   }) {
     _onShow = onShow;
     _onDisplayed = onDisplayed;
@@ -64,7 +64,7 @@ class FakeAssistWindow implements AssistWindow {
 
   void show() => _onShow!();
 
-  void displayed() => _onDisplayed!();
+  void displayed([int rotation = 0]) => _onDisplayed!(rotation);
 }
 
 void main() {
@@ -1270,42 +1270,92 @@ void main() {
       expect(t.widget<TextField>(field()).enabled, isFalse);
     });
 
-    testWidgets('it opens once the window shows its first frame: the pill '
-        'leftwards out of the microphone, the dim in from the right', (
+    testWidgets('it opens once the window shows its first frame: a disc at '
+        'the power button jumps on an arc to the pill\'s left end, the pill '
+        'opens rightwards out of it, the dim spreads from the button', (
       t,
     ) async {
       await open(t, display: false);
-      // nothing moves while Android brings the window in
+      Finder disc() => find.byKey(const Key('assist.disc'));
+      double pillOpacity() => t
+          .widget<Opacity>(
+            find.ancestor(of: pillBody(), matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      const size = Size(448, 998);
+      final button = DelveAssistant.powerButton(size, 0);
+      final inset = MediaQuery.of(t.element(pillBody())).viewPadding.bottom;
+      final target = Offset(
+        DelveAssistant.sideMargin + DelveAssistant.pillHeight / 2,
+        998 - inset - DelveAssistant.sideMargin - DelveAssistant.pillHeight / 2,
+      );
+      // nothing shows while Android brings the window in
       await t.pump(const Duration(milliseconds: 200));
-      expect(t.getSize(pillBody()).width, DelveAssistant.pillHeight);
-      expect(scrim(t).sweep, 0);
+      expect(disc(), findsNothing);
+      expect(pillOpacity(), 0);
+      expect(scrim(t).alpha, 0);
 
       window.displayed();
       await t.pump();
-      await t.pump(const Duration(milliseconds: 120));
-      final full = 448 - 2 * DelveAssistant.sideMargin;
-      final mid = t.getSize(pillBody()).width;
-      expect(mid, greaterThan(DelveAssistant.pillHeight));
-      expect(mid, lessThan(full));
-      // its right edge stays by the microphone
+      await t.pump(const Duration(milliseconds: 100));
+      // it grows on the power button, half off the right edge
+      expect(button.dx, 448);
+      expect(t.getCenter(disc()).dx, closeTo(button.dx, 0.5));
+      expect(t.getCenter(disc()).dy, closeTo(button.dy, 0.5));
+      expect(t.getSize(disc()).width, lessThan(DelveAssistant.pillHeight));
+      expect(pillOpacity(), 0);
+      var s = scrim(t);
+      expect(s.alpha, greaterThan(0));
+      expect(s.origin, button);
+      expect(s.radius, lessThan(200));
+
+      // jumped: on the way, bent above the straight line, a little bigger
+      await t.pump(const Duration(milliseconds: 150));
+      final mid = t.getCenter(disc());
+      expect(mid.dx, inExclusiveRange(target.dx, button.dx));
+      expect(mid.dy, inExclusiveRange(button.dy, target.dy));
+      final chord =
+          button.dy +
+          (button.dx - mid.dx) /
+              (button.dx - target.dx) *
+              (target.dy - button.dy);
+      expect(mid.dy, lessThan(chord - 50));
+      expect(t.getSize(disc()).width, greaterThan(DelveAssistant.pillHeight));
+      // the dim's front has come with it
+      s = scrim(t);
       expect(
-        t.getTopRight(pillBody()).dx,
-        closeTo(448 - DelveAssistant.sideMargin, 0.5),
+        s.radius - DelveAssistant.scrimFeather / 2,
+        greaterThan((mid - button).distance),
       );
-      // nothing rises
-      final bottom = t.getBottomLeft(pillBody()).dy;
-      final s = scrim(t);
-      expect(s.sweep, greaterThan(0));
-      expect(s.sweep, lessThan(1));
-      expect(s.alpha, DelveAssistant.scrimOpacity);
+
+      // landed: the pill opens rightwards out of it
+      await t.pump(const Duration(milliseconds: 200));
+      expect(disc(), findsNothing);
+      expect(pillOpacity(), 1);
+      final full = 448 - 2 * DelveAssistant.sideMargin;
+      final opening = t.getSize(pillBody()).width;
+      expect(opening, greaterThan(DelveAssistant.pillHeight));
+      expect(opening, lessThan(full));
+      // its left end where the disc is (still bouncing a little)
+      expect(
+        t.getTopLeft(pillBody()).dx,
+        closeTo(DelveAssistant.sideMargin, 12),
+      );
 
       await t.pumpAndSettle();
       expect(t.getSize(pillBody()).width, full);
-      expect(t.getBottomLeft(pillBody()).dy, bottom);
-      expect(scrim(t).sweep, 1);
+      expect(t.getTopLeft(pillBody()).dx, DelveAssistant.sideMargin);
+      expect(
+        t.getBottomLeft(pillBody()).dy,
+        998 - inset - DelveAssistant.sideMargin,
+      );
+      s = scrim(t);
+      expect(s.radius, double.infinity);
+      expect(s.alpha, DelveAssistant.scrimOpacity);
       // a second first frame (after a picker) does not open it again
       window.displayed();
       await t.pump();
+      expect(disc(), findsNothing);
       expect(t.getSize(pillBody()).width, full);
     });
 
@@ -1391,7 +1441,7 @@ void main() {
       await t.pump(DelveAssistant.openFallback);
       await t.pumpAndSettle();
       expect(t.getSize(pillBody()).width, 448 - 2 * DelveAssistant.sideMargin);
-      expect(scrim(t).sweep, 1);
+      expect(scrim(t).radius, double.infinity);
     });
 
     testWidgets('a streamed answer: the card\'s frame grows smoothly, its '

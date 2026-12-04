@@ -13,6 +13,7 @@ class AssistantSettings {
     this.listenWhenOpened = false,
     this.sendWhatISaid = true,
     this.readAloud = true,
+    this.lastOpening,
   });
 
   /// null: the phone does not say.
@@ -30,6 +31,10 @@ class AssistantSettings {
   final bool sendWhatISaid;
   final bool readAloud;
 
+  /// The last opening's times (`OpeningTimes.kt`): the system's call, the
+  /// first frame, the parts of the phone's buzz; null: none yet.
+  final String? lastOpening;
+
   static AssistantSettings fromMap(Map<Object?, Object?> m) {
     bool flag(String key, bool fallback) => m[key] as bool? ?? fallback;
     return AssistantSettings(
@@ -39,6 +44,7 @@ class AssistantSettings {
       listenWhenOpened: flag(AssistantSwitch.listenWhenOpened.key, false),
       sendWhatISaid: flag(AssistantSwitch.sendWhatISaid.key, true),
       readAloud: flag(AssistantSwitch.readAloud.key, true),
+      lastOpening: m['lastOpening'] as String?,
     );
   }
 
@@ -60,6 +66,7 @@ class AssistantSettings {
             : listenWhenOpened,
         sendWhatISaid: s == AssistantSwitch.sendWhatISaid ? on : sendWhatISaid,
         readAloud: s == AssistantSwitch.readAloud ? on : readAloud,
+        lastOpening: lastOpening,
       );
 }
 
