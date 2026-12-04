@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../api/models/models.dart';
@@ -15,6 +13,7 @@ import '../ui/chat/markdown.dart';
 import '../ui/chat/tool_step_card.dart';
 import '../ui/widgets/delve_mark.dart';
 import '../ui/widgets/page_scaffolds.dart';
+import '../ui/widgets/run_pulse.dart';
 import '../ui/widgets/status_ui.dart';
 import '../voice/read_aloud.dart';
 
@@ -178,88 +177,6 @@ class AssistStepLine extends StatelessWidget {
   }
 }
 
-/// A 2 dp line under the steps while one of them runs (no glow).
-class AssistProgressLine extends StatelessWidget {
-  const AssistProgressLine({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colors;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(1),
-      child: LinearProgressIndicator(
-        minHeight: 2,
-        color: cs.primary,
-        backgroundColor: cs.surfaceContainerHighest,
-      ),
-    );
-  }
-}
-
-/// “waiting for the agent · m:ss” with the 2 dp line, until the run says
-/// more (a step, text, an approval).
-class AssistWaiting extends StatefulWidget {
-  const AssistWaiting({super.key, required this.since});
-
-  final DateTime since;
-
-  @override
-  State<AssistWaiting> createState() => _AssistWaitingState();
-}
-
-class _AssistWaitingState extends State<AssistWaiting> {
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final cs = context.colors;
-    var elapsed = DateTime.now().toUtc().difference(widget.since.toUtc());
-    if (elapsed.isNegative) elapsed = Duration.zero;
-    final s = elapsed.inSeconds;
-    final clock = '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-    return Column(
-      key: const Key('assist.waiting'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            SymbolIcon(
-              DelveIcons.progress,
-              size: DelveTokens.iconSm,
-              color: cs.primary,
-            ),
-            const SizedBox(width: DelveTokens.space2),
-            Expanded(
-              child: Text(
-                l.assistWaiting(clock),
-                style: DelveText.monoSmall.copyWith(color: cs.primary),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: DelveTokens.space2),
-        const AssistProgressLine(),
-      ],
-    );
-  }
-}
-
 /// The answer: Markdown, then a meta line (model · context), Read aloud
 /// (Stop reading while it is read) and Copy.
 class AssistAnswer extends StatelessWidget {
@@ -290,171 +207,69 @@ class AssistAnswer extends StatelessWidget {
       children: [
         DelveMarkdown(data: text),
         if (meta != null || onCopy != null || onRead != null)
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  meta ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DelveText.monoSmall.copyWith(color: d.textMuted),
-                ),
+          SizedBox(
+            height: DelveAssistant.metaLine,
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: 48,
+              maxHeight: 48,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      meta ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DelveText.monoSmall.copyWith(color: d.textMuted),
+                    ),
+                  ),
+                  Transform.translate(
+                    offset: const Offset(DelveAssistant.metaButtonShift, 0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (onRead case final read?)
+                          SizedBox.square(
+                            dimension: DelveAssistant.metaButton,
+                            child: IconButton(
+                              key: const Key('assist.read'),
+                              padding: EdgeInsets.zero,
+                              tooltip: reading
+                                  ? l.assistStopReading
+                                  : l.assistReadAloud,
+                              onPressed: read,
+                              icon: SymbolIcon(
+                                reading ? DelveIcons.stop : DelveIcons.volume,
+                                size: DelveTokens.iconMd,
+                                color: reading
+                                    ? context.colors.primary
+                                    : d.textMuted,
+                              ),
+                            ),
+                          ),
+                        if (onCopy case final copy?)
+                          SizedBox.square(
+                            dimension: DelveAssistant.metaButton,
+                            child: IconButton(
+                              key: const Key('assist.copy'),
+                              padding: EdgeInsets.zero,
+                              tooltip: l.desktopMenuCopy,
+                              onPressed: copy,
+                              icon: SymbolIcon(
+                                DelveIcons.copy,
+                                size: DelveTokens.iconMd,
+                                color: d.textMuted,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              if (onRead case final read?)
-                IconButton(
-                  key: const Key('assist.read'),
-                  tooltip: reading ? l.assistStopReading : l.assistReadAloud,
-                  onPressed: read,
-                  icon: SymbolIcon(
-                    reading ? DelveIcons.stop : DelveIcons.volume,
-                    size: DelveTokens.iconMd,
-                    color: reading ? context.colors.primary : d.textMuted,
-                  ),
-                ),
-              if (onCopy case final copy?)
-                IconButton(
-                  key: const Key('assist.copy'),
-                  tooltip: l.desktopMenuCopy,
-                  onPressed: copy,
-                  icon: SymbolIcon(
-                    DelveIcons.copy,
-                    size: DelveTokens.iconMd,
-                    color: d.textMuted,
-                  ),
-                ),
-            ],
+            ),
           ),
       ],
-    );
-  }
-}
-
-/// Reading aloud (V3c, 28P-i): a row under the answer – `surface-3`,
-/// radius 12: `volume_up` in the accent, “Reading aloud” (“· phone voice”
-/// when the phone's own voice reads), the time since the first word, Stop
-/// (36); under the words a 2 dp line that moves while the first words are
-/// fetched, then shows how far the reading is.
-class AssistReadingRow extends StatefulWidget {
-  const AssistReadingRow({super.key, required this.view, required this.onStop});
-
-  final ReadingView view;
-  final VoidCallback onStop;
-
-  @override
-  State<AssistReadingRow> createState() => _AssistReadingRowState();
-}
-
-class _AssistReadingRowState extends State<AssistReadingRow> {
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && widget.view.startedAt != null) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final cs = context.colors;
-    final d = context.delve;
-    final view = widget.view;
-    var elapsed = view.startedAt == null
-        ? Duration.zero
-        : DateTime.now().difference(view.startedAt!);
-    if (elapsed.isNegative) elapsed = Duration.zero;
-    final s = elapsed.inSeconds;
-    final clock = '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-    final total = view.total < 1 ? 1 : view.total;
-    final Widget line;
-    if (view.phase == ReadPhase.preparing) {
-      line = const AssistProgressLine();
-    } else {
-      line = TweenAnimationBuilder<double>(
-        tween: Tween(
-          begin: view.segment / total,
-          end: ((view.segment + 1) / total).clamp(0.0, 1.0),
-        ),
-        duration: view.segmentLength,
-        builder: (context, value, _) => ClipRRect(
-          borderRadius: BorderRadius.circular(1),
-          child: LinearProgressIndicator(
-            key: const Key('assist.reading.progress'),
-            value: value,
-            minHeight: 2,
-            color: cs.primary,
-            backgroundColor: cs.surfaceContainerHighest,
-          ),
-        ),
-      );
-    }
-    return Container(
-      key: const Key('assist.reading'),
-      padding: const EdgeInsets.fromLTRB(
-        DelveTokens.space3,
-        DelveTokens.space1,
-        DelveTokens.space1,
-        DelveTokens.space1,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(DelveAssistant.readingRadius),
-      ),
-      child: Row(
-        children: [
-          SymbolIcon(
-            DelveIcons.volume,
-            size: DelveTokens.iconMd,
-            color: cs.primary,
-          ),
-          const SizedBox(width: DelveTokens.space2),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  view.phoneVoice ? l.assistReadingPhone : l.assistReadingAloud,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.text.labelLarge!.copyWith(color: cs.onSurface),
-                ),
-                const SizedBox(height: DelveTokens.space1 + 2),
-                line,
-              ],
-            ),
-          ),
-          const SizedBox(width: DelveTokens.space3),
-          Text(
-            clock,
-            key: const Key('assist.reading.time'),
-            style: DelveText.monoSmall.copyWith(color: d.textMuted),
-          ),
-          const SizedBox(width: DelveTokens.space1),
-          SizedBox.square(
-            dimension: DelveAssistant.readingStop,
-            child: IconButton(
-              key: const Key('assist.reading.stop'),
-              padding: EdgeInsets.zero,
-              tooltip: l.assistStopReading,
-              onPressed: widget.onStop,
-              icon: SymbolIcon(
-                DelveIcons.stop,
-                size: DelveTokens.iconMd,
-                color: cs.onSurface,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -569,7 +384,8 @@ class AssistRunActions {
 }
 
 /// One answer in the card: the step lines (an approval as the chat's card),
-/// the waiting row or the queued note, the answer with its meta line, a
+/// the queued note, the answer with its meta line, and while the run works
+/// the turning dots with its word and time under all of it ([RunPulse]); a
 /// failure with Retry.
 class AssistRun extends StatelessWidget {
   const AssistRun({
@@ -601,7 +417,8 @@ class AssistRun extends StatelessWidget {
   /// Model · context, under a finished answer.
   final String? meta;
 
-  /// This answer is being read aloud (V3c): the row under it.
+  /// This answer is being read aloud (V3c): its meta line's button is Stop
+  /// reading (there is no row under it – Ákos, 12-04).
   final ReadingView? reading;
 
   bool get _active =>
@@ -624,7 +441,6 @@ class AssistRun extends StatelessWidget {
 
     final parts = <Widget>[];
     var answerable = false;
-    var stepRunning = false;
     final lines = <Widget>[];
     for (final step in steps) {
       final approval = step.approvalRequestId == null
@@ -646,11 +462,9 @@ class AssistRun extends StatelessWidget {
         );
         continue;
       }
-      if (stepLook(step, approval) == StepLook.running) stepRunning = true;
       lines.add(AssistStepLine(step: step, approval: approval));
     }
     if (lines.isNotEmpty) parts.add(_lines(lines));
-    if (stepRunning && active) parts.add(const AssistProgressLine());
 
     if (queued && !answerable) {
       final stopped = llamaIntent == 'stopped';
@@ -681,16 +495,6 @@ class AssistRun extends StatelessWidget {
           ],
         ),
       );
-    } else if (active && !answerable && steps.isEmpty && text.trim().isEmpty) {
-      parts.add(
-        AssistWaiting(
-          since:
-              run?.startedAt ??
-              live?.startedAt ??
-              run?.queuedAt ??
-              message.createdAt,
-        ),
-      );
     }
 
     final reading = this.reading;
@@ -712,9 +516,24 @@ class AssistRun extends StatelessWidget {
           reading: reading != null,
         ),
       );
-      if (reading != null && stopReading != null) {
-        parts.add(AssistReadingRow(view: reading, onStop: stopReading));
-      }
+    }
+    // the run works: under all of it, to its end (an approval it waits for
+    // says so itself)
+    if (active &&
+        !queued &&
+        !answerable &&
+        run?.status != 'waiting_for_approval') {
+      parts.add(
+        RunPulse(
+          key: const Key('assist.pulse'),
+          since:
+              run?.startedAt ??
+              live?.startedAt ??
+              run?.queuedAt ??
+              message.createdAt,
+          seed: run?.runId ?? 'msg.${message.id}',
+        ),
+      );
     }
     if (failed) {
       parts.add(

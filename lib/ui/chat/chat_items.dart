@@ -10,7 +10,9 @@ import '../../l10n/app_localizations.dart';
 import '../../sync/live_runs.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_row.dart';
+import '../format.dart' show elapsedText;
 import '../widgets/page_scaffolds.dart';
+import '../widgets/run_pulse.dart';
 import '../widgets/status_ui.dart';
 import 'approval_card.dart';
 import 'attachments.dart';
@@ -405,15 +407,6 @@ class RunBlock extends StatelessWidget {
               child: DelveMarkdown(data: text),
             ),
           ),
-        )
-      else if (isActive && steps.isEmpty && interim.isEmpty && !thinkingNow)
-        _RailItem(
-          rail: railColor,
-          node: nodeColor,
-          child: Text(
-            l.chatWorking,
-            style: context.text.labelMedium!.copyWith(color: d.textMuted),
-          ),
         ),
       if (failed)
         _RailItem(
@@ -437,6 +430,7 @@ class RunBlock extends StatelessWidget {
           last: true,
           child: _RunningFooter(
             since: run?.startedAt ?? live?.startedAt ?? message.createdAt,
+            seed: run?.runId ?? message.runId ?? 'msg.${message.id}',
             waiting: run?.status == 'waiting_for_approval',
             queued: run?.status == 'queued',
           ),
@@ -565,15 +559,19 @@ class _RailItem extends StatelessWidget {
   }
 }
 
-/// "running · 1:47" — ticks every second while shown.
+/// The run's last line while it goes (Ákos, 12-04): the turning dots with
+/// its word and time ([RunPulse]); `waiting for approval · 1m 05s` in the
+/// warning colour, without dots, while it waits for an answer; `queued`.
 class _RunningFooter extends StatefulWidget {
   const _RunningFooter({
     required this.since,
+    required this.seed,
     required this.waiting,
     required this.queued,
   });
 
   final DateTime since;
+  final String seed;
   final bool waiting;
   final bool queued;
 
@@ -588,7 +586,7 @@ class _RunningFooterState extends State<_RunningFooter> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && widget.waiting) setState(() {});
     });
   }
 
@@ -603,16 +601,18 @@ class _RunningFooterState extends State<_RunningFooter> {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
     final d = context.delve;
-    final elapsed = DateTime.now().difference(widget.since);
-    final secs = elapsed.isNegative ? 0 : elapsed.inSeconds;
-    final clock = '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
-    final label = widget.queued
-        ? l.chatRunQueued
-        : widget.waiting
-        ? l.chatRunWaiting(clock)
-        : l.chatRunRunning(clock);
+    if (!widget.queued && !widget.waiting) {
+      return KeyedSubtree(
+        key: const Key('run.footer'),
+        child: RunPulse(since: widget.since, seed: widget.seed),
+      );
+    }
     return Text(
-      label,
+      widget.queued
+          ? l.chatRunQueued
+          : l.chatRunWaiting(
+              elapsedText(DateTime.now().difference(widget.since)),
+            ),
       key: const Key('run.footer'),
       style: DelveText.monoSmall.copyWith(
         color: widget.waiting ? d.warnFg : cs.primary,

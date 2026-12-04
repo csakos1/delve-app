@@ -557,7 +557,13 @@ void main() {
       await start(t, seedRunning);
       await openChat(t, settle: false);
       expect(find.byKey(const Key('run.footer')), findsOneWidget);
-      expect(find.text('Working…'), findsOneWidget);
+      // the turning dots with the run's word and time (12-04), no Working…
+      expect(find.byKey(const Key('run.pulse')), findsOneWidget);
+      expect(find.text('Working…'), findsNothing);
+      expect(
+        t.widget<Text>(find.byKey(const Key('run.pulse.clock'))).data,
+        matches(RegExp(r'^[0-9]s$')),
+      );
       expect(find.text('1 more message queued'), findsOneWidget);
 
       final container = ProviderScope.containerOf(
@@ -575,7 +581,8 @@ void main() {
         ),
       });
       await t.pump();
-      expect(find.text('Working…'), findsNothing);
+      // the dots stay under the text to the run's end
+      expect(find.byKey(const Key('run.pulse')), findsOneWidget);
       expect(find.byType(MarkdownBody), findsOneWidget);
 
       await t.tap(find.byKey(const Key('composer.stop')));
@@ -943,7 +950,7 @@ void main() {
       await start(t, seedThinking);
       await openChat(t, settle: false);
       expect(find.byKey(const Key('thinking.live')), findsOneWidget);
-      expect(find.text('Working…'), findsNothing);
+      expect(find.byKey(const Key('run.pulse')), findsOneWidget);
 
       final container = ProviderScope.containerOf(
         t.element(find.byType(ChatScreen)),

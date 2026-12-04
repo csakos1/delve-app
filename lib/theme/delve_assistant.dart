@@ -23,6 +23,23 @@ abstract final class DelveAssistant {
   static const double cardGap = 12;
   static const double noteRadius = 14;
   static const double stepLine = 28;
+
+  /// The answer's meta line (model, context, Read aloud, Copy): its words
+  /// end at its bottom, so they are as far from the card's bottom as
+  /// from its side; the 48 dp buttons reach below it (Ákos, 12-04).
+  static const double metaLine = 32;
+
+  /// Its two buttons (Read aloud, Copy): 40 dp, their icons 20 dp apart
+  /// (Ákos, 12-04).
+  static const double metaButton = 40;
+
+  /// … moved right into the card's padding, so that Copy's icon is as far
+  /// from the card's right edge as from its bottom: its 20 dp box sits
+  /// 12 dp above the bottom (the line's middle 22 dp up), and the glyph
+  /// (content_copy: 120–800 × 80–880 of 960) is 1.7 dp inside it at the
+  /// bottom, 3.3 at the right – so the box goes 10.3 dp from the right
+  /// edge instead of 14 + 10.
+  static const double metaButtonShift = 13.7;
   static const Size handle = Size(32, 4);
   static const double handleZone = 20;
   static const double bubbleMaxFraction = 0.86;
@@ -113,9 +130,4 @@ abstract final class DelveAssistant {
   static const Duration listenAfterOpen = Duration(milliseconds: 160);
   static const Duration reducedFade = Duration(milliseconds: 120);
   static const Duration reducedClose = Duration(milliseconds: 100);
-
-  /// Reading aloud (V3c, 28P-i): a `surface-3` row under the answer,
-  /// radius 12, with a 36 dp Stop.
-  static const double readingRadius = 12;
-  static const double readingStop = 36;
 }

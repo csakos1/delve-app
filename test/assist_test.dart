@@ -220,6 +220,25 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('GPU 1 runs at 91 °C.'), findsOneWidget);
       expect(find.byKey(const Key('assist.copy')), findsOneWidget);
+      // the meta line sits low: its words as far from the card's bottom
+      // as from its side
+      expect(
+        t.getRect(find.byKey(const Key('assist.card'))).bottom -
+            t.getCenter(find.byKey(const Key('assist.copy'))).dy,
+        closeTo(DelveTokens.hairline + DelveAssistant.cardPadding + 8, 0.5),
+      );
+      // … and Copy's icon as far from its right edge as from its bottom
+      expect(
+        t.getRect(find.byKey(const Key('assist.card'))).right -
+            t.getCenter(find.byKey(const Key('assist.copy'))).dx,
+        closeTo(
+          DelveTokens.hairline +
+              DelveAssistant.cardPadding +
+              DelveAssistant.metaButton / 2 -
+              DelveAssistant.metaButtonShift,
+          0.5,
+        ),
+      );
 
       // a follow-up goes to the same chat
       await ask(t, 'and now?');
@@ -700,15 +719,16 @@ void main() {
             });
         }
 
-        /// Requests, answers and frames of a reading step go through (the
-        /// row's line moves meanwhile: no pumpAndSettle).
+        /// Requests, answers and frames of a reading step go through.
         Future<void> hear(WidgetTester t) async {
           for (var i = 0; i < 40; i++) {
             await t.pump(const Duration(milliseconds: 10));
           }
         }
 
-        Finder row() => find.byKey(const Key('assist.reading'));
+        /// Reading: the meta line's button is Stop reading – there is no
+        /// row under the answer (12-04).
+        Finder reading() => find.byTooltip('Stop reading');
 
         /// The server makes the chat of [question] (`cm_1`) and its run
         /// ends with [answer] (message 10).
@@ -770,8 +790,10 @@ void main() {
 
         testWidgets('the answer to a spoken question is read with the '
             "computer's voice: the segments in order, the next one fetched "
-            'while one plays; Reading aloud, the time and Stop under it; '
-            'the recording already woke the voice', (t) async {
+            "while one plays; the meta line's button is Stop meanwhile, no "
+            'row under the answer; the recording already woke the voice', (
+          t,
+        ) async {
           final voice = FakeVoice();
           final speech = FakeSpeech(hold: true);
           final env = await open(
@@ -787,12 +809,9 @@ void main() {
           expect(prepared, ['A vízállás **118 cm**.']);
           expect(spoken, ['Első mondat.', 'Második mondat.']);
           expect(speech.log, ['begin', 'write 4800@24000']);
-          expect(row(), findsOneWidget);
-          expect(find.text('Reading aloud'), findsOneWidget);
-          expect(find.byKey(const Key('assist.reading.time')), findsOneWidget);
-          expect(find.byKey(const Key('assist.reading.stop')), findsOneWidget);
-          // the meta line's button is Stop reading meanwhile
-          expect(find.byTooltip('Stop reading'), findsNWidgets(2));
+          expect(reading(), findsOneWidget);
+          expect(find.byKey(const Key('assist.reading')), findsNothing);
+          expect(find.text('Reading aloud'), findsNothing);
 
           speech.finish();
           await hear(t);
@@ -804,7 +823,7 @@ void main() {
           speech.finish();
           await hear(t);
           expect(speech.log.last, 'end');
-          expect(row(), findsNothing);
+          expect(reading(), findsNothing);
           expect(find.byTooltip('Read aloud'), findsOneWidget);
           // read by itself once
           await t.pump(const Duration(seconds: 1));
@@ -813,36 +832,36 @@ void main() {
         });
 
         testWidgets('a typed question stays quiet; its meta line reads it; '
-            'Stop in the row and the button again silence it', (t) async {
+            'the button again silences it', (t) async {
           final speech = FakeSpeech(hold: true);
           final env = await open(t, revision: 31, tts: true, speech: speech);
           voiceOn(env, ['Egy.', 'Kettő.']);
           await ask(t, 'mennyi?');
           await answerIn(t, env, 'mennyi?', 'Sok.');
           expect(speech.log, isEmpty);
-          expect(row(), findsNothing);
+          expect(reading(), findsNothing);
 
           await t.tap(find.byKey(const Key('assist.read')));
           await hear(t);
           expect(speech.log, ['begin', 'write 4800@24000']);
-          expect(row(), findsOneWidget);
-          await t.tap(find.byKey(const Key('assist.reading.stop')));
+          expect(reading(), findsOneWidget);
+          await t.tap(find.byKey(const Key('assist.read')));
           await hear(t);
           expect(speech.log.sublist(2), ['stop', 'end']);
-          expect(row(), findsNothing);
+          expect(reading(), findsNothing);
 
           await t.tap(find.byKey(const Key('assist.read')));
           await hear(t);
-          expect(row(), findsOneWidget);
+          expect(reading(), findsOneWidget);
           await t.tap(find.byKey(const Key('assist.read')));
           await hear(t);
-          expect(row(), findsNothing);
+          expect(reading(), findsNothing);
           expect(speech.log.where((l) => l == 'stop'), hasLength(2));
           expect(t.takeException(), isNull);
         });
 
         testWidgets('the computer is busy halfway: what was written is heard, '
-            "then the phone's own voice reads the rest and the row says so", (
+            "then the phone's own voice reads the rest (nothing says so)", (
           t,
         ) async {
           final speech = FakeSpeech(hold: true);
@@ -853,14 +872,15 @@ void main() {
           await t.tap(find.byKey(const Key('assist.read')));
           await hear(t);
           expect(speech.log, ['begin', 'write 4800@24000']);
-          expect(find.text('Reading aloud'), findsOneWidget);
+          expect(reading(), findsOneWidget);
           speech.finish();
           await hear(t);
           expect(speech.log.last, 'drain');
           speech.finish();
           await hear(t);
           expect(speech.log.last, 'say Kettő.');
-          expect(find.text('Reading aloud · phone voice'), findsOneWidget);
+          expect(reading(), findsOneWidget);
+          expect(find.textContaining('phone voice'), findsNothing);
           speech.finish();
           await hear(t);
           expect(speech.log.last, 'say Három.');
@@ -869,7 +889,7 @@ void main() {
           expect(speech.log.last, 'end');
           // busy once: not asked again
           expect(spoken, ['Egy.', 'Kettő.']);
-          expect(row(), findsNothing);
+          expect(reading(), findsNothing);
         });
 
         testWidgets("an older server (API 30): the phone's voice reads the "
@@ -925,11 +945,11 @@ void main() {
           );
           voiceOn(env, ['Egy.', 'Kettő.']);
           await spokenAnswer(t, env, voice, 'Egy. Kettő.');
-          expect(row(), findsOneWidget);
+          expect(reading(), findsOneWidget);
           await t.tap(disc('mic'));
           await hear(t);
           expect(speech.log, contains('stop'));
-          expect(row(), findsNothing);
+          expect(reading(), findsNothing);
           expect(voice.starts, hasLength(2));
           expect(voice.recording, isTrue);
           voice
@@ -943,7 +963,7 @@ void main() {
 
           await t.tap(find.byKey(const Key('assist.read')));
           await hear(t);
-          expect(row(), findsOneWidget);
+          expect(reading(), findsOneWidget);
           await t.tapAt(const Offset(224, 120));
           await hear(t);
           expect(speech.log.where((l) => l == 'stop'), hasLength(2));
@@ -970,7 +990,7 @@ void main() {
             ),
             findsOneWidget,
           );
-          expect(row(), findsNothing);
+          expect(reading(), findsNothing);
         });
       });
     });
@@ -1090,6 +1110,93 @@ void main() {
       expect(find.textContaining('71 °C.'), findsOneWidget);
     });
 
+    testWidgets('a working run: the turning dots with its word and time '
+        'under all of it, to its end; no line under a running step', (t) async {
+      final env = await open(t);
+      await ask(t, 'how hot is it?');
+      await serverMakes(env, 'c_q', 'how hot is it?');
+      final db = env.db;
+      await db
+          .into(db.runs)
+          .insert(
+            RunsCompanion.insert(
+              runId: 'r_q',
+              conversationId: 'c_q',
+              status: 'running',
+              startedAt: Value(
+                DateTime.now().toUtc().subtract(const Duration(seconds: 65)),
+              ),
+            ),
+          );
+      await db
+          .into(db.toolSteps)
+          .insert(
+            ToolStepsCompanion.insert(
+              id: const Value(41),
+              runId: 'r_q',
+              tool: 'terminal',
+              status: 'running',
+              preview: const Value('nvidia-smi'),
+            ),
+          );
+      await db
+          .into(db.messages)
+          .insert(
+            message(
+              10,
+              'assistant',
+              'Reading the sensors.',
+              conversationId: 'c_q',
+              runId: 'r_q',
+              status: 'streaming',
+            ),
+          );
+      // the dots turn while the run goes: no settling here
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      final pulse = find.byKey(const Key('assist.pulse'));
+      expect(pulse, findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.textContaining('waiting for the agent'), findsNothing);
+      expect(
+        [
+          'Delving',
+          'Digging in',
+          'Pondering',
+          'Mulling it over',
+          'Connecting the dots',
+          'Tinkering',
+          'Brewing',
+        ],
+        contains(t.widget<Text>(find.byKey(const Key('run.pulse.label'))).data),
+      );
+      expect(
+        t.widget<Text>(find.byKey(const Key('run.pulse.clock'))).data,
+        matches(RegExp(r'^1m 0[5-9]s$')),
+      );
+      // the last part of the run, under the text
+      expect(
+        t.getTopLeft(pulse).dy,
+        greaterThan(
+          t.getTopLeft(find.textContaining('Reading the sensors.')).dy,
+        ),
+      );
+
+      await (db.update(db.runs)..where((r) => r.runId.equals('r_q'))).write(
+        const RunsCompanion(status: Value('completed')),
+      );
+      await (db.update(db.messages)..where((m) => m.id.equals(10))).write(
+        const MessagesCompanion(
+          content: Value('71 °C.'),
+          status: Value('final'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(pulse, findsNothing);
+      expect(find.textContaining('71 °C.'), findsOneWidget);
+    });
+
     testWidgets('a long answer stops at 65 % and scrolls; the handle extends '
         'the card, back returns it', (t) async {
       final env = await open(t);
@@ -1200,6 +1307,83 @@ void main() {
       window.displayed();
       await t.pump();
       expect(t.getSize(pillBody()).width, full);
+    });
+
+    testWidgets('extended, the handle stays even when all of the answer '
+        'fits there, and brings the card back to 65 %', (t) async {
+      final env = await open(t);
+      await ask(t, 'list them');
+      await serverMakes(env, 'c_q', 'list them');
+      final db = env.db;
+      await db
+          .into(db.runs)
+          .insert(
+            RunsCompanion.insert(
+              runId: 'r_q',
+              conversationId: 'c_q',
+              status: 'completed',
+            ),
+          );
+      String answer(int lines) => [
+        for (var i = 1; i <= lines; i++) 'Line $i of the answer.',
+      ].join('\n\n');
+      await db
+          .into(db.messages)
+          .insert(
+            message(
+              10,
+              'assistant',
+              answer(60),
+              conversationId: 'c_q',
+              runId: 'r_q',
+            ),
+          );
+      await t.pumpAndSettle();
+      final card = find.byKey(const Key('assist.card'));
+      final handle = find.byKey(const Key('assist.handle'));
+      final at65 = t.getSize(card).height;
+      await t.timedDrag(
+        handle,
+        const Offset(0, -400),
+        const Duration(milliseconds: 300),
+      );
+      await t.pumpAndSettle();
+      final atTop = t.getSize(card).height;
+      expect(atTop, greaterThan(at65 + 100));
+
+      ScrollPosition scroll() => t
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byKey(const Key('assist.card.scroll')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      // fewer lines until all of the answer fits the extended card
+      var lines = 60;
+      while (scroll().maxScrollExtent > 0.5 && lines > 1) {
+        lines--;
+        await (db.update(db.messages)..where((m) => m.id.equals(10))).write(
+          MessagesCompanion(content: Value(answer(lines))),
+        );
+        await t.pumpAndSettle();
+      }
+      expect(scroll().maxScrollExtent, lessThanOrEqualTo(0.5));
+      // taller than the card at 65 %: it still fits only extended
+      expect(t.getSize(card).height, greaterThan(at65 + 1));
+      expect(handle, findsOneWidget);
+
+      await t.timedDrag(
+        handle,
+        Offset(0, (atTop - at65) * 0.75),
+        const Duration(milliseconds: 500),
+      );
+      await t.pumpAndSettle();
+      expect(t.getSize(card).height, closeTo(at65, 1));
+      expect(handle, findsOneWidget);
+      expect(window.closed, 0);
     });
 
     testWidgets('no first frame reported: it opens anyway', (t) async {

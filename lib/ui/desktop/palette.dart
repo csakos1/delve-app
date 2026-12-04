@@ -22,6 +22,7 @@ import '../../general/general_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/sync_providers.dart';
 import '../../theme/delve_theme.dart';
+import '../format.dart' show elapsedText;
 import '../screens/settings_screen.dart' show settingsSections;
 import '../widgets/chat_row.dart' show ChatRow;
 import '../widgets/news_ui.dart' show NewsIcons;
@@ -455,7 +456,7 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
           icon: DelveIcons.progress,
           iconColor: cs.primary,
           title: titles[r.conversationId] ?? l.newChat,
-          meta: l.paletteRun(clockText(now.difference(r.startedAt))),
+          meta: l.paletteRun(elapsedText(now.difference(r.startedAt))),
           metaColor: cs.primary,
           run: () => _go(Routes.chat(r.conversationId)),
         ),

@@ -994,23 +994,11 @@ abstract class AppLocalizations {
   /// **'Couldn\'t stop: {reason}'**
   String chatStopFailed(String reason);
 
-  /// No description provided for @chatWorking.
-  ///
-  /// In en, this message translates to:
-  /// **'Working…'**
-  String get chatWorking;
-
   /// No description provided for @chatRunStopped.
   ///
   /// In en, this message translates to:
   /// **'Run stopped'**
   String get chatRunStopped;
-
-  /// No description provided for @chatRunRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'running · {clock}'**
-  String chatRunRunning(String clock);
 
   /// No description provided for @chatRunWaiting.
   ///
@@ -1023,6 +1011,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'queued'**
   String get chatRunQueued;
+
+  /// No description provided for @runPulseDelving.
+  ///
+  /// In en, this message translates to:
+  /// **'Delving'**
+  String get runPulseDelving;
+
+  /// No description provided for @runPulseDiggingIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Digging in'**
+  String get runPulseDiggingIn;
+
+  /// No description provided for @runPulsePondering.
+  ///
+  /// In en, this message translates to:
+  /// **'Pondering'**
+  String get runPulsePondering;
+
+  /// No description provided for @runPulseMulling.
+  ///
+  /// In en, this message translates to:
+  /// **'Mulling it over'**
+  String get runPulseMulling;
+
+  /// No description provided for @runPulseConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting the dots'**
+  String get runPulseConnecting;
+
+  /// No description provided for @runPulseTinkering.
+  ///
+  /// In en, this message translates to:
+  /// **'Tinkering'**
+  String get runPulseTinkering;
+
+  /// No description provided for @runPulseBrewing.
+  ///
+  /// In en, this message translates to:
+  /// **'Brewing'**
+  String get runPulseBrewing;
 
   /// No description provided for @chatContextWarn.
   ///
@@ -10947,18 +10977,6 @@ abstract class AppLocalizations {
   /// **'The microphone is in use by another app.'**
   String get assistMicBusy;
 
-  /// No description provided for @assistReadingAloud.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading aloud'**
-  String get assistReadingAloud;
-
-  /// No description provided for @assistReadingPhone.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading aloud · phone voice'**
-  String get assistReadingPhone;
-
   /// No description provided for @assistReadAloud.
   ///
   /// In en, this message translates to:
@@ -10976,12 +10994,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can\'t read aloud - the computer\'s voice is off and the phone has no Hungarian voice.'**
   String get assistReadNoVoice;
-
-  /// No description provided for @assistWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'waiting for the agent · {clock}'**
-  String assistWaiting(String clock);
 
   /// No description provided for @assistAttachments.
   ///

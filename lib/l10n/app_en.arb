@@ -333,16 +333,7 @@
       }
     }
   },
-  "chatWorking": "Working…",
   "chatRunStopped": "Run stopped",
-  "chatRunRunning": "running · {clock}",
-  "@chatRunRunning": {
-    "placeholders": {
-      "clock": {
-        "type": "String"
-      }
-    }
-  },
   "chatRunWaiting": "waiting for approval · {clock}",
   "@chatRunWaiting": {
     "placeholders": {
@@ -352,6 +343,13 @@
     }
   },
   "chatRunQueued": "queued",
+  "runPulseDelving": "Delving",
+  "runPulseDiggingIn": "Digging in",
+  "runPulsePondering": "Pondering",
+  "runPulseMulling": "Mulling it over",
+  "runPulseConnecting": "Connecting the dots",
+  "runPulseTinkering": "Tinkering",
+  "runPulseBrewing": "Brewing",
   "chatContextWarn": "Context {pct}% full — consider a new chat",
   "@chatContextWarn": {
     "placeholders": {
@@ -5141,19 +5139,9 @@
   "assistMicBlocked": "The microphone is off for Delve in the phone's settings.",
   "assistMicSettings": "Open settings",
   "assistMicBusy": "The microphone is in use by another app.",
-  "assistReadingAloud": "Reading aloud",
-  "assistReadingPhone": "Reading aloud · phone voice",
   "assistReadAloud": "Read aloud",
   "assistStopReading": "Stop reading",
   "assistReadNoVoice": "Can't read aloud - the computer's voice is off and the phone has no Hungarian voice.",
-  "assistWaiting": "waiting for the agent · {clock}",
-  "@assistWaiting": {
-    "placeholders": {
-      "clock": {
-        "type": "String"
-      }
-    }
-  },
   "assistAttachments": "{count, plural, =1{1 attachment} other{{count} attachments}}",
   "@assistAttachments": {
     "placeholders": {

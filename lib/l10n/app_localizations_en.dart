@@ -525,15 +525,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get chatWorking => 'Working…';
-
-  @override
   String get chatRunStopped => 'Run stopped';
-
-  @override
-  String chatRunRunning(String clock) {
-    return 'running · $clock';
-  }
 
   @override
   String chatRunWaiting(String clock) {
@@ -542,6 +534,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatRunQueued => 'queued';
+
+  @override
+  String get runPulseDelving => 'Delving';
+
+  @override
+  String get runPulseDiggingIn => 'Digging in';
+
+  @override
+  String get runPulsePondering => 'Pondering';
+
+  @override
+  String get runPulseMulling => 'Mulling it over';
+
+  @override
+  String get runPulseConnecting => 'Connecting the dots';
+
+  @override
+  String get runPulseTinkering => 'Tinkering';
+
+  @override
+  String get runPulseBrewing => 'Brewing';
 
   @override
   String chatContextWarn(int pct) {
@@ -7011,12 +7024,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistMicBusy => 'The microphone is in use by another app.';
 
   @override
-  String get assistReadingAloud => 'Reading aloud';
-
-  @override
-  String get assistReadingPhone => 'Reading aloud · phone voice';
-
-  @override
   String get assistReadAloud => 'Read aloud';
 
   @override
@@ -7025,11 +7032,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistReadNoVoice =>
       'Can\'t read aloud - the computer\'s voice is off and the phone has no Hungarian voice.';
-
-  @override
-  String assistWaiting(String clock) {
-    return 'waiting for the agent · $clock';
-  }
 
   @override
   String assistAttachments(int count) {

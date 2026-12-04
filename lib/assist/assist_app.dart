@@ -98,7 +98,8 @@ class AssistApp extends StatelessWidget {
 /// The surface: the scrim over the other app and, bottom up, the pill, the
 /// chip row (attachments, Continue in Delve) and the answer card – at most
 /// 65 % of the screen, then the card scrolls and gets a handle that
-/// extends it to the top. Opens out of the microphone once the window shows
+/// extends it to the top (and stays while it is extended, to bring it
+/// back). Opens out of the microphone once the window shows
 /// (320 ms: the pill leftwards from the bottom-right corner, the dim in from
 /// the right); closes by a swipe down, a tap on the scrim or back, and a run
 /// goes on meanwhile. The microphone (V3a) listens in the pill until the
@@ -1476,10 +1477,13 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   }
 
   /// The answer card: one card for the whole exchange, newest at the
-  /// bottom; past its limit it scrolls inside and gets the handle. Its
-  /// frame stays whole while it grows ([_GrowingCard]).
+  /// bottom; past its limit it scrolls inside and gets the handle, which
+  /// stays while the card is extended even when all of it fits there –
+  /// it is what brings the card back to 65 % (Ákos, 12-04). Its frame stays
+  /// whole while it grows ([_GrowingCard]).
   Widget _card(List<Widget> items, double maxHeight, double span) {
     final cs = context.colors;
+    final handle = _overflow || _expand.value > 0.001;
     final scroll = NotificationListener<ScrollMetricsNotification>(
       onNotification: (n) {
         // only the card's own scroll view: the answer's selectable text has
@@ -1495,7 +1499,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         reverse: true,
         padding: EdgeInsets.fromLTRB(
           DelveAssistant.cardPadding,
-          _overflow ? 0 : DelveAssistant.cardPadding,
+          handle ? 0 : DelveAssistant.cardPadding,
           DelveAssistant.cardPadding,
           DelveAssistant.cardPadding,
         ),
@@ -1536,7 +1540,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_overflow)
+              if (handle)
                 GestureDetector(
                   key: const Key('assist.handle'),
                   behavior: HitTestBehavior.opaque,
@@ -1601,7 +1605,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final model = llama == null
         ? null
         : llama.model ?? llama.presetNamed(llama.preset)?.model;
-    final meta = [?model, if (pct != null) '${pct.round()}%'].join(' · ');
+    final meta = [?model, if (pct != null) '${pct.round()}%'].join(' ');
     return [
       for (final m in data.messages)
         switch (m.role) {

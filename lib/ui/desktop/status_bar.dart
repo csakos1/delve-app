@@ -16,6 +16,7 @@ import '../../sync/connection_status.dart';
 import '../../sync/live_runs.dart';
 import '../../sync/sync_providers.dart';
 import '../../theme/delve_theme.dart';
+import '../format.dart' show elapsedText;
 import '../widgets/model_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import 'approvals_card.dart' show answerableNow;
@@ -234,7 +235,9 @@ class _DesktopStatusBarState extends ConsumerState<DesktopStatusBar> {
             key: const Key('status.run'),
             icon: DelveIcons.progress,
             color: cs.primary,
-            text: l.desktopStatusRun(clockText(now.difference(run.startedAt))),
+            text: l.desktopStatusRun(
+              elapsedText(now.difference(run.startedAt)),
+            ),
             onTap: () => context.go(Routes.chat(run.conversationId)),
           ),
         if (llama != null) ...[

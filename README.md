@@ -17,7 +17,12 @@ reached over Tailscale only.
   skeleton, reconnecting banner; More → Archived chats (swipe to restore).
 - A4b: the chat — messages, runs on a rail (interim remarks, tool step cards in every
   state, Markdown answers), the streaming run overlaid live, failed runs with Retry,
-  the composer (outbox states, Stop, queue note), context warning, new chat.
+  the composer (outbox states, Stop, queue note), context warning, new chat. While a
+  run goes its last line is three dots turning round a centre, each in turn
+  brightening and moving out from it, with a word for the run (Delving, Pondering, …,
+  the same for the whole run) and its time – `12s`, `1m 05s`, `1h 02m`
+  (`lib/ui/widgets/run_pulse.dart`; the assistant shows the same; still with reduced
+  motion); waiting for an approval it is `waiting for approval · 1m 05s`.
 - A5a: approvals in the chat — the approval card in place of the waiting step (class,
   command verbatim, countdown to the agent's deadline, Allow once / Deny / Allow for
   session), the late-approval card once the agent stopped waiting, how an answered
@@ -367,7 +372,9 @@ reached over Tailscale only.
   Each call is a new Agent chat: the question, the steps one line each, an approval as
   the chat's card, the answer with model · context and Copy grow in one card above the
   pill, up to 65 % of the screen (its frame follows the text, its top edge and the text
-  rise together); then the card scrolls and a handle extends it to the top. **Continue
+  rise together); then the card scrolls and a handle extends it to the top – the
+  handle stays while it is extended, even when all of it fits there, and brings it
+  back to 65 %. **Continue
   in Delve** (a chip from the first question on) opens the chat in the app. A tap on the
   scrim, back or a swipe down closes it and a run goes on. While llama-server is
   stopped the question waits with Start llama-server; without a connection (after 2 s)
@@ -445,11 +452,10 @@ reached over Tailscale only.
   cannot speak (`/meta`'s `tts` false, `tts_busy`, `tts_unavailable`, no answer – at
   the start or halfway) the phone's own Hungarian voice (`TextToSpeech`) reads the
   rest, after what was already sent has been heard; a server older than API 31 gets
-  the answer cut up by the app (`lib/voice/speech_text.dart`). Under the answer a row
-  (28P-i): **Reading aloud** (“· phone voice”), a 2 dp line (moving while the first
-  words come, then how far it is), the time and Stop. Stop, the meta line's button,
-  the microphone (it then listens), a new question and closing the surface silence it;
-  typing does not. With Read answers aloud on, the recording already asks the
+  the answer cut up by the app (`lib/voice/speech_text.dart`). While it reads, the
+  meta line's button is **Stop reading** (no row under the answer – the 28P-i row was
+  taken out on 12-04); that button, the microphone (it then listens), a new question
+  and closing the surface silence it; typing does not. With Read answers aloud on, the recording already asks the
   computer to load its voice (`/stt?speak=1`), so it is ready when the run ends.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,

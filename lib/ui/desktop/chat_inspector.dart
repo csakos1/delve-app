@@ -17,10 +17,10 @@ import '../chat/chat_items.dart' show thoughtSeconds;
 import '../chat/thinking_block.dart';
 import '../chat/tool_step_card.dart';
 import '../chat/usage.dart';
+import '../format.dart' show elapsedText;
 import '../general/general_usage.dart';
 import '../widgets/page_scaffolds.dart';
 import 'panes.dart';
-import 'status_bar.dart' show clockText;
 
 /// The chat inspector's tabs (design 27): the run, and Usage – the phone's
 /// Usage sheet.
@@ -302,8 +302,8 @@ class _RunInspectorState extends ConsumerState<RunInspector> {
     final hm = DateFormat('HH:mm');
     final runLine = switch ((started, ended)) {
       (final s?, final e?) =>
-        '${hm.format(s.toLocal())} · ${clockText(e.difference(s))}',
-      (final s?, null) => l.desktopStatusRun(clockText(now.difference(s))),
+        '${hm.format(s.toLocal())} · ${elapsedText(e.difference(s))}',
+      (final s?, null) => l.desktopStatusRun(elapsedText(now.difference(s))),
       _ => run.status,
     };
     final output = selected == null ? null : stepResultText(selected);

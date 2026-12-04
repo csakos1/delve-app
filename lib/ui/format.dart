@@ -34,6 +34,16 @@ String countdownText(Duration left) {
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
+/// How long a run has gone, as its clocks write it: `0s` … `59s`, then
+/// `1m 00s`, `1m 05s`, from an hour on `1h 02m`; negative counts as zero.
+String elapsedText(Duration elapsed) {
+  final s = elapsed.isNegative ? 0 : elapsed.inSeconds;
+  String two(int n) => n.toString().padLeft(2, '0');
+  if (s < 60) return '${s}s';
+  if (s < 3600) return '${s ~/ 60}m ${two(s % 60)}s';
+  return '${s ~/ 3600}h ${two(s % 3600 ~/ 60)}m';
+}
+
 /// A token count with thousands separators: `48,210`.
 String tokenCount(num n) => NumberFormat('#,##0', 'en_US').format(n);
 
