@@ -1333,7 +1333,7 @@ void main() {
       );
 
       // landed: the pill opens rightwards out of it
-      await t.pump(const Duration(milliseconds: 290));
+      await t.pump(const Duration(milliseconds: 190));
       expect(disc(), findsNothing);
       expect(pillOpacity(), 1);
       final full = 448 - 2 * DelveAssistant.sideMargin;

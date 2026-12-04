@@ -53,20 +53,19 @@ void main() {
     );
   });
 
-  test('the times: it grows 140 ms, lands 320 ms after the jump, the pill '
-      'opens in 220 ms, the chips in 120 – 800 ms; the bounce is over by '
+  test('the times: it grows 140 ms, lands 270 ms after the jump, the pill '
+      'opens in 180 ms, the chips in 120 – 710 ms; the bounce is over by '
       'then', () {
     expect(o.appearMs, 140);
-    expect(o.landMs, 320);
-    expect(o.pillStartMs, 460);
-    expect(o.openedMs, 680);
-    expect(o.totalMs, 800);
-    expect(o.totalMs, greaterThanOrEqualTo(o.appearMs + 320 + 300));
+    expect(o.landMs, 270);
+    expect(o.pillStartMs, 410);
+    expect(o.openedMs, 590);
+    expect(o.totalMs, 710);
+    expect(o.totalMs, greaterThanOrEqualTo(o.appearMs + 270 + 300));
     expect(o.total.inMilliseconds, o.totalMs.round());
   });
 
-  test('the jump can be followed: under 30 dp a frame at 120 Hz (the '
-      'disc is 64)', () {
+  test('the jump can be followed: under half the disc a frame at 120 Hz', () {
     var last = at(o.appearMs).disc;
     var most = 0.0;
     for (var ms = o.appearMs; ms < o.totalMs; ms += 1000 / 120) {
@@ -74,7 +73,7 @@ void main() {
       if ((d - last).distance > most) most = (d - last).distance;
       last = d;
     }
-    expect(most, lessThan(30));
+    expect(most, lessThan(DelveAssistant.pillHeight / 2));
     expect(most, greaterThan(10));
   });
 
@@ -176,7 +175,7 @@ void main() {
 
   test(
     'the landing: it comes in with speed, a quick spring catches it – '
-    'past the end and back within ~60 ms, a quarter of that the other way',
+    'past the end and back within ~55 ms, a quarter of that the other way',
     () {
       // the pace into the end: not stopped before it
       final a = at(o.pillStartMs - 8).disc;
