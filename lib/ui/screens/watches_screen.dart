@@ -95,69 +95,67 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
     final error = view.error;
     if (DesktopLayout.of(context)) return _desktop(context, l, view);
     return Scaffold(
-      appBar: PageColourBar(title: l.moreWatches),
+      appBar: SubPageBar(title: l.moreWatches),
       floatingActionButton: items == null || items.isEmpty
           ? null
           : FloatingActionButton.extended(
               key: const Key('watches.new'),
               onPressed: () => startWatchChat(context),
-              icon: const SymbolIcon(DelveIcons.newWatch),
+              // the sub-page FAB's icon is add (round 13e)
+              icon: const SymbolIcon(DelveIcons.add),
               label: Text(l.watchesNew),
             ),
-      body: UnderBarFade(
-        child: switch (items) {
-          null when error != null => Padding(
-            padding: const EdgeInsets.all(DelveTokens.space4),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: StatusBanner(
-                kind: StatusKind.alert,
-                icon: DelveIcons.error,
-                text: l.watchesLoadFailed(apiErrorText(l, error)),
-                actionLabel: l.retry,
-                onAction: _refresh,
-              ),
+      body: switch (items) {
+        null when error != null => Padding(
+          padding: const EdgeInsets.all(DelveTokens.space4),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: StatusBanner(
+              kind: StatusKind.alert,
+              icon: DelveIcons.error,
+              text: l.watchesLoadFailed(apiErrorText(l, error)),
+              actionLabel: l.retry,
+              onAction: _refresh,
             ),
           ),
-          null => const Center(child: CircularProgressIndicator()),
-          [] => _Empty(onNew: () => startWatchChat(context)),
-          final List<Watch> list => RefreshIndicator(
-            color: context.delve.signal,
-            onRefresh: _refresh,
-            child: ListView(
-              padding: const EdgeInsets.only(
-                top: UnderBarFade.height,
-                // clear of the extended FAB
-                bottom:
-                    DelveTokens.button +
-                    DelveTokens.space8 +
-                    DelveTokens.space4,
-              ),
-              children: [
-                for (final w in list)
-                  WatchRow(
-                    watch: w,
-                    onTap: () => context.open(Routes.watch(w.slug)),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    DelveTokens.space4 * 2 + DelveTokens.iconLg,
-                    DelveTokens.space4,
-                    DelveTokens.space4,
-                    0,
-                  ),
-                  child: Text(
-                    l.watchesNote,
-                    style: context.text.bodySmall!.copyWith(
-                      color: context.delve.textMuted,
-                    ),
+        ),
+        null => const Center(child: CircularProgressIndicator()),
+        [] => _Empty(onNew: () => startWatchChat(context)),
+        final List<Watch> list => RefreshIndicator(
+          color: context.delve.signal,
+          onRefresh: _refresh,
+          child: ListView(
+            key: const Key('watches.rows'),
+            padding: const EdgeInsets.only(
+              top: SubPageBar.contentTop,
+              // clear of the extended FAB
+              bottom:
+                  DelveTokens.button + DelveTokens.space8 + DelveTokens.space4,
+            ),
+            children: [
+              for (final w in list)
+                WatchRow(
+                  watch: w,
+                  onTap: () => context.open(Routes.watch(w.slug)),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DelveTokens.space4 * 2 + DelveTokens.iconLg,
+                  DelveTokens.space4,
+                  DelveTokens.space4,
+                  0,
+                ),
+                child: Text(
+                  l.watchesNote,
+                  style: context.text.bodySmall!.copyWith(
+                    color: context.delve.textMuted,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        },
-      ),
+        ),
+      },
     );
   }
 

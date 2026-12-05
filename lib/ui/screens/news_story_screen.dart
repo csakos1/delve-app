@@ -155,7 +155,6 @@ class _NewsStoryScreenState extends ConsumerState<NewsStoryScreen> {
             item.saved ? l.newsRemovedFromSaved : l.newsSavedSnack,
           ),
         ),
-        if (!desktop) const SizedBox(width: DelveTokens.space1),
       ],
     ];
     // the desktop (27W-5a): the reading column under a 48 px header; with
@@ -209,8 +208,9 @@ class _NewsStoryScreenState extends ConsumerState<NewsStoryScreen> {
       );
     }
     return Scaffold(
-      appBar: PageColourBar(title: '', actions: actions),
-      body: UnderBarFade(child: content),
+      // the bar keeps the last action 4 from the right
+      appBar: SubPageBar(actions: actions),
+      body: content,
     );
   }
 
@@ -381,7 +381,7 @@ class _Story extends StatelessWidget {
         DelveTokens.space5,
         DesktopLayout.of(context)
             ? DelveDesktop.contentGutter
-            : UnderBarFade.height + 6,
+            : SubPageBar.contentTop + 6,
         DelveTokens.space5,
         28,
       ),

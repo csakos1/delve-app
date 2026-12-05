@@ -399,245 +399,239 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
 
     return _GeneralSettingsPage(
       title: l.settingsGeneral,
-      body: UnderBarFade(
-        child: ListView(
-          key: const Key('generalSettings.list'),
-          padding: const EdgeInsets.fromLTRB(
-            0,
-            UnderBarFade.height,
-            0,
-            DelveTokens.space8,
-          ),
-          children: [
-            _Section(l.generalSettingsKey),
-            if (editing)
-              _KeyField(
-                controller: _field,
-                error: _error,
-                saving: _saving,
-                onPaste: () => unawaited(_paste()),
-                onSave: () => unawaited(_save()),
-                onCancel: key == null
-                    ? null
-                    : () => setState(() {
-                        _replacing = false;
-                        _field.clear();
-                      }),
-              )
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  DelveTokens.space4,
-                  0,
-                  DelveTokens.space2,
-                  0,
-                ),
-                child: Row(
-                  children: [
-                    SymbolIcon(DelveIcons.key, color: cs.onSurfaceVariant),
-                    const SizedBox(width: DelveTokens.space4),
-                    Expanded(
-                      child: Text(
-                        maskKey(key),
-                        key: const Key('generalSettings.masked'),
-                        style: DelveText.mono,
-                      ),
-                    ),
-                    OutlinedButton(
-                      key: const Key('generalSettings.replace'),
-                      onPressed: () => setState(() => _replacing = true),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: DelveTokens.space3,
-                        ),
-                      ),
-                      child: Text(l.generalKeyReplace),
-                    ),
-                    TextButton(
-                      key: const Key('generalSettings.remove'),
-                      onPressed: () => unawaited(_remove()),
-                      style: TextButton.styleFrom(
-                        foregroundColor: context.delve.alertFg,
-                      ),
-                      child: Text(l.generalKeyRemove),
-                    ),
-                  ],
-                ),
-              ),
-              const _Spend(),
-            ],
-            _Section(l.generalSettingsModels),
-            ListTile(
-              key: const Key('generalSettings.defaultModel'),
-              leading: const SymbolIcon(DelveIcons.cloud),
-              title: Text(l.generalDefaultModel),
-              subtitle: Text(
-                row == null ? defaultModel : '${row.shortName} · $defaultModel',
-                style: DelveText.monoSmall.copyWith(color: muted),
-              ),
-              trailing: const SymbolIcon(DelveIcons.chevronRight),
-              onTap: key == null
+      body: ListView(
+        key: const Key('generalSettings.list'),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          SubPageBar.contentTop,
+          0,
+          DelveTokens.space8,
+        ),
+        children: [
+          _Section(l.generalSettingsKey),
+          if (editing)
+            _KeyField(
+              controller: _field,
+              error: _error,
+              saving: _saving,
+              onPaste: () => unawaited(_paste()),
+              onSave: () => unawaited(_save()),
+              onCancel: key == null
                   ? null
-                  : () => unawaited(_pickDefault(defaultModel)),
-            ),
+                  : () => setState(() {
+                      _replacing = false;
+                      _field.clear();
+                    }),
+            )
+          else ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 DelveTokens.space4,
-                DelveTokens.space4,
-                DelveTokens.space4,
-                DelveTokens.space1,
+                0,
+                DelveTokens.space2,
+                0,
               ),
-              child: Text(
-                l.pickerFavourites.toUpperCase(),
-                style: context.text.labelSmall!.copyWith(color: muted),
-              ),
-            ),
-            if (favourites.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: DelveTokens.space4,
-                  vertical: DelveTokens.space2,
-                ),
-                child: Text(
-                  l.generalFavEmpty,
-                  key: const Key('generalSettings.fav.empty'),
-                  style: context.text.bodyMedium!.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else
-              ReorderableListView(
-                key: const Key('generalSettings.favs'),
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                onReorder: (from, to) => _moveFavourite(favourites, from, to),
+              child: Row(
                 children: [
-                  for (final (i, id) in favourites.indexed)
-                    _FavouriteRow(
-                      key: ValueKey('generalSettings.fav.$id'),
-                      index: i,
-                      id: id,
-                      name: modelShortName(id, byId[id]),
-                      onRemove: () => unawaited(
-                        _removeFavourite(
-                          favourites,
-                          id,
-                          modelShortName(id, byId[id]),
-                        ),
+                  SymbolIcon(DelveIcons.key, color: cs.onSurfaceVariant),
+                  const SizedBox(width: DelveTokens.space4),
+                  Expanded(
+                    child: Text(
+                      maskKey(key),
+                      key: const Key('generalSettings.masked'),
+                      style: DelveText.mono,
+                    ),
+                  ),
+                  OutlinedButton(
+                    key: const Key('generalSettings.replace'),
+                    onPressed: () => setState(() => _replacing = true),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: DelveTokens.space3,
                       ),
                     ),
+                    child: Text(l.generalKeyReplace),
+                  ),
+                  TextButton(
+                    key: const Key('generalSettings.remove'),
+                    onPressed: () => unawaited(_remove()),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.delve.alertFg,
+                    ),
+                    child: Text(l.generalKeyRemove),
+                  ),
                 ],
               ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: DelveTokens.space2,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const Key('generalSettings.fav.add'),
-                  onPressed: key == null
-                      ? null
-                      : () => unawaited(_addFavourite()),
-                  icon: const SymbolIcon(DelveIcons.add, size: 20),
-                  label: Text(l.generalFavAdd),
-                ),
-              ),
             ),
-            SwitchListTile(
-              key: const Key('generalSettings.tokens'),
-              title: Text(l.generalShowTokens),
-              subtitle: Text(l.generalShowTokensSub),
-              value: showTokens,
-              onChanged: (v) => unawaited(
-                ref
-                    .read(generalDatabaseProvider)
-                    .setMeta(GeneralMetaKeys.showTokens, v ? '1' : null),
-              ),
+            const _Spend(),
+          ],
+          _Section(l.generalSettingsModels),
+          ListTile(
+            key: const Key('generalSettings.defaultModel'),
+            leading: const SymbolIcon(DelveIcons.cloud),
+            title: Text(l.generalDefaultModel),
+            subtitle: Text(
+              row == null ? defaultModel : '${row.shortName} · $defaultModel',
+              style: DelveText.monoSmall.copyWith(color: muted),
             ),
-            _Section(l.generalSettingsPrompt),
+            trailing: const SymbolIcon(DelveIcons.chevronRight),
+            onTap: key == null
+                ? null
+                : () => unawaited(_pickDefault(defaultModel)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DelveTokens.space4,
+              DelveTokens.space4,
+              DelveTokens.space4,
+              DelveTokens.space1,
+            ),
+            child: Text(
+              l.pickerFavourites.toUpperCase(),
+              style: context.text.labelSmall!.copyWith(color: muted),
+            ),
+          ),
+          if (favourites.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: DelveTokens.space4,
+                vertical: DelveTokens.space2,
               ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 112),
-                child: TextField(
-                  key: const Key('generalSettings.prompt'),
-                  controller: _prompt,
-                  enabled: _promptLoaded,
-                  minLines: 4,
-                  maxLines: 12,
-                  keyboardType: TextInputType.multiline,
-                  textCapitalization: TextCapitalization.sentences,
-                  onChanged: _onPromptChanged,
-                  decoration: InputDecoration(
-                    hintText: l.generalPromptHint,
-                    helperText: l.generalPromptHelper,
-                    helperMaxLines: 3,
-                  ),
+              child: Text(
+                l.generalFavEmpty,
+                key: const Key('generalSettings.fav.empty'),
+                style: context.text.bodyMedium!.copyWith(
+                  color: cs.onSurfaceVariant,
                 ),
               ),
-            ),
-            _Section(l.generalSettingsChats),
-            ListTile(
-              key: const Key('generalSettings.export'),
-              leading: const SymbolIcon(DelveIcons.exportChats),
-              title: Text(l.generalExport),
-              subtitle: Text(l.generalExportSub),
-              trailing: _transfer == _Transfer.exporting ? const _Busy() : null,
-              enabled: _transfer == null,
-              onTap: () => unawaited(_export()),
-            ),
-            ListTile(
-              key: const Key('generalSettings.import'),
-              leading: const SymbolIcon(DelveIcons.importChats),
-              title: Text(l.generalImport),
-              subtitle: Text(l.generalImportSub),
-              trailing: _transfer == _Transfer.importing ? const _Busy() : null,
-              enabled: _transfer == null,
-              onTap: () => unawaited(_import()),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DelveTokens.space4,
-                DelveTokens.space6,
-                DelveTokens.space4,
-                0,
-              ),
-              child: Container(
-                key: const Key('generalSettings.privacy'),
-                padding: const EdgeInsets.all(DelveTokens.space4),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(DelveTokens.rmd),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SymbolIcon(
-                      DelveIcons.shield,
-                      size: DelveTokens.iconMd,
-                      color: cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: DelveTokens.space3),
-                    Expanded(
-                      child: Text(
-                        l.generalPrivacyNote,
-                        style: context.text.bodySmall!.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+            )
+          else
+            ReorderableListView(
+              key: const Key('generalSettings.favs'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorder: (from, to) => _moveFavourite(favourites, from, to),
+              children: [
+                for (final (i, id) in favourites.indexed)
+                  _FavouriteRow(
+                    key: ValueKey('generalSettings.fav.$id'),
+                    index: i,
+                    id: id,
+                    name: modelShortName(id, byId[id]),
+                    onRemove: () => unawaited(
+                      _removeFavourite(
+                        favourites,
+                        id,
+                        modelShortName(id, byId[id]),
                       ),
                     ),
-                  ],
+                  ),
+              ],
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space2),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('generalSettings.fav.add'),
+                onPressed: key == null
+                    ? null
+                    : () => unawaited(_addFavourite()),
+                icon: const SymbolIcon(DelveIcons.add, size: 20),
+                label: Text(l.generalFavAdd),
+              ),
+            ),
+          ),
+          SwitchListTile(
+            key: const Key('generalSettings.tokens'),
+            title: Text(l.generalShowTokens),
+            subtitle: Text(l.generalShowTokensSub),
+            value: showTokens,
+            onChanged: (v) => unawaited(
+              ref
+                  .read(generalDatabaseProvider)
+                  .setMeta(GeneralMetaKeys.showTokens, v ? '1' : null),
+            ),
+          ),
+          _Section(l.generalSettingsPrompt),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space4),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 112),
+              child: TextField(
+                key: const Key('generalSettings.prompt'),
+                controller: _prompt,
+                enabled: _promptLoaded,
+                minLines: 4,
+                maxLines: 12,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: _onPromptChanged,
+                decoration: InputDecoration(
+                  hintText: l.generalPromptHint,
+                  helperText: l.generalPromptHelper,
+                  helperMaxLines: 3,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          _Section(l.generalSettingsChats),
+          ListTile(
+            key: const Key('generalSettings.export'),
+            leading: const SymbolIcon(DelveIcons.exportChats),
+            title: Text(l.generalExport),
+            subtitle: Text(l.generalExportSub),
+            trailing: _transfer == _Transfer.exporting ? const _Busy() : null,
+            enabled: _transfer == null,
+            onTap: () => unawaited(_export()),
+          ),
+          ListTile(
+            key: const Key('generalSettings.import'),
+            leading: const SymbolIcon(DelveIcons.importChats),
+            title: Text(l.generalImport),
+            subtitle: Text(l.generalImportSub),
+            trailing: _transfer == _Transfer.importing ? const _Busy() : null,
+            enabled: _transfer == null,
+            onTap: () => unawaited(_import()),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DelveTokens.space4,
+              DelveTokens.space6,
+              DelveTokens.space4,
+              0,
+            ),
+            child: Container(
+              key: const Key('generalSettings.privacy'),
+              padding: const EdgeInsets.all(DelveTokens.space4),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(DelveTokens.rmd),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SymbolIcon(
+                    DelveIcons.shield,
+                    size: DelveTokens.iconMd,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: DelveTokens.space3),
+                  Expanded(
+                    child: Text(
+                      l.generalPrivacyNote,
+                      style: context.text.bodySmall!.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -663,7 +657,7 @@ class _GeneralSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) => DesktopLayout.of(context)
       ? DesktopSubPage(title: title, child: body)
       : Scaffold(
-          appBar: PageColourBar(title: title),
+          appBar: SubPageBar(title: title),
           body: body,
         );
 }

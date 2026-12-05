@@ -134,7 +134,7 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
           : Padding(
               padding: const EdgeInsets.fromLTRB(
                 DelveTokens.space4,
-                UnderBarFade.height,
+                SubPageBar.contentTop,
                 DelveTokens.space4,
                 0,
               ),
@@ -157,7 +157,7 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
         child: ListView(
           key: const Key('newsSettings'),
           padding: const EdgeInsets.only(
-            top: UnderBarFade.height,
+            top: SubPageBar.contentTop,
             bottom: DelveTokens.space8,
           ),
           children: [
@@ -170,8 +170,8 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
     }
     if (DesktopLayout.of(context)) return _desktop(context, l, config);
     return Scaffold(
-      appBar: PageColourBar(title: l.newsSettingsTitle),
-      body: UnderBarFade(child: body),
+      appBar: SubPageBar(title: l.newsSettingsTitle),
+      body: body,
     );
   }
 
@@ -1119,7 +1119,7 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
           : Padding(
               padding: const EdgeInsets.fromLTRB(
                 DelveTokens.space4,
-                UnderBarFade.height,
+                SubPageBar.contentTop,
                 DelveTokens.space4,
                 0,
               ),
@@ -1142,8 +1142,8 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
       return DesktopSubPage(title: l.newsFeedTitle, child: body);
     }
     return Scaffold(
-      appBar: PageColourBar(title: l.newsFeedTitle),
-      body: UnderBarFade(child: body),
+      appBar: SubPageBar(title: l.newsFeedTitle),
+      body: body,
     );
   }
 
@@ -1177,7 +1177,7 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
       key: const Key('newsFeed'),
       padding: const EdgeInsets.fromLTRB(
         DelveTokens.space4,
-        UnderBarFade.height,
+        SubPageBar.contentTop,
         DelveTokens.space4,
         DelveTokens.space8,
       ),

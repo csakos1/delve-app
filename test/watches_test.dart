@@ -6,6 +6,7 @@ import 'package:delve/push/push_message.dart';
 import 'package:delve/theme/delve_colors.dart';
 import 'package:delve/ui/screens/settings_screen.dart';
 import 'package:delve/ui/watch_text.dart';
+import 'package:delve/ui/widgets/page_scaffolds.dart';
 import 'package:delve/ui/widgets/status_ui.dart';
 import 'package:delve/ui/widgets/watch_ui.dart';
 import 'package:flutter/material.dart';
@@ -272,6 +273,28 @@ void main() {
       final state = find.byKey(const Key('watch.state.bambu'));
       expect(t.getTopRight(state).dx, t.getTopRight(row).dx - 16);
       expect(find.byKey(const Key('watches.new')), findsOneWidget);
+    });
+
+    testWidgets('rule C: the bar in the page colour, no fade; the FAB with '
+        'add, 16 from the right and 16 above the gesture area', (t) async {
+      // a 24 dp gesture area
+      t.view.viewPadding = const FakeViewPadding(bottom: 24 * 3);
+      t.view.padding = const FakeViewPadding(bottom: 24 * 3);
+      await openWatches(t);
+      final bar = t.widget<AppBar>(find.byKey(const Key('subPage.bar')));
+      expect(bar.backgroundColor, const Color(0xFF111213));
+      expect(find.byKey(const Key('page.fade')), findsNothing);
+      final fab = find.byKey(const Key('watches.new'));
+      expect(t.getBottomRight(fab), const Offset(448 - 16, 998 - 40));
+      expect(
+        find.descendant(of: fab, matching: find.byIcon(DelveIcons.add)),
+        findsOneWidget,
+      );
+      // the list starts where it did under the old bar
+      expect(
+        t.widget<ListView>(find.byKey(const Key('watches.rows'))).padding,
+        const EdgeInsets.only(top: 24, bottom: 48 + 32 + 16),
+      );
     });
 
     testWidgets('empty: New watch opens a chat with the hint', (t) async {

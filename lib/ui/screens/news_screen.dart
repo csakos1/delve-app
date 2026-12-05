@@ -166,7 +166,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     final sections = view.sections;
     if (DesktopLayout.of(context)) return _desktop(context, l, view);
     return Scaffold(
-      appBar: PageColourBar(
+      appBar: SubPageBar(
         title: widget.weekly ? l.newsLastWeek : l.newsTitle,
         actions: [
           if (!widget.weekly)
@@ -178,30 +178,28 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
             ),
         ],
       ),
-      body: UnderBarFade(
-        child: RefreshIndicator(
-          color: context.delve.signal,
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              const SliverToBoxAdapter(
-                child: SizedBox(height: UnderBarFade.height),
-              ),
-              if (!widget.weekly)
-                SliverToBoxAdapter(
-                  child: _Chips(
-                    filter: _filter,
-                    sections: sections ?? const [],
-                    onSelect: _select,
-                  ),
+      body: RefreshIndicator(
+        color: context.delve.signal,
+        onRefresh: _refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            const SliverToBoxAdapter(
+              child: SizedBox(height: SubPageBar.contentTop),
+            ),
+            if (!widget.weekly)
+              SliverToBoxAdapter(
+                child: _Chips(
+                  filter: _filter,
+                  sections: sections ?? const [],
+                  onSelect: _select,
                 ),
-              ..._body(context, l, view),
-              const SliverToBoxAdapter(
-                child: SizedBox(height: DelveTokens.space6),
               ),
-            ],
-          ),
+            ..._body(context, l, view),
+            const SliverToBoxAdapter(
+              child: SizedBox(height: DelveTokens.space6),
+            ),
+          ],
         ),
       ),
     );

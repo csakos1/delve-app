@@ -614,7 +614,7 @@ class _RecentRow extends StatelessWidget {
           children: [
             Row(
               children: [
-                StatusChip(kind: kind, icon: icon, label: label),
+                StatusText(kind: kind, icon: icon, label: label),
                 const SizedBox(width: DelveTokens.space2),
                 Expanded(
                   child: Text(

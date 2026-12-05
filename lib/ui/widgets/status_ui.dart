@@ -81,7 +81,10 @@ class StatusBanner extends StatelessWidget {
 
 /// A status word in its status colour, without a chip: for rows whose value
 /// is a state (system: Hermes, llama-server). Mono, like the values beside
-/// it; still a word, so the state is never told by colour alone.
+/// it; still a word, so the state is never told by colour alone. On a
+/// sub-page a state is always this, never a [StatusChip] (round 13e):
+/// JetBrains Mono 13 / 18, weight 500, the optional icon 16 FILL 1 5 dp
+/// before the word; it never wraps.
 class StatusText extends StatelessWidget {
   const StatusText({
     super.key,
@@ -102,7 +105,11 @@ class StatusText extends StatelessWidget {
     final text = Text(
       label,
       softWrap: false,
-      style: DelveText.mono.copyWith(color: fg, fontWeight: FontWeight.w500),
+      style: DelveText.mono.copyWith(
+        color: fg,
+        fontWeight: FontWeight.w500,
+        height: 18 / 13,
+      ),
     );
     final i = icon;
     if (i == null) return text;
@@ -110,7 +117,7 @@ class StatusText extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SymbolIcon(i, size: DelveTokens.iconSm, filled: true, color: fg),
-        const SizedBox(width: DelveTokens.space1),
+        const SizedBox(width: 5),
         text,
       ],
     );
@@ -118,6 +125,8 @@ class StatusText extends StatelessWidget {
 }
 
 /// Status chip: h 22, radius 6, status bg/fg/border, filled 15 dp icon + word.
+/// Only where a state sits on a card of the chat or the desktop (a tool
+/// step, an approval's outcome there); sub-pages use [StatusText].
 class StatusChip extends StatelessWidget {
   const StatusChip({
     super.key,

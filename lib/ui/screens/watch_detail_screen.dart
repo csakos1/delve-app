@@ -119,7 +119,7 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
           : Padding(
               padding: const EdgeInsets.fromLTRB(
                 DelveTokens.space4,
-                UnderBarFade.height,
+                SubPageBar.contentTop,
                 DelveTokens.space4,
                 0,
               ),
@@ -143,7 +143,7 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
         child: ListView(
           key: const Key('watch.detail'),
           padding: const EdgeInsets.only(
-            top: UnderBarFade.height,
+            top: SubPageBar.contentTop,
             bottom: DelveTokens.space8,
           ),
           children: [
@@ -155,8 +155,8 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
       );
     }
     return Scaffold(
-      appBar: PageColourBar(title: w?.name ?? l.moreWatches),
-      body: UnderBarFade(child: body),
+      appBar: SubPageBar(title: w?.name ?? l.moreWatches),
+      body: body,
     );
   }
 

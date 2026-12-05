@@ -149,7 +149,8 @@ class _TopLevelPageState extends State<TopLevelPage> {
   }
 }
 
-/// Sub-page (pushed on the root navigator, no bottom nav): app bar with back.
+/// Sub-page (pushed on the root navigator, no bottom nav): [SubPageBar] with
+/// back.
 class SubPage extends StatelessWidget {
   const SubPage({
     super.key,
@@ -173,19 +174,17 @@ class SubPage extends StatelessWidget {
       return DesktopSubPage(title: title, actions: actions, child: child);
     }
     return Scaffold(
-      appBar: AppBar(
-        leading: pageBackButton(context),
-        title: Text(title),
-        actions: actions,
-      ),
+      appBar: SubPageBar(title: title, actions: actions),
       body: child,
     );
   }
 }
 
-/// Content under a page-colour top bar: right under the bar the page colour
-/// fades out over [height], so what scrolls up dims out under the bar
-/// instead of being cut at a line (design 21, the chat). Taps go through.
+/// Content under the chat's page-colour top bar: right under the bar the
+/// page colour fades out over [height], so what scrolls up dims out under
+/// the bar instead of being cut at a line (design 21). Only the agent and
+/// the General chat keep it; the sub-pages tint their bar instead
+/// ([SubPageBar], rule C, round 13e). Taps go through.
 class UnderBarFade extends StatelessWidget {
   const UnderBarFade({
     super.key,
@@ -227,14 +226,23 @@ class UnderBarFade extends StatelessWidget {
   }
 }
 
-/// A sub-page bar in the page colour (it does not change when content
-/// scrolls under it; [UnderBarFade] goes under it): back, title, actions.
-class PageColourBar extends StatelessWidget implements PreferredSizeWidget {
-  const PageColourBar({
-    super.key,
-    required this.title,
-    this.actions = const [],
-  });
+/// The sub-page top bar (rule C, round 13e): the page colour at rest, the
+/// status bar included, and surface-2 once content is under it – the colour
+/// alone, 150 ms both ways (at once with animations off); no fade, line or
+/// shadow. 56 dp: back in a 48 box 4 from the left, the title (titleLarge,
+/// one line) from 56, at most two 48 dp actions. In the desktop layout it
+/// stays the surface-2 bar it was (only the palette changes there).
+///
+/// Content is under the bar once the page's own scroll view (depth 0) has
+/// moved off its start, as [AppBar] decides `scrolledUnder` – which [AppBar]
+/// switches without easing, hence the colour is animated here.
+class SubPageBar extends StatefulWidget implements PreferredSizeWidget {
+  const SubPageBar({super.key, this.title = '', this.actions = const []});
+
+  /// The room above the content of the pages that had the fade under their
+  /// bar (News, Watches, …): at rest they stay as they were (rule C changes
+  /// nothing at rest).
+  static const double contentTop = DelveTokens.space6;
 
   final String title;
   final List<Widget> actions;
@@ -243,13 +251,78 @@ class PageColourBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(DelveTokens.topBar);
 
   @override
-  Widget build(BuildContext context) => AppBar(
-    backgroundColor: context.colors.surface,
-    notificationPredicate: (_) => false,
-    leading: pageBackButton(context),
-    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-    actions: actions,
-  );
+  State<SubPageBar> createState() => _SubPageBarState();
+}
+
+class _SubPageBarState extends State<SubPageBar> {
+  ScrollNotificationObserverState? _observer;
+  bool _under = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _observer?.removeListener(_onScroll);
+    _observer = ScrollNotificationObserver.maybeOf(context);
+    _observer?.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _observer?.removeListener(_onScroll);
+    _observer = null;
+    super.dispose();
+  }
+
+  void _onScroll(ScrollNotification n) {
+    if (n is! ScrollUpdateNotification || n.depth != 0) return;
+    final m = n.metrics;
+    final under = switch (m.axisDirection) {
+      AxisDirection.down => m.extentBefore > 0,
+      AxisDirection.up => m.extentAfter > 0,
+      // a sideways scroller (chips, tabs) says nothing about it
+      AxisDirection.left || AxisDirection.right => _under,
+    };
+    if (under != _under) setState(() => _under = under);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final desktop = DesktopLayout.of(context);
+    final title = Text(
+      widget.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (desktop) {
+      return AppBar(
+        key: const Key('subPage.bar'),
+        leading: pageBackButton(context),
+        title: title,
+        actions: widget.actions,
+      );
+    }
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: _under ? cs.surfaceContainer : cs.surface),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : DelveTokens.short,
+      curve: DelveTokens.shortCurve,
+      builder: (context, colour, _) => AppBar(
+        key: const Key('subPage.bar'),
+        backgroundColor: colour,
+        // the colour is decided above, not by the AppBar's own scroll state
+        notificationPredicate: (_) => false,
+        leading: pageBackButton(context),
+        // the back box is 4..52, the title starts 4 after it (56)
+        titleSpacing: 0,
+        title: title,
+        actions: widget.actions,
+        // the last action's box ends 4 from the right
+        actionsPadding: const EdgeInsets.only(right: DelveTokens.space1),
+      ),
+    );
+  }
 }
 
 /// A sub-page bar's back arrow. On the phone every sub-page is pushed, so

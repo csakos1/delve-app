@@ -416,7 +416,7 @@ class _ThinkingRoute extends ConsumerWidget {
           subtitleStyle: kind == StatusKind.alert
               ? context.text.bodyMedium!.copyWith(color: c.fg)
               : null,
-          trailing: StatusChip(kind: kind, icon: icon, label: chip),
+          trailing: StatusText(kind: kind, icon: icon, label: chip),
         ),
         Padding(
           // the button's own 12 dp inset puts its label on the 16 dp edge
@@ -787,7 +787,7 @@ class _ConnectionRow extends ConsumerWidget {
         icon: DelveIcons.log,
         title: l.settingsConnection,
         subtitle: view.text,
-        trailing: StatusChip(
+        trailing: StatusText(
           kind: view.kind,
           icon: view.icon,
           label: view.chip,

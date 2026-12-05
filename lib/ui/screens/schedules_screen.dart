@@ -133,10 +133,7 @@ class _SchedulesScreenState extends ConsumerState<SchedulesScreen> {
     final now = DateTime.now();
     if (DesktopLayout.of(context)) return _desktop(context, l, view, now);
     return Scaffold(
-      appBar: AppBar(
-        leading: pageBackButton(context),
-        title: Text(l.moreSchedules),
-      ),
+      appBar: SubPageBar(title: l.moreSchedules),
       floatingActionButton: items == null
           ? null
           : FloatingActionButton.extended(
