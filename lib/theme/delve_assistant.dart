@@ -157,7 +157,32 @@ abstract final class DelveAssistant {
   /// The card follows its content: its top edge and the text move together,
   /// a new line is uncovered at the bottom (nothing is cut at the top).
   static const Duration lineGrow = Duration(milliseconds: 150); // easeOutCubic
+  /// Microphone ↔ Stop and the voice states: the icon swaps in 100 ms. With
+  /// reduced motion, the roll below is this cross-fade too.
   static const Duration micToSend = Duration(milliseconds: 100);
+
+  /// The disc rolls between its empty-field face (microphone or Stop) and
+  /// Send (Ákos, 12-05, the live sample's choice: spring, shading, depth,
+  /// 220 ms): a ball rolling away from you as the first letter comes – the
+  /// face turns up and over the top, Send comes up from below – and back
+  /// towards you when the field empties. A spring of ζ 0.6 that settles in
+  /// ~220 ms (a little past and back); interruptible.
+  static const SpringDescription discRoll = SpringDescription(
+    mass: 1,
+    stiffness: 1214,
+    damping: 41.8,
+  );
+
+  /// The eye's distance from the ball's front, in its radii (the
+  /// perspective of the turning faces).
+  static const double discRollEye = 6;
+
+  /// While it turns (most at half way): the ball's shading – its top and
+  /// bottom darken, at most this much of the darkest stop …
+  static const double discRollShade = 0.9;
+
+  /// … and the disc dips by this much (it goes away a little).
+  static const double discRollDip = 0.06;
 
   // Voice (28P-d, V3a): listening, transcribing, recognised.
   static const double voiceBar = 3; // wide, radius 1.5

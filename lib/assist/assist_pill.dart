@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 
 import '../l10n/app_localizations.dart';
@@ -537,7 +538,15 @@ class _Recognised extends StatelessWidget {
 /// The one 48 dp disc: microphone, Send or Stop (ink); while listening,
 /// Stop listening (ink, usable without a connection); while the
 /// recording is on its way, neutral (`surface-4`) and inert.
-class _ActionDisc extends StatelessWidget {
+///
+/// Send and the empty field's face (the microphone or Stop) are on a ball
+/// (Ákos, 12-05): the first letter rolls it away from you – that face turns
+/// up and over the top, Send comes up from below – and emptying the field
+/// rolls it back ([DelveAssistant.discRoll]); while it turns, its top and
+/// bottom darken and it dips a little. Reduced motion: a 100 ms
+/// cross-fade. The other changes (microphone ↔ Stop, the voice states)
+/// swap in place.
+class _ActionDisc extends StatefulWidget {
   const _ActionDisc({
     required this.action,
     required this.enabled,
@@ -549,65 +558,233 @@ class _ActionDisc extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
+  State<_ActionDisc> createState() => _ActionDiscState();
+}
+
+class _ActionDiscState extends State<_ActionDisc>
+    with SingleTickerProviderStateMixin {
+  /// 0: the empty field's face in front, 1: Send in front (a little past
+  /// either while the spring swings).
+  late final AnimationController _roll = AnimationController.unbounded(
+    vsync: this,
+    value: _target(widget.action),
+  );
+
+  /// The face Send rolls away from and back to: the last action that was
+  /// not Send.
+  late AssistAction _face = widget.action == AssistAction.send
+      ? AssistAction.mic
+      : widget.action;
+
+  static const _tolerance = Tolerance(distance: 0.001, velocity: 0.01);
+
+  static double _target(AssistAction action) =>
+      action == AssistAction.send ? 1 : 0;
+
+  @override
+  void didUpdateWidget(_ActionDisc oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.action != AssistAction.send) _face = widget.action;
+    final to = _target(widget.action);
+    if (to == _target(oldWidget.action)) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _roll.animateTo(to, duration: DelveAssistant.micToSend);
+    } else {
+      // from where it is and as fast as it goes: typing and emptying the
+      // field quickly turns it back half way
+      _roll.animateWith(
+        SpringSimulation(
+          DelveAssistant.discRoll,
+          _roll.value,
+          to,
+          _roll.velocity,
+          snapToEnd: true,
+          tolerance: _tolerance,
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _roll.dispose();
+    super.dispose();
+  }
+
+  static (IconData, bool) _look(AssistAction action) => switch (action) {
+    AssistAction.mic => (DelveIcons.mic, true),
+    AssistAction.send => (DelveIcons.send, false),
+    AssistAction.stop || AssistAction.listening => (DelveIcons.stop, true),
+    AssistAction.transcribing => (DelveIcons.more, false),
+  };
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
     final d = context.delve;
-    final (icon, label, filled) = switch (action) {
-      AssistAction.mic => (DelveIcons.mic, l.assistVoice, true),
-      AssistAction.send => (DelveIcons.send, l.assistSend, false),
-      AssistAction.stop => (DelveIcons.stop, l.assistStop, true),
-      AssistAction.listening => (DelveIcons.stop, l.assistVoiceStop, true),
-      AssistAction.transcribing => (
-        DelveIcons.more,
-        l.assistTranscribing,
-        false,
-      ),
+    final action = widget.action;
+    final label = switch (action) {
+      AssistAction.mic => l.assistVoice,
+      AssistAction.send => l.assistSend,
+      AssistAction.stop => l.assistStop,
+      AssistAction.listening => l.assistVoiceStop,
+      AssistAction.transcribing => l.assistTranscribing,
     };
     final neutral = action == AssistAction.transcribing;
     final on =
         !neutral &&
-        onPressed != null &&
-        (enabled || action == AssistAction.listening);
+        widget.onPressed != null &&
+        (widget.enabled || action == AssistAction.listening);
+    final fg = neutral
+        ? cs.onSurfaceVariant
+        : on
+        ? cs.onPrimary
+        : d.textDisabled;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final (faceIcon, faceFilled) = _look(_face);
+    final (sendIcon, _) = _look(AssistAction.send);
     return Semantics(
       button: true,
       label: label,
-      child: Material(
-        key: Key('assist.action.${action.name}'),
-        color: neutral
-            ? cs.surfaceContainerHighest
-            : on
-            ? cs.primary
-            : cs.onSurface.withValues(alpha: 0.12),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: on ? onPressed : null,
-          child: SizedBox(
-            width: DelveAssistant.action,
-            height: DelveAssistant.action,
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: DelveAssistant.micToSend,
-                transitionBuilder: (child, a) => FadeTransition(
-                  opacity: a,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.8, end: 1).animate(a),
-                    child: child,
+      child: AnimatedBuilder(
+        animation: _roll,
+        builder: (context, _) {
+          final p = _roll.value;
+          // most half way, a little in the spring's swing past the end
+          final turning = reduced ? 0.0 : math.sin(p * math.pi).abs();
+          return Transform.scale(
+            scale: 1 - DelveAssistant.discRollDip * turning,
+            child: Material(
+              key: Key('assist.action.${action.name}'),
+              color: neutral
+                  ? cs.surfaceContainerHighest
+                  : on
+                  ? cs.primary
+                  : cs.onSurface.withValues(alpha: 0.12),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: on ? widget.onPressed : null,
+                child: SizedBox.square(
+                  dimension: DelveAssistant.action,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _DiscFace(
+                        icon: faceIcon,
+                        filled: faceFilled,
+                        color: fg,
+                        at: p,
+                        reduced: reduced,
+                      ),
+                      _DiscFace(
+                        icon: sendIcon,
+                        filled: false,
+                        color: fg,
+                        at: p - 1,
+                        reduced: reduced,
+                      ),
+                      if (turning > 0.001) _BallShade(turning: turning),
+                    ],
                   ),
                 ),
-                child: SymbolIcon(
-                  icon,
-                  key: ValueKey(action),
-                  size: DelveAssistant.actionIcon,
-                  filled: filled,
-                  color: neutral
-                      ? cs.onSurfaceVariant
-                      : on
-                      ? cs.onPrimary
-                      : d.textDisabled,
-                ),
               ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One face of the disc's ball, [at] quarter turns from the front (above
+/// 0: turned up and away, below 0: still under the ball), in perspective;
+/// it thins out just before the rim and is gone past it. Reduced motion:
+/// no turn, it fades by how far it is from the front.
+class _DiscFace extends StatelessWidget {
+  const _DiscFace({
+    required this.icon,
+    required this.filled,
+    required this.color,
+    required this.at,
+    required this.reduced,
+  });
+
+  final IconData icon;
+  final bool filled;
+  final Color color;
+  final double at;
+  final bool reduced;
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = Center(
+      child: SymbolIcon(
+        icon,
+        size: DelveAssistant.actionIcon,
+        filled: filled,
+        color: color,
+      ),
+    );
+    if (reduced) {
+      final fade = (1 - at.abs()).clamp(0.0, 1.0);
+      if (fade == 0) return const SizedBox.shrink();
+      return Opacity(opacity: fade, child: glyph);
+    }
+    final angle = at * math.pi / 2;
+    final seen = ((math.cos(angle) - 0.05) / 0.4).clamp(0.0, 1.0);
+    if (seen == 0) return const SizedBox.shrink();
+    const r = DelveAssistant.action / 2;
+    // about the ball's centre, r behind the face; up is a negative turn
+    // about x (y grows downwards)
+    final turn = Matrix4.identity()
+      ..setEntry(3, 2, 1 / (DelveAssistant.discRollEye * r))
+      ..multiply(Matrix4.translationValues(0, 0, r))
+      ..multiply(Matrix4.rotationX(-angle))
+      ..multiply(Matrix4.translationValues(0, 0, -r));
+    return Opacity(
+      opacity: seen,
+      child: Transform(
+        transform: turn,
+        alignment: Alignment.center,
+        child: glyph,
+      ),
+    );
+  }
+}
+
+/// The ball's shading while it turns ([turning] 0 – 1): its top and bottom
+/// darken, and a little its rim.
+class _BallShade extends StatelessWidget {
+  const _BallShade({required this.turning});
+
+  final double turning;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = DelveAssistant.discRollShade * turning;
+    Color dark(double a) => Color.fromRGBO(0, 0, 0, a * k);
+    final clear = dark(0);
+    return IgnorePointer(
+      key: const Key('assist.action.shade'),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [dark(0.24), clear, clear, dark(0.24)],
+            stops: const [0, 0.3, 0.7, 1],
+          ),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              // as far as the corners of the disc's square, as in the
+              // sample: the rim gets a little of the 22 %
+              radius: math.sqrt2 / 2,
+              colors: [clear, dark(0.22)],
+              stops: const [0.5, 1],
             ),
           ),
         ),

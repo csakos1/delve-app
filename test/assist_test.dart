@@ -13,6 +13,7 @@ import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/theme/delve_assistant.dart';
 import 'package:delve/theme/delve_theme.dart';
+import 'package:delve/ui/widgets/page_scaffolds.dart' show DelveIcons;
 import 'package:delve/voice/speech_output.dart';
 import 'package:delve/voice/voice_input.dart';
 import 'package:delve/voice/wav.dart';
@@ -652,6 +653,120 @@ void main() {
         focus.requestFocus();
         await t.pump();
         expect(edge(), const Color(0xFF7A7D83));
+      });
+
+      testWidgets('the disc rolls (12-05): the first letter turns the '
+          'microphone up and away and Send comes from below, shaded and a '
+          'little smaller while it turns; an empty field rolls it back; Stop '
+          'rolls too; with animations off it cross-fades', (t) async {
+        final controller = TextEditingController();
+        final focus = FocusNode();
+        addTearDown(controller.dispose);
+        addTearDown(focus.dispose);
+        Widget pill(AssistAction action) => MaterialApp(
+          theme: buildDelveTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                width: 424,
+                child: AssistPill(
+                  controller: controller,
+                  focus: focus,
+                  enabled: true,
+                  hint: 'Ask the agent…',
+                  thinking: false,
+                  onThinking: null,
+                  onAdd: null,
+                  action: action,
+                  onAction: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        Finder disc(AssistAction a) =>
+            find.byKey(Key('assist.action.${a.name}'));
+        Finder face(IconData icon, AssistAction a) =>
+            find.descendant(of: disc(a), matching: find.byIcon(icon));
+        final shade = find.byKey(const Key('assist.action.shade'));
+
+        await t.pumpWidget(pill(AssistAction.mic));
+        expect(face(DelveIcons.mic, AssistAction.mic), findsOneWidget);
+        expect(face(DelveIcons.send, AssistAction.mic), findsNothing);
+        expect(shade, findsNothing);
+
+        // half way: the microphone above the middle, Send below it
+        await t.pumpWidget(pill(AssistAction.send));
+        await t.pump(const Duration(milliseconds: 40));
+        var middle = t.getCenter(disc(AssistAction.send));
+        expect(
+          t.getCenter(face(DelveIcons.mic, AssistAction.send)).dy,
+          lessThan(middle.dy - 5),
+        );
+        expect(
+          t.getCenter(face(DelveIcons.send, AssistAction.send)).dy,
+          greaterThan(middle.dy + 5),
+        );
+        expect(shade, findsOneWidget);
+        expect(
+          t.getRect(disc(AssistAction.send)).width,
+          lessThan(DelveAssistant.action - 1),
+        );
+        await t.pumpAndSettle();
+        expect(face(DelveIcons.mic, AssistAction.send), findsNothing);
+        expect(
+          t.getCenter(face(DelveIcons.send, AssistAction.send)).dy,
+          moreOrLessEquals(
+            t.getCenter(disc(AssistAction.send)).dy,
+            epsilon: 0.5,
+          ),
+        );
+        expect(shade, findsNothing);
+        expect(t.getRect(disc(AssistAction.send)).width, DelveAssistant.action);
+
+        // back: Send goes down, the microphone comes from above
+        await t.pumpWidget(pill(AssistAction.mic));
+        await t.pump(const Duration(milliseconds: 40));
+        middle = t.getCenter(disc(AssistAction.mic));
+        expect(
+          t.getCenter(face(DelveIcons.mic, AssistAction.mic)).dy,
+          lessThan(middle.dy - 5),
+        );
+        expect(
+          t.getCenter(face(DelveIcons.send, AssistAction.mic)).dy,
+          greaterThan(middle.dy + 5),
+        );
+        await t.pumpAndSettle();
+        expect(face(DelveIcons.send, AssistAction.mic), findsNothing);
+
+        // Stop (a run is live) rolls the same way
+        await t.pumpWidget(pill(AssistAction.stop));
+        await t.pumpAndSettle();
+        await t.pumpWidget(pill(AssistAction.send));
+        await t.pump(const Duration(milliseconds: 40));
+        expect(face(DelveIcons.stop, AssistAction.send), findsOneWidget);
+        expect(shade, findsOneWidget);
+        await t.pumpAndSettle();
+
+        // animations off: no turn, a 100 ms cross-fade in place
+        t.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        await t.pumpWidget(pill(AssistAction.stop));
+        await t.pump(const Duration(milliseconds: 50));
+        middle = t.getCenter(disc(AssistAction.stop));
+        for (final icon in [DelveIcons.stop, DelveIcons.send]) {
+          expect(
+            t.getCenter(face(icon, AssistAction.stop)).dy,
+            moreOrLessEquals(middle.dy, epsilon: 0.5),
+          );
+        }
+        expect(shade, findsNothing);
+        await t.pump(const Duration(milliseconds: 60));
+        expect(face(DelveIcons.send, AssistAction.stop), findsNothing);
       });
 
       testWidgets('the pill while the recording is on its way: '
