@@ -615,7 +615,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       body: TopLevelPage(
         // the phone's title stays “Chats” in the archive (the strip says it)
         title: archive && desktop ? l.moreArchived : l.navChats,
-        tintOnScroll: true,
+        large: true,
         background: desktop ? cs.surfaceContainerLow : null,
         // search open (H2): the title row is the field, Approvals beside it
         heading: phoneSearch
@@ -646,7 +646,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
             _ApprovalsButton(pending: pending),
         ],
         // the progress line, the search field, the chips and the banner stay
-        // put: in the header, which tints while the list scrolls
+        // put: in the header, the list's fade under them
         below: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

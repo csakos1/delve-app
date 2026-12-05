@@ -959,7 +959,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
   /// on the desktop the content's 48 px header.
   Widget _page(AppLocalizations l, Widget child) => _desktop
       ? DesktopPage(title: l.navFiles, inspectorToggle: true, child: child)
-      : TopLevelPage(title: l.navFiles, child: child);
+      : TopLevelPage(title: l.navFiles, large: true, child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -1106,6 +1106,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     final clip = s.clip;
     return TopLevelPage(
       title: l.navFiles,
+      large: true,
+      // the path, the places and the list's header stay put: the fade is
+      // over the list
+      fade: false,
       bar: _selecting ? _selectionBar(context, l) : null,
       actions: [
         if (progress != null)
@@ -1161,7 +1165,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
                     opacity: s.phase == FilesPhase.offline ? 0.5 : 1,
                     child: IgnorePointer(
                       ignoring: s.phase == FilesPhase.offline,
-                      child: _list(context, l),
+                      child: UnderBarFade(
+                        whenScrolled: true,
+                        child: _list(context, l),
+                      ),
                     ),
                   ),
                 ),

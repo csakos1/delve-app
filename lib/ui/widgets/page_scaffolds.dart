@@ -5,20 +5,27 @@ import '../../app/layout.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart' show DesktopSubPage;
 
+/// The title of the bottom bar's tabs (Chats, Files, Dashboard, More):
+/// Jost 34 / 42 (headlineMedium is 28 / 36).
+const double kPageTitleSize = 34;
+const double kPageTitleLine = 42;
+
 /// Top-level screen (inside the bottom-nav shell): a Jost headline instead of
-/// an app bar. With [tintOnScroll], the header (status bar included) turns
-/// surface-2 while the content is scrolled under it, like a scrolled app bar.
-class TopLevelPage extends StatefulWidget {
+/// an app bar. The header stays the page colour (status bar included); on
+/// the phone a short fade under it ([UnderBarFade]) shows once the content
+/// is scrolled under it – as under every bar of the app.
+class TopLevelPage extends StatelessWidget {
   const TopLevelPage({
     super.key,
     required this.title,
     required this.child,
     this.actions = const [],
-    this.tintOnScroll = false,
     this.bar,
     this.below,
     this.background,
     this.heading,
+    this.large = false,
+    this.fade = true,
   });
 
   final String title;
@@ -28,9 +35,8 @@ class TopLevelPage extends StatefulWidget {
   final Widget? heading;
   final Widget child;
   final List<Widget> actions;
-  final bool tintOnScroll;
 
-  /// The header's colour at rest (the desktop's list column); null: the page
+  /// The header's colour (the desktop's list column); null: the page
   /// colour.
   final Color? background;
 
@@ -39,22 +45,17 @@ class TopLevelPage extends StatefulWidget {
   final Widget? bar;
 
   /// What stays put under the title (Chats: the filter chips, the search
-  /// field): part of the header, so it tints with it while the page scrolls.
+  /// field): part of the header, above the fade.
   final Widget? below;
 
-  @override
-  State<TopLevelPage> createState() => _TopLevelPageState();
-}
+  /// The bottom bar's own tabs (Chats, Files, Dashboard, More): the bigger
+  /// title ([kPageTitleSize]); Terminal and the rest keep headlineMedium.
+  final bool large;
 
-class _TopLevelPageState extends State<TopLevelPage> {
-  bool _scrolled = false;
-
-  bool _onScroll(ScrollNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    final scrolled = n.metrics.pixels > n.metrics.minScrollExtent;
-    if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
-    return false;
-  }
+  /// The fade at the top of [child] (phone). Off where something fixed
+  /// stands at the top of the child (Files' path and places): such a page
+  /// puts its own [UnderBarFade] around its list.
+  final bool fade;
 
   @override
   Widget build(BuildContext context) {
@@ -63,11 +64,12 @@ class _TopLevelPageState extends State<TopLevelPage> {
     Widget body = MediaQuery.removePadding(
       context: context,
       removeTop: true,
-      child: widget.child,
+      child: child,
     );
-    if (widget.tintOnScroll) {
-      body = NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
+    if (fade && !desktop) {
+      body = UnderBarFade(
+        whenScrolled: true,
+        color: background ?? cs.surface,
         child: body,
       );
     }
@@ -81,15 +83,13 @@ class _TopLevelPageState extends State<TopLevelPage> {
             key: const Key('page.header'),
             duration: DelveTokens.short,
             curve: DelveTokens.shortCurve,
-            color: _scrolled || widget.bar != null
-                ? cs.surfaceContainer
-                : widget.background ?? cs.surface,
+            color: bar != null ? cs.surfaceContainer : background ?? cs.surface,
             padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                widget.bar ??
+                bar ??
                     (desktop
                         // the desktop's 48 dp pane header (L2b)
                         ? Container(
@@ -102,7 +102,7 @@ class _TopLevelPageState extends State<TopLevelPage> {
                                   child: Semantics(
                                     header: true,
                                     child: Text(
-                                      widget.title,
+                                      title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: DelveDesktopText.paneTitle
@@ -110,7 +110,7 @@ class _TopLevelPageState extends State<TopLevelPage> {
                                     ),
                                   ),
                                 ),
-                                ...widget.actions,
+                                ...actions,
                               ],
                             ),
                           )
@@ -125,20 +125,28 @@ class _TopLevelPageState extends State<TopLevelPage> {
                               children: [
                                 Expanded(
                                   child:
-                                      widget.heading ??
+                                      heading ??
                                       Semantics(
                                         header: true,
                                         child: Text(
-                                          widget.title,
-                                          style: context.text.headlineMedium,
+                                          title,
+                                          style: large
+                                              ? context.text.headlineMedium!
+                                                    .copyWith(
+                                                      fontSize: kPageTitleSize,
+                                                      height:
+                                                          kPageTitleLine /
+                                                          kPageTitleSize,
+                                                    )
+                                              : context.text.headlineMedium,
                                         ),
                                       ),
                                 ),
-                                ...widget.actions,
+                                ...actions,
                               ],
                             ),
                           )),
-                ?widget.below,
+                ?below,
               ],
             ),
           ),
@@ -158,6 +166,7 @@ class SubPage extends StatelessWidget {
     required this.child,
     this.actions = const [],
     this.desktopPage = false,
+    this.fade = true,
   });
 
   final String title;
@@ -168,84 +177,176 @@ class SubPage extends StatelessWidget {
   /// header, no app bar ([DesktopSubPage], L2d3b).
   final bool desktopPage;
 
+  /// The bar's fade ([SubPageBar.fade]); off where something fixed stands
+  /// under the bar (Timeline's and Observability's chips): such a page puts
+  /// an [UnderBarFade] around its list.
+  final bool fade;
+
   @override
   Widget build(BuildContext context) {
     if (desktopPage && DesktopLayout.of(context)) {
       return DesktopSubPage(title: title, actions: actions, child: child);
     }
     return Scaffold(
-      appBar: SubPageBar(title: title, actions: actions),
+      appBar: SubPageBar(title: title, actions: actions, fade: fade),
       body: child,
     );
   }
 }
 
-/// Content under the chat's page-colour top bar: right under the bar the
-/// page colour fades out over [height], so what scrolls up dims out under
-/// the bar instead of being cut at a line (design 21). Only the agent and
-/// the General chat keep it; the sub-pages tint their bar instead
-/// ([SubPageBar], rule C, round 13e). Taps go through.
-class UnderBarFade extends StatelessWidget {
-  const UnderBarFade({
+/// Whether a scroll view's content is under what stands above it: off its
+/// start (its end, when reversed); a sideways one says nothing (null).
+bool? contentUnder(ScrollMetrics m) => switch (m.axisDirection) {
+  AxisDirection.down => m.extentBefore > 0,
+  AxisDirection.up => m.extentAfter > 0,
+  AxisDirection.left || AxisDirection.right => null,
+};
+
+/// The fade under every bar of the app: [height] of the page colour fading
+/// out, so what scrolls up dims out under the bar instead of being cut at a
+/// line. The bars themselves never change colour. Taps go through.
+class BarFade extends StatelessWidget {
+  const BarFade({
     super.key,
-    required this.child,
+    required this.shown,
+    this.color,
     this.fadeKey = const Key('page.fade'),
   });
 
-  static const double height = DelveTokens.space6;
+  static const double height = 12;
 
-  final Widget child;
+  final bool shown;
+
+  /// The colour of what is above it; null: the page colour.
+  final Color? color;
   final Key fadeKey;
 
   @override
   Widget build(BuildContext context) {
-    final page = context.colors.surface;
-    return Stack(
-      children: [
-        Positioned.fill(child: child),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: height,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              key: fadeKey,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [page, page.withValues(alpha: 0)],
-                ),
-              ),
+    final c = color ?? context.colors.surface;
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : DelveTokens.short,
+        curve: DelveTokens.shortCurve,
+        child: DecoratedBox(
+          key: fadeKey,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [c, c.withValues(alpha: 0)],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
 
-/// The sub-page top bar (rule C, round 13e): the page colour at rest, the
-/// status bar included, and surface-2 once content is under it – the colour
-/// alone, 150 ms both ways (at once with animations off); no fade, line or
-/// shadow. 56 dp: back in a 48 box 4 from the left, the title (titleLarge,
-/// one line) from 56, at most two 48 dp actions. In the desktop layout it
-/// stays the surface-2 bar it was (only the palette changes there).
-///
-/// Content is under the bar once the page's own scroll view (depth 0) has
-/// moved off its start, as [AppBar] decides `scrolledUnder` – which [AppBar]
-/// switches without easing, hence the colour is animated here.
+/// [BarFade] over the top of [child], the scrolling part of a page under a
+/// bar or a header (and under what stands fixed below it). With
+/// [whenScrolled] it shows only once the child's scroll view (depth 0) is
+/// off its start, so nothing is dimmed at rest; without it it is always
+/// there (the chats: their lists keep [height] free on top).
+class UnderBarFade extends StatefulWidget {
+  const UnderBarFade({
+    super.key,
+    required this.child,
+    this.fadeKey = const Key('page.fade'),
+    this.whenScrolled = false,
+    this.color,
+    this.enabled = true,
+  });
+
+  static const double height = BarFade.height;
+
+  final Widget child;
+  final Key fadeKey;
+  final bool whenScrolled;
+  final Color? color;
+
+  /// false: just [child] (a layout without the fade, the desktop's).
+  final bool enabled;
+
+  @override
+  State<UnderBarFade> createState() => _UnderBarFadeState();
+}
+
+class _UnderBarFadeState extends State<UnderBarFade> {
+  bool _under = false;
+
+  bool _onNotification(Notification n) {
+    if (!widget.whenScrolled) return false;
+    final (depth, metrics) = switch (n) {
+      ScrollUpdateNotification(:final depth, :final metrics) => (
+        depth,
+        metrics,
+      ),
+      ScrollMetricsNotification(:final depth, :final metrics) => (
+        depth,
+        metrics,
+      ),
+      _ => (-1, null),
+    };
+    if (depth != 0 || metrics == null) return false;
+    final under = contentUnder(metrics) ?? _under;
+    if (under != _under) setState(() => _under = under);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => !widget.enabled
+      ? widget.child
+      : Stack(
+          children: [
+            Positioned.fill(
+              child: NotificationListener<Notification>(
+                onNotification: _onNotification,
+                child: widget.child,
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: UnderBarFade.height,
+              child: BarFade(
+                shown: !widget.whenScrolled || _under,
+                color: widget.color,
+                fadeKey: widget.fadeKey,
+              ),
+            ),
+          ],
+        );
+}
+
+/// The sub-page top bar: the page colour, status bar included, always (it
+/// does not change when content scrolls under it); a [BarFade] hangs under
+/// it once the page's scroll view (depth 0) is off its start – drawn over
+/// the page, taps go through. 56 dp: back in a 48 box 4 from the left, the
+/// title (titleLarge, one line) from 56, at most two 48 dp actions. In the
+/// desktop layout it stays the surface-2 bar it was.
 class SubPageBar extends StatefulWidget implements PreferredSizeWidget {
-  const SubPageBar({super.key, this.title = '', this.actions = const []});
+  const SubPageBar({
+    super.key,
+    this.title = '',
+    this.actions = const [],
+    this.fade = true,
+  });
 
   /// The room above the content of the pages that had the fade under their
-  /// bar (News, Watches, …): at rest they stay as they were (rule C changes
-  /// nothing at rest).
+  /// bar before (News, Watches, …): they stay where they were.
   static const double contentTop = DelveTokens.space6;
 
   final String title;
   final List<Widget> actions;
+
+  /// Off where something fixed stands under the bar (the page then fades
+  /// its list itself).
+  final bool fade;
 
   @override
   Size get preferredSize => const Size.fromHeight(DelveTokens.topBar);
@@ -275,26 +376,19 @@ class _SubPageBarState extends State<SubPageBar> {
 
   void _onScroll(ScrollNotification n) {
     if (n is! ScrollUpdateNotification || n.depth != 0) return;
-    final m = n.metrics;
-    final under = switch (m.axisDirection) {
-      AxisDirection.down => m.extentBefore > 0,
-      AxisDirection.up => m.extentAfter > 0,
-      // a sideways scroller (chips, tabs) says nothing about it
-      AxisDirection.left || AxisDirection.right => _under,
-    };
+    final under = contentUnder(n.metrics) ?? _under;
     if (under != _under) setState(() => _under = under);
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
-    final desktop = DesktopLayout.of(context);
     final title = Text(
       widget.title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
-    if (desktop) {
+    if (DesktopLayout.of(context)) {
       return AppBar(
         key: const Key('subPage.bar'),
         leading: pageBackButton(context),
@@ -302,25 +396,32 @@ class _SubPageBarState extends State<SubPageBar> {
         actions: widget.actions,
       );
     }
-    return TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: _under ? cs.surfaceContainer : cs.surface),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : DelveTokens.short,
-      curve: DelveTokens.shortCurve,
-      builder: (context, colour, _) => AppBar(
-        key: const Key('subPage.bar'),
-        backgroundColor: colour,
-        // the colour is decided above, not by the AppBar's own scroll state
-        notificationPredicate: (_) => false,
-        leading: pageBackButton(context),
-        // the back box is 4..52, the title starts 4 after it (56)
-        titleSpacing: 0,
-        title: title,
-        actions: widget.actions,
-        // the last action's box ends 4 from the right
-        actionsPadding: const EdgeInsets.only(right: DelveTokens.space1),
-      ),
+    final bar = AppBar(
+      key: const Key('subPage.bar'),
+      backgroundColor: cs.surface,
+      notificationPredicate: (_) => false,
+      leading: pageBackButton(context),
+      // the back box is 4..52, the title starts 4 after it (56)
+      titleSpacing: 0,
+      title: title,
+      actions: widget.actions,
+      // the last action's box ends 4 from the right
+      actionsPadding: const EdgeInsets.only(right: DelveTokens.space1),
+    );
+    if (!widget.fade) return bar;
+    // the Scaffold paints its bar after the body: the fade lies on the page
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        bar,
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: -BarFade.height,
+          height: BarFade.height,
+          child: BarFade(shown: _under, fadeKey: const Key('subPage.fade')),
+        ),
+      ],
     );
   }
 }

@@ -198,9 +198,8 @@ void main() {
       expect(find.text('Offline'), findsOneWidget); // no socket in widget tests
     });
 
-    testWidgets('the header turns surface-2 while the page is scrolled', (
-      t,
-    ) async {
+    testWidgets('the header keeps its colour; the fade shows while the page '
+        'is scrolled', (t) async {
       // bigger text: the page is surely taller than the screen
       t.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
@@ -229,13 +228,28 @@ void main() {
           .descendant(of: page, matching: find.byType(ListView))
           .first;
 
+      double fade() => t
+          .widget<AnimatedOpacity>(
+            find.ancestor(
+              of: find.descendant(
+                of: page,
+                matching: find.byKey(const Key('page.fade')),
+              ),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+
       expect(header(), delveColorScheme.surface);
+      expect(fade(), 0);
       await t.drag(list, const Offset(0, -300));
       await t.pumpAndSettle();
-      expect(header(), delveColorScheme.surfaceContainer);
+      expect(header(), delveColorScheme.surface);
+      expect(fade(), 1);
       await t.drag(list, const Offset(0, 300));
       await t.pumpAndSettle();
       expect(header(), delveColorScheme.surface);
+      expect(fade(), 0);
     });
 
     testWidgets('the morning brief: figures, llama-server, last boot', (

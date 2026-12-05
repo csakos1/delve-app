@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/layout.dart';
 import '../../data/db/database.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/connection_status.dart';
@@ -31,6 +32,8 @@ class ConnectionLogScreen extends ConsumerWidget {
     return SubPage(
       title: l.logTitle,
       desktopPage: true,
+      // the state banner stays put: the fade is under it
+      fade: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -62,10 +65,17 @@ class ConnectionLogScreen extends ConsumerWidget {
                       ),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: DelveTokens.space8),
-                    itemCount: entries.length,
-                    itemBuilder: (context, i) => _Entry(entries[i]),
+                : UnderBarFade(
+                    whenScrolled: true,
+                    // the desktop's pane has no fade
+                    enabled: !DesktopLayout.of(context),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.only(
+                        bottom: DelveTokens.space8,
+                      ),
+                      itemCount: entries.length,
+                      itemBuilder: (context, i) => _Entry(entries[i]),
+                    ),
                   ),
           ),
         ],

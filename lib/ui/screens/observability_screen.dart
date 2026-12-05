@@ -81,6 +81,8 @@ class _ObservabilityScreenState extends ConsumerState<ObservabilityScreen> {
     if (DesktopLayout.of(context)) return _desktop(context, l, view);
     return SubPage(
       title: l.moreObservability,
+      // the range chips stay put: the fade is under them
+      fade: false,
       actions: [
         IconButton(
           key: const Key('obs.refresh'),
@@ -122,50 +124,53 @@ class _ObservabilityScreenState extends ConsumerState<ObservabilityScreen> {
                 : null,
           ),
           Expanded(
-            child: switch (stats) {
-              null when error != null => Padding(
-                padding: const EdgeInsets.all(DelveTokens.space4),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: StatusBanner(
-                    key: const Key('obs.error'),
-                    kind: StatusKind.alert,
-                    icon: DelveIcons.error,
-                    text: l.obsLoadFailed(apiErrorText(l, error)),
-                    actionLabel: l.retry,
-                    onAction: _refresh,
+            child: UnderBarFade(
+              whenScrolled: true,
+              child: switch (stats) {
+                null when error != null => Padding(
+                  padding: const EdgeInsets.all(DelveTokens.space4),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: StatusBanner(
+                      key: const Key('obs.error'),
+                      kind: StatusKind.alert,
+                      icon: DelveIcons.error,
+                      text: l.obsLoadFailed(apiErrorText(l, error)),
+                      actionLabel: l.retry,
+                      onAction: _refresh,
+                    ),
                   ),
                 ),
-              ),
-              null => const Center(child: CircularProgressIndicator()),
-              final Stats data => RefreshIndicator(
-                color: context.delve.signal,
-                onRefresh: _refresh,
-                child: ListView(
-                  key: const Key('obs.list'),
-                  padding: const EdgeInsets.fromLTRB(
-                    DelveTokens.space4,
-                    DelveTokens.space2,
-                    DelveTokens.space4,
-                    DelveTokens.space6,
-                  ),
-                  children: [
-                    if (error != null) ...[
-                      StatusBanner(
-                        key: const Key('obs.error'),
-                        kind: StatusKind.warn,
-                        icon: DelveIcons.syncProblem,
-                        text: l.obsLoadFailed(apiErrorText(l, error)),
-                        actionLabel: l.retry,
-                        onAction: _refresh,
-                      ),
-                      const SizedBox(height: DelveTokens.space3),
+                null => const Center(child: CircularProgressIndicator()),
+                final Stats data => RefreshIndicator(
+                  color: context.delve.signal,
+                  onRefresh: _refresh,
+                  child: ListView(
+                    key: const Key('obs.list'),
+                    padding: const EdgeInsets.fromLTRB(
+                      DelveTokens.space4,
+                      DelveTokens.space2,
+                      DelveTokens.space4,
+                      DelveTokens.space6,
+                    ),
+                    children: [
+                      if (error != null) ...[
+                        StatusBanner(
+                          key: const Key('obs.error'),
+                          kind: StatusKind.warn,
+                          icon: DelveIcons.syncProblem,
+                          text: l.obsLoadFailed(apiErrorText(l, error)),
+                          actionLabel: l.retry,
+                          onAction: _refresh,
+                        ),
+                        const SizedBox(height: DelveTokens.space3),
+                      ],
+                      ..._cards(context, l, data),
                     ],
-                    ..._cards(context, l, data),
-                  ],
+                  ),
                 ),
-              ),
-            },
+              },
+            ),
           ),
         ],
       ),
@@ -630,7 +635,8 @@ class _RangeChip extends StatelessWidget {
         StatsRange.month => l.obsRange30d,
       }),
       selected: selected,
-      showCheckmark: !desktop,
+      // the fill alone says it is on (no check anywhere)
+      showCheckmark: false,
       side: selected
           ? BorderSide.none
           : BorderSide(color: context.colors.outline),

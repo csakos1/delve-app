@@ -514,7 +514,7 @@ void main() {
         t.getTopLeft(fade).dy,
         t.getBottomLeft(find.byKey(const Key('chat.topBar'))).dy,
       );
-      expect(t.getSize(fade).height, 24);
+      expect(t.getSize(fade).height, 12);
       final gradient =
           (t.widget<DecoratedBox>(fade).decoration as BoxDecoration).gradient!
               as LinearGradient;

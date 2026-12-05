@@ -1380,7 +1380,8 @@ class ChatsFilterChips extends StatelessWidget {
 }
 
 /// A filter chip (design 02a / 24): h 32, radius 8; on = primaryContainer
-/// with a check. Also the News page's chips (26).
+/// fill, no check – a chip with an icon fills it (FILL 1), as the Chats
+/// kind switch does. Also the News page's chips (26) and the Timeline's.
 class DelveFilterChip extends StatelessWidget {
   const DelveFilterChip({
     super.key,
@@ -1398,16 +1399,16 @@ class DelveFilterChip extends StatelessWidget {
   final String semantics;
   final VoidCallback onTap;
 
-  /// An 8 dp dot before the label while off (a News topic's colour, 26 D3);
-  /// the check replaces it when on.
+  /// An 8 dp dot before the label (a News topic's colour, 26 D3), on or
+  /// off.
   final Color? dot;
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
     final fg = selected ? cs.onPrimaryContainer : cs.onSurfaceVariant;
-    final lead = selected ? DelveIcons.check : icon;
-    final dotColor = selected ? null : dot;
+    final lead = icon;
+    final dotColor = lead == null ? dot : null;
     // the desktop (design 27 “Density”): 26 high, padding 0 / 10
     final desktop = DesktopLayout.of(context);
     final side = desktop ? 10.0 : DelveTokens.space4;
@@ -1443,7 +1444,12 @@ class DelveFilterChip extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (lead != null) ...[
-                    SymbolIcon(lead, size: desktop ? 15 : 18, color: fg),
+                    SymbolIcon(
+                      lead,
+                      size: desktop ? 15 : 18,
+                      filled: selected,
+                      color: fg,
+                    ),
                     SizedBox(width: desktop ? 6 : DelveTokens.space2),
                   ] else if (dotColor != null) ...[
                     Container(
@@ -1519,8 +1525,9 @@ class ChatKindSwitch extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SymbolIcon(
-                        on ? DelveIcons.check : icon,
+                        icon,
                         size: DelveTokens.iconMd,
+                        filled: on,
                         color: fg,
                       ),
                       const SizedBox(width: DelveTokens.space2),
@@ -1629,11 +1636,7 @@ class ChatKindSwitch extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SymbolIcon(
-                      on ? DelveIcons.check : icon,
-                      size: 18,
-                      color: fg,
-                    ),
+                    SymbolIcon(icon, size: 18, filled: on, color: fg),
                     const SizedBox(width: DelveTokens.space2),
                     Expanded(
                       child: Column(

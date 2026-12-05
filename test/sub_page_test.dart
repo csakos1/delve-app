@@ -1,16 +1,16 @@
 import 'package:delve/app/layout.dart';
 import 'package:delve/theme/delve_theme.dart';
+import 'package:delve/ui/general/general_widgets.dart';
 import 'package:delve/ui/widgets/page_scaffolds.dart';
 import 'package:delve/ui/widgets/status_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Rule C (round 13e): one top bar for every sub-page – the page colour at
-/// rest, surface-2 once content is under it, no fade; and Status text instead
-/// of chips.
+/// One rule for every bar (13e, then 13f): the bars keep the page colour,
+/// and a 12 dp fade under them shows once content is scrolled under; Status
+/// text instead of chips.
 void main() {
   const page = Color(0xFF111213);
-  const surface2 = Color(0xFF202124);
 
   Widget app(Widget home, {bool desktop = false}) {
     final theme = buildDelveTheme();
@@ -20,9 +20,10 @@ void main() {
     );
   }
 
-  Widget subPage({Widget? body}) => Scaffold(
+  Widget subPage({Widget? body, bool fade = true}) => Scaffold(
     appBar: SubPageBar(
       title: 'System',
+      fade: fade,
       actions: [
         IconButton(
           key: const Key('act'),
@@ -56,62 +57,88 @@ void main() {
 
   Color barColour(WidgetTester t) =>
       t.widget<AppBar>(find.byKey(const Key('subPage.bar'))).backgroundColor!;
+  double fade(WidgetTester t, [Key key = const Key('subPage.fade')]) => t
+      .widget<AnimatedOpacity>(
+        find.ancestor(
+          of: find.byKey(key),
+          matching: find.byType(AnimatedOpacity),
+        ),
+      )
+      .opacity;
 
   group('SubPageBar', () {
-    testWidgets('the page colour at rest, surface-2 with content under it, '
-        'back to the page colour at the top', (t) async {
+    testWidgets('the page colour always; the fade under it shows while '
+        'content is under it', (t) async {
       await t.pumpWidget(app(subPage()));
       expect(barColour(t), page);
-      // no fade under the bar
-      expect(find.byType(UnderBarFade), findsNothing);
+      expect(fade(t), 0);
 
       await t.drag(find.byKey(const Key('list')), const Offset(0, -300));
-      await t.pump();
-      // the colour eases over 150 ms
-      await t.pump(const Duration(milliseconds: 75));
-      final half = barColour(t);
-      expect(half, isNot(page));
-      expect(half, isNot(surface2));
       await t.pumpAndSettle();
-      expect(barColour(t), surface2);
+      expect(barColour(t), page);
+      expect(fade(t), 1);
+      // right under the bar, 12 high, over the page
+      final strip = find.byKey(const Key('subPage.fade'));
+      expect(
+        t.getTopLeft(strip).dy,
+        t.getBottomLeft(find.byKey(const Key('subPage.bar'))).dy,
+      );
+      expect(t.getSize(strip).height, 12);
+      final gradient =
+          (t.widget<DecoratedBox>(strip).decoration as BoxDecoration).gradient!
+              as LinearGradient;
+      expect(gradient.colors.first, page);
+      expect(gradient.colors.last.a, 0);
 
       await t.drag(find.byKey(const Key('list')), const Offset(0, 1000));
       await t.pumpAndSettle();
-      expect(barColour(t), page);
+      expect(fade(t), 0);
     });
 
-    testWidgets('a sideways scroller does not tint it', (t) async {
+    testWidgets('a sideways scroller does not show it', (t) async {
       await t.pumpWidget(app(subPage()));
       await t.drag(find.byKey(const Key('chips')), const Offset(-300, 0));
       await t.pumpAndSettle();
-      expect(barColour(t), page);
+      expect(fade(t), 0);
     });
 
-    testWidgets('a page shorter than the screen never tints', (t) async {
+    testWidgets('off: no fade under the bar (the page fades its list)', (
+      t,
+    ) async {
       await t.pumpWidget(
         app(
           subPage(
-            body: ListView(
-              key: const Key('list'),
-              children: const [SizedBox(height: 48, child: Text('one'))],
+            fade: false,
+            body: Column(
+              children: [
+                const SizedBox(height: 48, child: Text('fixed')),
+                Expanded(
+                  child: UnderBarFade(
+                    whenScrolled: true,
+                    child: ListView(
+                      key: const Key('list'),
+                      children: [
+                        for (var i = 0; i < 60; i++)
+                          SizedBox(height: 48, child: Text('row $i')),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       );
+      expect(find.byKey(const Key('subPage.fade')), findsNothing);
+      expect(fade(t, const Key('page.fade')), 0);
       await t.drag(find.byKey(const Key('list')), const Offset(0, -300));
       await t.pumpAndSettle();
-      expect(barColour(t), page);
-    });
-
-    testWidgets('with animations off the colour switches at once', (t) async {
-      t.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      await t.pumpWidget(app(subPage()));
-      await t.drag(find.byKey(const Key('list')), const Offset(0, -300));
-      await t.pump();
-      await t.pump();
-      expect(barColour(t), surface2);
+      expect(fade(t, const Key('page.fade')), 1);
+      // under the fixed part, not under the bar
+      expect(
+        t.getTopLeft(find.byKey(const Key('page.fade'))).dy,
+        t.getBottomLeft(find.text('fixed')).dy,
+      );
     });
 
     testWidgets('56 dp; back 4 from the left, the title from 56, the last '
@@ -123,17 +150,93 @@ void main() {
       expect(t.getTopLeft(find.text('System')).dx, 56);
       final width = t.getSize(find.byType(Scaffold)).width;
       expect(t.getTopRight(find.byKey(const Key('act'))).dx, width - 4);
-      final title = t.widget<Text>(find.text('System'));
-      expect(title.maxLines, 1);
-      expect(title.overflow, TextOverflow.ellipsis);
     });
 
-    testWidgets('the desktop keeps its surface-2 bar', (t) async {
+    testWidgets('the desktop keeps its surface-2 bar, without a fade', (
+      t,
+    ) async {
       await t.pumpWidget(app(subPage(), desktop: true));
       final bar = t.widget<AppBar>(find.byKey(const Key('subPage.bar')));
       expect(bar.backgroundColor, isNull);
-      final ctx = t.element(find.byKey(const Key('subPage.bar')));
-      expect(Theme.of(ctx).appBarTheme.backgroundColor, surface2);
+      expect(find.byKey(const Key('subPage.fade')), findsNothing);
+    });
+  });
+
+  group('TopLevelPage', () {
+    Widget top({bool large = false}) => Scaffold(
+      body: TopLevelPage(
+        title: 'Chats',
+        large: large,
+        child: ListView(
+          key: const Key('list'),
+          children: [
+            for (var i = 0; i < 60; i++)
+              SizedBox(height: 48, child: Text('row $i')),
+          ],
+        ),
+      ),
+    );
+
+    testWidgets('the tabs\' title is Jost 34 / 42; the others keep 28', (
+      t,
+    ) async {
+      await t.pumpWidget(app(top(large: true)));
+      final big = t.widget<Text>(find.text('Chats')).style!;
+      expect(big.fontSize, 34);
+      expect(big.height! * 34, closeTo(42, 0.001));
+      await t.pumpWidget(app(top()));
+      expect(t.widget<Text>(find.text('Chats')).style!.fontSize, 28);
+    });
+
+    testWidgets('the header keeps the page colour; the fade shows while the '
+        'list is scrolled', (t) async {
+      await t.pumpWidget(app(top(large: true)));
+      Color? header() =>
+          (t
+                      .widget<AnimatedContainer>(
+                        find.byKey(const Key('page.header')),
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .color;
+      expect(header(), page);
+      expect(fade(t, const Key('page.fade')), 0);
+      await t.drag(find.byKey(const Key('list')), const Offset(0, -300));
+      await t.pumpAndSettle();
+      expect(header(), page);
+      expect(fade(t, const Key('page.fade')), 1);
+    });
+  });
+
+  group('switches on top: no check, the fill says it', () {
+    test('no chip shows a check', () {
+      expect(buildDelveTheme().chipTheme.showCheckmark, isFalse);
+    });
+
+    testWidgets('a filter chip that is on: its own icon filled, no check', (
+      t,
+    ) async {
+      Widget chip({required bool on, IconData? icon}) => app(
+        Scaffold(
+          body: Center(
+            child: DelveFilterChip(
+              selected: on,
+              icon: icon,
+              label: 'System',
+              semantics: 'System',
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpWidget(chip(on: true, icon: DelveIcons.computer));
+      expect(find.byIcon(DelveIcons.check), findsNothing);
+      expect(t.widget<Icon>(find.byIcon(DelveIcons.computer)).fill, 1);
+      await t.pumpWidget(chip(on: false, icon: DelveIcons.computer));
+      expect(t.widget<Icon>(find.byIcon(DelveIcons.computer)).fill, 0);
+      // without an icon nothing comes before the word, on or off
+      await t.pumpWidget(chip(on: true));
+      expect(find.byType(Icon), findsNothing);
     });
   });
 

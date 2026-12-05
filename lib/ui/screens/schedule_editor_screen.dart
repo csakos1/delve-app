@@ -502,6 +502,8 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
     _Label(l.schedRepeats),
     SegmentedButton<Repeat>(
       key: const Key('schedule.repeat'),
+      // the fill alone says which is on (no check anywhere)
+      showSelectedIcon: false,
       segments: [
         ButtonSegment(value: Repeat.daily, label: Text(l.schedDaily)),
         ButtonSegment(value: Repeat.weekly, label: Text(l.schedWeekly)),
@@ -574,6 +576,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
               key: Key('schedule.day.$d'),
               label: Text(weekdayName(d, short: true)),
               selected: _days.contains(d),
+              showCheckmark: false,
               onSelected: (on) => setState(() {
                 _days = on ? {..._days, d} : ({..._days}..remove(d));
                 _errors.remove('timing');

@@ -310,6 +310,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     }
     return TopLevelPage(
       title: l.navMore,
+      large: true,
       child: RefreshIndicator(
         color: context.delve.signal,
         onRefresh: () => _refresh(all: true),

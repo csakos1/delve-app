@@ -141,6 +141,8 @@ ThemeData buildDelveTheme() {
     chipTheme: ChipThemeData(
       backgroundColor: cs.surfaceContainerHighest,
       selectedColor: cs.primaryContainer,
+      // no check on a selected chip anywhere: the fill says it
+      showCheckmark: false,
       checkmarkColor: cs.onPrimaryContainer,
       secondaryLabelStyle: text.labelMedium!.copyWith(
         color: cs.onPrimaryContainer,

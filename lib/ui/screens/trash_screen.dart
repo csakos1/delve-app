@@ -171,6 +171,8 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     if (DesktopLayout.of(context)) return _desktop(context, l, items);
     return SubPage(
       title: l.filesTrash,
+      // the count line stays put: the fade is under it
+      fade: false,
       actions: [
         PopupMenuButton<String>(
           key: const Key('trash.menu'),
@@ -263,90 +265,96 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
           ),
         ),
         Expanded(
-          child: IgnorePointer(
-            ignoring: _busy,
-            child: ListView.builder(
-              key: const Key('trash.list'),
-              itemCount: items.length,
-              itemExtent: desktop ? DelveDesktop.filesRow : 72,
-              padding: desktop ? const EdgeInsets.only(top: 2) : null,
-              itemBuilder: (context, i) {
-                final item = items[i];
-                final folder = tildePath(parentPath(item.original), home);
-                if (desktop) return _desktopRow(context, l, item, folder, now);
-                final meta = [
-                  if (item.deleted != null)
-                    l.trashDeletedAt(fileTime(item.deleted!, now)),
-                  if (!item.entry.isDir && item.entry.size != null)
-                    sizeText(item.entry.size!),
-                ].join(' · ');
-                return Padding(
-                  key: ValueKey('trash.item.${item.entry.name}'),
-                  padding: const EdgeInsets.only(left: DelveTokens.space4),
-                  child: Row(
-                    children: [
-                      FileTile(entry: item.entry),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            MiddleEllipsis(
-                              item.name,
-                              style: context.text.bodyMedium!,
-                            ),
-                            Text(
-                              folder,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: DelveText.monoSmall.copyWith(
-                                color: context.colors.onSurfaceVariant,
+          child: UnderBarFade(
+            whenScrolled: true,
+            enabled: !desktop,
+            child: IgnorePointer(
+              ignoring: _busy,
+              child: ListView.builder(
+                key: const Key('trash.list'),
+                itemCount: items.length,
+                itemExtent: desktop ? DelveDesktop.filesRow : 72,
+                padding: desktop ? const EdgeInsets.only(top: 2) : null,
+                itemBuilder: (context, i) {
+                  final item = items[i];
+                  final folder = tildePath(parentPath(item.original), home);
+                  if (desktop) {
+                    return _desktopRow(context, l, item, folder, now);
+                  }
+                  final meta = [
+                    if (item.deleted != null)
+                      l.trashDeletedAt(fileTime(item.deleted!, now)),
+                    if (!item.entry.isDir && item.entry.size != null)
+                      sizeText(item.entry.size!),
+                  ].join(' · ');
+                  return Padding(
+                    key: ValueKey('trash.item.${item.entry.name}'),
+                    padding: const EdgeInsets.only(left: DelveTokens.space4),
+                    child: Row(
+                      children: [
+                        FileTile(entry: item.entry),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              MiddleEllipsis(
+                                item.name,
+                                style: context.text.bodyMedium!,
                               ),
-                            ),
-                            if (meta.isNotEmpty)
                               Text(
-                                meta,
+                                folder,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: context.text.labelMedium!.copyWith(
-                                  color: d.textMuted,
+                                style: DelveText.monoSmall.copyWith(
+                                  color: context.colors.onSurfaceVariant,
                                 ),
                               ),
+                              if (meta.isNotEmpty)
+                                Text(
+                                  meta,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.text.labelMedium!.copyWith(
+                                    color: d.textMuted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: Key('trash.restore.${item.entry.name}'),
+                          tooltip: l.trashRestore,
+                          icon: const SymbolIcon(FileIcons.restore),
+                          onPressed: () => unawaited(_restore(item)),
+                        ),
+                        PopupMenuButton<String>(
+                          key: Key('trash.more.${item.entry.name}'),
+                          icon: const SymbolIcon(DelveIcons.moreVert),
+                          onSelected: (v) => unawaited(
+                            v == 'restore' ? _restore(item) : _delete(item),
+                          ),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'restore',
+                              child: Text(l.trashRestoreTo(folder)),
+                            ),
+                            PopupMenuItem(
+                              key: Key('trash.delete.${item.entry.name}'),
+                              value: 'delete',
+                              child: Text(
+                                l.filesActDeleteForever,
+                                style: TextStyle(color: d.alertFg),
+                              ),
+                            ),
                           ],
                         ),
-                      ),
-                      IconButton(
-                        key: Key('trash.restore.${item.entry.name}'),
-                        tooltip: l.trashRestore,
-                        icon: const SymbolIcon(FileIcons.restore),
-                        onPressed: () => unawaited(_restore(item)),
-                      ),
-                      PopupMenuButton<String>(
-                        key: Key('trash.more.${item.entry.name}'),
-                        icon: const SymbolIcon(DelveIcons.moreVert),
-                        onSelected: (v) => unawaited(
-                          v == 'restore' ? _restore(item) : _delete(item),
-                        ),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'restore',
-                            child: Text(l.trashRestoreTo(folder)),
-                          ),
-                          PopupMenuItem(
-                            key: Key('trash.delete.${item.entry.name}'),
-                            value: 'delete',
-                            child: Text(
-                              l.filesActDeleteForever,
-                              style: TextStyle(color: d.alertFg),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

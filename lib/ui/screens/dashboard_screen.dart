@@ -181,7 +181,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (DesktopLayout.of(context)) return _desktop(context, l, water);
     return TopLevelPage(
       title: l.navDashboard,
-      tintOnScroll: true,
+      large: true,
       actions: [
         if (updated != null)
           Padding(

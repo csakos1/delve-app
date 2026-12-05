@@ -392,7 +392,8 @@ void main() {
       expect(edges, {448 - 16.0});
     });
 
-    testWidgets('the header tints while the list is scrolled', (t) async {
+    testWidgets('the header keeps its colour; the fade shows while the list '
+        'is scrolled', (t) async {
       await pumpDelve(
         t,
         before: (env) async {
@@ -422,16 +423,42 @@ void main() {
       final list = find
           .descendant(of: page, matching: find.byType(ListView))
           .first;
+      // the header keeps the page colour; the fade under it shows while the
+      // list is off its top
+      double fade() => t
+          .widget<AnimatedOpacity>(
+            find.ancestor(
+              of: find.descendant(
+                of: page,
+                matching: find.byKey(const Key('page.fade')),
+              ),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
       expect(header(), delveColorScheme.surface);
+      expect(fade(), 0);
       await t.drag(list, const Offset(0, -300));
       await t.pumpAndSettle();
-      expect(header(), delveColorScheme.surfaceContainer);
+      expect(header(), delveColorScheme.surface);
+      expect(fade(), 1);
+      // the fade starts under the header (the controls included), 12 high
+      final under = find.descendant(
+        of: page,
+        matching: find.byKey(const Key('page.fade')),
+      );
+      expect(
+        t.getTopLeft(under).dy,
+        t.getBottomLeft(find.byKey(const Key('page.header'))).dy,
+      );
+      expect(t.getSize(under).height, 12);
       await t.drag(list, const Offset(0, 300));
       await t.pumpAndSettle();
       expect(header(), delveColorScheme.surface);
+      expect(fade(), 0);
     });
 
-    testWidgets('the chips under the title tint with the header', (t) async {
+    testWidgets('the chips under the title stay in the header', (t) async {
       await pumpDelve(
         t,
         generalKey: testOpenRouterKey,
@@ -466,9 +493,6 @@ void main() {
       final list = find.byKey(const Key('chats.list'));
       expect(color(), delveColorScheme.surface);
       await t.drag(list, const Offset(0, -300));
-      await t.pumpAndSettle();
-      expect(color(), delveColorScheme.surfaceContainer);
-      await t.drag(list, const Offset(0, 300));
       await t.pumpAndSettle();
       expect(color(), delveColorScheme.surface);
     });
@@ -720,6 +744,18 @@ void main() {
       await t.tap(newChat);
       await t.pumpAndSettle();
       expect(find.byType(FloatingNavBar), findsNothing);
+    });
+
+    testWidgets('the bar has the More tiles\' outline: 1 dp outline', (
+      t,
+    ) async {
+      await pumpDelve(t, before: one);
+      final box =
+          t.widget<Positioned>(find.byKey(const Key('nav.bar'))).child
+              as DecoratedBox;
+      final border = (box.decoration as BoxDecoration).border! as Border;
+      expect(border.top.color, const Color(0xFF7A7D83));
+      expect(border.top.width, 1);
     });
 
     testWidgets('gesture navigation: the bar 7 above the handle, the list '

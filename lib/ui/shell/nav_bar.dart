@@ -326,10 +326,7 @@ class _FloatingNavBarState extends State<FloatingNavBar>
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: cs.surfaceContainer,
-          border: Border.all(
-            color: cs.outlineVariant,
-            width: DelveNavBar.border,
-          ),
+          border: Border.all(color: cs.outline, width: DelveNavBar.border),
           borderRadius: BorderRadius.circular(DelveNavBar.barRadius),
           boxShadow: DelveTokens.elevation1,
         ),

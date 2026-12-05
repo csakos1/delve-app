@@ -266,10 +266,14 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
         Expanded(
           child: desktop
               ? list
-              : RefreshIndicator(
-                  color: context.delve.signal,
-                  onRefresh: _refresh,
-                  child: list,
+              // the chips stay put: the fade is under them
+              : UnderBarFade(
+                  whenScrolled: true,
+                  child: RefreshIndicator(
+                    color: context.delve.signal,
+                    onRefresh: _refresh,
+                    child: list,
+                  ),
                 ),
         ),
       ],
@@ -298,6 +302,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     }
     return SubPage(
       title: l.timelineTitle,
+      fade: false,
       actions: [
         IconButton(
           key: const Key('timeline.refresh'),
