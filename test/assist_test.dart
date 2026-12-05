@@ -606,6 +606,54 @@ void main() {
         expect(env.server.calls, isNot(contains('POST /api/v1/stt')));
       });
 
+      testWidgets('the pill has its 1 dp outline from the start, not only '
+          'with the focus', (t) async {
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        await t.pumpWidget(
+          MaterialApp(
+            theme: buildDelveTheme(),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: SizedBox(
+                  width: 424,
+                  child: AssistPill(
+                    controller: TextEditingController(),
+                    focus: focus,
+                    enabled: true,
+                    hint: 'Ask the agent…',
+                    thinking: false,
+                    onThinking: null,
+                    onAdd: null,
+                    action: AssistAction.mic,
+                    onAction: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        Color edge() =>
+            ((t
+                                .widget<DecoratedBox>(
+                                  find.byKey(const Key('assist.pill.body')),
+                                )
+                                .decoration
+                            as BoxDecoration)
+                        .border!
+                    as Border)
+                .top
+                .color;
+        expect(focus.hasFocus, isFalse);
+        expect(edge(), const Color(0xFF7A7D83));
+        focus.requestFocus();
+        await t.pump();
+        expect(edge(), const Color(0xFF7A7D83));
+      });
+
       testWidgets('the pill while the recording is on its way: '
           'Transcribing…, the bars flat, the disc neutral and inert; '
           'listening: the bars follow the newest levels', (t) async {

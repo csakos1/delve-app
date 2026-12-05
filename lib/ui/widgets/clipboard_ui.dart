@@ -49,7 +49,7 @@ Future<void> runClipboard(
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-/// "To desktop" and "From desktop", side by side; both rest while one runs.
+/// "From desktop" and "To desktop", side by side; both rest while one runs.
 class ClipboardButtons extends ConsumerWidget {
   const ClipboardButtons({super.key});
 
@@ -79,20 +79,21 @@ class ClipboardButtons extends ConsumerWidget {
         ),
       ),
     );
+    // From desktop on the left, To desktop on the right
     return Row(
       children: [
-        button(
-          ClipboardDirection.toDesktop,
-          DelveIcons.computer,
-          l.clipToDesktop,
-          l.clipSending,
-        ),
-        const SizedBox(width: DelveTokens.space2),
         button(
           ClipboardDirection.toPhone,
           DelveIcons.device,
           l.clipFromDesktop,
           l.clipGetting,
+        ),
+        const SizedBox(width: DelveTokens.space2),
+        button(
+          ClipboardDirection.toDesktop,
+          DelveIcons.computer,
+          l.clipToDesktop,
+          l.clipSending,
         ),
       ],
     );

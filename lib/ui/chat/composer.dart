@@ -291,8 +291,10 @@ class _ComposerState extends State<Composer> {
                 : const EdgeInsets.all(DelveTokens.space2),
             decoration: BoxDecoration(
               color: cs.surfaceContainerLow,
+              // the phone: the outline of the More tiles, the bottom bar and
+              // the assistant's pill; the desktop keeps its quieter one
               border: Border.all(
-                color: cs.outlineVariant,
+                color: desktop ? cs.outlineVariant : cs.outline,
                 width: DelveTokens.hairline,
               ),
               borderRadius: BorderRadius.circular(

@@ -520,6 +520,11 @@ void main() {
               as LinearGradient;
       expect(gradient.colors.first, const Color(0xFF111213));
       expect(gradient.colors.last.a, 0);
+      // the composer: the 1 dp outline of the More tiles and the bottom bar
+      final box =
+          t.widget<Container>(find.byKey(const Key('composer.box'))).decoration!
+              as BoxDecoration;
+      expect((box.border! as Border).top.color, const Color(0xFF7A7D83));
     });
 
     testWidgets('closing the Usage sheet does not open a closed keyboard', (

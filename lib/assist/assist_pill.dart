@@ -87,21 +87,21 @@ class PillReveal {
 }
 
 /// The pill's body – also the opening's disc, which becomes its left end.
-BoxDecoration assistPillBody(
-  ColorScheme cs, {
-  required double radius,
-  bool focused = false,
-}) => BoxDecoration(
-  color: cs.surfaceContainer,
-  borderRadius: BorderRadius.circular(radius),
-  border: Border.all(
-    color: focused ? cs.outline : cs.outlineVariant,
-    width: DelveTokens.hairline,
-  ),
-  boxShadow: const [
-    BoxShadow(color: Color(0x73000000), blurRadius: 24, offset: Offset(0, 8)),
-  ],
-);
+/// Its 1 dp outline (the More tiles' and the bottom bar's) is there from
+/// the start, not only while the field has the focus.
+BoxDecoration assistPillBody(ColorScheme cs, {required double radius}) =>
+    BoxDecoration(
+      color: cs.surfaceContainer,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: cs.outline, width: DelveTokens.hairline),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x73000000),
+          blurRadius: 24,
+          offset: Offset(0, 8),
+        ),
+      ],
+    );
 
 /// The assistant's composer (28 Pill): “+” · the field · Thinking · the
 /// action disc, 64 high, growing with the text to five lines. Its contents
@@ -148,31 +148,6 @@ class AssistPill extends StatefulWidget {
 class _AssistPillState extends State<AssistPill> {
   /// Taller than one line: the corners are 28 instead of 32.
   bool _multiline = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.focus.addListener(_changed);
-  }
-
-  @override
-  void didUpdateWidget(AssistPill old) {
-    super.didUpdateWidget(old);
-    if (old.focus != widget.focus) {
-      old.focus.removeListener(_changed);
-      widget.focus.addListener(_changed);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.focus.removeListener(_changed);
-    super.dispose();
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -237,11 +212,7 @@ class _AssistPillState extends State<AssistPill> {
                 opacity: r.background.clamp(0.0, 1.0),
                 child: DecoratedBox(
                   key: const Key('assist.pill.body'),
-                  decoration: assistPillBody(
-                    cs,
-                    radius: radius,
-                    focused: widget.focus.hasFocus,
-                  ),
+                  decoration: assistPillBody(cs, radius: radius),
                 ),
               ),
             ),
