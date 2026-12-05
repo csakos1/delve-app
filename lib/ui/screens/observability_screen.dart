@@ -139,6 +139,7 @@ class _ObservabilityScreenState extends ConsumerState<ObservabilityScreen> {
               ),
               null => const Center(child: CircularProgressIndicator()),
               final Stats data => RefreshIndicator(
+                color: context.delve.signal,
                 onRefresh: _refresh,
                 child: ListView(
                   key: const Key('obs.list'),
@@ -274,7 +275,7 @@ class _ObservabilityScreenState extends ConsumerState<ObservabilityScreen> {
   }
 
   List<Widget> _cards(BuildContext context, AppLocalizations l, Stats s) {
-    final accent = context.colors.primary;
+    final accent = context.delve.signal;
     final muted = context.colors.onSurfaceVariant;
     final x = _xLabels(s);
     final cards = <Widget>[
@@ -491,7 +492,7 @@ class _ObservabilityScreenState extends ConsumerState<ObservabilityScreen> {
     final big = scale.hi >= 2000;
     return StatsChart(
       kind: StatsChartKind.bars,
-      series: [ChartSeries(values, color: context.colors.primary)],
+      series: [ChartSeries(values, color: context.delve.signal)],
       scale: scale,
       yLabel: (v) => big ? '${(v / 1000).round()}k' : v.round().toString(),
       xLabels: dates.isEmpty

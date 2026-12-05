@@ -472,8 +472,8 @@ class _RoundButton extends StatelessWidget {
 }
 
 /// Thinking on/off for this conversation (h 32, radius full, 48 dp hit
-/// box). ON: accent fill; OFF: 1 dp outline. Null [onChanged] disables it
-/// (no server).
+/// box). ON: the selection (accent container) - a selection, not an action
+/// (round 13e); OFF: 1 dp outline. Null [onChanged] disables it (no server).
 class ThinkingPill extends StatelessWidget {
   const ThinkingPill({super.key, required this.on, required this.onChanged});
 
@@ -494,8 +494,8 @@ class ThinkingPill extends StatelessWidget {
       bg = Colors.transparent;
       side = BorderSide(color: cs.outlineVariant);
     } else if (on) {
-      fg = cs.onPrimary;
-      bg = cs.primary;
+      fg = cs.onPrimaryContainer;
+      bg = cs.primaryContainer;
       side = BorderSide.none;
     } else {
       fg = cs.onSurfaceVariant;

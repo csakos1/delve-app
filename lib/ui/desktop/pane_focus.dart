@@ -9,7 +9,7 @@ enum PaneRole { list, content, inspector }
 /// One pane's own focus point (L2d2): F6 / Shift+F6 move between the panes,
 /// Enter from the list goes into the content, Esc from the content back to
 /// the list. While the pane itself holds the focus after a key, it shows the
-/// keyboard focus ring: 2 px accent, inside the pane's edge. A click on one
+/// keyboard focus ring: 2 px signal, inside the pane's edge. A click on one
 /// of its rows gives it the focus too, without the ring.
 class PaneFocus extends StatefulWidget {
   const PaneFocus({super.key, required this.role, required this.child});
@@ -113,7 +113,7 @@ class _PaneFocusState extends State<PaneFocus> {
         foregroundDecoration: _shown
             ? BoxDecoration(
                 border: Border.all(
-                  color: context.colors.primary,
+                  color: context.delve.signal,
                   width: DelveTokens.focusRing,
                 ),
               )

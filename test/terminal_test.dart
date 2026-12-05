@@ -370,8 +370,9 @@ void main() {
     const t = delveTerminalTheme;
     expect(t.background, const Color(0xFF0C0D0E));
     expect(t.foreground, const Color(0xFFD9DCE0));
-    expect(t.cursor, const Color(0xFF5FD4EA));
-    expect(t.selection, const Color(0x405FD4EA));
+    // P2 · Ink: the cursor is ink, the selection signal at 25 %
+    expect(t.cursor, const Color(0xFFECEEF0));
+    expect(t.selection, const Color(0x406394F0));
     expect(t.brightYellow, const Color(0xFFE9DC94));
     expect(delveTerminalStyle(13).height, kTerminalLineHeight);
   });

@@ -85,6 +85,7 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
       null => const Center(child: CircularProgressIndicator()),
       final SystemInfo data when desktop => _desktopBody(context, l, data),
       final SystemInfo data => RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(

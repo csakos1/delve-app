@@ -152,6 +152,7 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
             );
     } else {
       body = RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView(
           key: const Key('newsSettings'),
@@ -393,7 +394,7 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
 String _topicName(NewsConfig config, String? id) =>
     config.topic(id)?.name ?? const NewsView().topicName(id);
 
-/// Section eyebrow (accent, upper case) with a muted note on the right.
+/// Section eyebrow (text-muted, upper case) with a muted note on the right.
 class _Section extends StatelessWidget {
   const _Section(this.label, {this.note});
   final String label;
@@ -415,7 +416,7 @@ class _Section extends StatelessWidget {
             child: Text(
               label.toUpperCase(),
               style: context.text.labelMedium!.copyWith(
-                color: context.colors.primary,
+                color: context.delve.textMuted,
                 letterSpacing: 1.2,
               ),
             ),

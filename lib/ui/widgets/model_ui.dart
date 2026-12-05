@@ -642,7 +642,7 @@ class LocalModelRow extends StatelessWidget {
   });
   final LlamaModel model;
 
-  /// The arrows stand on it (the desktop's popover): the 2 px accent ring,
+  /// The arrows stand on it (the desktop's popover): the 2 px signal ring,
   /// inside the row.
   final bool cursor;
 
@@ -678,7 +678,7 @@ class LocalModelRow extends StatelessWidget {
             foregroundDecoration: cursor
                 ? BoxDecoration(
                     border: Border.all(
-                      color: cs.primary,
+                      color: context.delve.signal,
                       width: DelveTokens.focusRing,
                     ),
                   )

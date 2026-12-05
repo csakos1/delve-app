@@ -274,7 +274,7 @@ class FollowUpLine extends StatelessWidget {
 
 /// One run: interim remarks, tool steps and the answer on a rail (indent
 /// 20, 2 dp rail, 8 dp nodes). A run that is still going sits in a surface-1
-/// container with an accent rail and a "running · m:ss" footer.
+/// container with a signal rail and a "running · m:ss" footer.
 class RunBlock extends StatelessWidget {
   const RunBlock({
     super.key,
@@ -322,8 +322,10 @@ class RunBlock extends StatelessWidget {
     final cs = context.colors;
     final d = context.delve;
     final isActive = active;
-    final railColor = isActive ? cs.primary : cs.outlineVariant;
-    final nodeColor = isActive ? cs.primary : cs.surfaceContainerHighest;
+    final railColor = isActive ? context.delve.signal : cs.outlineVariant;
+    final nodeColor = isActive
+        ? context.delve.signal
+        : cs.surfaceContainerHighest;
 
     final live = this.live;
     final interim = live != null
@@ -599,7 +601,6 @@ class _RunningFooterState extends State<_RunningFooter> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final cs = context.colors;
     final d = context.delve;
     if (!widget.queued && !widget.waiting) {
       return KeyedSubtree(
@@ -615,7 +616,7 @@ class _RunningFooterState extends State<_RunningFooter> {
             ),
       key: const Key('run.footer'),
       style: DelveText.monoSmall.copyWith(
-        color: widget.waiting ? d.warnFg : cs.primary,
+        color: widget.waiting ? d.warnFg : d.signal,
       ),
     );
   }

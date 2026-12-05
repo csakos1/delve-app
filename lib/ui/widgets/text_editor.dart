@@ -197,9 +197,9 @@ class _TextEditorWellState extends State<TextEditorWell> {
             child: Theme(
               data: Theme.of(context).copyWith(
                 textSelectionTheme: TextSelectionThemeData(
-                  cursorColor: cs.primary,
+                  cursorColor: context.delve.signal,
                   selectionColor: delveTerminalTheme.selection,
-                  selectionHandleColor: cs.primary,
+                  selectionHandleColor: context.delve.signal,
                 ),
               ),
               child: TextField(
@@ -220,7 +220,7 @@ class _TextEditorWellState extends State<TextEditorWell> {
                   style,
                   forceStrutHeight: true,
                 ),
-                cursorColor: cs.primary,
+                cursorColor: context.delve.signal,
                 cursorWidth: FilesTokens.editorCaret,
                 scrollPadding: EdgeInsets.all(lh * 2),
                 decoration: const InputDecoration.collapsed(hintText: null),

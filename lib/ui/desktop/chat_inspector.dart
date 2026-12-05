@@ -453,7 +453,7 @@ class _StepRowState extends State<_StepRow> {
     final (icon, color) = switch (stepLook(s, widget.approval)) {
       StepLook.ok => (DelveIcons.ok, d.okFg),
       StepLook.error => (DelveIcons.error, d.alertFg),
-      StepLook.running => (DelveIcons.progress, cs.primary),
+      StepLook.running => (DelveIcons.progress, context.delve.signal),
       StepLook.waiting => (DelveIcons.approvals, d.warnFg),
       StepLook.cancelled => (DelveIcons.cancel, d.textMuted),
       StepLook.denied => (DelveIcons.block, d.infoFg),

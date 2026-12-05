@@ -929,7 +929,7 @@ class _QuickField extends StatelessWidget {
                 DelveIcons.thinking,
                 size: 20,
                 filled: thinking,
-                color: thinking ? cs.primary : muted,
+                color: thinking ? cs.onPrimaryContainer : muted,
               ),
             ),
             if (onStop case final stop?)
@@ -939,7 +939,11 @@ class _QuickField extends StatelessWidget {
                 constraints: compact,
                 padding: EdgeInsets.zero,
                 onPressed: stop,
-                icon: SymbolIcon(DelveIcons.stop, size: 20, color: cs.primary),
+                icon: SymbolIcon(
+                  DelveIcons.stop,
+                  size: 20,
+                  color: context.delve.signal,
+                ),
               ),
           ],
         ),

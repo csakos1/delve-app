@@ -232,7 +232,7 @@ class _Tab extends StatelessWidget {
                   height: DelveTokens.railWidth,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: cs.primary,
+                      color: context.delve.signal,
                       borderRadius: BorderRadius.circular(1),
                     ),
                   ),
@@ -872,7 +872,11 @@ class _TerminalSessionsPaneState extends State<TerminalSessionsPane> {
             onTap: () => unawaited(_service.newTab()),
             child: Row(
               children: [
-                SymbolIcon(DelveIcons.add, size: 16, color: cs.primary),
+                SymbolIcon(
+                  DelveIcons.add,
+                  size: 16,
+                  color: context.delve.signal,
+                ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(
@@ -881,7 +885,7 @@ class _TerminalSessionsPaneState extends State<TerminalSessionsPane> {
                       Text(
                         l.termSessionsNew,
                         style: DelveDesktopText.rowTitle.copyWith(
-                          color: cs.primary,
+                          color: context.delve.signal,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1008,7 +1012,7 @@ class _NewSessionRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 16, 8),
           child: Row(
             children: [
-              SymbolIcon(DelveIcons.add, color: cs.primary),
+              SymbolIcon(DelveIcons.add, color: context.delve.signal),
               const SizedBox(width: DelveTokens.space5),
               Expanded(
                 child: Column(

@@ -138,6 +138,7 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
             );
     } else {
       body = RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView(
           key: const Key('watch.detail'),

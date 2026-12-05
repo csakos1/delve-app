@@ -220,7 +220,7 @@ class DashedRing extends CustomPainter {
       old.color != color || old.stroke != stroke;
 }
 
-/// Context fill bar: track surface-4, fill accent (warn above 75 %), a
+/// Context fill bar: track surface-4, fill signal (warn above 75 %), a
 /// 1 × 6 dp outline tick at 75 %.
 class ContextBar extends StatelessWidget {
   const ContextBar({super.key, required this.pct, required this.height});
@@ -254,7 +254,7 @@ class ContextBar extends StatelessWidget {
                 width: w * value,
                 height: height,
                 decoration: BoxDecoration(
-                  color: warn ? d.warnFg : cs.primary,
+                  color: warn ? d.warnFg : context.delve.signal,
                   borderRadius: BorderRadius.circular(height / 2),
                 ),
               ),
@@ -654,7 +654,7 @@ class RunUsageRow extends StatelessWidget {
                             width: 6,
                             height: 6,
                             decoration: BoxDecoration(
-                              color: cs.primary,
+                              color: context.delve.signal,
                               shape: BoxShape.circle,
                             ),
                           ),

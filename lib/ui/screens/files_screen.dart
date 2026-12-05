@@ -804,7 +804,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
             _service.sort == key ? FileIcons.radioOn : FileIcons.radioOff,
             size: DelveTokens.iconMd,
             color: _service.sort == key
-                ? context.colors.primary
+                ? context.delve.signal
                 : context.colors.onSurfaceVariant,
           ),
           const SizedBox(width: DelveTokens.space3),
@@ -1942,6 +1942,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     return KeyedSubtree(
       key: ValueKey(s.path),
       child: RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: s.refresh,
         child: Scrollbar(
           interactive: true,

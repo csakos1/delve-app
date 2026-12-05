@@ -142,7 +142,7 @@ class _CodeBlockState extends State<CodeBlock> {
               icon: SymbolIcon(
                 copied ? DelveIcons.check : DelveIcons.copy,
                 size: DelveTokens.iconSm,
-                color: copied ? context.colors.primary : muted,
+                color: copied ? context.delve.signal : muted,
               ),
             ),
           ],

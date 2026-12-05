@@ -329,8 +329,8 @@ class FileRow extends StatelessWidget {
   }
 }
 
-/// 18 dp checkbox (23d): radius 3, 2 dp outline; on = accent fill and a
-/// check on-accent.
+/// 18 dp checkbox (23d): radius 3, 2 dp outline; on = signal fill and a
+/// check on-signal.
 class SelectBox extends StatelessWidget {
   const SelectBox({super.key, required this.on});
 
@@ -346,7 +346,7 @@ class SelectBox extends StatelessWidget {
         width: FilesTokens.check,
         height: FilesTokens.check,
         decoration: BoxDecoration(
-          color: on ? cs.primary : Colors.transparent,
+          color: on ? context.delve.signal : Colors.transparent,
           borderRadius: BorderRadius.circular(FilesTokens.checkRadius),
           border: on ? null : Border.all(color: cs.outline, width: 2),
         ),
@@ -354,7 +354,7 @@ class SelectBox extends StatelessWidget {
             ? SymbolIcon(
                 FileIcons.check,
                 size: FilesTokens.checkIcon,
-                color: cs.onPrimary,
+                color: context.delve.onSignal,
               )
             : null,
       ),
@@ -667,8 +667,8 @@ class QuickLocation {
   final bool mono;
 }
 
-/// 48 dp row of 32 dp chips; the current location is an accent chip (its
-/// own icon, no check mark).
+/// 48 dp row of 32 dp chips; the current location is an accent-container
+/// chip (its own icon, no check mark).
 class QuickLocations extends StatelessWidget {
   const QuickLocations({
     super.key,
@@ -894,7 +894,7 @@ class TransferRow extends StatelessWidget {
     final (IconData icon, Color color, String word) = switch (t.state) {
       TransferState.running => (
         way,
-        context.colors.primary,
+        context.delve.signal,
         reading
             ? l.filesTransferReading
             : '${((t.fraction ?? 0) * 100).round()} %',

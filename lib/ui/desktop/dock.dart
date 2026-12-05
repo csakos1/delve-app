@@ -276,7 +276,7 @@ class TerminalDock extends StatelessWidget {
 }
 
 /// The dock's top edge: the one hairline between panes (`outline-variant`;
-/// hover `outline` after 150 ms, dragging `accent`, 2 px), the handle pill
+/// hover `outline` after 150 ms, dragging `signal`, 2 px), the handle pill
 /// on it; row-resize cursor over the whole grab area.
 class _DockEdge extends StatefulWidget {
   const _DockEdge({
@@ -324,7 +324,7 @@ class _DockEdgeState extends State<_DockEdge> {
     final cs = context.colors;
     final active = _dragging || _hover;
     final line = _dragging
-        ? cs.primary
+        ? context.delve.signal
         : _hover
         ? cs.outline
         : cs.outlineVariant;
@@ -366,7 +366,9 @@ class _DockEdgeState extends State<_DockEdge> {
                 width: DelveDesktop.dockHandleWidth,
                 height: DelveDesktop.dockHandleHeight,
                 decoration: BoxDecoration(
-                  color: _dragging ? cs.primary : cs.surfaceContainerHighest,
+                  color: _dragging
+                      ? context.delve.signal
+                      : cs.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -379,7 +381,7 @@ class _DockEdgeState extends State<_DockEdge> {
 }
 
 /// The dock's 34 px tab row on `surface-1`: the tabs (dot + session name in
-/// mono 12.5, a 2 px accent underline on the active one; right-click: the
+/// mono 12.5, a 2 px signal underline on the active one; right-click: the
 /// tab's menu), `add`, then right-aligned “ssh host · tmux · cols × rows”,
 /// `open_in_full` (to the Terminal area) and `close`.
 class DockTabRow extends StatefulWidget {
@@ -563,7 +565,7 @@ class _DockTab extends StatelessWidget {
                   height: 2,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: cs.primary,
+                      color: context.delve.signal,
                       borderRadius: BorderRadius.circular(1),
                     ),
                   ),

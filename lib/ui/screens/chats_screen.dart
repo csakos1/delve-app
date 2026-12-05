@@ -452,6 +452,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       final more = query.isEmpty && agentMore;
       final lead = draft ? 1 : 0;
       body = RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView.builder(
           key: const Key('chats.list'),

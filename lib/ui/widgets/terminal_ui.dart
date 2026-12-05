@@ -602,8 +602,8 @@ class _Key extends StatelessWidget {
     final s = sticky ?? StickyState.off;
     final color = switch (s) {
       StickyState.off => cs.onSurface,
-      StickyState.armed => cs.primary,
-      StickyState.locked => cs.onPrimary,
+      StickyState.armed => context.delve.signal,
+      StickyState.locked => cs.onPrimaryContainer,
     };
     final name = semantics;
     return Expanded(
@@ -628,10 +628,10 @@ class _Key extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 2),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: s == StickyState.locked ? cs.primary : null,
+                color: s == StickyState.locked ? cs.primaryContainer : null,
                 borderRadius: BorderRadius.circular(DelveTokens.chip),
                 border: s == StickyState.armed
-                    ? Border.all(color: cs.primary, width: 1.5)
+                    ? Border.all(color: context.delve.signal, width: 1.5)
                     : null,
               ),
               child: icon != null
@@ -683,10 +683,15 @@ class SetupStep extends StatelessWidget {
         width: 24,
         height: 24,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+        decoration: BoxDecoration(
+          color: context.delve.signal,
+          shape: BoxShape.circle,
+        ),
         child: Text(
           '$number',
-          style: context.text.labelMedium!.copyWith(color: cs.onPrimary),
+          style: context.text.labelMedium!.copyWith(
+            color: context.delve.onSignal,
+          ),
         ),
       ),
       SetupStepState.done => Container(

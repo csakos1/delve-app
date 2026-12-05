@@ -55,7 +55,7 @@ CellOffset _lastCell(BufferRange range, int width) {
   return end.y > range.begin.y ? CellOffset(width - 1, end.y - 1) : range.begin;
 }
 
-/// The selection's handles and its toolbar (22j3, 22-0): 22 dp accent
+/// The selection's handles and its toolbar (22j3, 22-0): 22 dp signal
 /// teardrops under the first and the last selected cell, with 48 dp targets;
 /// the toolbar 8 dp above the first selected row (below the last one when
 /// there is no room). Lies over the terminal view, in the same box; draws
@@ -383,7 +383,7 @@ class _TerminalSelectionLayerState extends State<TerminalSelectionLayer> {
               child: CustomPaint(
                 size: const Size.square(h),
                 painter: _HandlePainter(
-                  color: context.colors.primary,
+                  color: context.delve.signal,
                   start: start,
                 ),
               ),

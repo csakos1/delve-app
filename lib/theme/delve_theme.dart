@@ -17,7 +17,12 @@ extension DelveThemeX on BuildContext {
 }
 
 /// Direction C "Depth", without glow: depth is lightness (five surface levels),
-/// one accent at a time, neutral shadows only on floating layers.
+/// neutral shadows only on floating layers. Palette P2 · Ink (round 13e):
+/// `primary` is ink, for filled actions only; everything Material would also
+/// paint with it (text buttons, switches, checkboxes, radios, sliders, tabs,
+/// progress, focus, the text cursor) is overridden to [DelveColors.signal];
+/// a selected segment, chip or toggled icon button is the selection
+/// (`primaryContainer`).
 ThemeData buildDelveTheme() {
   const cs = delveColorScheme;
   const dc = DelveColors.dark;
@@ -58,7 +63,8 @@ ThemeData buildDelveTheme() {
       toolbarHeight: DelveTokens.topBar,
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: DelveTokens.bottomNav,
+      // the old bar's height until the N2 bar (DelveNav) replaces it
+      height: 72,
       backgroundColor: cs.surfaceContainer,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -68,7 +74,7 @@ ThemeData buildDelveTheme() {
         (s) => IconThemeData(
           size: DelveTokens.iconLg,
           color: s.contains(WidgetState.selected)
-              ? cs.primary
+              ? cs.onPrimaryContainer
               : cs.onSurfaceVariant,
         ),
       ),
@@ -107,7 +113,8 @@ ThemeData buildDelveTheme() {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: cs.primary,
+        // text buttons are signal, never ink (ink would read as plain text)
+        foregroundColor: dc.signal,
         minimumSize: const Size(
           DelveTokens.touchTarget,
           DelveTokens.touchTarget,
@@ -132,6 +139,10 @@ ThemeData buildDelveTheme() {
     chipTheme: ChipThemeData(
       backgroundColor: cs.surfaceContainerHighest,
       selectedColor: cs.primaryContainer,
+      checkmarkColor: cs.onPrimaryContainer,
+      secondaryLabelStyle: text.labelMedium!.copyWith(
+        color: cs.onPrimaryContainer,
+      ),
       labelStyle: text.labelMedium,
       side: BorderSide.none,
       shape: const StadiumBorder(),
@@ -139,11 +150,11 @@ ThemeData buildDelveTheme() {
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? cs.onPrimary : cs.outline,
+        (s) => s.contains(WidgetState.selected) ? dc.onSignal : cs.outline,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? cs.primary
+            ? dc.signal
             : cs.surfaceContainerHighest,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
@@ -151,6 +162,74 @@ ThemeData buildDelveTheme() {
             s.contains(WidgetState.selected) ? Colors.transparent : cs.outline,
       ),
       trackOutlineWidth: const WidgetStatePropertyAll<double>(2),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) =>
+            s.contains(WidgetState.selected) ? dc.signal : Colors.transparent,
+      ),
+      checkColor: WidgetStatePropertyAll<Color>(dc.onSignal),
+      side: BorderSide(color: cs.outline, width: 2),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? dc.signal : cs.outline,
+      ),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: dc.signal,
+      thumbColor: dc.signal,
+      inactiveTrackColor: cs.surfaceContainerHighest,
+      overlayColor: Colors.transparent,
+    ),
+    tabBarTheme: TabBarThemeData(
+      indicatorColor: dc.signal,
+      labelColor: cs.onSurface,
+      unselectedLabelColor: cs.onSurfaceVariant,
+      dividerColor: Colors.transparent,
+    ),
+    // the text cursor, selection and handles of text fields
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: dc.signal,
+      selectionColor: dc.signal.withValues(alpha: 0.25),
+      selectionHandleColor: dc.signal,
+    ),
+    // a selected segment is the selection, not ink
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? cs.primaryContainer
+              : Colors.transparent,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? cs.onPrimaryContainer
+              : cs.onSurface,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? cs.onPrimaryContainer
+              : cs.onSurfaceVariant,
+        ),
+        side: WidgetStatePropertyAll<BorderSide>(BorderSide(color: cs.outline)),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(buttonShape),
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 40)),
+        textStyle: WidgetStatePropertyAll<TextStyle?>(text.labelLarge),
+      ),
+    ),
+    // a toggled icon button (news story Save, line numbers): a selection disc
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) =>
+              s.contains(WidgetState.selected) ? cs.onPrimaryContainer : null,
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? cs.primaryContainer : null,
+        ),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: false,
@@ -165,7 +244,7 @@ ThemeData buildDelveTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: r12,
-        borderSide: BorderSide(color: cs.primary, width: DelveTokens.focusRing),
+        borderSide: BorderSide(color: dc.signal, width: DelveTokens.focusRing),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: r12,
@@ -176,13 +255,13 @@ ThemeData buildDelveTheme() {
         borderSide: BorderSide(color: cs.error, width: DelveTokens.focusRing),
       ),
       labelStyle: text.labelMedium!.copyWith(color: cs.onSurfaceVariant),
-      floatingLabelStyle: text.labelMedium!.copyWith(color: cs.primary),
+      floatingLabelStyle: text.labelMedium!.copyWith(color: dc.signal),
       hintStyle: text.bodyLarge!.copyWith(color: dc.textMuted),
       helperStyle: text.bodySmall!.copyWith(color: dc.textMuted),
       errorStyle: text.bodySmall!.copyWith(color: cs.error),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: cs.primary,
+      color: dc.signal,
       linearTrackColor: cs.surfaceContainerHighest,
       linearMinHeight: 2,
       circularTrackColor: cs.surfaceContainerHighest,
@@ -224,9 +303,10 @@ ThemeData buildDelveTheme() {
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: cs.surfaceContainerHighest,
+      // surface-3: the signal action is 4.9:1 on it (4.2:1 on surface-4)
+      backgroundColor: cs.surfaceContainerHigh,
       contentTextStyle: text.bodyMedium!.copyWith(color: cs.onSurface),
-      actionTextColor: cs.primary,
+      actionTextColor: dc.signal,
       behavior: SnackBarBehavior.floating,
       elevation: DelveTokens.materialElevation2,
       shape: RoundedRectangleBorder(borderRadius: r12),

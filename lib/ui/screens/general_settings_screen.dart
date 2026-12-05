@@ -893,7 +893,7 @@ class _Spend extends ConsumerWidget {
               key: const Key('generalSettings.spend.bar'),
               value: (used / limit).clamp(0.0, 1.0),
               minHeight: 4,
-              color: used >= limit ? d.alertFg : cs.primary,
+              color: used >= limit ? d.alertFg : context.delve.signal,
               backgroundColor: cs.surfaceContainerHighest,
             ),
           ),
@@ -919,7 +919,7 @@ class _Spend extends ConsumerWidget {
   }
 }
 
-/// Section eyebrow: accent, upper case, spaced (as in Settings).
+/// Section eyebrow: text-muted, upper case, spaced (as in Settings).
 class _Section extends StatelessWidget {
   const _Section(this.label);
   final String label;
@@ -937,7 +937,7 @@ class _Section extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: context.text.labelMedium!.copyWith(
-          color: context.colors.primary,
+          color: context.delve.textMuted,
           letterSpacing: 1.2,
         ),
       ),

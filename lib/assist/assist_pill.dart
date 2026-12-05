@@ -286,7 +286,6 @@ class _AssistPillState extends State<AssistPill> {
   /// “+” · the field · Thinking · the disc's place.
   Widget _fieldRow(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final cs = context.colors;
     final d = context.delve;
     return Row(
       key: const ValueKey('assist.pill.field'),
@@ -310,7 +309,7 @@ class _AssistPillState extends State<AssistPill> {
             maxLines: 5,
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
-            cursorColor: cs.primary,
+            cursorColor: d.signal,
             cursorWidth: 2,
             style: context.text.bodyLarge!.copyWith(fontSize: 16, height: 1.5),
             decoration: InputDecoration(
@@ -377,7 +376,7 @@ class _AssistPillState extends State<AssistPill> {
             ),
             style: context.text.labelLarge!.copyWith(
               fontSize: 13,
-              color: listening ? cs.primary : cs.onSurfaceVariant,
+              color: listening ? context.delve.signal : cs.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: DelveTokens.space3),
@@ -414,7 +413,7 @@ class _VoiceBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.colors.primary;
+    final color = context.delve.signal;
     return SizedBox(
       key: const Key('assist.voice.bars'),
       height: DelveAssistant.voiceBarMax,
@@ -535,7 +534,7 @@ class _Recognised extends StatelessWidget {
                         widthFactor: t,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: cs.primary,
+                            color: context.delve.signal,
                             borderRadius: BorderRadius.circular(1),
                           ),
                         ),
@@ -564,8 +563,8 @@ class _Recognised extends StatelessWidget {
   }
 }
 
-/// The one 48 dp disc: microphone, Send or Stop (accent); while listening,
-/// Stop listening (accent, usable without a connection); while the
+/// The one 48 dp disc: microphone, Send or Stop (ink); while listening,
+/// Stop listening (ink, usable without a connection); while the
 /// recording is on its way, neutral (`surface-4`) and inert.
 class _ActionDisc extends StatelessWidget {
   const _ActionDisc({

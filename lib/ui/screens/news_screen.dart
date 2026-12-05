@@ -180,6 +180,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
       ),
       body: UnderBarFade(
         child: RefreshIndicator(
+          color: context.delve.signal,
           onRefresh: _refresh,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

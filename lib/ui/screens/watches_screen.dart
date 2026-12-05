@@ -122,6 +122,7 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
           null => const Center(child: CircularProgressIndicator()),
           [] => _Empty(onNew: () => startWatchChat(context)),
           final List<Watch> list => RefreshIndicator(
+            color: context.delve.signal,
             onRefresh: _refresh,
             child: ListView(
               padding: const EdgeInsets.only(

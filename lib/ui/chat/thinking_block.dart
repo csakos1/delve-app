@@ -103,12 +103,14 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
               DelveIcons.thinking,
               size: DelveTokens.iconSm,
               filled: true,
-              color: cs.primary,
+              color: context.delve.signal,
             ),
             const SizedBox(width: 6),
             Text(
               l.thinkingNow,
-              style: context.text.labelMedium!.copyWith(color: cs.primary),
+              style: context.text.labelMedium!.copyWith(
+                color: context.delve.signal,
+              ),
             ),
             const SizedBox(width: DelveTokens.space2),
             Flexible(

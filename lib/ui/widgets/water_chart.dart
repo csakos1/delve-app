@@ -8,7 +8,7 @@ import '../../app/dashboard.dart';
 import '../../theme/delve_theme.dart';
 import 'chart_paint.dart';
 
-/// The week of water levels (design 12): the station as an accent line with a
+/// The week of water levels (design 12): the station as a signal line with a
 /// filled area and a dot on the latest day, the lake average dashed, three
 /// grid lines with their values, weekday labels. Drawn by hand: two lines and
 /// a grid do not need a chart package. Days without a reading are gaps.
@@ -32,7 +32,7 @@ class WaterChart extends StatelessWidget {
         size: Size.fromHeight(height),
         painter: WaterChartPainter(
           days: days,
-          accent: context.colors.primary,
+          accent: context.delve.signal,
           muted: context.colors.onSurfaceVariant,
           grid: context.colors.outlineVariant,
           labelStyle: DelveText.monoSmall.copyWith(

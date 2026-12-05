@@ -74,11 +74,11 @@ class TopicStyle {
 
   static const Map<String, TopicStyle> _topics = {
     'sailing': TopicStyle(
-      color: Color(0xFF8FB4E8),
-      tag: Color(0xFF323B48),
-      tile: Color(0xFF252C35),
-      readLabel: Color(0xFF6983A8),
-      readEdge: Color(0xFF4A5B73),
+      color: Color(0xFF84CBD9),
+      tag: Color(0xFF324548),
+      tile: Color(0xFF263336),
+      readLabel: Color(0xFF61949E),
+      readEdge: Color(0xFF45656C),
       glyph: Symbols.sailing_rounded,
     ),
     'local_ai': TopicStyle(
@@ -122,11 +122,11 @@ class TopicStyle {
       glyph: Symbols.sports_esports_rounded,
     ),
     'tech': TopicStyle(
-      color: Color(0xFFA7B7CB),
-      tag: Color(0xFF373C42),
-      tile: Color(0xFF292C30),
-      readLabel: Color(0xFF7A8694),
-      readEdge: Color(0xFF545C66),
+      color: Color(0xFFA6BCC6),
+      tag: Color(0xFF383F43),
+      tile: Color(0xFF2A2F32),
+      readLabel: Color(0xFF798990),
+      readEdge: Color(0xFF545E64),
       glyph: Symbols.devices_rounded,
     ),
     'hungary': TopicStyle(

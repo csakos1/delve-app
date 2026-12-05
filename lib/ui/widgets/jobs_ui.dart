@@ -191,7 +191,7 @@ class _JobRow extends StatelessWidget {
                 key: Key('dashboard.jobs.bar.${job.id}'),
                 value: fraction,
                 minHeight: 4,
-                color: cs.primary,
+                color: context.delve.signal,
                 backgroundColor: cs.surfaceContainerHighest,
               ),
             ),

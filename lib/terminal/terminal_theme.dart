@@ -6,14 +6,14 @@ import 'package:xterm/xterm.dart';
 import '../theme/delve_text.dart';
 
 /// Design 22 · `delve_tokens.json` → `terminal.flutterTerminalTheme`.
-/// Background is the recess (surface-lowest); the cursor is the only accent.
-/// The selection is translucent because xterm 4.0.0 paints it over the
-/// glyphs.
+/// Background is the recess (surface-lowest); the cursor is ink
+/// (= text-primary, palette P2 · Ink). The selection is signal at 25 %,
+/// translucent because xterm 4.0.0 paints it over the glyphs.
 const delveTerminalTheme = TerminalTheme(
   background: Color(0xFF0C0D0E),
   foreground: Color(0xFFD9DCE0),
-  cursor: Color(0xFF5FD4EA),
-  selection: Color(0x405FD4EA),
+  cursor: Color(0xFFECEEF0),
+  selection: Color(0x406394F0),
   black: Color(0xFF28292D),
   red: Color(0xFFEA6E66),
   green: Color(0xFF67C483),

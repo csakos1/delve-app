@@ -445,7 +445,7 @@ class _Floating extends StatelessWidget {
 }
 
 /// The edge between two panes: no line at rest, a 2 px `outline` line after
-/// 150 ms of hover, `accent` while dragged; double-click resets the width.
+/// 150 ms of hover, `signal` while dragged; double-click resets the width.
 class PaneDivider extends StatefulWidget {
   const PaneDivider({super.key, required this.onDrag, required this.onReset});
 
@@ -484,7 +484,7 @@ class _PaneDividerState extends State<PaneDivider> {
   Widget build(BuildContext context) {
     final cs = context.colors;
     final color = _dragging
-        ? cs.primary
+        ? context.delve.signal
         : _hover
         ? cs.outline
         : Colors.transparent;
@@ -622,7 +622,7 @@ class InspectorOverlayClose extends ConsumerWidget {
   }
 }
 
-/// A tab: `labelLarge` 13, selected 600 with a 2 px accent underline.
+/// A tab: `labelLarge` 13, selected 600 with a 2 px signal underline.
 class InspectorTab extends StatelessWidget {
   const InspectorTab({
     super.key,
@@ -650,7 +650,7 @@ class InspectorTab extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: selected ? cs.primary : Colors.transparent,
+                color: selected ? context.delve.signal : Colors.transparent,
                 width: 2,
               ),
             ),

@@ -112,7 +112,7 @@ class FindScroller {
   }
 }
 
-/// A chat item while searching: the current match framed in accent (2 px,
+/// A chat item while searching: the current match framed in signal (2 px,
 /// radius 12, over the item – nothing moves).
 class FindMark extends StatelessWidget {
   const FindMark({super.key, required this.current, required this.child});
@@ -124,7 +124,7 @@ class FindMark extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     foregroundDecoration: current
         ? BoxDecoration(
-            border: Border.all(color: context.colors.primary, width: 2),
+            border: Border.all(color: context.delve.signal, width: 2),
             borderRadius: BorderRadius.circular(12),
           )
         : null,

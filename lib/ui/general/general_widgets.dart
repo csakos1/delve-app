@@ -158,10 +158,10 @@ class ModelChip extends StatelessWidget {
   }
 }
 
-/// The General composer's Thinking pill. ON: accent fill; OFF: outline.
-/// [locked] (the model always thinks): primaryContainer with a lock, not a
-/// switch – a tap explains it. Long press – on the desktop a right click –
-/// picks the effort ([onLongPress]).
+/// The General composer's Thinking pill. ON: the selection (accent
+/// container); OFF: outline. [locked] (the model always thinks):
+/// primaryContainer with a lock, not a switch – a tap explains it. Long
+/// press – on the desktop a right click – picks the effort ([onLongPress]).
 class GeneralThinkingPill extends StatefulWidget {
   const GeneralThinkingPill({
     super.key,
@@ -203,8 +203,8 @@ class _GeneralThinkingPillState extends State<GeneralThinkingPill> {
       bg = cs.primaryContainer;
       side = BorderSide.none;
     } else if (widget.on) {
-      fg = cs.onPrimary;
-      bg = cs.primary;
+      fg = cs.onPrimaryContainer;
+      bg = cs.primaryContainer;
       side = BorderSide.none;
     } else {
       fg = cs.onSurfaceVariant;
@@ -892,7 +892,7 @@ class _CountdownState extends State<_Countdown> {
 }
 
 /// One answer: the thought row, Markdown full width (no bubble, no rail),
-/// then the footer: done (model · cost · tokens, copy), writing (accent
+/// then the footer: done (model · cost · tokens, copy), writing (signal
 /// dot, clock), stopped. A failed answer shows the error banner after what
 /// arrived.
 class GeneralAnswer extends StatelessWidget {
@@ -1025,7 +1025,7 @@ class GeneralAnswer extends StatelessWidget {
   }
 }
 
-/// “GLM 5.3 · writing · 0:09” with the 6 dp accent dot; ticks every second.
+/// “GLM 5.3 · writing · 0:09” with the 6 dp signal dot; ticks every second.
 class _WritingFooter extends StatefulWidget {
   const _WritingFooter({required this.model, required this.since});
 
@@ -1056,7 +1056,7 @@ class _WritingFooterState extends State<_WritingFooter> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final accent = context.colors.primary;
+    final accent = context.delve.signal;
     final clock = countdownText(DateTime.now().difference(widget.since));
     return SizedBox(
       height: 24,

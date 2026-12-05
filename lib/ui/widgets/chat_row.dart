@@ -285,7 +285,7 @@ class ChatRow extends StatelessWidget {
     }
     if (item.activeRuns == 0 && item.queuedRuns == 0) return null;
     final running = item.activeRuns > 0;
-    final color = running ? context.colors.primary : d.textMuted;
+    final color = running ? context.delve.signal : d.textMuted;
     final label = !running
         ? l.chatsMarkerWaiting
         : item.queuedRuns > 0
@@ -317,7 +317,7 @@ class ContextFill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
-    final color = warn ? context.delve.warnFg : cs.primary;
+    final color = warn ? context.delve.warnFg : context.delve.signal;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -361,11 +361,13 @@ class SwipeBackground extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SymbolIcon(icon, color: cs.primary),
+          SymbolIcon(icon, color: cs.onPrimaryContainer),
           const SizedBox(width: DelveTokens.space3),
           Text(
             label,
-            style: context.text.labelLarge!.copyWith(color: cs.primary),
+            style: context.text.labelLarge!.copyWith(
+              color: cs.onPrimaryContainer,
+            ),
           ),
         ],
       ),

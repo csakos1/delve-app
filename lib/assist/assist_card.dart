@@ -125,7 +125,7 @@ class AssistStepLine extends StatelessWidget {
     final d = context.delve;
     final look = stepLook(step, approval);
     final (icon, color, filled) = switch (look) {
-      StepLook.running => (DelveIcons.progress, cs.primary, false),
+      StepLook.running => (DelveIcons.progress, context.delve.signal, false),
       StepLook.ok => (DelveIcons.ok, d.okFg, true),
       StepLook.error => (DelveIcons.error, d.alertFg, true),
       StepLook.blocked => (DelveIcons.gppBad, d.alertFg, true),
@@ -242,7 +242,7 @@ class AssistAnswer extends StatelessWidget {
                                 reading ? DelveIcons.stop : DelveIcons.volume,
                                 size: DelveTokens.iconMd,
                                 color: reading
-                                    ? context.colors.primary
+                                    ? context.delve.signal
                                     : d.textMuted,
                               ),
                             ),
@@ -663,7 +663,7 @@ class AssistContinueChip extends StatelessWidget {
     final cs = context.colors;
     final style = context.text.labelLarge!.copyWith(
       fontSize: 13,
-      color: cs.primary,
+      color: context.delve.signal,
     );
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -699,7 +699,11 @@ class AssistContinueChip extends StatelessWidget {
               children: [
                 Text(l.assistContinue, style: style),
                 const SizedBox(width: DelveTokens.space1),
-                SymbolIcon(DelveIcons.openOutward, size: 18, color: cs.primary),
+                SymbolIcon(
+                  DelveIcons.openOutward,
+                  size: 18,
+                  color: context.delve.signal,
+                ),
               ],
             ),
           ),

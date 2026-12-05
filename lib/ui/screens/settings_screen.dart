@@ -292,6 +292,7 @@ class SettingsScreen extends ConsumerWidget {
     return SubPage(
       title: l.moreSettings,
       child: RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: () async {
           reload();
           try {
@@ -530,7 +531,7 @@ class _NotificationsState extends ConsumerState<_Notifications> {
                   SymbolIcon(
                     DelveIcons.check,
                     size: DelveTokens.iconMd,
-                    color: ctx.colors.primary,
+                    color: ctx.delve.signal,
                   ),
               ],
             ),
@@ -897,7 +898,7 @@ class _GeneralRow extends ConsumerWidget {
   }
 }
 
-/// Section eyebrow: accent, upper case, spaced.
+/// Section eyebrow: text-muted, upper case, spaced.
 class _Section extends StatelessWidget {
   const _Section(this.label);
   final String label;
@@ -915,7 +916,7 @@ class _Section extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: context.text.labelMedium!.copyWith(
-          color: context.colors.primary,
+          color: context.delve.textMuted,
           letterSpacing: 1.2,
         ),
       ),
@@ -1043,7 +1044,7 @@ class _DesktopPrefsRows extends ConsumerWidget {
               onSelectionChanged: (v) => ctl.setTextScale(v.single),
               style: SegmentedButton.styleFrom(
                 selectedBackgroundColor: context.colors.primaryContainer,
-                selectedForegroundColor: context.colors.primary,
+                selectedForegroundColor: context.colors.onPrimaryContainer,
               ),
             ),
           ),

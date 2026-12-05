@@ -106,7 +106,7 @@ class _RunPulseState extends State<RunPulse>
         SizedBox.square(
           dimension: RunPulse.box,
           child: CustomPaint(
-            painter: RunDotsPainter(_c, cs.primary, still: _still),
+            painter: RunDotsPainter(_c, context.delve.signal, still: _still),
           ),
         ),
         const SizedBox(width: DelveTokens.space2 + 2),

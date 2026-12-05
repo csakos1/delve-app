@@ -194,6 +194,7 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
     return SubPage(
       title: l.navApprovals,
       child: RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView(
           key: const Key('approvals.list'),

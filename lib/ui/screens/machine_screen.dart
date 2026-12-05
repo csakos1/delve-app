@@ -117,6 +117,7 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
       null => const Center(child: CircularProgressIndicator()),
       final Machine data when desktop => _desktopBody(context, data),
       final Machine data => RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView(
           key: const Key('machine.list'),
@@ -507,7 +508,7 @@ class _FilesystemLine extends StatelessWidget {
     final barColor = switch (fs.state) {
       MachineState.warn ||
       MachineState.alert => context.status(machineKind(fs.state)).fg,
-      _ => cs.primary,
+      _ => context.delve.signal,
     };
     String pair(double? a, double? b) => a == null || b == null
         ? '—'

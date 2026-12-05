@@ -266,7 +266,7 @@ class _MirrorScreenState extends ConsumerState<MirrorScreen> {
             child: Text(
               l.mirrorApps.toUpperCase(),
               style: context.text.labelMedium!.copyWith(
-                color: context.colors.primary,
+                color: context.delve.textMuted,
                 letterSpacing: 1.2,
               ),
             ),

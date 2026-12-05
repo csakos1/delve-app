@@ -184,6 +184,7 @@ class _ArchivedChatsScreenState extends ConsumerState<ArchivedChatsScreen> {
     } else {
       final more = agentMore;
       body = RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView.builder(
           key: const Key('archived.list'),

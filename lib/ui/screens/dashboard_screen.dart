@@ -195,6 +195,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
       ],
       child: RefreshIndicator(
+        color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -549,7 +550,7 @@ class WaterCard extends StatelessWidget {
             children: [
               ChartLegend(
                 label: last.station,
-                color: context.colors.primary,
+                color: context.delve.signal,
                 dashed: false,
                 markKey: const Key('water.legend.solid'),
               ),

@@ -25,9 +25,9 @@ class DelveMarkdown extends StatelessWidget {
     return MarkdownStyleSheet.fromTheme(context.theme).copyWith(
       p: body,
       a: body.copyWith(
-        color: cs.primary,
+        color: context.delve.signal,
         decoration: TextDecoration.underline,
-        decorationColor: cs.primary,
+        decorationColor: context.delve.signal,
       ),
       listBullet: body,
       h1: text.titleLarge,

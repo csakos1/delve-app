@@ -234,7 +234,7 @@ class GpuRow extends StatelessWidget {
   }
 }
 
-/// Stop (outlined, alert) or Start (filled, accent) llama-server; disabled
+/// Stop (outlined, alert) or Start (filled, ink) llama-server; disabled
 /// while one is on its way or without the helper. During a model switch it
 /// stays a disabled Stop, whatever the unit does in between.
 class LlamaButton extends ConsumerWidget {

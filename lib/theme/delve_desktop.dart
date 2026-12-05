@@ -393,15 +393,28 @@ ThemeData delveDesktopTheme(ThemeData base) {
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(
-        minimumSize: const Size.square(DelveDesktop.iconButton),
-        padding: EdgeInsets.zero,
-        iconSize: DelveDesktop.iconButtonIcon,
-        foregroundColor: cs.onSurfaceVariant,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DelveDesktop.iconButtonRadius),
-        ),
-      ),
+      style:
+          IconButton.styleFrom(
+            minimumSize: const Size.square(DelveDesktop.iconButton),
+            padding: EdgeInsets.zero,
+            iconSize: DelveDesktop.iconButtonIcon,
+            foregroundColor: cs.onSurfaceVariant,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(
+                DelveDesktop.iconButtonRadius,
+              ),
+            ),
+          ).copyWith(
+            // a toggled one keeps the phone's selection disc
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled)
+                  ? null
+                  : s.contains(WidgetState.selected)
+                  ? cs.onPrimaryContainer
+                  : cs.onSurfaceVariant,
+            ),
+            backgroundColor: base.iconButtonTheme.style?.backgroundColor,
+          ),
     ),
     inputDecorationTheme: base.inputDecorationTheme.copyWith(
       isDense: true,
@@ -416,7 +429,7 @@ ThemeData delveDesktopTheme(ThemeData base) {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: r8,
-        borderSide: BorderSide(color: cs.primary, width: DelveTokens.focusRing),
+        borderSide: BorderSide(color: dc.signal, width: DelveTokens.focusRing),
       ),
     ),
     cardTheme: base.cardTheme.copyWith(

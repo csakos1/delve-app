@@ -161,6 +161,7 @@ class _SchedulesScreenState extends ConsumerState<SchedulesScreen> {
         ),
         null => const Center(child: CircularProgressIndicator()),
         final List<Schedule> list => RefreshIndicator(
+          color: context.delve.signal,
           onRefresh: _refresh,
           child: ListView(
             padding: const EdgeInsets.only(
@@ -728,12 +729,16 @@ class _Fact extends StatelessWidget {
               style: mono
                   ? DelveText.mono.copyWith(color: color ?? cs.onSurface)
                   : context.text.bodyMedium!.copyWith(
-                      color: link ? cs.primary : color,
+                      color: link ? context.delve.signal : color,
                     ),
             ),
           ),
           if (link)
-            SymbolIcon(DelveIcons.chevronRight, size: 16, color: cs.primary),
+            SymbolIcon(
+              DelveIcons.chevronRight,
+              size: 16,
+              color: context.delve.signal,
+            ),
         ],
       ),
     );

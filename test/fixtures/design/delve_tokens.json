@@ -19,10 +19,12 @@
       "disabled": "#5c5f65"
     },
     "accent": {
-      "accent": "#5fd4ea",
-      "onAccent": "#062a32",
-      "accentContainer": "#163a42",
-      "onAccentContainer": "#bdeef8"
+      "accent": "#eceef0",
+      "onAccent": "#1d1e20",
+      "signal": "#6394f0",
+      "onSignal": "#06173a",
+      "accentContainer": "#1d386a",
+      "onAccentContainer": "#d6e4ff"
     },
     "status": {
       "ok": {
@@ -50,16 +52,16 @@
       "bg": "#18191b",
       "fg": "#d9dce0",
       "comment": "#9a9ea4",
-      "keyword": "#7fd8ec",
+      "keyword": "#8db4f5",
       "string": "#a8d38a",
       "number": "#e9b872"
     },
     "flutterColorScheme": {
       "brightness": "dark",
-      "primary": "0xFF5FD4EA",
-      "onPrimary": "0xFF062A32",
-      "primaryContainer": "0xFF163A42",
-      "onPrimaryContainer": "0xFFBDEEF8",
+      "primary": "0xFFECEEF0",
+      "onPrimary": "0xFF1D1E20",
+      "primaryContainer": "0xFF1D386A",
+      "onPrimaryContainer": "0xFFD6E4FF",
       "secondary": "0xFFADB1B6",
       "onSecondary": "0xFF1A1B1D",
       "secondaryContainer": "0xFF323438",
@@ -88,12 +90,14 @@
       "scrim": "0xFF000000",
       "inverseSurface": "0xFFECEEF0",
       "onInverseSurface": "0xFF1D1E20",
-      "inversePrimary": "0xFF006879",
+      "inversePrimary": "0xFF1D386A",
       "surfaceTint": "transparent"
     },
     "flutterDelveColorsExtension": {
       "textMuted": "0xFF9A9EA4",
       "textDisabled": "0xFF5C5F65",
+      "signal": "0xFF6394F0",
+      "onSignal": "0xFF06173A",
       "okFg": "0xFF72D28F",
       "okBg": "0xFF1B2A20",
       "okBorder": "0xFF2F5A3C",
@@ -109,7 +113,7 @@
       "codeBg": "0xFF18191B",
       "codeFg": "0xFFD9DCE0",
       "codeComment": "0xFF9A9EA4",
-      "codeKeyword": "0xFF7FD8EC",
+      "codeKeyword": "0xFF8DB4F5",
       "codeString": "0xFFA8D38A",
       "codeNumber": "0xFFE9B872",
       "scrim": "0xA3000000"
@@ -406,7 +410,7 @@
     "touch-target": 48,
     "top-bar": 56,
     "context-chip": 32,
-    "bottom-nav": 72,
+    "bottom-nav": 60,
     "list-row": 76,
     "composer-min": 98,
     "button": 48,
@@ -431,7 +435,7 @@
       "dash": "[5, 4] for comparison series"
     },
     "area": {
-      "belowBarData": "solid accent @ 12 % (no gradient)"
+      "belowBarData": "solid signal @ 12 % (no gradient)"
     },
     "bar": {
       "width": "64 % of slot",
@@ -444,18 +448,18 @@
     },
     "axisLabels": "monoSmall muted (y) · labelSmall muted (x)",
     "seriesColors": [
-      "#5fd4ea",
+      "#6394f0",
       "#adb1b6",
       "#ecb553"
     ]
   },
   "terminal": {
-    "note": "Round 6 (rev 2). xterm 4.0.0 TerminalTheme. Background is the recess (surface-lowest); the cursor is the only accent. Colours 16–255: standard xterm cube computed by xterm.dart (not themable).",
+    "note": "Round 6 (rev 2). xterm 4.0.0 TerminalTheme. Background is the recess (surface-lowest); the cursor is ink (= text-primary), the selection is signal at 25 %. Colours 16–255: standard xterm cube computed by xterm.dart (not themable).",
     "palette": {
       "background": "#0C0D0E",
       "foreground": "#D9DCE0",
-      "cursor": "#5FD4EA",
-      "selection": "#5FD4EA40",
+      "cursor": "#ECEEF0",
+      "selection": "#6394F040",
       "black": "#28292D",
       "red": "#EA6E66",
       "green": "#67C483",
@@ -479,15 +483,15 @@
     "use": {
       "background": "= surface-lowest. The terminal is a recess below the page (#111213).",
       "foreground": "= code-fg. Slightly below text-primary so bold/bright text still reads as brighter.",
-      "cursor": "= accent. Block cursor; the glyph under it is drawn in background.",
-      "selection": "= accent at 25 % alpha (0x40). xterm 4.0.0 paints the selection after the glyphs, so it must be translucent: it tints text and background alike. Under it fg 7.6:1, yellow 5.4:1, red 3.9:1.",
+      "cursor": "= text-primary (ink). Block cursor; the glyph under it is drawn in background.",
+      "selection": "= signal at 25 % alpha (0x40). xterm 4.0.0 paints the selection after the glyphs, so it must be translucent: it tints text and background alike. Under it fg 7.6:1, yellow 5.4:1, red 3.9:1.",
       "black": "= surface-3. Mostly used as a background (htop bars, tmux status).",
       "red": "Calmer alert-fg.",
       "green": "Calmer ok-fg.",
       "yellow": "Calmer warn-fg.",
-      "blue": "Soft blue, clearly apart from cyan.",
+      "blue": "Soft blue, lighter and less saturated than signal.",
       "magenta": "Muted violet.",
-      "cyan": "Darker than the accent so terminal output never reads as UI accent.",
+      "cyan": "Terminal output only; no UI colour is cyan any more.",
       "white": "= text-secondary.",
       "brightBlack": "Comments, dim text (5.1:1 on background).",
       "brightYellow": "Pale lemon (hue 51°): between yellow (amber 38°, warn family) and xterm colour 185 #D7D75F (60°) that systemd uses for warnings, so 185 reads as its stronger sibling, not a near-miss of yellow.",
@@ -499,8 +503,8 @@
     "flutterTerminalTheme": {
       "background": "0xFF0C0D0E",
       "foreground": "0xFFD9DCE0",
-      "cursor": "0xFF5FD4EA",
-      "selection": "0x405FD4EA",
+      "cursor": "0xFFECEEF0",
+      "selection": "0x406394F0",
       "black": "0xFF28292D",
       "red": "0xFFEA6E66",
       "green": "0xFF67C483",
@@ -523,7 +527,7 @@
     },
     "contrastOnBackground": {
       "foreground": 14.14,
-      "cursor": 11.2,
+      "cursor": 16.72,
       "black": 1.34,
       "red": 6.41,
       "green": 9.08,
@@ -609,8 +613,8 @@
       ],
       "sticky": {
         "off": "label text-primary",
-        "armed": "1.5 dp accent outline, accent label, clears after next key",
-        "locked": "accent fill, on-accent label, until tapped again"
+        "armed": "1.5 dp signal outline, signal label, clears after next key",
+        "locked": "accent-container fill, on-accent-container label, until tapped again"
       }
     },
     "tabDot": {
@@ -620,28 +624,1816 @@
       "refused": "6 dp square alert-fg"
     },
     "selection": {
-      "rgb": "#5FD4EA",
+      "rgb": "#6394F0",
       "alpha": 0.25,
-      "argb": "0x405FD4EA",
+      "argb": "0x406394F0",
       "paintOrder": "xterm 4.0.0 paints the selection after the glyphs (render.dart → _paintSelection last), so it must be translucent",
-      "seenOnBackground": "#213F45",
+      "seenOnBackground": "#222F46",
       "contrastUnderSelection": {
-        "foreground": 7.64,
-        "red": 3.92,
-        "green": 5.53,
-        "yellow": 5.43,
-        "blue": 4.83,
-        "magenta": 4.59,
-        "cyan": 5.46,
-        "white": 5.46,
-        "brightBlack": 3.62,
-        "brightYellow": 7.53,
-        "brightWhite": 8.67
+        "foreground": 8.13,
+        "red": 4.16,
+        "green": 5.7,
+        "yellow": 5.7,
+        "blue": 4.97,
+        "magenta": 4.85,
+        "cyan": 5.65,
+        "white": 5.71,
+        "brightBlack": 3.71,
+        "brightYellow": 7.99,
+        "brightWhite": 9.34
       }
     },
     "colour185": {
       "hex": "#D7D75F",
       "note": "systemd prints warnings in 256-colour 185; SYSTEMD_COLORS stays unset on the desktop. brightYellow was moved to #E9DC94 so yellow (amber) → brightYellow → 185 read as one family."
+    }
+  },
+  "files": {
+    "note": "Round 7. Files tab: SFTP on the Terminal's SSH connection. Uses existing colour, type, radius and elevation tokens; these are the new sizes.",
+    "sizes": {
+      "file-row": 56,
+      "file-tile": 40,
+      "file-tile-radius": 10,
+      "file-badge": 18,
+      "file-badge-icon": 12,
+      "breadcrumb-row": 48,
+      "breadcrumb-segment-padding": 6,
+      "quick-location-row": 48,
+      "quick-location-chip": 32,
+      "quick-location-chip-radius": 8,
+      "list-header": 32,
+      "checkbox": 18,
+      "checkbox-radius": 3,
+      "paste-bar-min": 64,
+      "paste-bar-radius": 16,
+      "transfer-chip": 32,
+      "transfer-row-tile": 40,
+      "transfer-progress": 4,
+      "conflict-choice-min": 56,
+      "trash-row": 72,
+      "fast-scroll-thumb": [
+        6,
+        48
+      ],
+      "fast-scroll-bubble": 56,
+      "preview-gutter": 34,
+      "nav-item-width-at-448": 89.6
+    },
+    "typography": {
+      "name": "Inter 14/20 400 (bodyMedium)",
+      "meta": "labelMedium",
+      "path": "JetBrains Mono 13 (breadcrumb) / monoSmall (rows, sheets)",
+      "preview": "JetBrains Mono 13/20, code-fg"
+    },
+    "colors": {
+      "tile": "surface-2",
+      "badge": "surface-4",
+      "rowPressed": "surface-1",
+      "rowSelected": "accent-container",
+      "quickLocationSelected": "accent-container / on-accent-container",
+      "pasteBar": "surface-3 + elevation-1",
+      "transferBar": "signal on surface-4",
+      "previewWell": "surface-lowest",
+      "imagePreviewBg": "#0C0D0E",
+      "hiddenName": "text-secondary",
+      "hiddenIcon": "text-muted"
+    },
+    "icons": {
+      "folder": "folder (FILL 1)",
+      "pdf": "picture_as_pdf",
+      "image": "image",
+      "text": "description",
+      "code": "code",
+      "structured": "data_object",
+      "archive": "folder_zip",
+      "executable": "terminal",
+      "video": "video_file",
+      "audio": "audio_file",
+      "other": "draft",
+      "symlinkBadge": "link",
+      "lockedBadge": "lock",
+      "navFiles": "folder",
+      "upload": "upload",
+      "trash": "delete",
+      "restore": "restore_from_trash",
+      "deleteForever": "delete_forever",
+      "move": "content_cut",
+      "paste": "content_paste",
+      "saveToDesktop": "drive_folder_upload"
+    },
+    "behaviour": {
+      "downloadDir": "Downloads/Delve",
+      "transfersConcurrent": 1,
+      "listPageSize": 500,
+      "clipboardTimeoutMin": 10,
+      "previewTextMaxBytes": 1048576,
+      "trash": "freedesktop trash in ~/.local/share/Trash; outside home: delete permanently with confirmation",
+      "lock": "shared with Terminal (15 min, BiometricPrompt)"
+    },
+    "notification": {
+      "channel": "transfers",
+      "importance": "LOW",
+      "foregroundServiceType": "dataSync",
+      "ongoingWhileRunning": true
+    },
+    "nav": {
+      "items": [
+        "Chats",
+        "Terminal",
+        "Files",
+        "Dashboard",
+        "More"
+      ],
+      "icons": [
+        "chat_bubble",
+        "terminal",
+        "folder",
+        "dashboard",
+        "more_horiz"
+      ],
+      "note": "The code’s icons (round 13e). Geometry and motion: nav."
+    },
+    "editor": {
+      "note": "Round 7b text editor (23n). Existing colour/type/radius/motion tokens only; these are the sizes.",
+      "limits": {
+        "maxBytes": 1048576,
+        "encoding": "UTF-8",
+        "tabSpaces": 4,
+        "undoGroupPauseMs": 1000
+      },
+      "sizes": {
+        "topBarMin": 56,
+        "saveButton": 40,
+        "saveButtonRadius": 12,
+        "saveButtonPaddingH": 16,
+        "saveIcon": 18,
+        "dirtyDot": 8,
+        "dirtyDotGap": 6,
+        "statusRowMin": 32,
+        "statusIcon": 14,
+        "wellInset": 8,
+        "wellRadius": 12,
+        "wellPadding": [
+          8,
+          0,
+          8,
+          4
+        ],
+        "gutter": 34,
+        "gutterPaddingRight": 10,
+        "changedBar": 2,
+        "caret": 2,
+        "hScrollThumb": 3,
+        "extraKeyRow": 48,
+        "extraKeys": 9,
+        "extraKeyWidthAt448": 49.8,
+        "extraKeyPill": 32
+      },
+      "text": {
+        "editor": "DelveText.mono 13/20 (height 1.54), codeFg",
+        "title": "titleSmall 15/20",
+        "subtitle": "DelveText.monoSmall, textMuted",
+        "status": "labelMedium textMuted + 14 dp FILL icon"
+      },
+      "colors": {
+        "well": "surfaceContainerLowest",
+        "currentLine": "surfaceContainerLow",
+        "caret": "signal",
+        "selection": "terminal.selection #6394F040",
+        "gutter": "textMuted / onSurface (current)",
+        "changedBar": "onSurfaceVariant",
+        "dirtyDot": "onSurface",
+        "save": "primary / onPrimary (ink)",
+        "saveDisabled": "onSurface 12 % / 38 %"
+      },
+      "icons": {
+        "edit": "edit",
+        "save": "save",
+        "undo": "undo",
+        "redo": "redo",
+        "conflict": "sync_problem",
+        "overwrite": "upload_file",
+        "reload": "refresh",
+        "discard": "edit_off",
+        "readOnly": "lock",
+        "saveCopy": "save_as"
+      },
+      "extraKeys": [
+        "Tab",
+        "←",
+        "↓",
+        "↑",
+        "→",
+        "Home",
+        "End",
+        "Undo",
+        "Redo"
+      ]
+    }
+  },
+  "general": {
+    "note": "Round 8. General chat: phone → OpenRouter directly. No new colours; these are sizes, roles and behaviour.",
+    "roles": {
+      "marker": "infoFg (DelveColors.infoFg) · cloud 14",
+      "modelChip": "surfaceContainerHigh / onSurface; warn variant warnBg + warnFg + warnBorder",
+      "selectedModelRow": "primaryContainer / onPrimaryContainer",
+      "filterChipSelected": "primaryContainer / onPrimaryContainer",
+      "mandatoryThinking": "primaryContainer / onPrimaryContainer + lock 14 (Thinking ON is the same fill without the lock)",
+      "writingLine": "signal (the Agent’s live line)",
+      "footer": "labelSmall textMuted"
+    },
+    "sizes": {
+      "modelChip": 32,
+      "modelChipRadius": 16,
+      "modelChipRing": 18,
+      "modelChipMaxChars": 14,
+      "modelRow": 72,
+      "modelRowPadding": [
+        8,
+        4,
+        8,
+        20
+      ],
+      "capabilityIcon": 16,
+      "pickerSearch": 48,
+      "filterChipRow": 48,
+      "filterChip": 32,
+      "filterChipRadius": 8,
+      "segmentedMin": 72,
+      "segmentedRadius": 16,
+      "footerMin": 24,
+      "writingDot": 6,
+      "streamCaret": [
+        8,
+        16
+      ],
+      "switchMarkerIcon": 14,
+      "errorBannerAction": 36,
+      "plusSheetRow": 60,
+      "systemPromptMin": 112,
+      "keyBar": 4
+    },
+    "icons": {
+      "general": "cloud",
+      "agent": "computer",
+      "modelSwitch": "swap_horiz",
+      "image": "image",
+      "thinking": "psychology",
+      "mandatoryLock": "lock",
+      "favourite": "star",
+      "stopped": "stop_circle",
+      "e401": "key_off",
+      "e402": "account_balance_wallet",
+      "e404": "shield",
+      "e429": "hourglass_top (after the countdown ring)",
+      "network": "wifi_off",
+      "noImages": "hide_image",
+      "key": "key",
+      "privacy": "shield",
+      "export": "ios_share",
+      "import": "upload_file"
+    },
+    "behaviour": {
+      "modelListOrder": "Favourites (user order), then all models A–Z by name",
+      "switchConfirm": false,
+      "filterChipsVisible": "when an OpenRouter key is saved",
+      "costHiddenBelow": 0.0001,
+      "imagesPerMessage": 4,
+      "imageMaxLongSide": 2048,
+      "imageJpegQuality": 85,
+      "zdr": "required on every request (provider.data_collection deny + zdr); models without a ZDR provider are disabled",
+      "storage": "chats on the phone; export/import .zip with manifest.json"
+    },
+    "demo": {
+      "date": "Mon 9 Nov, 21:14",
+      "key": "delve-phone",
+      "limit": 10.0,
+      "used": 3.18,
+      "resets": "1 Dec",
+      "defaultModel": "z-ai/glm-5.3",
+      "favourites": [
+        {
+          "name": "GLM 5.3",
+          "id": "z-ai/glm-5.3",
+          "in": 1.4,
+          "out": 4.4,
+          "context": "1M",
+          "image": false,
+          "thinking": true
+        },
+        {
+          "name": "GLM 5.3 Flash",
+          "id": "z-ai/glm-5.3-flash",
+          "in": 0.09,
+          "out": 0.3,
+          "context": "1M",
+          "image": true,
+          "thinking": true
+        }
+      ]
+    }
+  },
+  "models": {
+    "note": "Round 9. Switching the local model (preset) of llama-server. No new colours; sizes, roles, icons and behaviour.",
+    "roles": {
+      "loadedModelRow": "primaryContainer / onPrimaryContainer (check)",
+      "modelSelectRow": "surfaceContainerHigh on a surfaceContainerLow card; pressed surfaceContainerHighest; disabled = 1 dp outlineVariant, textDisabled",
+      "switching": "infoFg (DelveColors.infoFg) · sync",
+      "switchingBarSegment": "onSurfaceVariant on surfaceContainerHighest",
+      "capabilityPresent": "onSurfaceVariant",
+      "capabilityAbsent": "textMuted",
+      "failed": "alertFg / alertBg / alertBorder",
+      "queueHeld": "infoFg / infoBg / infoBorder",
+      "confirmIdle": "primary / onPrimary",
+      "confirmStopsRun": "error / onError"
+    },
+    "sizes": {
+      "modelSelectRowMin": 48,
+      "modelSelectRowRadius": 12,
+      "modelSelectRowMargin": [
+        4,
+        -8
+      ],
+      "modelSelectRowPadding": [
+        6,
+        6,
+        6,
+        8
+      ],
+      "modelSelectRowIcon": 20,
+      "pickerRowMin": 72,
+      "pickerRowPadding": [
+        8,
+        20
+      ],
+      "pickerRowGap": 12,
+      "pickerCheck": 22,
+      "capabilityIcon": 16,
+      "capabilityGap": 4,
+      "capabilityGroupGap": 12,
+      "disabledReasonIcon": 14,
+      "switchingBar": 2,
+      "commandWellRadius": 8,
+      "commandWellPadding": [
+        2,
+        2,
+        2,
+        12
+      ],
+      "commandCopyButton": 40,
+      "bannerAction": 40,
+      "dashboardLineMin": 32,
+      "dashboardLineIcon": 16,
+      "dialogConsequenceIcon": 20,
+      "plusSheetRow": 60,
+      "usageModelIndent": 44
+    },
+    "icons": {
+      "changeModel": "unfold_more",
+      "loaded": "check",
+      "switch": "swap_horiz",
+      "switching": "sync",
+      "imageInput": "image",
+      "noImageInput": "hide_image",
+      "thinking": "psychology",
+      "alwaysThinks": "psychology (FILL 1)",
+      "noThinking": "psychology (textMuted)",
+      "disabledReason": "block",
+      "queueHeld": "schedule_send",
+      "failed": "error",
+      "down": "error",
+      "stopsRun": "stop_circle",
+      "copy": "content_copy",
+      "openInTerminal": "terminal",
+      "start": "play_arrow",
+      "stop": "power_settings_new",
+      "photos": "photo_library",
+      "camera": "photo_camera",
+      "file": "attach_file"
+    },
+    "behaviour": {
+      "entryPoints": "12 Dashboard → System card and 13a System → llama-server card; none in chat",
+      "minAgentContext": 65536,
+      "pickerOrder": "desktop preset order; presets that cannot be loaded last; no search, no favourites",
+      "confirm": "always while llama-server runs; none while it is stopped (the pick only changes what Start loads)",
+      "confirmButton": "filled primary “Switch”; filled error “Stop run and switch” when a run will be stopped",
+      "changeWhileStopped": true,
+      "duringSwitch": "Model row and Stop disabled; Context, Slots, Generation show —; queue held",
+      "elapsed": "m:ss from the desktop's start time, tabular mono, 1 s tick; no percent anywhere",
+      "syncIconTurnMs": 1200,
+      "failedBannerLifetime": "until Dismiss or the next successful switch; kept by the desktop",
+      "failedBannerDown": "no Dismiss; leaves when llama-server runs again",
+      "dashboardFailure": "one line in the System card → System",
+      "usageLastAnswer": "always, under Context",
+      "usageRunModel": "only when the chat's runs used more than one model",
+      "thinkingPill": "switchable = as today · always = locked (24) · none = hidden; per-chat choice kept across switches",
+      "noImageInput": "Photos and Camera disabled in the “+” sheet, info banner with the model name; File stays enabled without image types"
+    },
+    "strings": {
+      "pickerTitle": "Local models",
+      "pickerSubtitle": "One model is loaded at a time.",
+      "pickerSubtitleStopped": "llama-server is stopped. Start loads the model you pick.",
+      "pickerFooter": "Presets live on the desktop in ~/.config/delve/llama.",
+      "reasonContext": "Needs 65,536 tok of context for the agent",
+      "reasonMissing": "Model file not found",
+      "loadsOnStart": "loads on Start",
+      "switching": "switching",
+      "loading": "Loading {model}…",
+      "startedFrom": "Started from {device} · {time}",
+      "confirmTitle": "Switch to {model}?",
+      "confirmBody": "Loading takes about a minute. Messages you send meanwhile wait.",
+      "confirmRun": "The active run will be stopped.",
+      "confirmRunChat": "in “{chat}”",
+      "confirmQueue": "{n} queued messages run on the new model.",
+      "confirmCancel": "Cancel",
+      "confirmSwitch": "Switch",
+      "confirmStopAndSwitch": "Stop run and switch",
+      "queueSwitch": "{n} messages wait for the new model.",
+      "queueDown": "{n} messages wait until llama-server is back.",
+      "failed": "Couldn’t load {new}. Back on {previous}.",
+      "failedDown": "Couldn’t load {new} and couldn’t go back to {previous}. llama-server is down.",
+      "failedDashboard": "Couldn’t load {new} · back on {previousQuant}",
+      "failedDashboardDown": "Switch failed — llama-server is down",
+      "journalCommand": "journalctl --user -u llama-server -n 50",
+      "lastAnswer": "Last answer",
+      "cantReadImages": "{modelName} can’t read images",
+      "changedIn": "The local model is changed in More → System.",
+      "capImages": "Images",
+      "capTextOnly": "Text only",
+      "capThinking": "Thinking",
+      "capAlways": "Always thinks",
+      "capNoThinking": "No thinking"
+    }
+  },
+  "news": {
+    "note": "Round 10c. News in direction D3 “Topic colour”. Replaces the round-10 visual values; behaviour unchanged. Topic colours are the only colours outside the base palette.",
+    "topics": {
+      "sailing": {
+        "color": "#84CBD9",
+        "tagTint": "#324548",
+        "tileTint": "#263336",
+        "readLabel": "#61949E",
+        "readEdge": "#45656C",
+        "glyph": "sailing"
+      },
+      "local_ai": {
+        "color": "#B5A2EC",
+        "tagTint": "#3B3749",
+        "tileTint": "#2B2936",
+        "readLabel": "#8477AB",
+        "readEdge": "#5B5375",
+        "glyph": "memory"
+      },
+      "linux": {
+        "color": "#B9C77B",
+        "tagTint": "#3B3F30",
+        "tileTint": "#2C2F24",
+        "readLabel": "#87915C",
+        "readEdge": "#5D6342",
+        "glyph": "terminal"
+      },
+      "hardware": {
+        "color": "#D8A77C",
+        "tagTint": "#423830",
+        "tileTint": "#312A24",
+        "readLabel": "#9C7A5C",
+        "readEdge": "#6B5542",
+        "glyph": "developer_board"
+      },
+      "development": {
+        "color": "#86C2B6",
+        "tagTint": "#303E3D",
+        "tileTint": "#242E2D",
+        "readLabel": "#638D85",
+        "readEdge": "#46615C",
+        "glyph": "code"
+      },
+      "games_film": {
+        "color": "#E29BC4",
+        "tagTint": "#443640",
+        "tileTint": "#32282F",
+        "readLabel": "#A3728F",
+        "readEdge": "#6F5063",
+        "glyph": "sports_esports"
+      },
+      "tech": {
+        "color": "#A6BCC6",
+        "tagTint": "#383F43",
+        "tileTint": "#2A2F32",
+        "readLabel": "#798990",
+        "readEdge": "#545E64",
+        "glyph": "devices"
+      },
+      "hungary": {
+        "color": "#D8A09A",
+        "tagTint": "#423737",
+        "tileTint": "#312929",
+        "readLabel": "#9C7572",
+        "readEdge": "#6B5250",
+        "glyph": "home_pin"
+      },
+      "world": {
+        "color": "#CFC3A2",
+        "tagTint": "#403E39",
+        "tileTint": "#2F2E2A",
+        "readLabel": "#968E77",
+        "readEdge": "#666253",
+        "glyph": "public"
+      }
+    },
+    "topicFallback": {
+      "color": "#ADB1B6",
+      "tagTint": "#393A3D",
+      "tileTint": "#2A2B2D",
+      "readLabel": "#7E8185",
+      "readEdge": "#575A5C",
+      "glyph": "label",
+      "note": "for a topic id the app does not know"
+    },
+    "topicRules": {
+      "tagTint": "color at 22 % over surface-1 (#18191B)",
+      "tileTint": "color at 16 % over background (#111213); in a sheet over surface-3",
+      "readLabel": "color at 70 % over background",
+      "readEdge": "color at 45 % over background",
+      "usedFor": [
+        "topic label",
+        "edge",
+        "topic glyph and tile",
+        "chip dot",
+        "Must read tag"
+      ],
+      "neverFor": [
+        "buttons",
+        "links",
+        "status",
+        "selection",
+        "titles",
+        "text"
+      ],
+      "keyedBy": "topic id; names come from the server",
+      "colorPicker": false
+    },
+    "roles": {
+      "unreadTitle": "titleSmall / onSurface",
+      "readTitle": "bodyMedium / onSurfaceVariant",
+      "why": "bodyMedium / onSurfaceVariant",
+      "meta": "labelMedium / textMuted",
+      "topicLabel": "labelSmall caps / topic color (read: readLabel)",
+      "mustReadTag": "labelSmall / topic color on tagTint",
+      "yourSetup": "labelSmall / onSurface (read: onSurfaceVariant)",
+      "releases": "labelSmall / onSurfaceVariant",
+      "edge": "topic color (read, own edge only: readEdge)",
+      "sectionName": "titleMedium / topic color",
+      "savedMarker": "onSurfaceVariant",
+      "selected": "primaryContainer / onPrimaryContainer — filter chip, feedback icon, Save",
+      "pressedRow": "surfaceContainer (surface-2)",
+      "whyQuote": "bodyLarge w500 / onSurface, edge in topic color",
+      "aiEyebrow": "DelveText.monoSmall / textMuted",
+      "summary": "bodyLarge / onSurface, between 1 dp outlineVariant rules",
+      "textStateBlock": "1 dp outlineVariant, no fill",
+      "queued": "infoFg",
+      "failedReason": "textMuted",
+      "failingFeedsLine": "textMuted",
+      "feedStatus": {
+        "ok": "okFg",
+        "not_modified": "infoFg",
+        "skipped": "infoFg",
+        "error": "alertFg"
+      }
+    },
+    "sizes": {
+      "edgeWidth": 3,
+      "edgeRadius": 1.5,
+      "edgeToText": 12,
+      "sectionEdgeX": 31,
+      "sectionEdgeToText": 14,
+      "sectionTextX": 48,
+      "sectionEdgeOverhang": 2,
+      "tagsLineHeight": 22,
+      "tagsGap": 8,
+      "tagsToTitle": 5,
+      "tagsWrapGap": 4,
+      "topicLabelGlyph": 14,
+      "topicLabelGap": 5,
+      "mustTagHeight": 22,
+      "mustTagRadius": 6,
+      "mustTagPadding": [
+        0,
+        7,
+        0,
+        5
+      ],
+      "mustTagGlyph": 13,
+      "markerGlyph": 14,
+      "titleMaxLines": 2,
+      "titleToWhy": 2,
+      "whyMaxLines": 1,
+      "whyMaxLinesDashboard": 2,
+      "toMeta": 4,
+      "savedIcon": 16,
+      "rowGapOwnEdge": 18,
+      "rowGapSection": 16,
+      "rowGapDashboard": 14,
+      "pressedSpread": 8,
+      "pressedRadius": 4,
+      "sectionHeaderMin": 52,
+      "sectionHeaderGap": 12,
+      "sectionHeaderTop": 4,
+      "tile": 32,
+      "tileRadius": 10,
+      "tileGlyph": 20,
+      "showAllRow": 48,
+      "dayHeaderPadding": [
+        16,
+        16,
+        8,
+        48
+      ],
+      "pageSize": 10,
+      "chipDot": 8,
+      "chipDotGap": 6,
+      "chipRow": 48,
+      "blockPadding": [
+        12,
+        16,
+        16
+      ],
+      "blockHeaderMin": 48,
+      "blockHeaderToRows": 6,
+      "blockLineMin": 40,
+      "blockLastWeekRow": 48,
+      "blockMaxRows": 4,
+      "readingPadding": [
+        6,
+        20,
+        28
+      ],
+      "readingColumn": 408,
+      "readingLineHeight": 24,
+      "readingParagraphSpacing": 12,
+      "readingSubheadSpacing": [
+        20,
+        8
+      ],
+      "pillHeight": 24,
+      "pillRadius": 7,
+      "pillPadding": [
+        0,
+        9,
+        0,
+        7
+      ],
+      "tagsToHeadline": 12,
+      "headlineToByline": 12,
+      "bylineToWhy": 16,
+      "whyEdgeToText": 14,
+      "whyToSummary": 18,
+      "summaryPadding": 14,
+      "summaryToText": 20,
+      "sourcesLabelTop": 22,
+      "sourceRow": 48,
+      "sourceGroupRadius": 12,
+      "sourcesListed": 5,
+      "sourcesCollapsedTo": 4,
+      "textStateRadius": 16,
+      "textStatePadding": 16,
+      "textStateButton": 40,
+      "releaseRow": 48,
+      "feedbackRowMin": 56,
+      "feedbackIcon": 20,
+      "toggleDisc": 40,
+      "topBarIcon": 22,
+      "topicRowMin": 60,
+      "topicRowGlyph": 22,
+      "feedRowMin": 64,
+      "stepperHeight": 40,
+      "stepperButton": 40,
+      "descriptionMaxChars": 600
+    },
+    "typography": {
+      "articleBody": {
+        "role": "bodyLarge",
+        "fontSize": 15,
+        "lineHeight": 24,
+        "height": 1.6,
+        "flutter": "DelveText.article"
+      },
+      "articleTitle": "headlineSmall",
+      "articleSubhead": "titleMedium",
+      "summary": {
+        "role": "bodyLarge",
+        "lineHeight": 24
+      },
+      "whyQuote": {
+        "role": "bodyLarge",
+        "fontWeight": 500
+      },
+      "topicLabel": {
+        "role": "labelSmall",
+        "uppercase": true,
+        "letterSpacingEm": 0.08
+      }
+    },
+    "icons": {
+      "more": "newspaper",
+      "mustRead": "flag (FILL 1)",
+      "setup": "desktop_windows",
+      "releases": "sell",
+      "saved": "bookmark",
+      "aiSummary": "psychology",
+      "summaryPending": "hourglass_top",
+      "fetchText": "article",
+      "queued": "schedule",
+      "tryAgain": "refresh",
+      "openOriginal": "open_in_new",
+      "moreLikeThis": "thumb_up",
+      "lessLikeThis": "thumb_down",
+      "hideSource": "visibility_off",
+      "copyLink": "link",
+      "lastWeek": "history",
+      "failingFeeds": "rss_feed",
+      "showAllSources": "expand_more",
+      "settings": "settings",
+      "reorder": "drag_indicator",
+      "digest": "schedule",
+      "push": "notifications",
+      "perDay": "tune",
+      "deleteFeed": "delete"
+    },
+    "behaviour": {
+      "entryPoints": "Dashboard News block and More → News; no bottom tab",
+      "dashboardOrder": [
+        "Water",
+        "Brief",
+        "News",
+        "Watches",
+        "System"
+      ],
+      "blockStories": "best unread per topic, last 24 h, by score; 4 if four topics have one, else 3; must-read first",
+      "minScoreShown": 5,
+      "mustReadScore": 9,
+      "tapStory": "reading view, never the browser",
+      "longPressRow": "menu",
+      "longPressBlockRow": "copy link",
+      "allView": "one section per topic that is on: the best 3 of the day + Show all N",
+      "topicView": "newest first, one edge per day, 10 per page, Load older",
+      "age": "under 24 h: “2 h”; then weekday; after 6 days: “12 Nov”",
+      "save": "top bar toggle; saved stories stay offline until removed",
+      "offlineOpened": "7 days",
+      "feedback": "more / less exclusive, second tap clears; hide source undone in settings; sent later when offline",
+      "queuedState": "no spinner, no Cancel, no time",
+      "sources": "after the text; lead first (“text from here”); up to 5 listed, else 4 + Show all N",
+      "failingFeedsFrom": 3,
+      "storiesKeptDays": 30,
+      "push": {
+        "channel": "News",
+        "importance": "default",
+        "score": 9,
+        "maxPerDay": 2,
+        "perDayRange": [
+          0,
+          5
+        ],
+        "from": "digest time (07:00)",
+        "until": "22:00",
+        "tap": "reading view"
+      },
+      "chipOrder": [
+        "All",
+        "Saved",
+        "topics that are on"
+      ],
+      "savedView": "topics mixed, rows with their own edge",
+      "lastWeek": "sub-page from the Monday row; rows with their own edge, best first",
+      "whyInLists": "unread stories only, 1 line; Dashboard: under the first row only, 2 lines",
+      "readState": "own edge: edge and label dim; on a section edge: only the text dims",
+      "hideFeed": "names the feed; not offered for Google News stories",
+      "releaseDay": "tags with time and link; no notes, no summary, no Fetch text",
+      "noWhy": "the quote is left out",
+      "feedDetail": "no Check now",
+      "notificationColour": "none — small-icon tint stays the Delve signal #6394F0"
+    },
+    "strings": {
+      "moreSubtitle": "What the agent found for you",
+      "new": "{n} new",
+      "firstRound": "The first stories arrive after the next round",
+      "firstRoundSub": "Rounds run every hour",
+      "nothingNew": "Nothing new · last round {time}",
+      "lastWeek": "Last week · {n} stories you missed",
+      "failingFeeds": "{n} feeds are failing",
+      "mustRead": "Must read",
+      "yourSetup": "Your setup",
+      "releases": "Releases",
+      "sources": "{n} sources",
+      "showAll": "Show all {n}",
+      "loadOlder": "Load older",
+      "lastRound": "Last round {time} · {n} stories today",
+      "aiSummary": "AI summary",
+      "aiNote": "AI note",
+      "why": "Why",
+      "aiDisclaimer": "Written by the local model. It can contain errors.",
+      "summaryPending": "The summary is written when llama-server is idle.",
+      "fromTheFeed": "From the feed",
+      "teaserOnly": "Only the feed’s teaser is here.",
+      "fetchText": "Fetch text",
+      "queued": "Fetching text · within the hour",
+      "noText": "No article text",
+      "tryAgain": "Try again",
+      "reasonRobots": "The site doesn’t allow automatic reading (robots.txt).",
+      "reasonNoText": "The page builds itself with scripts or asked for a bot check, so no text came back.",
+      "reasonUnresolved": "The Google News link didn’t lead to an article.",
+      "reasonHttp403": "The site refused the request (HTTP 403).",
+      "reasonTimeout": "The site didn’t answer in 20 s.",
+      "openOriginal": "Open original",
+      "opensInBrowser": "{host} · opens in your browser",
+      "textFromHere": "text from here",
+      "teach": "Teach the agent",
+      "moreLikeThis": "More like this",
+      "lessLikeThis": "Less like this",
+      "hideSource": "Hide {feed}",
+      "save": "Save",
+      "removeFromSaved": "Remove from saved",
+      "copyLink": "Copy link",
+      "savedCopy": "Saved copy from {time} · readable offline for 7 days",
+      "pushSetting": "At most 2 must-reads a day",
+      "sectionCount": "{n} today",
+      "teaserSub": "The agent fetches the article within the hour and writes a summary after it.",
+      "queuedSub": "It appears here when it is ready.",
+      "releasesToday": "{n} releases today",
+      "releaseNote": "A day of releases is one row. It has no article text and no summary.",
+      "lastWeekSub": "{from} – {to} · {n} stories you did not open, best first",
+      "sourcesLabel": "{n} sources"
+    }
+  },
+  "desktop": {
+    "note": "Round 11b. Desktop app (Linux, macOS, web), direction D1 Workbench. Used from 720 px window width; below that the phone layout and every phone token apply unchanged. px = dp at text scale 1.0.",
+    "window": {
+      "minWidth": 720,
+      "minHeight": 560,
+      "phoneLayoutBelow": 720,
+      "macosSafeArea": {
+        "width": 76,
+        "height": 40
+      }
+    },
+    "breakpoints": {
+      "listOverlayBelow": 900,
+      "inspectorOverlayBelow": 1232,
+      "listNarrowBelow": 1340,
+      "dashboardOneColumnBelow": 820,
+      "dashboardTwoColumnsBelow": 1100,
+      "wide": 1920,
+      "inspectorTwoTabsFrom": 2200,
+      "statusBarDropRunBelow": 1100
+    },
+    "panes": {
+      "rail": {
+        "width": 52
+      },
+      "list": {
+        "min": 240,
+        "default": 300,
+        "defaultNews": 360,
+        "defaultWide": 340,
+        "max": 420
+      },
+      "content": {
+        "min": 600,
+        "readingColumn": 720,
+        "readingColumnWide": 760,
+        "detailColumn": 680,
+        "gutter": 20
+      },
+      "inspector": {
+        "min": 300,
+        "default": 340,
+        "max": 480
+      },
+      "dock": {
+        "minHeight": 160,
+        "defaultHeight": 262,
+        "maxHeightFraction": 0.6,
+        "tabRow": 34
+      },
+      "header": 48,
+      "pageHeader": 66,
+      "dashboardMaxWidth": 1840,
+      "dashboardGap": 16,
+      "dividerGrab": 6,
+      "dividerLine": 2,
+      "dividerHoverDelayMs": 150
+    },
+    "surfaces": {
+      "rail": "surface-2",
+      "statusBar": "surface-2",
+      "list": "surface-1",
+      "inspector": "surface-1",
+      "content": "background",
+      "dock": "surface-lowest",
+      "menu": "surface-3",
+      "popover": "surface-3",
+      "dialog": "surface-3",
+      "tooltip": "surface-4",
+      "snackbar": "surface-3"
+    },
+    "statusBar": {
+      "height": 24,
+      "heightAt1_3": 30,
+      "paddingH": 12,
+      "segmentGap": 14,
+      "textStyle": "monoSmall",
+      "dot": 7,
+      "icon": 13,
+      "left": [
+        "connection",
+        "inbox",
+        "approvals"
+      ],
+      "right": [
+        "run",
+        "model",
+        "slot",
+        "vram",
+        "temperature"
+      ]
+    },
+    "rail": {
+      "item": {
+        "width": 40,
+        "height": 34,
+        "radius": 10,
+        "icon": 20,
+        "gap": 2
+      },
+      "groupDivider": {
+        "width": 24,
+        "height": 1,
+        "margin": 6
+      },
+      "markSlot": 34,
+      "mark": 20,
+      "badge": {
+        "height": 16,
+        "minWidth": 16,
+        "radius": 8,
+        "fontSize": 10.5,
+        "warnBg": "#ECB553",
+        "warnFg": "#2A1D04",
+        "neutralBg": "#323438",
+        "neutralFg": "#ECEEF0"
+      },
+      "dot": 8,
+      "tooltipDelayMs": 500
+    },
+    "density": {
+      "rowTwoLine": 52,
+      "rowOneLine": 32,
+      "rowStep": 30,
+      "rowTable": 32,
+      "rowRadius": 8,
+      "rowPadding": [
+        8,
+        10
+      ],
+      "button": {
+        "height": 32,
+        "radius": 8,
+        "paddingH": 12
+      },
+      "buttonSmall": {
+        "height": 28,
+        "radius": 7,
+        "paddingH": 10
+      },
+      "iconButton": {
+        "size": 28,
+        "radius": 6,
+        "icon": 18
+      },
+      "iconButtonRow": {
+        "size": 22,
+        "icon": 16
+      },
+      "chip": {
+        "height": 26,
+        "paddingH": 10
+      },
+      "switch": {
+        "width": 40,
+        "height": 24,
+        "thumbOn": 16,
+        "thumbOff": 12
+      },
+      "textField": {
+        "height": 36,
+        "radius": 8,
+        "paddingH": 10
+      },
+      "card": {
+        "radius": 14,
+        "padding": [
+          14,
+          16,
+          16,
+          16
+        ],
+        "gap": 10
+      },
+      "toolStep": {
+        "header": 32,
+        "radius": 10
+      },
+      "approvalCard": {
+        "radius": 12,
+        "padding": 12
+      },
+      "composer": {
+        "radius": 20,
+        "plus": 32,
+        "send": 34,
+        "thinkingPill": 28,
+        "maxWidth": 720,
+        "bottom": 14
+      },
+      "menuRow": 30,
+      "paletteRow": 38,
+      "keyCap": {
+        "height": 18,
+        "radius": 4,
+        "fontSize": 10.5
+      }
+    },
+    "typography": {
+      "paneTitle": {
+        "family": "Jost",
+        "size": 16,
+        "height": 22,
+        "weight": 500
+      },
+      "pageTitle": {
+        "family": "Jost",
+        "size": 24,
+        "height": 30,
+        "weight": 400
+      },
+      "rowTitle": {
+        "family": "Inter",
+        "size": 13,
+        "height": 18,
+        "weight": 600
+      },
+      "rowSecondary": {
+        "family": "Inter",
+        "size": 12.5,
+        "height": 17,
+        "weight": 400
+      },
+      "meta": {
+        "family": "Inter",
+        "size": 11.5,
+        "height": 16,
+        "weight": 500
+      },
+      "control": {
+        "family": "Inter",
+        "size": 13,
+        "height": 18,
+        "weight": 600
+      },
+      "eyebrow": {
+        "family": "Inter",
+        "size": 11,
+        "height": 14,
+        "weight": 600,
+        "letterSpacing": 0.7,
+        "uppercase": true
+      },
+      "monoDesktop": {
+        "family": "JetBrainsMono",
+        "size": 12.5,
+        "height": 18,
+        "weight": 400
+      },
+      "unchanged": [
+        "bodyLarge 15/22 (messages)",
+        "DelveText.mono 13/19 (commands)",
+        "DelveText.article 15/24 (reading)",
+        "DelveText.monoSmall 11.5/16"
+      ]
+    },
+    "states": {
+      "hover": "one surface step up; filled buttons +8 % white",
+      "hoverFilled": "#6FD9EC",
+      "pressedFilled": "#51BBD0",
+      "pressed": "two surface steps up",
+      "focus": {
+        "width": 2,
+        "offset": 2,
+        "color": "signal",
+        "keyboardOnly": true
+      },
+      "selectedRow": "surface-3",
+      "selectedNav": "accent-container",
+      "selectedTab": "text-primary + 2 px signal underline",
+      "dragTarget": {
+        "frame": "2 px dashed signal",
+        "radius": 16,
+        "fill": "accent-container at 55 %",
+        "inset": 8
+      }
+    },
+    "layers": {
+      "menu": {
+        "radius": 10,
+        "padding": 5,
+        "minWidth": 200,
+        "row": 30,
+        "rowRadius": 6
+      },
+      "popover": {
+        "radius": 12,
+        "padding": 12,
+        "gap": 8
+      },
+      "dialog": {
+        "radius": 16,
+        "padding": 20,
+        "width": 460
+      },
+      "palette": {
+        "width": 660,
+        "top": 84,
+        "radius": 16,
+        "field": 52,
+        "row": 38,
+        "footer": 36
+      },
+      "shortcutSheet": {
+        "width": 940
+      },
+      "tooltip": {
+        "radius": 6,
+        "padding": [
+          5,
+          8
+        ]
+      },
+      "snackbar": {
+        "radius": 10,
+        "height": 40,
+        "seconds": 6
+      },
+      "approvalNotice": {
+        "width": 380,
+        "radius": 12,
+        "margin": 16
+      },
+      "scrollbar": {
+        "width": 6,
+        "hoverWidth": 8,
+        "radius": 3,
+        "inset": 3
+      },
+      "elevation": "elevation-2 for every floating layer; no blur"
+    },
+    "durations": {
+      "hoverMs": 100,
+      "tooltipDelayMs": 500,
+      "dividerHoverDelayMs": 150,
+      "outcomeHoldMs": 1500,
+      "rowCollapseMs": 250,
+      "snackbarMs": 6000,
+      "readMarksDoneMs": 2000,
+      "paneResize": "none (follows the pointer)"
+    },
+    "approvalsCard": {
+      "radius": 14,
+      "radiusPhone": 16,
+      "padding": [
+        12,
+        16,
+        4,
+        16
+      ],
+      "header": 28,
+      "rowPaddingV": 12,
+      "columnGap": 20,
+      "rightColumn": 372,
+      "rightColumnCompact": 300,
+      "maxRows": 3,
+      "showAllRow": 36,
+      "well": {
+        "surface": "surface-lowest",
+        "radius": 8,
+        "padding": [
+          8,
+          12
+        ]
+      },
+      "border": "warn-border",
+      "borderLateOnly": "info-border",
+      "phoneButton": 48,
+      "keys": {
+        "allow": "Ctrl+Enter",
+        "deny": "Ctrl+Backspace"
+      }
+    },
+    "inbox": {
+      "kinds": {
+        "approval": {
+          "icon": "gpp_maybe",
+          "fill": 1,
+          "role": "warn",
+          "word": "Approval"
+        },
+        "late_approval": {
+          "icon": "timer_off",
+          "role": "info",
+          "word": "Late approval"
+        },
+        "watch_hit": {
+          "icon": "travel_explore",
+          "role": "text-secondary",
+          "word": "Watch hit"
+        },
+        "must_read": {
+          "icon": "topic glyph",
+          "role": "topic colour",
+          "word": "topic name + Must read tag"
+        },
+        "feed_failing": {
+          "icon": "rss_feed",
+          "role": "info",
+          "word": "Feed failing",
+          "fromFailedRounds": 3
+        },
+        "switch_failed": {
+          "icon": "error",
+          "fill": 1,
+          "role": "alert",
+          "word": "Model switch failed"
+        },
+        "schedule_failed": {
+          "icon": "error",
+          "fill": 1,
+          "role": "alert",
+          "word": "Schedule failed"
+        }
+      },
+      "row": {
+        "padding": [
+          8,
+          8,
+          9,
+          10
+        ],
+        "radius": 8,
+        "iconColumn": 18,
+        "icon": 16,
+        "gap": 9
+      },
+      "rowPhone": {
+        "minHeight": 76,
+        "padding": [
+          12,
+          16
+        ],
+        "iconColumn": 24,
+        "icon": 20
+      },
+      "block": {
+        "rows": 3,
+        "rowHeight": 32,
+        "kindColumn": 86
+      },
+      "count": "all open items; the same number on the rail badge, the Inbox header, the status bar and the Dashboard block",
+      "badgeWarnWhen": "any approval is answerable (pending or late)",
+      "doneSection": "Done today — until midnight, with Undo",
+      "hintRow": 30
+    },
+    "shortcuts": {
+      "palette": "Ctrl+K",
+      "areas": {
+        "inbox": "Ctrl+1",
+        "chats": "Ctrl+2",
+        "approvals": "Ctrl+3",
+        "dashboard": "Ctrl+4",
+        "news": "Ctrl+5",
+        "watches": "Ctrl+6",
+        "schedules": "Ctrl+7",
+        "system": "Ctrl+8",
+        "terminal": "Ctrl+9",
+        "files": "Ctrl+0"
+      },
+      "newAgentChat": "Ctrl+N",
+      "newGeneralChat": "Ctrl+Shift+N",
+      "search": "Ctrl+F",
+      "refresh": "Ctrl+R",
+      "toggleList": "Ctrl+B",
+      "toggleInspector": "Ctrl+I",
+      "nextInspectorTab": "Ctrl+]",
+      "toggleDock": "Ctrl+`",
+      "nextPane": "F6",
+      "switchModel": "Ctrl+M",
+      "usage": "Ctrl+U",
+      "settings": "Ctrl+,",
+      "shortcutSheet": "?",
+      "close": "Esc",
+      "rowNext": [
+        "J",
+        "ArrowDown"
+      ],
+      "rowPrevious": [
+        "K",
+        "ArrowUp"
+      ],
+      "open": "Enter",
+      "done": "E",
+      "undo": "Ctrl+Z",
+      "rowMenu": "Shift+F10",
+      "rename": "F2",
+      "delete": "Delete",
+      "allowOnce": "Ctrl+Enter",
+      "deny": "Ctrl+Backspace",
+      "stopRun": "Ctrl+.",
+      "thinking": "Ctrl+T",
+      "attach": "Ctrl+O",
+      "save": "Ctrl+S",
+      "send": "Enter",
+      "newLine": "Shift+Enter",
+      "rules": [
+        "Single keys work only outside text fields.",
+        "No single key allows or denies a command.",
+        "On macOS Ctrl is Cmd."
+      ]
+    },
+    "desktopTools": {
+      "linuxDefault": false,
+      "macosDefault": true,
+      "web": "never",
+      "hiddenWhenOff": [
+        "rail items Terminal and Files",
+        "dock panel",
+        "Open in terminal",
+        "Type into terminal"
+      ]
+    }
+  },
+  "assistant": {
+    "note": "Round 12 / 12b. The assistant surface (direction A, Pill), phone only. dp.",
+    "scrim": {
+      "color": "#000000",
+      "opacity": 0.5,
+      "blur": false
+    },
+    "margins": {
+      "side": 12,
+      "bottom": 12,
+      "gap": 10
+    },
+    "height": {
+      "limitFraction": 0.65,
+      "expandedTop": "statusBar + 8",
+      "empty": 124
+    },
+    "pill": {
+      "height": 64,
+      "maxHeight": 160,
+      "radius": 32,
+      "radiusMultiline": 28,
+      "padding": 8,
+      "surface": "surface-2",
+      "border": "outline-variant",
+      "borderFocused": "outline",
+      "elevation": "elevation-2",
+      "plus": 44,
+      "thinkingToggle": 44,
+      "action": 48,
+      "actionIcon": 26,
+      "actionShows": {
+        "empty": "mic",
+        "hasText": "send",
+        "runLive": "stop",
+        "listening": "stop"
+      }
+    },
+    "chip": {
+      "height": 36,
+      "radius": 18,
+      "surface": "surface-3",
+      "elevation": "elevation-1",
+      "thumb": [
+        13,
+        29
+      ],
+      "thumbRadius": 4,
+      "menuWidth": 300,
+      "menuRow": 52
+    },
+    "card": {
+      "surface": "surface-2",
+      "radius": 24,
+      "padding": 14,
+      "gap": 12,
+      "handle": {
+        "width": 32,
+        "height": 4,
+        "zone": 20,
+        "touch": 48
+      },
+      "stepLine": 28,
+      "bubbleRadius": [
+        18,
+        18,
+        4,
+        18
+      ],
+      "bubbleMaxFraction": 0.86
+    },
+    "waveform": {
+      "bar": 3,
+      "gap": 3,
+      "radius": 1.5,
+      "min": 4,
+      "max": 36,
+      "silenceMs": 1200
+    },
+    "voice": {
+      "autoSendMs": 1000,
+      "readAloud": "spoken questions only"
+    },
+    "motion": {
+      "firstFrameAfterPressMs": [
+        70,
+        120
+      ],
+      "openingMs": 320,
+      "opening": {
+        "scrim": {
+          "from": 0,
+          "to": 0.5,
+          "startMs": 0,
+          "ms": 240,
+          "curve": "linear"
+        },
+        "micScale": {
+          "from": 0.6,
+          "to": 1,
+          "startMs": 0,
+          "ms": 140,
+          "curve": "easeOutBack"
+        },
+        "micOpacity": {
+          "startMs": 0,
+          "ms": 80,
+          "curve": "linear"
+        },
+        "pillWidth": {
+          "from": 64,
+          "to": "screen - 24",
+          "startMs": 60,
+          "spring": {
+            "mass": 1,
+            "stiffness": 420,
+            "damping": 34
+          }
+        },
+        "pillOpacity": {
+          "startMs": 40,
+          "ms": 60,
+          "curve": "linear"
+        },
+        "groupTranslateY": {
+          "from": 16,
+          "to": 0,
+          "startMs": 0,
+          "ms": 260,
+          "curve": "easeOutCubic"
+        },
+        "contentsOpacity": {
+          "startMs": 160,
+          "ms": 120,
+          "curve": "easeOut"
+        },
+        "chipOpacity": {
+          "startMs": 160,
+          "ms": 140,
+          "curve": "easeOut"
+        },
+        "chipTranslateY": {
+          "from": 8,
+          "to": 0,
+          "startMs": 160,
+          "ms": 160,
+          "curve": "easeOutCubic"
+        }
+      },
+      "closing": {
+        "dragScrimDivisor": 600,
+        "closeDistance": 96,
+        "closeVelocity": 700,
+        "closeMs": 150,
+        "closeCurve": "easeInCubic",
+        "springBack": {
+          "mass": 1,
+          "stiffness": 500,
+          "damping": 38
+        },
+        "tapOutsideMs": 160
+      },
+      "growing": {
+        "cardAppearMs": 250,
+        "cardAppearCurve": "easeOutCubic",
+        "lineMs": 150,
+        "lineCurve": "easeOutCubic",
+        "handleFadeMs": 150,
+        "detentSpring": {
+          "mass": 1,
+          "stiffness": 380,
+          "damping": 34
+        },
+        "detentVelocity": 500
+      },
+      "micToSendMs": 100,
+      "reducedMotion": {
+        "fadeInMs": 120,
+        "fadeOutMs": 100
+      }
+    },
+    "settings": {
+      "listenWhenOpened": false,
+      "sendWhatISaid": true,
+      "readAnswersAloud": true,
+      "seeScreen": true,
+      "attachMode": "text_and_screenshot"
+    }
+  },
+  "palette": {
+    "note": "P2 · Ink (round 13e). Three roles; exactly one of them is a hue.",
+    "roles": {
+      "action": {
+        "tokens": [
+          "accent #ECEEF0",
+          "on-accent #1D1E20"
+        ],
+        "flutter": "ColorScheme.primary / onPrimary",
+        "use": "Filled primary actions only: FilledButton, send / Stop, the N2 companion button, extended FABs (Watches, Schedules), the assistant’s disc, “Allow once”, Save in the editor, “Switch” in Models. One per screen."
+      },
+      "selection": {
+        "tokens": [
+          "accent-container #1D386A",
+          "on-accent-container #D6E4FF"
+        ],
+        "flutter": "ColorScheme.primaryContainer / onPrimaryContainer",
+        "use": "What is on: the nav capsule and the active tab’s icon, the Chats kind switch, selected rows / chips / segments, Thinking ON, the attached Screen chip, the swipe background, the loaded model row, the search-match highlight, the live-run border."
+      },
+      "live": {
+        "tokens": [
+          "signal #6394F0",
+          "on-signal #06173A"
+        ],
+        "flutter": "DelveColors.signal / onSignal",
+        "use": "What is happening or can be followed: the chat-list running marker, the running pulse dots, running step border and 2 dp progress lines, the context bar up to 75 % (warn-fg above), links, TextButton labels, the focus ring, Switch and Checkbox on, the text cursor / selection / handles, chart line 1, the Files transfer bar, the notification small-icon colour, the app icon’s core."
+      }
+    },
+    "contrast": {
+      "onAccent/accent": 14.3,
+      "accent/background": 16.1,
+      "accent/surface1": 15.1,
+      "accent/surface2": 13.8,
+      "accent/surface3": 12.5,
+      "onSignal/signal": 5.9,
+      "signal/background": 6.3,
+      "signal/surface1": 5.9,
+      "signal/surface2": 5.4,
+      "signal/surface3": 4.9,
+      "onAccentContainer/accentContainer": 9.0,
+      "accentContainer/surface2": 1.4,
+      "accentContainer/surface1": 1.53,
+      "accentContainer/background": 1.63,
+      "signal/accentContainer": 3.85
+    },
+    "unchanged": "every grey, all status colours, seven topics (Local AI, Linux, Hardware, Development, Games & film, Hungary, World), the 16 ANSI colours",
+    "notification": {
+      "setColor": "#6394F0"
+    },
+    "appIcon": {
+      "core": "#6394F0",
+      "file": "assets/App icon/res/drawable/ic_launcher_foreground.xml (last path)"
+    }
+  },
+  "nav": {
+    "note": "N2 · Float, variant S, playful (rounds 13–13e). dp on a 448-wide screen; left edges are from the screen’s left.",
+    "items": [
+      "Chats",
+      "Terminal",
+      "Files",
+      "Dashboard",
+      "More"
+    ],
+    "icons": [
+      "chat_bubble",
+      "terminal",
+      "folder",
+      "dashboard",
+      "more_horiz"
+    ],
+    "linuxNarrow": {
+      "default": [
+        "Chats",
+        "Dashboard",
+        "More"
+      ],
+      "withDesktopTools": "all five",
+      "geometry": "the same bar, 352 wide; Chats has the button, Dashboard and More centre the bar"
+    },
+    "bar": {
+      "width": 352,
+      "height": 60,
+      "radius": 30,
+      "bottom": 14,
+      "fill": "surface-2",
+      "border": "1 dp outline-variant",
+      "elevation": "elevation-1",
+      "paddingH": 4,
+      "fade": false
+    },
+    "capsule": {
+      "height": 50,
+      "radius": 26,
+      "inset": 4,
+      "fill": "accent-container",
+      "minWidth": 24
+    },
+    "item": {
+      "icon": 22,
+      "gap": 2,
+      "label": "labelSmall 11 / 14, +0.3, weight 500",
+      "active": "filled icon on-accent-container, label text-primary",
+      "inactive": "outlined icon and label text-secondary",
+      "pressed": "surface-3 in the capsule’s shape",
+      "focus": "2 dp signal ring, inset 2",
+      "labelScaleCap": 1.15,
+      "widthRule": "width = label width + (inner − Σ label widths) ÷ n; inner = bar − 2 (border) − 8 (padding)",
+      "widthsAt1_0": [
+        61.6,
+        77.6,
+        55.6,
+        89.6,
+        57.6
+      ],
+      "widthsAtCap": [
+        60.8,
+        78.8,
+        53.8,
+        92.8,
+        55.8
+      ],
+      "minTarget": 53.8
+    },
+    "dot": {
+      "size": 8,
+      "color": "warn-fg",
+      "offset": "top −2, right −5 from the 22 dp icon box",
+      "on": "Chats only",
+      "a11y": "Chats, approvals waiting"
+    },
+    "button": {
+      "size": 60,
+      "shape": "circle",
+      "fill": "accent",
+      "icon": "on-accent 24",
+      "elevation": "elevation-1",
+      "gap": 8,
+      "actions": {
+        "Chats": "edit_square · New chat",
+        "Files": "upload · Upload"
+      },
+      "hiddenWhen": [
+        "Terminal",
+        "Dashboard",
+        "More",
+        "Files selection mode",
+        "Files paste bar"
+      ]
+    },
+    "positions": {
+      "withButton": {
+        "barLeft": 14,
+        "barRight": 366,
+        "buttonLeft": 374,
+        "buttonRight": 434,
+        "buttonCentre": 404
+      },
+      "withoutButton": {
+        "barLeft": 48,
+        "barRight": 400
+      }
+    },
+    "insets": {
+      "listBottomPadding": 82,
+      "terminalBottomInset": 80,
+      "terminalRowsNoIme": 50,
+      "snackbarAboveBar": 8,
+      "pasteBarAboveBar": 8,
+      "gestureArea": "transparent: the page shows through"
+    },
+    "springs": {
+      "mass": 1,
+      "barLeft": {
+        "stiffness": 320,
+        "damping": 21.5
+      },
+      "barRight": {
+        "stiffness": 400,
+        "damping": 24
+      },
+      "button": {
+        "stiffness": 420,
+        "damping": 22.5
+      },
+      "capsule": {
+        "stiffness": 380,
+        "damping": 27.3
+      },
+      "beat": {
+        "stiffness": 600,
+        "damping": 20
+      }
+    },
+    "starts": {
+      "withoutToWith": {
+        "capsule": 0,
+        "barEdges": 0,
+        "button": 40
+      },
+      "withToWithout": {
+        "capsule": 0,
+        "button": 0,
+        "buttonInitialVelocity": 2.5,
+        "barEdges": 60
+      },
+      "withToWith": {
+        "capsule": 0,
+        "beatInitialVelocity": -5.5,
+        "oldIconOut": [
+          0,
+          70
+        ],
+        "newIconIn": [
+          50,
+          130
+        ],
+        "newIconSpringStart": 50
+      },
+      "withoutToWithout": {
+        "capsule": 0
+      }
+    },
+    "button_motion": {
+      "centreX": "lerp(barRight − 30, 404, e), unclamped",
+      "scale": "(0.82 + 0.18 · clamp(e, 0, 1.25)) · beat",
+      "stretchX": "1 + min(|vx| / 4000, 0.16)",
+      "stretchY": "1 − min(|vx| / 6400, 0.10)",
+      "vx": "dp/s = barRight′ · (1 − e) + (404 − (barRight − 30)) · e′",
+      "shadowAlpha": "0.35 · clamp((e − 0.3) / 0.5, 0, 1)",
+      "paintOrder": "under the bar",
+      "hitTestFrom": "e > 0.6",
+      "iconSwap": "old: opacity 1→0, rotation 0→−40°, scale 1→0.6, linear 0–70 ms; new: opacity 0→1 over 50–130 ms, rotation 40°→0 and scale 0.6→1 on the beat spring from +50 ms"
+    },
+    "capsule_motion": {
+      "position": "spring on the tab index c; left and width interpolate between the items’ lefts and widths",
+      "stretch": "min(|c′| · w̄ / 5000, 0.14) · w̄, centred (w̄ = inner ÷ n)",
+      "clamp": "to the bar’s inner edges: it squashes at the ends",
+      "crossFade": "a = clamp(1.5 − 2 · |c − i|, 0, 1) for icon fill and label colour"
+    },
+    "settledMs": {
+      "withoutToWith": 471,
+      "withToWithout": 437,
+      "withToWith": 364,
+      "withoutToWithout": 364
+    },
+    "reducedMotion": "MediaQuery.disableAnimations: bar and capsule at their end states in the same frame; the button fades in or out in place over 120 ms, linear; no spring runs",
+    "longPress": "nothing",
+    "systemInset": {
+      "rule": "bottom = viewPadding.bottom <= 24 ? 14 : viewPadding.bottom + 8",
+      "gestureNavigation": 14,
+      "threeButtonNavigation": "system inset + 8",
+      "note": "Edge to edge; the gesture handle is inside the 14 dp. Lists: bottom + 68. Terminal: bottom + 66. With the IME open the bar is covered and the inset is viewInsets.bottom."
+    },
+    "shell": {
+      "scaffold": "Stack overlay in the shell body; not Scaffold.bottomNavigationBar, so extendBody is not used",
+      "resizeToAvoidBottomInset": false,
+      "button": "part of the nav widget, painted under the bar; not a FloatingActionButton",
+      "snackbar": {
+        "surface": "surface-3",
+        "marginH": 14,
+        "aboveBar": 8
+      },
+      "pasteBar": {
+        "inset": 8,
+        "aboveBar": 8
+      }
     }
   }
 }

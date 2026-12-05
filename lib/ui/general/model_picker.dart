@@ -329,7 +329,7 @@ class _ModelPickerSheetState extends ConsumerState<ModelPickerSheet> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(DelveTokens.rxl),
-                  borderSide: BorderSide(color: cs.primary, width: 2),
+                  borderSide: BorderSide(color: context.delve.signal, width: 2),
                 ),
               ),
             ),
@@ -341,6 +341,7 @@ class _ModelPickerSheetState extends ConsumerState<ModelPickerSheet> {
           const SizedBox(height: 2),
         Expanded(
           child: RefreshIndicator(
+            color: context.delve.signal,
             onRefresh: () => _refresh(force: true),
             child: ListView(
               key: const Key('picker.list'),

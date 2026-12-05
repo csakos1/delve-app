@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
 
 /// Material colour roles of the dark (and only) theme.
+///
+/// Palette P2 · Ink (round 13e): [ColorScheme.primary] is ink (`accent`),
+/// the filled action only - a filled button, Send, Stop, the companion
+/// button, a FAB. What is live or tappable as text (links, text buttons,
+/// running marks, progress, focus, the text cursor, switch / checkbox on) is
+/// [DelveColors.signal]; what is selected or on is [primaryContainer] with
+/// [onPrimaryContainer].
 const ColorScheme delveColorScheme = ColorScheme(
   brightness: Brightness.dark,
-  primary: Color(0xFF5FD4EA),
-  onPrimary: Color(0xFF062A32),
-  primaryContainer: Color(0xFF163A42),
-  onPrimaryContainer: Color(0xFFBDEEF8),
+  primary: Color(0xFFECEEF0),
+  onPrimary: Color(0xFF1D1E20),
+  primaryContainer: Color(0xFF1D386A),
+  onPrimaryContainer: Color(0xFFD6E4FF),
   secondary: Color(0xFFADB1B6),
   onSecondary: Color(0xFF1A1B1D),
   secondaryContainer: Color(0xFF323438),
@@ -35,16 +42,19 @@ const ColorScheme delveColorScheme = ColorScheme(
   scrim: Color(0xFF000000),
   inverseSurface: Color(0xFFECEEF0),
   onInverseSurface: Color(0xFF1D1E20),
-  inversePrimary: Color(0xFF006879),
+  inversePrimary: Color(0xFF1D386A),
   surfaceTint: Colors.transparent,
 );
 
-/// Status, code and extra text colours that have no [ColorScheme] role.
+/// Status, code and extra text colours that have no [ColorScheme] role, and
+/// the live colour [signal] of palette P2 · Ink.
 @immutable
 class DelveColors extends ThemeExtension<DelveColors> {
   const DelveColors({
     required this.textMuted,
     required this.textDisabled,
+    required this.signal,
+    required this.onSignal,
     required this.okFg,
     required this.okBg,
     required this.okBorder,
@@ -69,6 +79,8 @@ class DelveColors extends ThemeExtension<DelveColors> {
   static const DelveColors dark = DelveColors(
     textMuted: Color(0xFF9A9EA4),
     textDisabled: Color(0xFF5C5F65),
+    signal: Color(0xFF6394F0),
+    onSignal: Color(0xFF06173A),
     okFg: Color(0xFF72D28F),
     okBg: Color(0xFF1B2A20),
     okBorder: Color(0xFF2F5A3C),
@@ -84,7 +96,7 @@ class DelveColors extends ThemeExtension<DelveColors> {
     codeBg: Color(0xFF18191B),
     codeFg: Color(0xFFD9DCE0),
     codeComment: Color(0xFF9A9EA4),
-    codeKeyword: Color(0xFF7FD8EC),
+    codeKeyword: Color(0xFF8DB4F5),
     codeString: Color(0xFFA8D38A),
     codeNumber: Color(0xFFE9B872),
     scrim: Color(0xA3000000),
@@ -92,6 +104,15 @@ class DelveColors extends ThemeExtension<DelveColors> {
 
   final Color textMuted;
   final Color textDisabled;
+
+  /// Live and tappable as text: running marks, pulse dots, progress, the
+  /// context bar (up to 75 %), links, text buttons, the focus ring, switch /
+  /// checkbox / radio on, the text cursor, chart line 1. Never a filled
+  /// action, a selection or a status.
+  final Color signal;
+
+  /// On a [signal] fill: the switch thumb, the check, a stepper's number.
+  final Color onSignal;
   final Color okFg;
   final Color okBg;
   final Color okBorder;
@@ -116,6 +137,8 @@ class DelveColors extends ThemeExtension<DelveColors> {
   Map<String, Color> toMap() => <String, Color>{
     'textMuted': textMuted,
     'textDisabled': textDisabled,
+    'signal': signal,
+    'onSignal': onSignal,
     'okFg': okFg,
     'okBg': okBg,
     'okBorder': okBorder,
@@ -141,6 +164,8 @@ class DelveColors extends ThemeExtension<DelveColors> {
   DelveColors copyWith({
     Color? textMuted,
     Color? textDisabled,
+    Color? signal,
+    Color? onSignal,
     Color? okFg,
     Color? okBg,
     Color? okBorder,
@@ -163,6 +188,8 @@ class DelveColors extends ThemeExtension<DelveColors> {
   }) => DelveColors(
     textMuted: textMuted ?? this.textMuted,
     textDisabled: textDisabled ?? this.textDisabled,
+    signal: signal ?? this.signal,
+    onSignal: onSignal ?? this.onSignal,
     okFg: okFg ?? this.okFg,
     okBg: okBg ?? this.okBg,
     okBorder: okBorder ?? this.okBorder,
@@ -191,6 +218,8 @@ class DelveColors extends ThemeExtension<DelveColors> {
     return DelveColors(
       textMuted: l(textMuted, other.textMuted),
       textDisabled: l(textDisabled, other.textDisabled),
+      signal: l(signal, other.signal),
+      onSignal: l(onSignal, other.onSignal),
       okFg: l(okFg, other.okFg),
       okBg: l(okBg, other.okBg),
       okBorder: l(okBorder, other.okBorder),

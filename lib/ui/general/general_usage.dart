@@ -403,7 +403,7 @@ class _KeyCard extends ConsumerWidget {
               key: const Key('generalUsage.key.bar'),
               value: (used / limit).clamp(0.0, 1.0),
               minHeight: 4,
-              color: used >= limit ? d.alertFg : cs.primary,
+              color: used >= limit ? d.alertFg : context.delve.signal,
               backgroundColor: cs.surfaceContainerHighest,
             ),
           ),

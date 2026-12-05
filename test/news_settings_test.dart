@@ -155,7 +155,7 @@ void main() {
       final sailing = find.byKey(const Key('newsSettings.topic.open.sailing'));
       expect(
         _iconColor(t, sailing, TopicStyle.of('sailing').glyph),
-        const Color(0xFF8FB4E8),
+        const Color(0xFF84CBD9),
       );
       expect(
         find.descendant(

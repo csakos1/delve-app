@@ -137,8 +137,8 @@ class _GroupDivider extends StatelessWidget {
 }
 
 /// One item: 40 × 34, radius 10, icon 20; hover `surface-3`, selected
-/// `accent-container` with the accent icon filled; after 500 ms a tooltip
-/// with the key, 8 px to the right of the rail.
+/// `accent-container` with the icon filled in `on-accent-container`; after
+/// 500 ms a tooltip with the key, 8 px to the right of the rail.
 class _RailItem extends StatefulWidget {
   const _RailItem({
     required this.name,
@@ -185,7 +185,7 @@ class _RailItemState extends State<_RailItem> {
         ? cs.surfaceContainerHigh
         : Colors.transparent;
     final color = widget.selected
-        ? cs.primary
+        ? cs.onPrimaryContainer
         : _hover
         ? cs.onSurface
         : cs.onSurfaceVariant;

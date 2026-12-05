@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:delve/theme/delve_theme.dart';
+import 'package:delve/ui/widgets/news_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -180,6 +181,77 @@ void main() {
       'motion-caption': DelveTokens.caption.inMilliseconds,
       'motion-progress': DelveTokens.progress.inMilliseconds,
     });
+  });
+
+  test(
+    'P2 · Ink: ink acts, signal is live and text, the container selects',
+    () {
+      final theme = buildDelveTheme();
+      const cs = delveColorScheme;
+      const dc = DelveColors.dark;
+      // the three roles: "accent #ECEEF0", "on-accent #1D1E20"
+      final roles = obj(obj(tokens['palette'])['roles']);
+      List<int> role(String name) => [
+        for (final t in (obj(roles[name])['tokens']! as List<Object?>))
+          0xFF000000 | int.parse((t! as String).split('#').last, radix: 16),
+      ];
+      expect(role('action'), [cs.primary.toARGB32(), cs.onPrimary.toARGB32()]);
+      expect(role('selection'), [
+        cs.primaryContainer.toARGB32(),
+        cs.onPrimaryContainer.toARGB32(),
+      ]);
+      expect(role('live'), [dc.signal.toARGB32(), dc.onSignal.toARGB32()]);
+      Color? at(WidgetStateProperty<Color?>? p, [Set<WidgetState>? s]) =>
+          p?.resolve(s ?? <WidgetState>{});
+      const on = <WidgetState>{WidgetState.selected};
+      // ink: the filled action only
+      expect(at(theme.filledButtonTheme.style!.backgroundColor), cs.primary);
+      expect(theme.floatingActionButtonTheme.backgroundColor, cs.primary);
+      // signal: text buttons, switches, checkboxes, radios, progress, focus,
+      // the text cursor, the snackbar action
+      expect(at(theme.textButtonTheme.style!.foregroundColor), dc.signal);
+      expect(at(theme.switchTheme.trackColor, on), dc.signal);
+      expect(at(theme.switchTheme.thumbColor, on), dc.onSignal);
+      expect(at(theme.checkboxTheme.fillColor, on), dc.signal);
+      expect(at(theme.radioTheme.fillColor, on), dc.signal);
+      expect(theme.progressIndicatorTheme.color, dc.signal);
+      expect(theme.textSelectionTheme.cursorColor, dc.signal);
+      expect(
+        theme.inputDecorationTheme.focusedBorder!.borderSide.color,
+        dc.signal,
+      );
+      expect(theme.snackBarTheme.actionTextColor, dc.signal);
+      expect(theme.snackBarTheme.backgroundColor, cs.surfaceContainerHigh);
+      // the selection: segments, chips, toggled icon buttons, the nav item
+      final seg = theme.segmentedButtonTheme.style!;
+      expect(at(seg.backgroundColor, on), cs.primaryContainer);
+      expect(at(seg.foregroundColor, on), cs.onPrimaryContainer);
+      expect(theme.chipTheme.selectedColor, cs.primaryContainer);
+      final icon = theme.iconButtonTheme.style!;
+      expect(at(icon.backgroundColor, on), cs.primaryContainer);
+      expect(at(icon.foregroundColor, on), cs.onPrimaryContainer);
+      expect(at(icon.backgroundColor), isNull);
+    },
+  );
+
+  test('News topic colours match the design', () {
+    final news = obj(tokens['news']);
+    int hex(Object? v) =>
+        0xFF000000 | int.parse((v! as String).substring(1), radix: 16);
+    void check(TopicStyle s, Map<String, Object?> t, String id) {
+      expect(s.color.toARGB32(), hex(t['color']), reason: id);
+      expect(s.tag.toARGB32(), hex(t['tagTint']), reason: id);
+      expect(s.tile.toARGB32(), hex(t['tileTint']), reason: id);
+      expect(s.readLabel.toARGB32(), hex(t['readLabel']), reason: id);
+      expect(s.readEdge.toARGB32(), hex(t['readEdge']), reason: id);
+    }
+
+    final topics = obj(news['topics']);
+    expect(topics, hasLength(9));
+    for (final e in topics.entries) {
+      check(TopicStyle.of(e.key), obj(e.value), e.key);
+    }
+    check(TopicStyle.fallback, obj(news['topicFallback']), 'fallback');
   });
 
   test('no glow: shadows are neutral black, surface tint is off', () {

@@ -156,8 +156,8 @@ class LocalNotifications implements PhoneNotifications {
       importance: high ? Importance.high : Importance.defaultImportance,
       priority: high ? Priority.high : Priority.defaultPriority,
       styleInformation: BigTextStyleInformation(spec.body),
-      // the small icon's tint (the design's cyan accent)
-      color: delveColorScheme.primary,
+      // the small icon's tint (signal, as in the design)
+      color: DelveColors.dark.signal,
       // an approval's update (agent stopped waiting) stays quiet; a new
       // reading or answer replacing an older one alerts again
       onlyAlertOnce: approvals,

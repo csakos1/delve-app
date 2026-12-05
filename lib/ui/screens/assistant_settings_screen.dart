@@ -255,7 +255,7 @@ class _Section extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: context.text.labelMedium!.copyWith(
-          color: context.colors.primary,
+          color: context.delve.textMuted,
           letterSpacing: 1.2,
         ),
       ),
@@ -294,7 +294,7 @@ class _Choice extends StatelessWidget {
           color: !enabled
               ? disabled
               : selected
-              ? cs.primary
+              ? context.delve.signal
               : cs.onSurfaceVariant,
         ),
         title: Text(title),

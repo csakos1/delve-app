@@ -433,7 +433,10 @@ class _DropOverlay extends StatelessWidget {
       key: const Key('chat.drop'),
       padding: const EdgeInsets.all(8),
       child: CustomPaint(
-        foregroundPainter: _DashedFrame(color: cs.primary, radius: _radius),
+        foregroundPainter: _DashedFrame(
+          color: context.delve.signal,
+          radius: _radius,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: cs.primaryContainer.withValues(alpha: 0.55),

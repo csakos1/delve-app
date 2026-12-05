@@ -485,7 +485,7 @@ class _RowState extends State<_Row> {
                   FocusManager.instance.highlightMode ==
                       FocusHighlightMode.traditional
               ? BoxDecoration(
-                  border: Border.all(color: cs.primary, width: 2),
+                  border: Border.all(color: context.delve.signal, width: 2),
                   borderRadius: BorderRadius.circular(DelveDesktop.rowRadius),
                 )
               : null,

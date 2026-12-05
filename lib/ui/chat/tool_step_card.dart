@@ -133,13 +133,12 @@ class _ToolStepCardState extends State<ToolStepCard> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final cs = context.colors;
     final d = context.delve;
     final step = widget.step;
     final look = stepLook(step, widget.approval);
 
     final Color border = switch (look) {
-      StepLook.running => cs.primary,
+      StepLook.running => d.signal,
       StepLook.waiting => d.warnBorder,
       StepLook.error || StepLook.blocked => d.alertBorder,
       StepLook.cancelled || StepLook.denied || StepLook.timeout => d.infoBorder,
@@ -436,11 +435,17 @@ class _StepChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SymbolIcon(DelveIcons.progress, size: 15, color: cs.primary),
+            SymbolIcon(
+              DelveIcons.progress,
+              size: 15,
+              color: cs.onPrimaryContainer,
+            ),
             const SizedBox(width: DelveTokens.space1),
             Text(
               l.stepRunning,
-              style: context.text.labelMedium!.copyWith(color: cs.primary),
+              style: context.text.labelMedium!.copyWith(
+                color: cs.onPrimaryContainer,
+              ),
             ),
           ],
         ),

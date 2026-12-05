@@ -787,7 +787,7 @@ class _CloudSwitch extends StatelessWidget {
         Text(
           l.personaCloud,
           style: context.text.labelMedium!.copyWith(
-            color: value ? context.colors.primary : context.delve.textMuted,
+            color: value ? context.delve.signal : context.delve.textMuted,
           ),
         ),
         const SizedBox(width: DelveTokens.space2),
@@ -814,7 +814,7 @@ class _Header extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: context.text.labelMedium!.copyWith(
-          color: context.colors.primary,
+          color: context.delve.textMuted,
           letterSpacing: 1.2,
         ),
       ),

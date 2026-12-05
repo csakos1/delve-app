@@ -439,7 +439,6 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
   /// runs – opened, never answered.
   List<PaletteEntry> _now(AppLocalizations l) {
     final d = context.delve;
-    final cs = context.colors;
     final now = DateTime.now();
     final inbox = ref.watch(approvalInboxProvider).value;
     final runs = ref.watch(liveRunsProvider);
@@ -454,10 +453,10 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
           id: 'run.${r.runId}',
           group: PaletteGroup.now,
           icon: DelveIcons.progress,
-          iconColor: cs.primary,
+          iconColor: d.signal,
           title: titles[r.conversationId] ?? l.newChat,
           meta: l.paletteRun(elapsedText(now.difference(r.startedAt))),
-          metaColor: cs.primary,
+          metaColor: d.signal,
           run: () => _go(Routes.chat(r.conversationId)),
         ),
     ];

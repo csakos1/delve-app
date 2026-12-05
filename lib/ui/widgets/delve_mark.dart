@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../theme/delve_theme.dart';
 
 /// The Delve mark (design "App icon", concept B "D of depth"): a D cut into
-/// four contour layers – lighter is closer, darker is deeper – with the cyan
-/// cursor at the deepest point. The same geometry as the launcher icon, in
-/// the theme's colours. [height] is the mark's height; it is 46 × 48 wide.
+/// four contour layers – lighter is closer, darker is deeper – with the
+/// signal-blue cursor at the deepest point. The same geometry as the
+/// launcher icon, in the theme's colours. [height] is the mark's height; it
+/// is 46 × 48 wide.
 class DelveMark extends StatelessWidget {
   const DelveMark({super.key, this.height = 32, this.semanticLabel});
 
@@ -31,7 +32,7 @@ class DelveMark extends StatelessWidget {
             cs.surfaceContainerHighest,
             cs.surface,
           ],
-          cursor: cs.primary,
+          cursor: context.delve.signal,
         ),
       ),
     );

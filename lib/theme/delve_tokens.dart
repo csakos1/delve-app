@@ -31,7 +31,7 @@ abstract final class DelveTokens {
   static const double touchTarget = 48;
   static const double topBar = 56;
   static const double contextChip = 32;
-  static const double bottomNav = 72;
+  static const double bottomNav = 60;
   static const double listRow = 76;
   static const double composerMin = 98;
   static const double button = 48;

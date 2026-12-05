@@ -110,7 +110,7 @@ void main() {
       expect(inCard(find.text('SAILING')), findsOneWidget);
       expect(
         t.widget<Text>(inCard(find.text('SAILING'))).style!.color,
-        const Color(0xFF8FB4E8),
+        const Color(0xFF84CBD9),
       );
       expect(inCard(find.text('Sail-World · ')), findsOneWidget);
       expect(inCard(find.byKey(const Key('news.why.8121'))), findsOneWidget);

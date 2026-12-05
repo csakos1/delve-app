@@ -266,7 +266,11 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
         Expanded(
           child: desktop
               ? list
-              : RefreshIndicator(onRefresh: _refresh, child: list),
+              : RefreshIndicator(
+                  color: context.delve.signal,
+                  onRefresh: _refresh,
+                  child: list,
+                ),
         ),
       ],
     );

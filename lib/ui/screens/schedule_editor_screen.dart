@@ -511,7 +511,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
       onSelectionChanged: (v) => _setRepeat(v.single),
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: context.colors.primaryContainer,
-        selectedForegroundColor: context.colors.primary,
+        selectedForegroundColor: context.colors.onPrimaryContainer,
       ),
     ),
     const SizedBox(height: DelveTokens.space3),

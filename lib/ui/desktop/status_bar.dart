@@ -234,7 +234,7 @@ class _DesktopStatusBarState extends ConsumerState<DesktopStatusBar> {
           _Segment(
             key: const Key('status.run'),
             icon: DelveIcons.progress,
-            color: cs.primary,
+            color: context.delve.signal,
             text: l.desktopStatusRun(
               elapsedText(now.difference(run.startedAt)),
             ),

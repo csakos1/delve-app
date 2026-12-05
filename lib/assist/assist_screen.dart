@@ -585,7 +585,7 @@ class _MenuRow extends StatelessWidget {
                 color: !enabled
                     ? disabled
                     : selected
-                    ? cs.primary
+                    ? context.delve.signal
                     : cs.onSurfaceVariant,
               ),
               const SizedBox(width: 12),
