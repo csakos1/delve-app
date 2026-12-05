@@ -18,6 +18,11 @@ import 'attachments.dart';
 /// Thinking pill and Send / Stop below. Send shows whenever there is text or
 /// an uploaded attachment (a message typed during a run is queued);
 /// otherwise Stop while a run is active.
+///
+/// The phone (Ákos, 12-05, the Claude app's composer as the reference): “+”
+/// and Send / Stop are 36 dp circles in 48 dp targets, 10 dp in from the
+/// box's inner edge as before; the pill 8 dp after the “+”, its centre on
+/// the circles' line; the text 17 / 24.
 class Composer extends StatefulWidget {
   const Composer({
     super.key,
@@ -201,6 +206,10 @@ class _ComposerState extends State<Composer> {
     // the desktop's density (design 27): radius 20, “+” 32, send / stop 34,
     // 14 above the pane's bottom edge; the reading column is the margin
     final desktop = DesktopLayout.of(context);
+    // the phone: the field's text (Ákos, 12-05: as large as the Claude app's)
+    final fieldText = desktop
+        ? context.text.bodyLarge!
+        : context.text.bodyLarge!.copyWith(fontSize: 17, height: 24 / 17);
     final attachments = widget.attachments;
     final hasContent =
         _controller.text.trim().isNotEmpty ||
@@ -286,9 +295,16 @@ class _ComposerState extends State<Composer> {
             constraints: BoxConstraints(
               minHeight: desktop ? 0 : DelveTokens.composerMin,
             ),
+            // the phone: 4 at the sides and the bottom, so the 36 dp circles
+            // in their 48 dp targets keep 10 dp from the inner edge
             padding: desktop
                 ? const EdgeInsets.fromLTRB(6, 4, 6, 6)
-                : const EdgeInsets.all(DelveTokens.space2),
+                : const EdgeInsets.fromLTRB(
+                    _phoneInset,
+                    DelveTokens.space2,
+                    _phoneInset,
+                    _phoneInset,
+                  ),
             decoration: BoxDecoration(
               color: cs.surfaceContainerLow,
               // the phone: the outline of the More tiles, the bottom bar and
@@ -307,7 +323,14 @@ class _ComposerState extends State<Composer> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (attachments != null)
-                  DraftAttachmentStrip(controller: attachments),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: desktop
+                          ? 0
+                          : DelveTokens.space2 - _phoneInset,
+                    ),
+                    child: DraftAttachmentStrip(controller: attachments),
+                  ),
                 _desktopKeys(
                   context,
                   TextField(
@@ -318,29 +341,31 @@ class _ComposerState extends State<Composer> {
                     maxLines: 6,
                     keyboardType: TextInputType.multiline,
                     textCapitalization: TextCapitalization.sentences,
-                    style: context.text.bodyLarge,
+                    style: fieldText,
                     decoration: InputDecoration(
                       hintText: widget.hintText ?? l.composerHint,
-                      hintStyle: context.text.bodyLarge!.copyWith(
-                        color: d.textMuted,
-                      ),
+                      hintStyle: fieldText.copyWith(color: d.textMuted),
                       filled: false,
                       isDense: true,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
+                      // the desktop (Ákos, 12-05): 6 more above and below
+                      // the text – the box grows, the row stays at its bottom
                       contentPadding: desktop
-                          ? const EdgeInsets.fromLTRB(10, 8, 10, 6)
-                          : const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                          ? const EdgeInsets.fromLTRB(10, 14, 10, 12)
+                          : const EdgeInsets.fromLTRB(
+                              10 + DelveTokens.space2 - _phoneInset,
+                              6,
+                              10 + DelveTokens.space2 - _phoneInset,
+                              8,
+                            ),
                     ),
                   ),
                 ),
                 Row(
-                  // the desktop: “+”, the pill and send sit on the bottom
-                  // line
-                  crossAxisAlignment: desktop
-                      ? CrossAxisAlignment.end
-                      : CrossAxisAlignment.center,
+                  // “+”, the pill and send on one centre line (the desktop
+                  // too, Ákos 12-05: the General pill sat 8 dp high)
                   children: [
                     _RoundButton(
                       key: const Key('composer.add'),
@@ -351,8 +376,17 @@ class _ComposerState extends State<Composer> {
                       size: desktop ? DelveDesktop.composerAdd : null,
                       tooltip: desktop ? l.desktopComposerAttach : null,
                     ),
+                    // the phone: 8 dp from the circle to the pill (the
+                    // circle stands 6 inside its target)
                     for (final w in widget.leading) ...[
-                      const SizedBox(width: DelveTokens.space2),
+                      SizedBox(
+                        width: desktop
+                            ? DelveTokens.space2
+                            : DelveTokens.space2 -
+                                  (DelveTokens.touchTarget -
+                                          DelveTokens.composerButton) /
+                                      2,
+                      ),
                       w,
                     ],
                     const Spacer(),
@@ -365,12 +399,12 @@ class _ComposerState extends State<Composer> {
                   child: caption == null
                       ? const SizedBox(width: double.infinity)
                       : Padding(
+                          // where it was (68 from the box's edge) on the
+                          // phone
                           padding: EdgeInsets.only(
-                            left:
-                                (desktop
-                                    ? DelveDesktop.composerAdd
-                                    : DelveTokens.touchTarget) +
-                                DelveTokens.space3,
+                            left: desktop
+                                ? DelveDesktop.composerAdd + DelveTokens.space3
+                                : DelveTokens.touchTarget + DelveTokens.space4,
                             bottom: DelveTokens.space1,
                           ),
                           child: Text(
@@ -391,7 +425,10 @@ class _ComposerState extends State<Composer> {
   }
 }
 
-/// 44 dp circle in a 48 dp hit box; on the desktop a [size] circle that is
+/// The phone's inner padding at the sides and the bottom of the box.
+const double _phoneInset = 4;
+
+/// 36 dp circle in a 48 dp hit box; on the desktop a [size] circle that is
 /// its own hit box.
 class _RoundButton extends StatelessWidget {
   const _RoundButton({
@@ -414,7 +451,7 @@ class _RoundButton extends StatelessWidget {
   final bool tonal;
 
   /// The desktop's circle (32 for “+”, 34 for send / stop); null: the
-  /// phone's 44 in 48.
+  /// phone's 36 in 48.
   final double? size;
 
   /// The desktop's tooltip (with the key).
@@ -453,7 +490,7 @@ class _RoundButton extends StatelessWidget {
             child: InkWell(
               onTap: onPressed,
               child: SizedBox.square(
-                dimension: size ?? DelveTokens.sendButton,
+                dimension: size ?? DelveTokens.composerButton,
                 child: Center(
                   child: SymbolIcon(
                     icon,
@@ -474,8 +511,10 @@ class _RoundButton extends StatelessWidget {
 }
 
 /// Thinking on/off for this conversation (h 32, radius full, 48 dp hit
-/// box). ON: the selection (accent container) - a selection, not an action
-/// (round 13e); OFF: 1 dp outline. Null [onChanged] disables it (no server).
+/// box; the desktop: 28, its own hit box). Only the word – no icon (Ákos,
+/// 12-05). ON: the selection (accent container) - a selection, not an
+/// action (round 13e); OFF: 1 dp outline. Null [onChanged] disables it (no
+/// server).
 class ThinkingPill extends StatelessWidget {
   const ThinkingPill({super.key, required this.on, required this.onChanged});
 
@@ -530,24 +569,15 @@ class ThinkingPill extends StatelessWidget {
                 key: const Key('composer.thinking'),
                 onTap: enabled ? () => onChanged!(!on) : null,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: DelveTokens.space3,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: thinkingPillPadding(desktop: desktop),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SymbolIcon(
-                        DelveIcons.thinking,
-                        size: desktop ? 16 : 18,
-                        filled: on,
-                        color: fg,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l.composerThinking,
-                        style: context.text.labelLarge!.copyWith(color: fg),
-                      ),
-                    ],
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      l.composerThinking,
+                      style: context.text.labelLarge!.copyWith(color: fg),
+                    ),
                   ),
                 ),
               ),
@@ -558,3 +588,8 @@ class ThinkingPill extends StatelessWidget {
     );
   }
 }
+
+/// The Thinking pills' side padding (no icon since 12-05): 14 on the
+/// phone's 32 dp pill, 12 on the desktop's 28.
+double thinkingPillPadding({required bool desktop}) =>
+    desktop ? DelveTokens.space3 : 14;

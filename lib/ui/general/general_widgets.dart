@@ -10,6 +10,7 @@ import '../../general/general_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../chat/chat_items.dart';
+import '../chat/composer.dart' show thinkingPillPadding;
 import '../chat/markdown.dart';
 import '../chat/thinking_block.dart';
 import '../chat/usage.dart' show DashedRing, contextWarnPct;
@@ -158,10 +159,14 @@ class ModelChip extends StatelessWidget {
   }
 }
 
-/// The General composer's Thinking pill. ON: the selection (accent
+/// The General composer's Thinking pill – also the agent's when the model
+/// always thinks. Only the word, no icon before it (Ákos, 12-05); h 32 in
+/// a 48 dp target, the desktop 28 and its own target (as the agent's
+/// pill: it sat 8 dp above the “+” there). ON: the selection (accent
 /// container); OFF: outline. [locked] (the model always thinks):
-/// primaryContainer with a lock, not a switch – a tap explains it. Long
-/// press – on the desktop a right click – picks the effort ([onLongPress]).
+/// primaryContainer with the lock after the word, not a switch – a tap
+/// explains it. Long press – on the desktop a right click – picks the
+/// effort ([onLongPress]).
 class GeneralThinkingPill extends StatefulWidget {
   const GeneralThinkingPill({
     super.key,
@@ -212,10 +217,11 @@ class _GeneralThinkingPillState extends State<GeneralThinkingPill> {
       side = BorderSide(color: cs.outline);
     }
     final onChanged = widget.onChanged;
+    final desktop = DesktopLayout.of(context);
     final pill = AnimatedContainer(
       duration: DelveTokens.short,
       curve: DelveTokens.shortCurve,
-      height: 32,
+      height: desktop ? DelveDesktop.thinkingPill : 32,
       decoration: ShapeDecoration(
         color: bg,
         shape: StadiumBorder(side: side),
@@ -235,17 +241,12 @@ class _GeneralThinkingPillState extends State<GeneralThinkingPill> {
           // the desktop's way to the effort: a right click (L2d3)
           onSecondaryTap: widget.onLongPress,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space3),
+            padding: EdgeInsets.symmetric(
+              horizontal: thinkingPillPadding(desktop: desktop),
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SymbolIcon(
-                  DelveIcons.thinking,
-                  size: 18,
-                  filled: widget.on || widget.locked,
-                  color: fg,
-                ),
-                const SizedBox(width: 6),
                 Text(
                   widget.label,
                   key: const Key('general.thinking.label'),
@@ -272,7 +273,7 @@ class _GeneralThinkingPillState extends State<GeneralThinkingPill> {
       hint: widget.onLongPress == null ? null : l.generalEffortHint,
       excludeSemantics: true,
       child: SizedBox(
-        height: DelveTokens.touchTarget,
+        height: desktop ? DelveDesktop.thinkingPill : DelveTokens.touchTarget,
         child: Center(
           child: widget.locked
               ? Tooltip(

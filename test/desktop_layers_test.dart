@@ -538,6 +538,28 @@ void main() {
       await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await _frames(t, 20);
       expect(find.byKey(const Key('general.thinking')), findsOneWidget);
+      // the desktop's 28 dp pill, its centre on the “+”'s (it sat 8 dp
+      // high, 12-05); GLM 5.3 always thinks: the word and the lock, no
+      // icon before the word
+      final pill = t.getRect(
+        find
+            .ancestor(
+              of: find.byKey(const Key('general.thinking')),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      final add = t.getRect(find.byKey(const Key('composer.add')));
+      expect(pill.height, DelveDesktop.thinkingPill);
+      expect(pill.center.dy, moreOrLessEquals(add.center.dy, epsilon: 0.5));
+      expect(find.byKey(const Key('general.thinking.lock')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('general.thinking')),
+          matching: find.byType(Icon),
+        ),
+        findsOneWidget,
+      );
 
       await t.tap(
         find.byKey(const Key('general.thinking')),

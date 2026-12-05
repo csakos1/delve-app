@@ -293,8 +293,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('general.intro.model')), findsOneWidget);
     expect(find.text('GLM 5.3'), findsWidgets);
-    // GLM 5.3 always thinks: the pill is locked
+    // GLM 5.3 always thinks: the pill is locked – the word and the lock,
+    // no icon before the word (12-05)
     expect(find.byKey(const Key('general.thinking.lock')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('general.thinking')),
+        matching: find.byType(Icon),
+      ),
+      findsOneWidget,
+    );
 
     await tester.enterText(
       find.byKey(const Key('composer.field')),

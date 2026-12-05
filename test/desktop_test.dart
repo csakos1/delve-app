@@ -924,7 +924,8 @@ void main() {
     });
 
     testWidgets('the rail mark has air above and below; the composer is as '
-        'high as its content, its buttons on the bottom line', (t) async {
+        'high as its content, 18 above the text, its buttons on one centre '
+        'line at the bottom', (t) async {
       await pumpDelve(t, caps: _linux, window: _frame, before: seedFinished);
       final mark = t.getRect(find.byKey(const Key('rail.mark')));
       final first = t.getRect(find.byKey(const Key('rail.chats')));
@@ -936,7 +937,20 @@ void main() {
       final add = t.getRect(find.byKey(const Key('composer.add')));
       final send = t.getRect(find.byKey(const Key('composer.send')));
       final field = t.getRect(find.byKey(const Key('composer.field')));
-      expect(add.bottom, moreOrLessEquals(send.bottom, epsilon: 0.5));
+      final box = t.getRect(find.byKey(const Key('composer.box')));
+      final text = t.getRect(
+        find.descendant(
+          of: find.byKey(const Key('composer.field')),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(add.center.dy, moreOrLessEquals(send.center.dy, epsilon: 0.5));
+      // 12-05: 6 more above and below the text – the box's 1 dp edge, 4,
+      // then 14 / 12 in the field, less the compact density's 4 on each side
+      expect(text.top - box.top, moreOrLessEquals(1 + 4 + 14 - 4, epsilon: 1));
+      expect(field.bottom - text.bottom, moreOrLessEquals(12 - 4, epsilon: 1));
+      // the buttons stay at the box's bottom (6 and the 1 dp edge)
+      expect(box.bottom - send.bottom, moreOrLessEquals(7, epsilon: 0.5));
       // field, buttons and a little padding: no empty half any more
       expect(send.bottom - field.top, lessThan(DelveTokens.composerMin - 10));
     });

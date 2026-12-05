@@ -527,6 +527,57 @@ void main() {
       expect((box.border! as Border).top.color, const Color(0xFF7A7D83));
     });
 
+    testWidgets('the composer (12-05): 36 dp “+” and Send 10 dp inside the '
+        'box, the pill 8 after the “+” on their centre line, the word only, '
+        'the text 17', (t) async {
+      await start(t, seedFinished);
+      await openChat(t);
+      Rect circle(String key) => t.getRect(
+        find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(Material),
+        ),
+      );
+      final box = t.getRect(find.byKey(const Key('composer.box')));
+      final add = circle('composer.add');
+      final send = circle('composer.send');
+      expect(add.size, const Size.square(36));
+      expect(send.size, const Size.square(36));
+      // the box's 1 dp edge, then 10 to the circles
+      expect(add.left - box.left, moreOrLessEquals(11, epsilon: 0.5));
+      expect(box.bottom - add.bottom, moreOrLessEquals(11, epsilon: 0.5));
+      expect(box.right - send.right, moreOrLessEquals(11, epsilon: 0.5));
+      // the targets stay 48
+      expect(
+        t.getSize(find.byKey(const Key('composer.add'))),
+        const Size.square(48),
+      );
+      // the pill's outer edge (its 1 dp outline is inside it)
+      final pill = t.getRect(
+        find
+            .ancestor(
+              of: find.byKey(const Key('composer.thinking')),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      expect(pill.height, 32);
+      expect(pill.left - add.right, moreOrLessEquals(8, epsilon: 0.5));
+      expect(pill.center.dy, moreOrLessEquals(add.center.dy, epsilon: 0.5));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('composer.thinking')),
+          matching: find.byType(Icon),
+        ),
+        findsNothing,
+      );
+      final field = t.widget<TextField>(
+        find.byKey(const Key('composer.field')),
+      );
+      expect(field.style!.fontSize, 17);
+      expect(field.decoration!.hintStyle!.fontSize, 17);
+    });
+
     testWidgets('closing the Usage sheet does not open a closed keyboard', (
       t,
     ) async {

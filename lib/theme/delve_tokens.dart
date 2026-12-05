@@ -37,6 +37,11 @@ abstract final class DelveTokens {
   static const double button = 48;
   static const double chip = 32;
   static const double sendButton = 44;
+
+  /// The phone composer's “+” and Send / Stop circles (Ákos, 12-05: as in
+  /// the Claude app's composer), each in a 48 dp target; the design
+  /// system's send-button is still 44.
+  static const double composerButton = 36;
   static const double navDot = 8;
   static const double approvalsBadge = 18;
 
