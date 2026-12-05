@@ -22,9 +22,13 @@ class ChatRow extends StatelessWidget {
     this.selected = false,
     this.onArchive,
     this.onUnarchive,
+    this.archived = false,
   });
 
   final ChatListItem item;
+
+  /// In the archive: no running and no approval marker (H2).
+  final bool archived;
   final VoidCallback onTap;
 
   /// The desktop list column (L2b): the open chat's row.
@@ -57,7 +61,7 @@ class ChatRow extends StatelessWidget {
     final d = context.delve;
     final c = item.conversation;
 
-    final marker = _marker(context, l);
+    final marker = archived ? null : _marker(context, l);
     final pct = c.contextPct;
 
     if (DesktopLayout.of(context)) {
@@ -343,21 +347,31 @@ class ContextFill extends StatelessWidget {
   }
 }
 
-/// What a row swiped to the left reveals (02b): accent container, icon and
-/// a word on the right.
+/// What a swiped row reveals (02b): accent container, icon and a word – on
+/// the right for a swipe to the left (archive), on the left with [start]
+/// for a swipe to the right (restore, in the archive).
 class SwipeBackground extends StatelessWidget {
-  const SwipeBackground({super.key, required this.icon, required this.label});
+  const SwipeBackground({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.start = false,
+  });
 
   final IconData icon;
   final String label;
+  final bool start;
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
     return Container(
       color: cs.primaryContainer,
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.only(right: DelveTokens.space6),
+      alignment: start ? Alignment.centerLeft : Alignment.centerRight,
+      padding: EdgeInsets.only(
+        left: start ? DelveTokens.space6 : 0,
+        right: start ? 0 : DelveTokens.space6,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

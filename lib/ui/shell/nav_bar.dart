@@ -77,6 +77,18 @@ final navActionsProvider = Provider<NavActions>((ref) {
   return actions;
 });
 
+/// A tap on the tab that is already open ([branch]; [count] tells taps
+/// apart): Chats leaves its Archived mode.
+class NavReselect extends Notifier<({int branch, int count})> {
+  @override
+  ({int branch, int count}) build() => (branch: -1, count: 0);
+
+  void tapped(int branch) => state = (branch: branch, count: state.count + 1);
+}
+
+final navReselectProvider =
+    NotifierProvider<NavReselect, ({int branch, int count})>(NavReselect.new);
+
 /// One item of the bar.
 @immutable
 class NavItem {

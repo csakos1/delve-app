@@ -111,12 +111,14 @@ class MoreScreen extends ConsumerWidget {
         ),
         children: [
           for (final page in MorePage.values)
-            if (page.shown(
-              caps: caps,
-              desktopTools: tools,
-              machine: machine,
-              timeline: timeline,
-            ))
+            // the archive is a mode of the Chats list (H2, round 13e)
+            if (page != MorePage.archived &&
+                page.shown(
+                  caps: caps,
+                  desktopTools: tools,
+                  machine: machine,
+                  timeline: timeline,
+                ))
               ListTile(
                 minTileHeight: DelveTokens.listRow - DelveTokens.space4,
                 leading: SymbolIcon(page.icon),

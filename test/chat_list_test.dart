@@ -10,6 +10,7 @@ import 'package:delve/theme/delve_colors.dart';
 import 'package:delve/ui/format.dart';
 import 'package:delve/ui/screens/chats_screen.dart';
 import 'package:delve/ui/shell/nav_bar.dart';
+import 'package:delve/ui/widgets/chats_header.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -472,6 +473,15 @@ void main() {
       expect(color(), delveColorScheme.surface);
     });
 
+    testWidgets('General on and no General chat: New chat stays beside the '
+        'bar', (t) async {
+      await pumpDelve(t, generalKey: testOpenRouterKey, before: seed);
+      await t.tap(find.byKey(const Key('chats.filter.general')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('chats.generalEmpty')), findsOneWidget);
+      expect(find.byKey(const Key('nav.newChat')), findsOneWidget);
+    });
+
     testWidgets('empty: message and a single New chat button', (t) async {
       await pumpDelve(t);
       expect(find.text('No chats yet'), findsOneWidget);
@@ -583,7 +593,7 @@ void main() {
       expect(find.text('llama-server memory after update'), findsOneWidget);
     });
 
-    testWidgets('More → Archived chats loads them; swipe restores', (t) async {
+    Future<TestEnv> withArchive(WidgetTester t) async {
       final env = await pumpDelve(t, before: seed);
       env.server.on('GET', '/api/v1/conversations', (r) {
         final archived = r.uri.queryParameters['archived'] == 'true';
@@ -607,28 +617,76 @@ void main() {
           conversation('c_old', title: 'Old archived chat').toJson(),
         ),
       );
-      expect(find.text('Old archived chat'), findsNothing);
+      return env;
+    }
 
-      await t.tap(find.text('More'));
+    final toggle = find.byKey(const Key('chats.archive.toggle'));
+    final strip = find.byKey(const Key('chats.archivedStrip'));
+    Finder navItem(String label) => find.descendant(
+      of: find.byType(FloatingNavBar),
+      matching: find.text(label),
+    );
+
+    testWidgets('Archived (H2): the header button shows the archive in the '
+        'list; a swipe to the right restores; Back leaves it', (t) async {
+      final env = await withArchive(t);
+      expect(find.text('Old archived chat'), findsNothing);
+      // More no longer lists it: the archive is a mode of Chats
+      await t.tap(navItem('More'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Archived chats'));
+      expect(find.text('Archived chats'), findsNothing);
+      await t.tap(navItem('Chats'));
       await t.pumpAndSettle();
-      expect(find.byType(FloatingNavBar), findsNothing);
+
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      // still the Chats tab, its title stays; the strip says it
+      expect(find.byType(FloatingNavBar), findsOneWidget);
+      expect(find.byKey(const Key('nav.newChat')), findsOneWidget);
       expect(find.text('Old archived chat'), findsOneWidget);
       expect(find.text('Balaton water'), findsNothing); // not archived
+      expect(strip, findsOneWidget);
+      expect(find.text('Archived · 1 chat'), findsOneWidget);
+      expect(find.text('Swipe right to restore'), findsOneWidget);
 
+      // a swipe to the left does nothing here
       await t.drag(find.text('Old archived chat'), const Offset(-500, 0));
+      await t.pumpAndSettle();
+      expect(find.text('Old archived chat'), findsOneWidget);
+      await t.drag(find.text('Old archived chat'), const Offset(500, 0));
       await t.pumpAndSettle();
       expect(env.server.requests.last.data, {'archived': false});
       expect(find.text('Old archived chat'), findsNothing);
       expect(find.text('Chat restored'), findsOneWidget);
-      expect(find.textContaining('No archived chats'), findsOneWidget);
+      expect(find.text('No archived chats'), findsOneWidget);
 
-      await t.tap(find.byType(BackButton));
+      // Back leaves the archive
+      await t.binding.handlePopRoute();
       await t.pumpAndSettle();
-      await t.tap(find.text('Chats'));
-      await t.pumpAndSettle();
+      expect(strip, findsNothing);
       expect(find.text('Old archived chat'), findsOneWidget);
+      expect(find.text('Balaton water'), findsOneWidget);
+    });
+
+    testWidgets('Archived: a tap on the open Chats tab leaves it; with '
+        'nothing archived the button is disabled', (t) async {
+      final env = await pumpDelve(t, before: seed);
+      env.server.on(
+        'GET',
+        '/api/v1/conversations',
+        (r) => FakeReply(200, {'data': <Object>[], 'next_cursor': null}),
+      );
+      expect(t.widget<ChatsArchivedButton>(toggle).onPressed, isNotNull);
+      await t.tap(toggle);
+      await t.pumpAndSettle();
+      expect(strip, findsOneWidget);
+      expect(find.text('No archived chats'), findsOneWidget);
+      await t.tap(navItem('Chats'));
+      await t.pumpAndSettle();
+      expect(strip, findsNothing);
+      expect(find.text('Balaton water'), findsOneWidget);
+      // the archive was fetched and is empty: nothing to open
+      expect(t.widget<ChatsArchivedButton>(toggle).onPressed, isNull);
     });
 
     testWidgets('a row opens its chat without bottom navigation', (t) async {

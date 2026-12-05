@@ -18,9 +18,14 @@ class TopLevelPage extends StatefulWidget {
     this.bar,
     this.below,
     this.background,
+    this.heading,
   });
 
   final String title;
+
+  /// Stands in for the title on the phone (Chats' search field, H2); the
+  /// actions stay beside it.
+  final Widget? heading;
   final Widget child;
   final List<Widget> actions;
   final bool tintOnScroll;
@@ -119,13 +124,15 @@ class _TopLevelPageState extends State<TopLevelPage> {
                             child: Row(
                               children: [
                                 Expanded(
-                                  child: Semantics(
-                                    header: true,
-                                    child: Text(
-                                      widget.title,
-                                      style: context.text.headlineMedium,
-                                    ),
-                                  ),
+                                  child:
+                                      widget.heading ??
+                                      Semantics(
+                                        header: true,
+                                        child: Text(
+                                          widget.title,
+                                          style: context.text.headlineMedium,
+                                        ),
+                                      ),
                                 ),
                                 ...widget.actions,
                               ],
@@ -359,6 +366,9 @@ abstract final class DelveIcons {
   static const IconData keyboard = Symbols.keyboard_rounded;
   static const IconData close = Symbols.close_rounded;
   static const IconData archive = Symbols.archive_rounded;
+
+  /// The Chats header's Archived button and strip (H2).
+  static const IconData archived = Symbols.inventory_2_rounded;
   static const IconData unarchive = Symbols.unarchive_rounded;
   static const IconData forum = Symbols.forum_rounded;
   static const IconData moreVert = Symbols.more_vert_rounded;

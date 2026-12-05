@@ -420,6 +420,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatsSearchHint => 'Search titles and messages';
 
   @override
+  String get chatsSearchClear => 'Clear';
+
+  @override
   String chatsNoMatch(String query) {
     return 'No chats match “$query”';
   }
@@ -495,6 +498,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archivedRestored => 'Chat restored';
+
+  @override
+  String chatsArchivedStrip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Archived · $count chats',
+      one: 'Archived · 1 chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatsArchivedHint => 'Swipe right to restore';
+
+  @override
+  String get chatsArchivedEmpty => 'No archived chats';
+
+  @override
+  String get chatsArchivedEmptyAgent => 'No archived Agent chats';
+
+  @override
+  String get chatsArchivedEmptyGeneral => 'No archived General chats';
+
+  @override
+  String get chatsArchivedEmptyBody =>
+      'Swipe a chat in the list to archive it. Archived chats keep everything and can be restored.';
 
   @override
   String archivedRestoreFailed(String reason) {

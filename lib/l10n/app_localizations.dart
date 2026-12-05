@@ -820,6 +820,12 @@ abstract class AppLocalizations {
   /// **'Search titles and messages'**
   String get chatsSearchHint;
 
+  /// No description provided for @chatsSearchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get chatsSearchClear;
+
   /// No description provided for @chatsNoMatch.
   ///
   /// In en, this message translates to:
@@ -945,6 +951,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chat restored'**
   String get archivedRestored;
+
+  /// No description provided for @chatsArchivedStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Archived · 1 chat} other{Archived · {count} chats}}'**
+  String chatsArchivedStrip(int count);
+
+  /// No description provided for @chatsArchivedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right to restore'**
+  String get chatsArchivedHint;
+
+  /// No description provided for @chatsArchivedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived chats'**
+  String get chatsArchivedEmpty;
+
+  /// No description provided for @chatsArchivedEmptyAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived Agent chats'**
+  String get chatsArchivedEmptyAgent;
+
+  /// No description provided for @chatsArchivedEmptyGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived General chats'**
+  String get chatsArchivedEmptyGeneral;
+
+  /// No description provided for @chatsArchivedEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe a chat in the list to archive it. Archived chats keep everything and can be restored.'**
+  String get chatsArchivedEmptyBody;
 
   /// No description provided for @archivedRestoreFailed.
   ///

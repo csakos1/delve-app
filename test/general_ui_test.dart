@@ -230,6 +230,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Carbonara ratios'), findsNothing);
     expect(find.text('Kernel and CPU count'), findsOneWidget);
+
+    // H2: no “All” – a tap on the one that is on turns it off: all chats
+    expect(find.byKey(const Key('chats.filter.all')), findsNothing);
+    await tester.tap(find.byKey(const Key('chats.filter.agent')));
+    await tester.pumpAndSettle();
+    expect(find.text('Carbonara ratios'), findsOneWidget);
+    expect(find.text('Kernel and CPU count'), findsOneWidget);
+    expect(
+      await tester.runAsync(
+        () => env.general.meta(GeneralMetaKeys.chatsFilter),
+      ),
+      'all',
+    );
   });
 
   testWidgets('without a key Chats has no filter chips', (tester) async {

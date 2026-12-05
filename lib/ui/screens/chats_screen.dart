@@ -26,13 +26,18 @@ import '../general/general_widgets.dart';
 import '../shell/app_shell.dart' show kChatsBranch;
 import '../shell/nav_bar.dart';
 import '../widgets/chat_row.dart';
+import '../widgets/chats_header.dart';
 import '../widgets/connection_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/status_ui.dart';
 
 /// 02 Chats: the conversation list (02a), swipe to archive (02b), empty
-/// (02c), reconnecting banner (02d) and the first-load skeleton (20a).
+/// (02c), reconnecting banner (02d) and the first-load skeleton (20a). On
+/// the phone the header is H2 (round 13e): the kind switch Agent · General
+/// (no “All”) and the Archived button – the archive is a mode of this list
+/// (its strip, a swipe to the right restores; Back or a tap on the open
+/// Chats tab ends it).
 ///
 /// In the desktop layout it is the Chats list column (L2a): the open chat's
 /// row is selected, New chat is a header button (no FAB), Approvals has its
@@ -53,7 +58,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   final _search = TextEditingController();
   bool _searching = false;
 
-  /// The desktop: the list shows the archived chats (the foot row, L2b2).
+  /// The list shows the archived chats: the desktop's foot row (L2b2), the
+  /// phone's Archived button (H2). Not remembered: Back and a tap on the
+  /// open Chats tab end it on the phone.
   bool _archived = false;
 
   /// The desktop's last archive, for Ctrl+Z: `c:<id>` or `g:<id>`.
@@ -83,7 +90,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     super.dispose();
   }
 
-  bool get _inArchive => _archived && DesktopLayout.of(context);
+  bool get _inArchive => _archived;
 
   /// The chat a row key opens.
   static String _routeOf(String row) => row.startsWith('g:')
@@ -232,6 +239,35 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     if (widget.selected == row) context.go(after);
   }
 
+  /// The archive (phone): a swipe to the right restores; the row goes only
+  /// when the server agreed.
+  Future<bool> _restoreRow(String id) async {
+    final l = AppLocalizations.of(context);
+    final pager = ref.read(chatListPagerProvider(true).notifier);
+    try {
+      await pager.setArchived(id, archived: false);
+    } on Exception catch (e) {
+      if (mounted) _snack(l.archivedRestoreFailed(apiErrorText(l, e)));
+      return false;
+    }
+    if (mounted) {
+      _snack(
+        l.archivedRestored,
+        action: SnackBarAction(
+          label: l.chatsUndo,
+          onPressed: () => unawaited(_archiveAgain(pager, id)),
+        ),
+      );
+    }
+    return true;
+  }
+
+  /// The archive (phone): a General chat back (on this phone).
+  Future<bool> _restoreGeneralRow(String id) async {
+    await _unarchiveGeneral(id);
+    return true;
+  }
+
   /// The archive (desktop): an agent chat back to the list.
   Future<void> _unarchive(String id) async {
     final l = AppLocalizations.of(context);
@@ -322,8 +358,16 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         if (!_searching) _toggleSearch();
       });
     }
-    final archive = desktop && _archived;
+    final archive = _archived;
     if (desktop) _keys.register(this, _commands);
+    if (!desktop) {
+      // a tap on the open Chats tab leaves the archive
+      ref.listen(navReselectProvider, (_, next) {
+        if (next.branch == kChatsBranch && _archived) {
+          setState(() => _archived = false);
+        }
+      });
+    }
     final items = ref.watch(chatListProvider(archive)).value;
     final status =
         ref.watch(connectionStatusProvider).value ?? ConnectionStatus.initial;
@@ -331,6 +375,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       syncStateProvider.select((s) => s.value?.lastSeq == null),
     );
     final paging = ref.watch(chatListPagerProvider(archive));
+    // nothing archived at all (known once the archive was fetched): the
+    // phone's Archived button stays in place, disabled
+    final archivePaging = ref.watch(chatListPagerProvider(true));
+    final nothingArchived =
+        !archive &&
+        archivePaging.fetched &&
+        !archivePaging.loading &&
+        (ref.watch(chatListProvider(true)).value?.isEmpty ?? false) &&
+        (ref.watch(generalChatsProvider(true)).value?.isEmpty ?? true);
     final pending = ref.watch(answerableApprovalCountProvider).value ?? 0;
     // General (24): its chats live on this phone; the filter chips show
     // once a key is saved
@@ -425,6 +478,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         icon: DelveIcons.search,
         title: l.chatsNoMatch(_search.text.trim()),
       );
+    } else if (archive && empty) {
+      body = ChatsArchiveEmpty(kind: filter);
     } else if (empty && filter == ChatsFilter.general) {
       body = Center(
         child: Text(
@@ -480,15 +535,25 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
             if (g != null) {
               return Dismissible(
                 key: ValueKey('general.${g.id}'),
-                // a mouse archives with the hover action instead
+                // a mouse archives with the hover action instead; in the
+                // archive a swipe to the right restores
                 direction: desktop
                     ? DismissDirection.none
+                    : archive
+                    ? DismissDirection.startToEnd
                     : DismissDirection.endToStart,
-                confirmDismiss: (_) => _archiveGeneral(g.id),
-                background: SwipeBackground(
-                  icon: DelveIcons.archive,
-                  label: l.chatsArchive,
-                ),
+                confirmDismiss: (_) =>
+                    archive ? _restoreGeneralRow(g.id) : _archiveGeneral(g.id),
+                background: archive
+                    ? SwipeBackground(
+                        icon: DelveIcons.unarchive,
+                        label: l.archivedRestore,
+                        start: true,
+                      )
+                    : SwipeBackground(
+                        icon: DelveIcons.archive,
+                        label: l.chatsArchive,
+                      ),
                 child: GeneralListRow(
                   chat: g,
                   modelName: modelShortName(g.modelId, models[g.modelId]),
@@ -510,14 +575,23 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               key: ValueKey('chat.$id'),
               direction: desktop
                   ? DismissDirection.none
+                  : archive
+                  ? DismissDirection.startToEnd
                   : DismissDirection.endToStart,
-              confirmDismiss: (_) => _archive(id),
-              background: SwipeBackground(
-                icon: DelveIcons.archive,
-                label: l.chatsArchive,
-              ),
+              confirmDismiss: (_) => archive ? _restoreRow(id) : _archive(id),
+              background: archive
+                  ? SwipeBackground(
+                      icon: DelveIcons.unarchive,
+                      label: l.archivedRestore,
+                      start: true,
+                    )
+                  : SwipeBackground(
+                      icon: DelveIcons.archive,
+                      label: l.chatsArchive,
+                    ),
               child: ChatRow(
                 item: item,
+                archived: archive,
                 selected: widget.selected == 'c:$id',
                 onArchive: desktop && !archive
                     ? () => unawaited(_archive(id))
@@ -531,20 +605,36 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       );
     }
 
-    if (!desktop) _offerNewChat(!empty);
-    return Scaffold(
+    // the bar's New chat gives way only to the empty page's own button (02c);
+    // it stays with General on and none of them, and in the archive
+    final ownNewChat = empty && !archive && filter != ChatsFilter.general;
+    if (!desktop) _offerNewChat(!ownNewChat);
+    final phoneSearch = _searching && !desktop;
+    final page = Scaffold(
       backgroundColor: desktop ? cs.surfaceContainerLow : null,
       body: TopLevelPage(
-        title: archive ? l.moreArchived : l.navChats,
+        // the phone's title stays “Chats” in the archive (the strip says it)
+        title: archive && desktop ? l.moreArchived : l.navChats,
         tintOnScroll: true,
         background: desktop ? cs.surfaceContainerLow : null,
+        // search open (H2): the title row is the field, Approvals beside it
+        heading: phoneSearch
+            ? ChatsSearchField(
+                controller: _search,
+                onChanged: () => setState(() {}),
+                onClose: _toggleSearch,
+              )
+            : null,
         actions: [
-          IconButton(
-            key: const Key('chats.search'),
-            tooltip: _searching ? l.chatsSearchClose : l.chatsSearch,
-            onPressed: (empty && !desktop) || skeleton ? null : _toggleSearch,
-            icon: SymbolIcon(_searching ? DelveIcons.close : DelveIcons.search),
-          ),
+          if (!phoneSearch)
+            IconButton(
+              key: const Key('chats.search'),
+              tooltip: _searching ? l.chatsSearchClose : l.chatsSearch,
+              onPressed: (empty && !desktop) || skeleton ? null : _toggleSearch,
+              icon: SymbolIcon(
+                _searching ? DelveIcons.close : DelveIcons.search,
+              ),
+            ),
           if (desktop)
             IconButton(
               key: const Key('chats.new'),
@@ -570,31 +660,26 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 controller: _search,
                 onChanged: () => setState(() {}),
                 onClose: _toggleSearch,
-              )
-            else if (_searching)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  DelveTokens.space4,
-                  DelveTokens.space2,
-                  DelveTokens.space4,
-                  DelveTokens.space2,
-                ),
-                child: TextField(
-                  key: const Key('chats.searchField'),
-                  controller: _search,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: l.chatsSearchHint,
-                    prefixIcon: const SymbolIcon(
-                      DelveIcons.search,
-                      size: DelveTokens.iconMd,
-                    ),
-                  ),
-                  onChanged: (_) => setState(() {}),
+              ),
+            if (desktop && hasKey)
+              ChatsFilterChips(value: filter, onChanged: _setFilter),
+            // H2: the kind switch (with a General key) and the Archived
+            // button; in the archive its strip
+            if (!desktop)
+              ChatsControlRow(
+                kind: hasKey
+                    ? ChatsKindSwitch(value: filter, onChanged: _setFilter)
+                    : null,
+                archived: ChatsArchivedButton(
+                  key: const Key('chats.archive.toggle'),
+                  on: archive,
+                  onPressed: nothingArchived ? null : _toggleArchived,
                 ),
               ),
-            if (hasKey) ChatsFilterChips(value: filter, onChanged: _setFilter),
+            if (!desktop && archive)
+              ChatsArchivedStrip(
+                count: agentItems.length + generalItems.length,
+              ),
             if (retrying && filter != ChatsFilter.general)
               _RetryBanner(status: status, generalWorks: hasKey),
           ],
@@ -610,9 +695,18 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
             : body,
       ),
     );
+    if (desktop) return page;
+    // Back leaves the archive first
+    return PopScope(
+      canPop: !_archived,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _archived) setState(() => _archived = false);
+      },
+      child: page,
+    );
   }
 
-  /// The bar's New chat button: not while the page shows its own (empty).
+  /// The bar's New chat button: not while the page shows its own (02c).
   void _offerNewChat(bool on) {
     final actions = ref.read(navActionsProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {

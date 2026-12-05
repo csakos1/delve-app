@@ -152,6 +152,9 @@ class AppShell extends ConsumerWidget {
                       barBottom: barBottom,
                       onSelect: (i) {
                         final branch = branches[i];
+                        if (branch == shell.currentIndex) {
+                          ref.read(navReselectProvider.notifier).tapped(branch);
+                        }
                         shell.goBranch(
                           branch,
                           initialLocation: branch == shell.currentIndex,

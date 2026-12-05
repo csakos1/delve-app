@@ -248,6 +248,7 @@
   "chatsSearch": "Search chats",
   "chatsSearchClose": "Close search",
   "chatsSearchHint": "Search titles and messages",
+  "chatsSearchClear": "Clear",
   "chatsNoMatch": "No chats match “{query}”",
   "@chatsNoMatch": {
     "placeholders": {
@@ -311,6 +312,19 @@
   "archivedEmpty": "No archived chats. Swipe a chat to the left on the Chats screen to archive it.",
   "archivedRestore": "Restore",
   "archivedRestored": "Chat restored",
+  "chatsArchivedStrip": "{count, plural, =1{Archived · 1 chat} other{Archived · {count} chats}}",
+  "@chatsArchivedStrip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatsArchivedHint": "Swipe right to restore",
+  "chatsArchivedEmpty": "No archived chats",
+  "chatsArchivedEmptyAgent": "No archived Agent chats",
+  "chatsArchivedEmptyGeneral": "No archived General chats",
+  "chatsArchivedEmptyBody": "Swipe a chat in the list to archive it. Archived chats keep everything and can be restored.",
   "archivedRestoreFailed": "Couldn't restore: {reason}",
   "@archivedRestoreFailed": {
     "placeholders": {
