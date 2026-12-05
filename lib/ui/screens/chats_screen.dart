@@ -1325,7 +1325,8 @@ class _Slot {
 }
 
 /// “Now · 3” (8 above, 6 below) and “Recent” (12 under the last card's
-/// 8, 6 below): labelMedium `text-muted`, 18 from the edge (R6).
+/// 8, 6 below): labelMedium `text-muted`, 16 from the edge, as the rows
+/// (R6; the design had 18).
 class _SectionHeadRow extends StatelessWidget {
   const _SectionHeadRow({required this.head, required this.count});
 
@@ -1337,7 +1338,12 @@ class _SectionHeadRow extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final now = head == _SectionHead.now;
     return Padding(
-      padding: EdgeInsets.fromLTRB(18, now ? 8 : 12, 18, 6),
+      padding: EdgeInsets.fromLTRB(
+        ChatTile.rowInset,
+        now ? 8 : 12,
+        ChatTile.rowInset,
+        6,
+      ),
       child: Text(
         now ? l.chatsSectionNow(count) : l.chatsSectionRecent,
         key: Key(now ? 'chats.now' : 'chats.recent'),

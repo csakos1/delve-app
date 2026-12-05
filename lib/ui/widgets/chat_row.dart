@@ -244,7 +244,8 @@ class ChatRow extends StatelessWidget {
 /// title (Inter 16 / 22, 600), the Thinking mark and the time; 4 below, the
 /// context number (mono, `warn-fg` from 75 % – no icon) and [meta] (the
 /// marker, or the General label). The quiet row and the card both start
-/// their content 28 from the screen's edges.
+/// their content 16 from the screen's edges, as the rows before R6 (Ákos,
+/// 12-05; the design had 28).
 class ChatTile extends StatelessWidget {
   const ChatTile({
     super.key,
@@ -269,17 +270,18 @@ class ChatTile extends StatelessWidget {
   final Widget? meta;
   final bool card;
 
-  /// The card: 14 from the screen's edges, 8 between, min 68, radius 16,
-  /// `surface-1` and the 1 dp `outline`, padding 12 / 14.
-  static const double cardMargin = 14;
+  /// The card: 8 from the screen's edges, 8 between, min 68, radius 16,
+  /// `surface-1` and the 1 dp `outline`, padding 12 / 8.
+  static const double cardMargin = 8;
   static const double cardGap = 8;
   static const double cardRadius = 16;
   static const double cardMinHeight = 68;
 
-  /// The quiet row: min 64, its content 28 from the edges; pressed, a
-  /// `surface-1` shape of radius 16, 14 / 2 inside the row.
+  /// The quiet row: min 64, its content 16 from the edges; pressed, a
+  /// `surface-1` shape of radius 16, 4 / 2 inside the row.
   static const double rowMinHeight = 64;
-  static const double rowInset = 28;
+  static const double rowInset = 16;
+  static const double rowPressInset = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -403,7 +405,7 @@ class ChatTile extends StatelessWidget {
       );
     }
     const pressInset = EdgeInsets.symmetric(
-      horizontal: cardMargin,
+      horizontal: rowPressInset,
       vertical: 2,
     );
     final radius = BorderRadius.circular(cardRadius);
@@ -427,7 +429,7 @@ class ChatTile extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: rowInset - cardMargin,
+                horizontal: rowInset - rowPressInset,
                 vertical: 11 - 2,
               ),
               child: Center(widthFactor: 1, child: content),

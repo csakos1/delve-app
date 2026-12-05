@@ -384,13 +384,13 @@ void main() {
         expect((e.widget as Text).style!.fontSize, 16);
       }
 
-      // the time sits on the right edge whatever the title length: 28 from
-      // the screen's edge in the cards and in the rows (R6)
+      // the time sits on the right edge whatever the title length: 16 from
+      // the screen's edge in the cards and in the rows (R6, as before)
       final edges = {
         for (final e in find.byKey(const Key('chats.time')).evaluate())
           t.getTopRight(find.byWidget(e.widget)).dx,
       };
-      expect(edges, {448 - 28.0});
+      expect(edges, {448 - 16.0});
     });
 
     testWidgets('R6 (12-05): an approval, then the running chat, as cards '
@@ -425,17 +425,29 @@ void main() {
         top(find.byKey(const Key('chats.recent'))),
         lessThan(top(find.text('Balaton water'))),
       );
-      // the cards 14 from the edges; the level and the text line up with
-      // the rows' (28 and 28 + 4 + 12)
+      // the cards 8 from the edges; the level and the text line up with
+      // the rows' (16 and 16 + 4 + 12), as do the heads
       final c = t.getRect(card(appr));
-      expect(c.left, 14);
-      expect(c.right, 448 - 14);
+      expect(c.left, 8);
+      expect(c.right, 448 - 8);
       for (final title in [appr, 'Balaton water']) {
-        expect(t.getTopLeft(find.text(title)).dx, 44);
+        expect(t.getTopLeft(find.text(title)).dx, 32);
       }
       Finder inCard(String title, Key key) =>
           find.descendant(of: card(title), matching: find.byKey(key));
-      expect(t.getTopLeft(inCard(appr, const Key('chats.level'))).dx, 28);
+      expect(t.getTopLeft(inCard(appr, const Key('chats.level'))).dx, 16);
+      expect(
+        t
+            .getTopLeft(
+              find.descendant(
+                of: quiet('Balaton water'),
+                matching: find.byKey(const Key('chats.level')),
+              ),
+            )
+            .dx,
+        16,
+      );
+      expect(t.getTopLeft(find.byKey(const Key('chats.now'))).dx, 16);
       // the level is as high as the two lines; 64 % of it is filled
       final level = t.getRect(inCard(running, const Key('chats.level')));
       final fill = t.getRect(inCard(running, const Key('chats.level.fill')));
