@@ -10,9 +10,9 @@ import '../desktop/desktop_row.dart';
 import '../format.dart';
 import 'page_scaffolds.dart';
 
-/// One conversation (List row · chat): title, time, context bar and the
-/// run / approval marker – no message preview. Used by Chats and Archived
-/// chats.
+/// One conversation: on the phone a [ChatTile] (R6, round 14) – a quiet
+/// row, or a card under Now ([card]); on the desktop the list column's
+/// row (design 27). No message preview.
 class ChatRow extends StatelessWidget {
   const ChatRow({
     super.key,
@@ -23,9 +23,13 @@ class ChatRow extends StatelessWidget {
     this.onArchive,
     this.onUnarchive,
     this.archived = false,
+    this.card = false,
   });
 
   final ChatListItem item;
+
+  /// The phone: a card under Now (it runs, waits or needs an approval).
+  final bool card;
 
   /// In the archive: no running and no approval marker (H2).
   final bool archived;
@@ -57,8 +61,6 @@ class ChatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final cs = context.colors;
-    final d = context.delve;
     final c = item.conversation;
 
     final marker = archived ? null : _marker(context, l);
@@ -68,90 +70,15 @@ class ChatRow extends StatelessWidget {
       return _desktop(context, l, marker, pct);
     }
 
-    return Material(
-      color: background ?? cs.surface,
-      child: InkWell(
-        onTap: onTap,
-        highlightColor: cs.surfaceContainerLow,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: DelveTokens.listRow),
-          margin: const EdgeInsets.only(left: DelveTokens.space4),
-          padding: const EdgeInsets.fromLTRB(
-            0,
-            DelveTokens.space3,
-            DelveTokens.space4,
-            DelveTokens.space3,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: cs.outlineVariant,
-                width: DelveTokens.hairline,
-              ),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  // The title block takes all the room left of the time, so
-                  // the time always sits on the right edge.
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            titleOf(item, l.newChat),
-                            key: const Key('chats.title'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            // The title is the whole row now (no preview),
-                            // so it is a step above titleSmall.
-                            style: context.text.titleSmall!.copyWith(
-                              fontSize: 16,
-                              height: 22 / 16,
-                            ),
-                          ),
-                        ),
-                        if (c.thinking) ...[
-                          const SizedBox(width: 6),
-                          SymbolIcon(
-                            DelveIcons.thinking,
-                            key: const Key('chats.thinking'),
-                            size: DelveTokens.iconSm,
-                            color: d.textMuted,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: DelveTokens.space3),
-                  Text(
-                    listTime(c.updatedAt, DateTime.now()),
-                    key: const Key('chats.time'),
-                    style: context.text.labelMedium!.copyWith(
-                      color: d.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-              if (pct != null || marker != null) ...[
-                const SizedBox(height: DelveTokens.space2),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: DelveTokens.space4,
-                  runSpacing: DelveTokens.space1,
-                  children: [
-                    if (pct != null) ContextFill(pct: pct, warn: c.contextWarn),
-                    ?marker,
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return ChatTile(
+      title: titleOf(item, l.newChat),
+      time: listTime(c.updatedAt, DateTime.now()),
+      thinking: c.thinking,
+      pct: pct,
+      warn: c.contextWarn,
+      meta: marker,
+      card: card,
+      onTap: onTap,
     );
   }
 
@@ -311,6 +238,251 @@ class ChatRow extends StatelessWidget {
   }
 }
 
+/// R6 · Live first (round 14, Ákos 12-05): one chat in the phone's Chats
+/// list – a quiet row (Recent, the archive, search) or, with [card], a
+/// card under Now. At the left the context [ContextLevel]; 12 after it the
+/// title (Inter 16 / 22, 600), the Thinking mark and the time; 4 below, the
+/// context number (mono, `warn-fg` from 75 % – no icon) and [meta] (the
+/// marker, or the General label). The quiet row and the card both start
+/// their content 28 from the screen's edges.
+class ChatTile extends StatelessWidget {
+  const ChatTile({
+    super.key,
+    required this.title,
+    required this.time,
+    required this.onTap,
+    this.thinking = false,
+    this.pct,
+    this.warn = false,
+    this.meta,
+    this.card = false,
+  });
+
+  final String title;
+  final String time;
+  final VoidCallback onTap;
+  final bool thinking;
+
+  /// The context in percent; null: not known (the level is the track).
+  final double? pct;
+  final bool warn;
+  final Widget? meta;
+  final bool card;
+
+  /// The card: 14 from the screen's edges, 8 between, min 68, radius 16,
+  /// `surface-1` and the 1 dp `outline`, padding 12 / 14.
+  static const double cardMargin = 14;
+  static const double cardGap = 8;
+  static const double cardRadius = 16;
+  static const double cardMinHeight = 68;
+
+  /// The quiet row: min 64, its content 28 from the edges; pressed, a
+  /// `surface-1` shape of radius 16, 14 / 2 inside the row.
+  static const double rowMinHeight = 64;
+  static const double rowInset = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final d = context.delve;
+    final pct = this.pct;
+    final warning = pct != null && warn;
+    final line2 = [
+      if (pct != null)
+        Text(
+          contextPctText(pct),
+          key: const Key('chats.pct'),
+          style: DelveText.monoSmall.copyWith(
+            color: warning ? d.warnFg : cs.onSurfaceVariant,
+          ),
+        ),
+      ?meta,
+    ];
+    final content = Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: ContextLevel.width,
+          child: ContextLevel(pct: pct, warn: warning),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(
+            left: ContextLevel.width + DelveTokens.space3,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  // the title takes the room left of the time, so the time
+                  // always ends on the right
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            key: const Key('chats.title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.titleSmall!.copyWith(
+                              fontSize: 16,
+                              height: 22 / 16,
+                            ),
+                          ),
+                        ),
+                        if (thinking) ...[
+                          const SizedBox(width: 6),
+                          SymbolIcon(
+                            DelveIcons.thinking,
+                            key: const Key('chats.thinking'),
+                            size: DelveTokens.iconSm,
+                            color: d.textMuted,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: DelveTokens.space3),
+                  Text(
+                    time,
+                    key: const Key('chats.time'),
+                    style: context.text.labelMedium!.copyWith(
+                      color: d.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              if (line2.isNotEmpty) ...[
+                const SizedBox(height: DelveTokens.space1),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 14,
+                  runSpacing: DelveTokens.space1,
+                  children: line2,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+    if (card) {
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(cardRadius),
+        side: BorderSide(color: cs.outline, width: DelveTokens.hairline),
+      );
+      return Material(
+        key: const Key('chats.card'),
+        color: cs.surfaceContainerLow,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: shape,
+          splashFactory: NoSplash.splashFactory,
+          overlayColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.pressed)
+                ? cs.surfaceContainer
+                : Colors.transparent,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: cardMinHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: rowInset - cardMargin,
+                vertical: DelveTokens.space3,
+              ),
+              child: Center(widthFactor: 1, child: content),
+            ),
+          ),
+        ),
+      );
+    }
+    const pressInset = EdgeInsets.symmetric(
+      horizontal: cardMargin,
+      vertical: 2,
+    );
+    final radius = BorderRadius.circular(cardRadius);
+    return Material(
+      key: const Key('chats.quiet'),
+      color: cs.surface,
+      child: Padding(
+        padding: pressInset,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          splashFactory: NoSplash.splashFactory,
+          overlayColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.pressed)
+                ? cs.surfaceContainerLow
+                : Colors.transparent,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: rowMinHeight - pressInset.vertical,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: rowInset - cardMargin,
+                vertical: 11 - 2,
+              ),
+              child: Center(widthFactor: 1, child: content),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A context percentage: `64%`, one decimal below 1 % (`0.4%`).
+String contextPctText(double pct) =>
+    '${pct > 0 && pct < 1 ? pct.toStringAsFixed(1) : pct.round()}%';
+
+/// The context as a level (R6): 4 dp wide, as high as the text beside it,
+/// radius 2, a `surface-4` track filling upwards in `signal` – `warn-fg`
+/// from 75 %; not known: the track alone.
+class ContextLevel extends StatelessWidget {
+  const ContextLevel({super.key, required this.pct, required this.warn});
+
+  static const double width = 4;
+
+  final double? pct;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final d = context.delve;
+    final radius = BorderRadius.circular(width / 2);
+    return DecoratedBox(
+      key: const Key('chats.level'),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: radius,
+      ),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: FractionallySizedBox(
+          widthFactor: 1,
+          heightFactor: ((pct ?? 0) / 100).clamp(0.0, 1.0),
+          child: DecoratedBox(
+            key: const Key('chats.level.fill'),
+            decoration: BoxDecoration(
+              color: warn ? d.warnFg : d.signal,
+              borderRadius: radius,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Context fill: 96 × 2 dp bar and the percentage (warn above 75 %).
 class ContextFill extends StatelessWidget {
   const ContextFill({super.key, required this.pct, required this.warn});
@@ -349,24 +521,30 @@ class ContextFill extends StatelessWidget {
 
 /// What a swiped row reveals (02b): accent container, icon and a word – on
 /// the right for a swipe to the left (archive), on the left with [start]
-/// for a swipe to the right (restore, in the archive).
+/// for a swipe to the right (restore, in the archive). A card's reveal
+/// takes its shape ([radius], R6).
 class SwipeBackground extends StatelessWidget {
   const SwipeBackground({
     super.key,
     required this.icon,
     required this.label,
     this.start = false,
+    this.radius = 0,
   });
 
   final IconData icon;
   final String label;
   final bool start;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
     return Container(
-      color: cs.primaryContainer,
+      decoration: BoxDecoration(
+        color: cs.primaryContainer,
+        borderRadius: radius == 0 ? null : BorderRadius.circular(radius),
+      ),
       alignment: start ? Alignment.centerLeft : Alignment.centerRight,
       padding: EdgeInsets.only(
         left: start ? DelveTokens.space6 : 0,

@@ -17,6 +17,7 @@ import '../chat/usage.dart' show DashedRing, contextWarnPct;
 import '../desktop/desktop_row.dart';
 import '../desktop/layers.dart' show showDesktopPopover;
 import '../format.dart';
+import '../widgets/chat_row.dart' show ChatTile;
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 import 'general_format.dart';
@@ -1084,9 +1085,10 @@ class _WritingFooterState extends State<_WritingFooter> {
   }
 }
 
-/// A General chat in the Chats list: the agent row's title and time; the
-/// third line is the marker (`cloud` + “General · GLM 5.3” in info) and the
-/// chat's cost in muted mono.
+/// A General chat in the Chats list: on the phone a quiet [ChatTile] (R6)
+/// with the context level and number of its last answer, then the marker
+/// (`cloud` + “General · GLM 5.3” in info) and the chat's cost in muted
+/// mono; on the desktop the list column's row.
 class GeneralListRow extends StatelessWidget {
   const GeneralListRow({
     super.key,
@@ -1122,92 +1124,45 @@ class GeneralListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final cs = context.colors;
     final d = context.delve;
     final title = chat.title?.trim();
     if (DesktopLayout.of(context)) {
       return _desktop(context, l, d, title);
     }
-    return Material(
-      color: background ?? cs.surface,
-      child: InkWell(
-        onTap: onTap,
-        highlightColor: cs.surfaceContainerLow,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: DelveTokens.listRow),
-          margin: const EdgeInsets.only(left: DelveTokens.space4),
-          padding: const EdgeInsets.fromLTRB(
-            0,
-            DelveTokens.space3,
-            DelveTokens.space4,
-            DelveTokens.space3,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: cs.outlineVariant,
-                width: DelveTokens.hairline,
-              ),
+    // R6 (round 14): a quiet row with the context level and number too
+    // (Ákos, 12-05); General chats are never under Now
+    final pct = generalContextPct(chat);
+    return ChatTile(
+      title: title == null || title.isEmpty ? l.newChat : title,
+      time: listTime(chat.updatedAt, DateTime.now()),
+      pct: pct,
+      warn: pct != null && pct >= contextWarnPct,
+      meta: Row(
+        key: const Key('chats.marker.general'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SymbolIcon(DelveIcons.cloud, size: 14, color: d.infoFg),
+          const SizedBox(width: DelveTokens.space1),
+          Flexible(
+            child: Text(
+              l.generalMarker(modelName),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelSmall!.copyWith(color: d.infoFg),
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title == null || title.isEmpty ? l.newChat : title,
-                      key: const Key('chats.title'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.titleSmall!.copyWith(
-                        fontSize: 16,
-                        height: 22 / 16,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: DelveTokens.space3),
-                  Text(
-                    listTime(chat.updatedAt, DateTime.now()),
-                    key: const Key('chats.time'),
-                    style: context.text.labelMedium!.copyWith(
-                      color: d.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: DelveTokens.space2),
-              Row(
-                key: const Key('chats.marker.general'),
-                children: [
-                  SymbolIcon(DelveIcons.cloud, size: 14, color: d.infoFg),
-                  const SizedBox(width: DelveTokens.space1),
-                  Flexible(
-                    child: Text(
-                      l.generalMarker(modelName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.labelSmall!.copyWith(color: d.infoFg),
-                    ),
-                  ),
-                  if (chat.costUsd >= kCostHiddenBelow)
-                    Text(
-                      ' · ${usdText(chat.costUsd)}',
-                      key: const Key('chats.cost'),
-                      style: DelveText.monoSmall.copyWith(color: d.textMuted),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
+          if (chat.costUsd >= kCostHiddenBelow)
+            Text(
+              ' · ${usdText(chat.costUsd)}',
+              key: const Key('chats.cost'),
+              style: DelveText.monoSmall.copyWith(color: d.textMuted),
+            ),
+        ],
       ),
+      onTap: onTap,
     );
   }
 
-  /// The desktop list column's row (design 27): title and time, then the
-  /// General marker and the cost; hover: Archive and the menu.
   Widget _desktop(
     BuildContext context,
     AppLocalizations l,

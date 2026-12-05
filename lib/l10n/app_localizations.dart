@@ -868,6 +868,18 @@ abstract class AppLocalizations {
   /// **'queued'**
   String get chatsMarkerWaiting;
 
+  /// Chats (R6): the head over the chats that need an approval, run or wait
+  ///
+  /// In en, this message translates to:
+  /// **'Now · {count}'**
+  String chatsSectionNow(int count);
+
+  /// Chats (R6): the head over the other chats, under Now
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get chatsSectionRecent;
+
   /// No description provided for @chatsDetails.
   ///
   /// In en, this message translates to:

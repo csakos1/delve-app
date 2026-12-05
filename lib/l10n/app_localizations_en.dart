@@ -449,6 +449,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatsMarkerWaiting => 'queued';
 
   @override
+  String chatsSectionNow(int count) {
+    return 'Now · $count';
+  }
+
+  @override
+  String get chatsSectionRecent => 'Recent';
+
+  @override
   String get chatsDetails => 'Details';
 
   @override

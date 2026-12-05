@@ -203,6 +203,8 @@ void main() {
                 updatedAt: now,
                 title: const Value('Carbonara ratios'),
                 costUsd: const Value(0.0049),
+                lastPromptTokens: const Value(230687),
+                lastContextLength: const Value(1048576),
               ),
             );
       },
@@ -211,6 +213,19 @@ void main() {
     expect(find.byKey(const Key('chats.filters')), findsOneWidget);
     expect(find.text('General · GLM 5.3'), findsOneWidget);
     expect(find.text(' · \$0.0049'), findsOneWidget);
+    // R6 (12-05): a General row shows its context too – the level and 22 %
+    final row = find.ancestor(
+      of: find.text('Carbonara ratios'),
+      matching: find.byKey(const Key('chats.quiet')),
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('22%')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.byKey(const Key('chats.level'))),
+      findsOneWidget,
+    );
     final general = tester.getTopLeft(find.text('Carbonara ratios')).dy;
     final agent = tester.getTopLeft(find.text('Kernel and CPU count')).dy;
     expect(general, lessThan(agent), reason: 'newest first');

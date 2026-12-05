@@ -270,6 +270,19 @@
     }
   },
   "chatsMarkerWaiting": "queued",
+  "chatsSectionNow": "Now · {count}",
+  "@chatsSectionNow": {
+    "description": "Chats (R6): the head over the chats that need an approval, run or wait",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatsSectionRecent": "Recent",
+  "@chatsSectionRecent": {
+    "description": "Chats (R6): the head over the other chats, under Now"
+  },
   "chatsDetails": "Details",
   "chatsArchive": "Archive",
   "chatsArchived": "Chat archived",

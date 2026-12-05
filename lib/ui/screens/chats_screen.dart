@@ -37,7 +37,9 @@ import '../widgets/status_ui.dart';
 /// the phone the header is H2 (round 13e): the kind switch Agent · General
 /// (no “All”) and the Archived button – the archive is a mode of this list
 /// (its strip, a swipe to the right restores; Back or a tap on the open
-/// Chats tab ends it).
+/// Chats tab ends it). Its rows are R6 · Live first (round 14): the chats
+/// that need an approval, run or wait as cards under Now, the rest as quiet
+/// rows under Recent, each with its context level.
 ///
 /// In the desktop layout it is the Chats list column (L2a): the open chat's
 /// row is selected, New chat is a header button (no FAB), Approvals has its
@@ -69,6 +71,18 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   /// The rows as shown (`c:<id>` / `g:<id>`), for J / K.
   List<String> _rows = const [];
 
+  /// R6 (the phone): what was under Now and every chat shown at the last
+  /// build; a chat that changed side since leaves its old place shrinking
+  /// ([_leavingNow], [_leavingRecent]) while it grows in at the new one
+  /// ([_arriving]) – Ákos, 12-05: at once, with a short motion.
+  bool _sectionsShown = false;
+  Set<String> _wasNow = const {};
+  Map<String, _Entry> _lastEntries = const {};
+  final Map<String, _Entry> _leavingNow = {};
+  final Map<String, _Entry> _leavingRecent = {};
+  final Set<String> _arriving = {};
+  Timer? _sectionMove;
+
   late final ListCommandSlot _keys;
   late final ListCommands _commands = ListCommands(
     next: () => _step(1),
@@ -85,9 +99,116 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
 
   @override
   void dispose() {
+    _sectionMove?.cancel();
     _keys.unregister(this);
     _search.dispose();
     super.dispose();
+  }
+
+  /// R6: where a chat stands under Now – an approval first, then running,
+  /// then waiting in the queue; null: not live (General never is).
+  static int? _liveRank(_Entry e) {
+    final item = e.agent;
+    if (item == null) return null;
+    if (item.approvalCommand != null) return 0;
+    if (item.activeRuns > 0) return 1;
+    if (item.queuedRuns > 0) return 2;
+    return null;
+  }
+
+  static int _byLive(_Entry a, _Entry b) {
+    final rank = _liveRank(a)!.compareTo(_liveRank(b)!);
+    return rank != 0 ? rank : b.at.compareTo(a.at);
+  }
+
+  void _forgetSections() {
+    _sectionMove?.cancel();
+    _sectionsShown = false;
+    _wasNow = const {};
+    _lastEntries = const {};
+    _leavingNow.clear();
+    _leavingRecent.clear();
+    _arriving.clear();
+  }
+
+  /// R6 · Live first (round 14, Ákos 12-05), the phone's list: the chats
+  /// that need an approval, run or wait as cards under “Now · N”
+  /// (approval, running, queued; newest first in each), the rest as quiet
+  /// rows under “Recent”; nothing live – no heads. A chat that changes
+  /// side moves at once, with the short motion of [_SectionMotion]. In the
+  /// archive and in search ([sectioned] false): quiet rows only.
+  List<_Slot> _sections(List<_Entry> shown, {required bool sectioned}) {
+    if (!sectioned) {
+      _forgetSections();
+      return [for (final e in shown) _Slot.entry(e)];
+    }
+    final now = [
+      for (final e in shown)
+        if (_liveRank(e) != null) e,
+    ]..sort(_byLive);
+    final nowIds = {for (final e in now) e.id};
+    final byId = {for (final e in shown) e.id: e};
+    if (_sectionsShown) {
+      var moved = false;
+      // out of Now, still in the list: the card shrinks, the row grows in
+      for (final id in _wasNow.difference(nowIds)) {
+        final was = _lastEntries[id];
+        if (was != null && byId.containsKey(id)) {
+          _leavingNow[id] = was;
+          _arriving.add(id);
+          moved = true;
+        }
+      }
+      // into Now from the list: the row shrinks, the card grows in
+      for (final id in nowIds.difference(_wasNow)) {
+        final was = _lastEntries[id];
+        if (was != null) {
+          _leavingRecent[id] = was;
+          _arriving.add(id);
+          moved = true;
+        }
+      }
+      if (moved) {
+        _sectionMove?.cancel();
+        _sectionMove = Timer(_SectionMotion.duration, () {
+          if (!mounted) return;
+          setState(() {
+            _leavingNow.clear();
+            _leavingRecent.clear();
+            _arriving.clear();
+          });
+        });
+      }
+    }
+    // a chat back on its side before the motion ended has no shadow there
+    _leavingNow.removeWhere((id, _) => nowIds.contains(id));
+    _leavingRecent.removeWhere((id, _) => !nowIds.contains(id));
+    _sectionsShown = true;
+    _wasNow = nowIds;
+    _lastEntries = byId;
+
+    final nowSide = [...now, ..._leavingNow.values]..sort(_byLive);
+    final recentSide = [
+      for (final e in shown)
+        if (!nowIds.contains(e.id)) e,
+      ..._leavingRecent.values,
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    _SectionMove motion(_Entry e, Map<String, _Entry> leaving) =>
+        leaving[e.id] == e
+        ? _SectionMove.leave
+        : _arriving.contains(e.id)
+        ? _SectionMove.arrive
+        : _SectionMove.none;
+    return [
+      if (nowSide.isNotEmpty) ...[
+        _Slot.head(_SectionHead.now, count: nowSide.length),
+        for (final e in nowSide)
+          _Slot.entry(e, card: true, move: motion(e, _leavingNow)),
+        const _Slot.head(_SectionHead.recent),
+      ],
+      for (final e in recentSide)
+        _Slot.entry(e, move: motion(e, _leavingRecent)),
+    ];
   }
 
   bool get _inArchive => _archived;
@@ -508,6 +629,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     } else {
       final more = query.isEmpty && agentMore;
       final lead = draft ? 1 : 0;
+      final slots = desktop
+          ? [for (final e in shown) _Slot.entry(e)]
+          : _sections(shown, sectioned: !archive && query.isEmpty);
       body = RefreshIndicator(
         color: context.delve.signal,
         onRefresh: _refresh,
@@ -520,85 +644,39 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 ? DelveTokens.space2
                 : MediaQuery.paddingOf(context).bottom,
           ),
-          itemCount: lead + shown.length + (more ? 1 : 0),
+          itemCount: lead + slots.length + (more ? 1 : 0),
           itemBuilder: (context, index) {
             if (draft && index == 0) return const _DraftRow();
             final i = index - lead;
-            if (i == shown.length) {
+            if (i == slots.length) {
               return LoadMoreFooter(
                 loading: paging.loading,
                 onVisible: _loadMore,
               );
             }
-            final entry = shown[i];
-            final g = entry.general;
-            if (g != null) {
-              return Dismissible(
-                key: ValueKey('general.${g.id}'),
-                // a mouse archives with the hover action instead; in the
-                // archive a swipe to the right restores
-                direction: desktop
-                    ? DismissDirection.none
-                    : archive
-                    ? DismissDirection.startToEnd
-                    : DismissDirection.endToStart,
-                confirmDismiss: (_) =>
-                    archive ? _restoreGeneralRow(g.id) : _archiveGeneral(g.id),
-                background: archive
-                    ? SwipeBackground(
-                        icon: DelveIcons.unarchive,
-                        label: l.archivedRestore,
-                        start: true,
-                      )
-                    : SwipeBackground(
-                        icon: DelveIcons.archive,
-                        label: l.chatsArchive,
-                      ),
-                child: GeneralListRow(
-                  chat: g,
-                  modelName: modelShortName(g.modelId, models[g.modelId]),
-                  selected: widget.selected == 'g:${g.id}',
-                  onArchive: desktop && !archive
-                      ? () => unawaited(_archiveGeneral(g.id))
-                      : null,
-                  onUnarchive: archive
-                      ? () => unawaited(_unarchiveGeneral(g.id))
-                      : null,
-                  onDelete: archive ? () => unawaited(_deleteGeneral(g)) : null,
-                  onTap: () => context.open(Routes.generalChat(g.id)),
-                ),
-              );
+            final slot = slots[i];
+            final head = slot.head;
+            if (head != null) {
+              return _SectionHeadRow(head: head, count: slot.count);
             }
-            final item = entry.agent!;
-            final id = item.conversation.id;
-            return Dismissible(
-              key: ValueKey('chat.$id'),
-              direction: desktop
-                  ? DismissDirection.none
-                  : archive
-                  ? DismissDirection.startToEnd
-                  : DismissDirection.endToStart,
-              confirmDismiss: (_) => archive ? _restoreRow(id) : _archive(id),
-              background: archive
-                  ? SwipeBackground(
-                      icon: DelveIcons.unarchive,
-                      label: l.archivedRestore,
-                      start: true,
-                    )
-                  : SwipeBackground(
-                      icon: DelveIcons.archive,
-                      label: l.chatsArchive,
-                    ),
-              child: ChatRow(
-                item: item,
-                archived: archive,
-                selected: widget.selected == 'c:$id',
-                onArchive: desktop && !archive
-                    ? () => unawaited(_archive(id))
-                    : null,
-                onUnarchive: archive ? () => unawaited(_unarchive(id)) : null,
-                onTap: () => context.open(Routes.chat(id)),
+            final entry = slot.entry!;
+            final tile = _entryTile(
+              entry,
+              archive: archive,
+              desktop: desktop,
+              card: slot.card,
+              ghost: slot.move == _SectionMove.leave,
+              models: models,
+            );
+            if (desktop) return tile;
+            return _SectionMotion(
+              key: ValueKey(
+                '${slot.card ? 'now' : 'recent'}'
+                '${slot.move == _SectionMove.leave ? '-out' : ''}'
+                ':${entry.id}',
               ),
+              move: slot.move,
+              child: tile,
             );
           },
         ),
@@ -703,6 +781,89 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         if (!didPop && _archived) setState(() => _archived = false);
       },
       child: page,
+    );
+  }
+
+  /// One chat with its swipe: archive to the left, restore to the right in
+  /// the archive (a mouse uses the hover action instead). R6: a card under
+  /// Now ([card], its reveal in the card's shape); a [ghost] (leaving its
+  /// side) cannot be swiped.
+  Widget _entryTile(
+    _Entry entry, {
+    required bool archive,
+    required bool desktop,
+    required bool card,
+    required bool ghost,
+    required Map<String, OrModelRow> models,
+  }) {
+    final l = AppLocalizations.of(context);
+    final direction = desktop || ghost
+        ? DismissDirection.none
+        : archive
+        ? DismissDirection.startToEnd
+        : DismissDirection.endToStart;
+    final radius = card ? ChatTile.cardRadius : 0.0;
+    final background = archive
+        ? SwipeBackground(
+            icon: DelveIcons.unarchive,
+            label: l.archivedRestore,
+            start: true,
+            radius: radius,
+          )
+        : SwipeBackground(
+            icon: DelveIcons.archive,
+            label: l.chatsArchive,
+            radius: radius,
+          );
+    final g = entry.general;
+    if (g != null) {
+      return Dismissible(
+        key: ValueKey('general.${g.id}'),
+        direction: direction,
+        confirmDismiss: (_) =>
+            archive ? _restoreGeneralRow(g.id) : _archiveGeneral(g.id),
+        background: background,
+        child: GeneralListRow(
+          chat: g,
+          modelName: modelShortName(g.modelId, models[g.modelId]),
+          selected: widget.selected == 'g:${g.id}',
+          onArchive: desktop && !archive
+              ? () => unawaited(_archiveGeneral(g.id))
+              : null,
+          onUnarchive: archive
+              ? () => unawaited(_unarchiveGeneral(g.id))
+              : null,
+          onDelete: archive ? () => unawaited(_deleteGeneral(g)) : null,
+          onTap: () => context.open(Routes.generalChat(g.id)),
+        ),
+      );
+    }
+    final item = entry.agent!;
+    final id = item.conversation.id;
+    final row = Dismissible(
+      key: ValueKey('chat.$id'),
+      direction: direction,
+      confirmDismiss: (_) => archive ? _restoreRow(id) : _archive(id),
+      background: background,
+      child: ChatRow(
+        item: item,
+        archived: archive,
+        card: card,
+        selected: widget.selected == 'c:$id',
+        onArchive: desktop && !archive ? () => unawaited(_archive(id)) : null,
+        onUnarchive: archive ? () => unawaited(_unarchive(id)) : null,
+        onTap: () => context.open(Routes.chat(id)),
+      ),
+    );
+    if (!card) return row;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        ChatTile.cardMargin,
+        0,
+        ChatTile.cardMargin,
+        ChatTile.cardGap,
+      ),
+      child: row,
     );
   }
 
@@ -1131,4 +1292,122 @@ class _Entry {
   final ChatListItem? agent;
   final GeneralChatRow? general;
   final DateTime at;
+
+  /// `c:<id>` or `g:<id>`.
+  String get id =>
+      general != null ? 'g:${general!.id}' : 'c:${agent!.conversation.id}';
+}
+
+/// The heads of the phone's list (R6).
+enum _SectionHead { now, recent }
+
+/// How a chat that just changed side moves (R6).
+enum _SectionMove { none, arrive, leave }
+
+/// One item of the list: a head, or a chat – a card under Now or a row.
+class _Slot {
+  const _Slot.head(_SectionHead this.head, {this.count = 0})
+    : entry = null,
+      card = false,
+      move = _SectionMove.none;
+  const _Slot.entry(
+    _Entry this.entry, {
+    this.card = false,
+    this.move = _SectionMove.none,
+  }) : head = null,
+       count = 0;
+
+  final _SectionHead? head;
+  final int count;
+  final _Entry? entry;
+  final bool card;
+  final _SectionMove move;
+}
+
+/// “Now · 3” (8 above, 6 below) and “Recent” (12 under the last card's
+/// 8, 6 below): labelMedium `text-muted`, 18 from the edge (R6).
+class _SectionHeadRow extends StatelessWidget {
+  const _SectionHeadRow({required this.head, required this.count});
+
+  final _SectionHead head;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final now = head == _SectionHead.now;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18, now ? 8 : 12, 18, 6),
+      child: Text(
+        now ? l.chatsSectionNow(count) : l.chatsSectionRecent,
+        key: Key(now ? 'chats.now' : 'chats.recent'),
+        style: context.text.labelMedium!.copyWith(
+          color: context.delve.textMuted,
+        ),
+      ),
+    );
+  }
+}
+
+/// A chat changing side (R6): it grows in at its new place and shrinks
+/// away from the old one, in [duration], easeInOutCubic; at once with
+/// animations off. A leaving one takes no taps.
+class _SectionMotion extends StatefulWidget {
+  const _SectionMotion({super.key, required this.move, required this.child});
+
+  static const Duration duration = Duration(milliseconds: 220);
+
+  final _SectionMove move;
+  final Widget child;
+
+  @override
+  State<_SectionMotion> createState() => _SectionMotionState();
+}
+
+class _SectionMotionState extends State<_SectionMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: _SectionMotion.duration,
+    value: widget.move == _SectionMove.arrive ? 0 : 1,
+  );
+  late final CurvedAnimation _size = CurvedAnimation(
+    parent: _c,
+    curve: Curves.easeInOutCubic,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final move = widget.move;
+    if (move == _SectionMove.none) return;
+    final to = move == _SectionMove.arrive ? 1.0 : 0.0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.value = to;
+    } else {
+      unawaited(_c.animateTo(to));
+    }
+  }
+
+  @override
+  void dispose() {
+    _size.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = widget.move == _SectionMove.leave
+        ? IgnorePointer(child: widget.child)
+        : widget.child;
+    return SizeTransition(
+      sizeFactor: _size,
+      axisAlignment: -1,
+      child: FadeTransition(opacity: _c, child: child),
+    );
+  }
 }

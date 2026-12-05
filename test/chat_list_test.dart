@@ -384,12 +384,106 @@ void main() {
         expect((e.widget as Text).style!.fontSize, 16);
       }
 
-      // the time sits on the right edge whatever the title length
+      // the time sits on the right edge whatever the title length: 28 from
+      // the screen's edge in the cards and in the rows (R6)
       final edges = {
         for (final e in find.byKey(const Key('chats.time')).evaluate())
           t.getTopRight(find.byWidget(e.widget)).dx,
       };
-      expect(edges, {448 - 16.0});
+      expect(edges, {448 - 28.0});
+    });
+
+    testWidgets('R6 (12-05): an approval, then the running chat, as cards '
+        'under Now; the rest under Recent; the context a level at the left, '
+        'warn-fg from 75 % without an icon; a run that ends moves its chat '
+        'to Recent with a short motion', (t) async {
+      final env = await pumpDelve(t, before: seed);
+      const appr = 'Clean up the LoRA dataset';
+      const running = 'llama-server memory after update';
+      Finder card(String title) => find.ancestor(
+        of: find.text(title),
+        matching: find.byKey(const Key('chats.card')),
+      );
+      Finder quiet(String title) => find.ancestor(
+        of: find.text(title),
+        matching: find.byKey(const Key('chats.quiet')),
+      );
+      double top(Finder f) => t.getTopLeft(f).dy;
+
+      expect(find.text('Now · 2'), findsOneWidget);
+      expect(find.text('Recent'), findsOneWidget);
+      expect(card(appr), findsOneWidget);
+      expect(card(running), findsOneWidget);
+      expect(quiet('Balaton water'), findsOneWidget);
+      // an approval first, then running; Recent under them
+      expect(top(find.text(appr)), lessThan(top(find.text(running))));
+      expect(
+        top(find.text(running)),
+        lessThan(top(find.byKey(const Key('chats.recent')))),
+      );
+      expect(
+        top(find.byKey(const Key('chats.recent'))),
+        lessThan(top(find.text('Balaton water'))),
+      );
+      // the cards 14 from the edges; the level and the text line up with
+      // the rows' (28 and 28 + 4 + 12)
+      final c = t.getRect(card(appr));
+      expect(c.left, 14);
+      expect(c.right, 448 - 14);
+      for (final title in [appr, 'Balaton water']) {
+        expect(t.getTopLeft(find.text(title)).dx, 44);
+      }
+      Finder inCard(String title, Key key) =>
+          find.descendant(of: card(title), matching: find.byKey(key));
+      expect(t.getTopLeft(inCard(appr, const Key('chats.level'))).dx, 28);
+      // the level is as high as the two lines; 64 % of it is filled
+      final level = t.getRect(inCard(running, const Key('chats.level')));
+      final fill = t.getRect(inCard(running, const Key('chats.level.fill')));
+      expect(level.top, t.getTopLeft(find.text(running)).dy);
+      expect(fill.bottom, level.bottom);
+      expect(fill.height, moreOrLessEquals(level.height * 0.64, epsilon: 0.5));
+      Color fillOf(String title) =>
+          (t
+                      .widget<DecoratedBox>(
+                        inCard(title, const Key('chats.level.fill')),
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color!;
+      expect(fillOf(running), const Color(0xFF6394F0));
+      // above 75 %: the level and the number in warn-fg, no warning icon
+      expect(fillOf(appr), const Color(0xFFECB553));
+      expect(
+        t.widget<Text>(inCard(appr, const Key('chats.pct'))).style!.color,
+        const Color(0xFFECB553),
+      );
+      expect(
+        find.descendant(of: card(appr), matching: find.byType(Icon)),
+        findsOneWidget,
+        reason: 'only the approval marker’s icon',
+      );
+
+      // the run ends: the card shrinks away while the row grows in
+      await (env.db.delete(
+        env.db.runs,
+      )..where((r) => r.conversationId.equals('c_run'))).go();
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        if (find.text(running).evaluate().length == 2) break;
+      }
+      expect(find.text(running), findsNWidgets(2));
+      expect(card(running), findsOneWidget);
+      expect(quiet(running), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(find.text(running), findsOneWidget);
+      expect(card(running), findsNothing);
+      expect(quiet(running), findsOneWidget);
+      expect(find.text('Now · 1'), findsOneWidget);
+      expect(
+        top(find.text(running)),
+        lessThan(top(find.text('Balaton water'))),
+        reason: 'by time under Recent',
+      );
     });
 
     testWidgets('the header keeps its colour; the fade shows while the list '
