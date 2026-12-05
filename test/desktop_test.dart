@@ -425,6 +425,14 @@ void main() {
       expect(find.byType(FloatingNavBar), findsNothing);
       expect(find.byKey(const Key('desktop.rail')), findsOneWidget);
       expect(find.byKey(const Key('desktop.statusBar')), findsOneWidget);
+      // where the rail meets the status bar the content's corner is round,
+      // as the cards (12-05)
+      expect(
+        t
+            .widget<ClipRRect>(find.byKey(const Key('desktop.content')))
+            .borderRadius,
+        const BorderRadius.only(bottomLeft: Radius.circular(14)),
+      );
       expect(find.byKey(const Key('rail.chats')), findsOneWidget);
       expect(find.byKey(const Key('rail.terminal')), findsNothing);
       expect(find.byKey(const Key('rail.files')), findsNothing);

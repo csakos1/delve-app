@@ -127,6 +127,10 @@ abstract final class DelveDesktop {
   static const double iconButtonRadius = 6;
   static const double iconButtonIcon = 18;
   static const double cardRadius = 14;
+
+  /// The content's bottom-left corner, where the rail meets the status bar
+  /// (Ákos, 12-05): rounded like the cards, the rail's colour behind it.
+  static const double contentCorner = cardRadius;
   static const double menuRadius = 10;
   static const double dialogRadius = 16;
   static const double dialogWidth = 460;

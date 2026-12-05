@@ -565,17 +565,35 @@ class DesktopShell extends ConsumerWidget {
                         children: [
                           DesktopRail(location: location),
                           // the in-app approval notice over the area, at
-                          // its bottom right (L2d4)
+                          // its bottom right (L2d4); the area's bottom-left
+                          // corner is rounded where the rail meets the
+                          // status bar (12-05)
                           Expanded(
-                            child: Stack(
-                              children: [
-                                Positioned.fill(child: child),
-                                Positioned(
-                                  right: DelveDesktop.noticeInset,
-                                  bottom: DelveDesktop.noticeInset,
-                                  child: ApprovalNotice(location: location),
+                            child: ColoredBox(
+                              color: context.colors.surfaceContainer,
+                              child: ClipRRect(
+                                key: const Key('desktop.content'),
+                                borderRadius: const BorderRadius.only(
+                                  bottomLeft: Radius.circular(
+                                    DelveDesktop.contentCorner,
+                                  ),
                                 ),
-                              ],
+                                child: ColoredBox(
+                                  color: context.colors.surface,
+                                  child: Stack(
+                                    children: [
+                                      Positioned.fill(child: child),
+                                      Positioned(
+                                        right: DelveDesktop.noticeInset,
+                                        bottom: DelveDesktop.noticeInset,
+                                        child: ApprovalNotice(
+                                          location: location,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],
