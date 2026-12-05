@@ -47,6 +47,19 @@ String elapsedText(Duration elapsed) {
 /// A token count with thousands separators: `48,210`.
 String tokenCount(num n) => NumberFormat('#,##0', 'en_US').format(n);
 
+/// A count in a few characters, for a tile's line: `842`, `4.2k`, `312k`,
+/// `1.3M` (one decimal below ten, none above; a trailing `.0` dropped).
+String compactCount(num n) {
+  String short(double v, String unit) {
+    final t = v < 10 ? v.toStringAsFixed(1) : v.round().toString();
+    return '${t.endsWith('.0') ? t.substring(0, t.length - 2) : t}$unit';
+  }
+
+  if (n.abs() < 1000) return n.round().toString();
+  if (n.abs() < 999500) return short(n / 1000, 'k');
+  return short(n / 1000000, 'M');
+}
+
 /// The context fill as the usage line writes it: `41,980 / 65,536 · 64%`,
 /// or null when nothing was measured yet.
 String? contextText(int? tokens, int? max, double? pct) {

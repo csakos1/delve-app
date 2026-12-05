@@ -7268,4 +7268,165 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get screenContextCopy => 'Copy text';
+
+  @override
+  String get moreSectionDesktop => 'Desktop';
+
+  @override
+  String get moreSectionAgent => 'Agent';
+
+  @override
+  String get moreSectionBetween => 'Between devices';
+
+  @override
+  String get moreSectionApp => 'App';
+
+  @override
+  String moreLineServicesDown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count services down',
+      one: '1 service down',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get moreLineHermesDegraded => 'Hermes degraded';
+
+  @override
+  String moreLineDegrees(String value) {
+    return '$value °C';
+  }
+
+  @override
+  String get moreLineUnitsOk => 'All units ok';
+
+  @override
+  String moreLineFailedUnits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count failed units',
+      one: '1 failed unit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moreLineDisk(String pct) {
+    return 'disk $pct %';
+  }
+
+  @override
+  String moreLineTimeline(String time, String what) {
+    return 'last $time · $what';
+  }
+
+  @override
+  String moreLineTokens(String tokens) {
+    return '$tokens tok';
+  }
+
+  @override
+  String moreLineActive(int count) {
+    return '$count active';
+  }
+
+  @override
+  String moreLineNext(String time) {
+    return 'next $time';
+  }
+
+  @override
+  String moreLineFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String moreLineNewHits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new hits',
+      one: '1 new hit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moreLineErrors(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count errors',
+      one: '1 error',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moreLineToday(int count) {
+    return '$count today';
+  }
+
+  @override
+  String moreLineUnread(int count) {
+    return '$count unread';
+  }
+
+  @override
+  String moreLineSections(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sections',
+      one: '1 section',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moreLineTopics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count topics',
+      one: '1 topic',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String moreLineSentAt(String time) {
+    return 'to the desktop · $time';
+  }
+
+  @override
+  String moreLineFetchedAt(String time) {
+    return 'from the desktop · $time';
+  }
+
+  @override
+  String moreLineMirrorOn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'On · $count apps',
+      one: 'On · 1 app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get moreLineMirrorOff => 'Off';
+
+  @override
+  String moreLineServer(String version) {
+    return 'server $version';
+  }
+
+  @override
+  String get moreLineUnreachable => 'Server unreachable';
 }

@@ -11384,6 +11384,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy text'**
   String get screenContextCopy;
+
+  /// No description provided for @moreSectionDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop'**
+  String get moreSectionDesktop;
+
+  /// No description provided for @moreSectionAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get moreSectionAgent;
+
+  /// No description provided for @moreSectionBetween.
+  ///
+  /// In en, this message translates to:
+  /// **'Between devices'**
+  String get moreSectionBetween;
+
+  /// No description provided for @moreSectionApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get moreSectionApp;
+
+  /// No description provided for @moreLineServicesDown.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 service down} other{{count} services down}}'**
+  String moreLineServicesDown(int count);
+
+  /// No description provided for @moreLineHermesDegraded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes degraded'**
+  String get moreLineHermesDegraded;
+
+  /// No description provided for @moreLineDegrees.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} °C'**
+  String moreLineDegrees(String value);
+
+  /// No description provided for @moreLineUnitsOk.
+  ///
+  /// In en, this message translates to:
+  /// **'All units ok'**
+  String get moreLineUnitsOk;
+
+  /// No description provided for @moreLineFailedUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 failed unit} other{{count} failed units}}'**
+  String moreLineFailedUnits(int count);
+
+  /// No description provided for @moreLineDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'disk {pct} %'**
+  String moreLineDisk(String pct);
+
+  /// No description provided for @moreLineTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'last {time} · {what}'**
+  String moreLineTimeline(String time, String what);
+
+  /// No description provided for @moreLineTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'{tokens} tok'**
+  String moreLineTokens(String tokens);
+
+  /// No description provided for @moreLineActive.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active'**
+  String moreLineActive(int count);
+
+  /// No description provided for @moreLineNext.
+  ///
+  /// In en, this message translates to:
+  /// **'next {time}'**
+  String moreLineNext(String time);
+
+  /// No description provided for @moreLineFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String moreLineFailed(int count);
+
+  /// No description provided for @moreLineNewHits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new hit} other{{count} new hits}}'**
+  String moreLineNewHits(int count);
+
+  /// No description provided for @moreLineErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 error} other{{count} errors}}'**
+  String moreLineErrors(int count);
+
+  /// No description provided for @moreLineToday.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} today'**
+  String moreLineToday(int count);
+
+  /// No description provided for @moreLineUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unread'**
+  String moreLineUnread(int count);
+
+  /// No description provided for @moreLineSections.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 section} other{{count} sections}}'**
+  String moreLineSections(int count);
+
+  /// No description provided for @moreLineTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 topic} other{{count} topics}}'**
+  String moreLineTopics(int count);
+
+  /// No description provided for @moreLineSentAt.
+  ///
+  /// In en, this message translates to:
+  /// **'to the desktop · {time}'**
+  String moreLineSentAt(String time);
+
+  /// No description provided for @moreLineFetchedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'from the desktop · {time}'**
+  String moreLineFetchedAt(String time);
+
+  /// No description provided for @moreLineMirrorOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{On · 1 app} other{On · {count} apps}}'**
+  String moreLineMirrorOn(int count);
+
+  /// No description provided for @moreLineMirrorOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get moreLineMirrorOff;
+
+  /// No description provided for @moreLineServer.
+  ///
+  /// In en, this message translates to:
+  /// **'server {version}'**
+  String moreLineServer(String version);
+
+  /// No description provided for @moreLineUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Server unreachable'**
+  String get moreLineUnreachable;
 }
 
 class _AppLocalizationsDelegate

@@ -1,28 +1,42 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app/layout.dart';
 import '../../app/machine.dart';
+import '../../app/news.dart';
+import '../../app/observability.dart';
 import '../../app/platform.dart';
 import '../../app/router.dart';
+import '../../app/schedules.dart';
+import '../../app/session.dart';
+import '../../app/system.dart';
 import '../../app/timeline.dart';
+import '../../app/watches.dart';
 import '../../l10n/app_localizations.dart';
+import '../../mirror/mirror_controller.dart';
+import '../../persona/persona_controller.dart';
+import '../../sync/sync_providers.dart';
+import '../../terminal/desktop_clipboard.dart';
 import '../../theme/delve_theme.dart';
+import '../widgets/more_tiles.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
 
-/// The sub-pages reachable from More.
+/// The sub-pages reachable from More, with the tiles' icons (B2a, round
+/// 13e).
 enum MorePage {
-  system('system', DelveIcons.system, Routes.system),
-  machine('machine', DelveIcons.machine, Routes.machine),
+  system('system', Symbols.dns_rounded, Routes.system),
+  machine('machine', Symbols.developer_board_rounded, Routes.machine),
   timeline('timeline', DelveIcons.history, Routes.timeline),
-  schedules('schedules', DelveIcons.schedules, Routes.schedules),
+  schedules('schedules', Symbols.event_repeat_rounded, Routes.schedules),
   watches('watches', DelveIcons.watches, Routes.watches),
   news('news', NewsIcons.news, Routes.news),
   clipboard('clipboard', DelveIcons.paste, Routes.clipboard),
-  mirroring('mirroring', DelveIcons.notifications, Routes.mirroring),
+  mirroring('mirroring', DelveIcons.screenShare, Routes.mirroring),
   about('about', DelveIcons.person, Routes.about),
   observability(
     'observability',
@@ -86,53 +100,236 @@ enum MorePage {
   };
 }
 
-/// 13-0 More — System, Machine, Timeline, Schedules, Watches, News, Clipboard, Mirroring, About me,
-/// Observability, Settings, Archived chats.
-class MoreScreen extends ConsumerWidget {
+/// How long More's lines stay fresh: shown again after this, it asks the
+/// server again (a pull always does).
+const Duration kMoreRefreshAfter = Duration(seconds: 30);
+
+/// More's sections, top to bottom (B2a): a tile whose feature the server or
+/// the phone does not have is left out, and a section left empty is hidden.
+List<({String label, List<MorePage> pages})> moreSections(AppLocalizations l) =>
+    [
+      (
+        label: l.moreSectionDesktop,
+        pages: const [
+          MorePage.system,
+          MorePage.machine,
+          MorePage.timeline,
+          MorePage.observability,
+        ],
+      ),
+      (
+        label: l.moreSectionAgent,
+        pages: const [
+          MorePage.schedules,
+          MorePage.watches,
+          MorePage.news,
+          MorePage.about,
+        ],
+      ),
+      (
+        label: l.moreSectionBetween,
+        pages: const [MorePage.clipboard, MorePage.mirroring],
+      ),
+      (label: l.moreSectionApp, pages: const [MorePage.settings]),
+    ];
+
+/// 30F More (B2a · Outline, round 13e): sections of outlined tiles in two
+/// columns, each with a live second line (or its description while the
+/// value is unknown); the odd tile of a section takes the full width.
+/// Archived chats is no longer here (the Chats header has it).
+///
+/// The lines come from what the app already keeps (the System, Machine,
+/// Watches … views); each time More shows (at most every
+/// [kMoreRefreshAfter]) and on a pull they are asked for again, quietly.
+class MoreScreen extends ConsumerStatefulWidget {
   const MoreScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends ConsumerState<MoreScreen> {
+  bool _shown = false;
+  DateTime? _asked;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // the tab in front and nothing pushed over it
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (shown && !_shown) {
+      final asked = _asked;
+      if (asked == null ||
+          DateTime.now().difference(asked) >= kMoreRefreshAfter) {
+        _asked = DateTime.now();
+        // not while building: the views change as they load
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_refresh());
+        });
+      }
+    }
+    _shown = shown;
+  }
+
+  /// Asks every view a line comes from again; a failure leaves the line it
+  /// had (or the description).
+  Future<void> _refresh({bool all = false}) async {
+    _asked = DateTime.now();
+    Future<void> quiet(Future<void> Function() load) async {
+      try {
+        await load();
+      } on Object {
+        // the tile keeps what it showed
+      }
+    }
+
+    final mirror = ref.read(platformCapsProvider).notificationMirror;
+    await Future.wait([
+      quiet(ref.read(systemProvider.notifier).refresh),
+      quiet(ref.read(machineProvider.notifier).refresh),
+      quiet(ref.read(timelineLatestProvider.notifier).refresh),
+      quiet(ref.read(observabilityProvider.notifier).refresh),
+      quiet(ref.read(schedulesProvider.notifier).refresh),
+      quiet(ref.read(watchesProvider.notifier).refresh),
+      quiet(ref.read(newsProvider.notifier).refresh),
+      quiet(ref.read(personaProvider.notifier).refresh),
+      if (mirror) quiet(ref.read(mirrorProvider.notifier).refresh),
+    ]);
+    if (all && mounted) ref.invalidate(deviceInfoProvider);
+  }
+
+  MoreLine? _line(AppLocalizations l, MorePage page, DateTime now) =>
+      switch (page) {
+        MorePage.system => systemLine(l, ref.watch(systemProvider).info),
+        MorePage.machine => machineLine(l, ref.watch(machineProvider).machine),
+        MorePage.timeline => timelineLine(
+          l,
+          ref.watch(timelineLatestProvider),
+          now,
+        ),
+        MorePage.observability => observabilityLine(
+          l,
+          ref.watch(systemProvider.select((v) => v.info?.llama.genTps)),
+          ref.watch(
+            observabilityProvider.select((v) => v.stats?.tokensPerDay.value),
+          ),
+        ),
+        MorePage.schedules => schedulesLine(
+          l,
+          ref.watch(schedulesProvider).items,
+          now,
+        ),
+        MorePage.watches => watchesLine(l, ref.watch(watchesProvider).items),
+        MorePage.news => newsLine(l, ref.watch(newsProvider).sections),
+        MorePage.about => personaLine(l, ref.watch(personaProvider).persona),
+        MorePage.clipboard => clipboardLine(
+          l,
+          ref.watch(clipboardSyncProvider).last,
+          now,
+        ),
+        MorePage.mirroring => mirrorLine(l, ref.watch(mirrorProvider)),
+        MorePage.settings => settingsLine(
+          l,
+          device: ref.watch(deviceInfoProvider).value?.name,
+          version: switch (ref.watch(sessionProvider)) {
+            SessionPaired(:final meta) => meta?.serverVersion,
+            _ => null,
+          },
+          status: ref.watch(connectionStatusProvider).value,
+        ),
+        MorePage.archived => null,
+      };
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final caps = ref.watch(platformCapsProvider);
     final tools = ref.watch(desktopToolsProvider);
     final machine = ref.watch(machineSupportedProvider);
     final timeline = ref.watch(timelineSupportedProvider);
-    return TopLevelPage(
-      title: l.navMore,
-      child: ListView(
-        // clear of the floating bar
-        padding: EdgeInsets.only(
-          top: DelveTokens.space2,
-          bottom: math.max(
+    final now = DateTime.now();
+    final children = <Widget>[];
+    for (final section in moreSections(l)) {
+      final pages = [
+        for (final page in section.pages)
+          if (page.shown(
+            caps: caps,
+            desktopTools: tools,
+            machine: machine,
+            timeline: timeline,
+          ))
+            page,
+      ];
+      if (pages.isEmpty) continue;
+      children.add(
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            DelveTokens.space1,
+            children.isEmpty ? 2 : 18,
+            DelveTokens.space1,
             DelveTokens.space2,
-            MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              section.label,
+              style: context.text.labelMedium!.copyWith(
+                color: context.delve.textMuted,
+              ),
+            ),
           ),
         ),
-        children: [
-          for (final page in MorePage.values)
-            // the archive is a mode of the Chats list (H2, round 13e)
-            if (page != MorePage.archived &&
-                page.shown(
-                  caps: caps,
-                  desktopTools: tools,
-                  machine: machine,
-                  timeline: timeline,
-                ))
-              ListTile(
-                minTileHeight: DelveTokens.listRow - DelveTokens.space4,
-                leading: SymbolIcon(page.icon),
-                title: Text(page.title(l), style: context.text.titleSmall),
-                subtitle: Text(page.subtitle(l)),
-                trailing: SymbolIcon(
-                  DelveIcons.chevronRight,
-                  size: DelveTokens.iconMd,
-                  color: context.delve.textMuted,
-                ),
-                onTap: () => context.open(page.route),
-              ),
-        ],
+      );
+      Widget tile(MorePage page, {bool wide = false}) => MoreTile(
+        key: Key('more.tile.${page.segment}'),
+        lineKey: Key('more.line.${page.segment}'),
+        icon: page.icon,
+        title: page.title(l),
+        description: page.subtitle(l),
+        line: _line(l, page, now),
+        wide: wide,
+        onTap: () => context.open(page.route),
+      );
+      for (var i = 0; i < pages.length; i += 2) {
+        if (i > 0) children.add(const SizedBox(height: kMoreGap));
+        children.add(
+          i + 1 < pages.length
+              ? IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: tile(pages[i])),
+                      const SizedBox(width: kMoreGap),
+                      Expanded(child: tile(pages[i + 1])),
+                    ],
+                  ),
+                )
+              : tile(pages[i], wide: true),
+        );
+      }
+    }
+    return TopLevelPage(
+      title: l.navMore,
+      child: RefreshIndicator(
+        color: context.delve.signal,
+        onRefresh: () => _refresh(all: true),
+        child: ListView(
+          key: const Key('more.list'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          // clear of the floating bar
+          padding: EdgeInsets.fromLTRB(
+            kMorePageMargin,
+            0,
+            kMorePageMargin,
+            math.max(DelveTokens.space2, MediaQuery.paddingOf(context).bottom),
+          ),
+          children: children,
+        ),
       ),
     );
   }
 }
+
+/// More's page margin and the gap between its tiles (B2a).
+const double kMorePageMargin = 14;
+const double kMoreGap = 10;

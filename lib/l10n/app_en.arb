@@ -5255,5 +5255,168 @@
   "screenContextTitle": "The phone screen",
   "screenContextNoText": "No text came from this app.",
   "screenContextTruncated": "There was more text on the screen than this.",
-  "screenContextCopy": "Copy text"
+  "screenContextCopy": "Copy text",
+  "moreSectionDesktop": "Desktop",
+  "moreSectionAgent": "Agent",
+  "moreSectionBetween": "Between devices",
+  "moreSectionApp": "App",
+  "moreLineServicesDown": "{count, plural, =1{1 service down} other{{count} services down}}",
+  "@moreLineServicesDown": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineHermesDegraded": "Hermes degraded",
+  "moreLineDegrees": "{value} °C",
+  "@moreLineDegrees": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineUnitsOk": "All units ok",
+  "moreLineFailedUnits": "{count, plural, =1{1 failed unit} other{{count} failed units}}",
+  "@moreLineFailedUnits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineDisk": "disk {pct} %",
+  "@moreLineDisk": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineTimeline": "last {time} · {what}",
+  "@moreLineTimeline": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineTokens": "{tokens} tok",
+  "@moreLineTokens": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineActive": "{count} active",
+  "@moreLineActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineNext": "next {time}",
+  "@moreLineNext": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineFailed": "{count} failed",
+  "@moreLineFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineNewHits": "{count, plural, =1{1 new hit} other{{count} new hits}}",
+  "@moreLineNewHits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineErrors": "{count, plural, =1{1 error} other{{count} errors}}",
+  "@moreLineErrors": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineToday": "{count} today",
+  "@moreLineToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineUnread": "{count} unread",
+  "@moreLineUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineSections": "{count, plural, =1{1 section} other{{count} sections}}",
+  "@moreLineSections": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineTopics": "{count, plural, =1{1 topic} other{{count} topics}}",
+  "@moreLineTopics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineSentAt": "to the desktop · {time}",
+  "@moreLineSentAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineFetchedAt": "from the desktop · {time}",
+  "@moreLineFetchedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineMirrorOn": "{count, plural, =1{On · 1 app} other{On · {count} apps}}",
+  "@moreLineMirrorOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLineMirrorOff": "Off",
+  "moreLineServer": "server {version}",
+  "@moreLineServer": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineUnreachable": "Server unreachable"
 }

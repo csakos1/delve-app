@@ -146,7 +146,8 @@ void main() {
       );
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
-      expect(find.text('What happened on the machine'), findsOneWidget);
+      // the tile's live line: the newest row (More B2a)
+      expect(find.byKey(const Key('more.tile.timeline')), findsOneWidget);
       await t.tap(find.text('Timeline'));
       await t.pumpAndSettle();
       expect(find.byType(TimelineScreen), findsOneWidget);
