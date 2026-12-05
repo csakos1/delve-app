@@ -31,6 +31,7 @@ import '../widgets/connection_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/status_ui.dart';
+import '../widgets/swipe_reveal.dart';
 
 /// 02 Chats: the conversation list (02a), swipe to archive (02b), empty
 /// (02c), reconnecting banner (02d) and the first-load skeleton (20a). On
@@ -83,6 +84,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   final Set<String> _arriving = {};
   Timer? _sectionMove;
 
+  /// The phone's one open swipe (`c:<id>` / `g:<id>`); a scroll closes it.
+  final _openSwipe = ValueNotifier<String?>(null);
+
   late final ListCommandSlot _keys;
   late final ListCommands _commands = ListCommands(
     next: () => _step(1),
@@ -100,6 +104,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   @override
   void dispose() {
     _sectionMove?.cancel();
+    _openSwipe.dispose();
     _keys.unregister(this);
     _search.dispose();
     super.dispose();
@@ -635,50 +640,57 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       body = RefreshIndicator(
         color: context.delve.signal,
         onRefresh: _refresh,
-        child: ListView.builder(
-          key: const Key('chats.list'),
-          physics: const AlwaysScrollableScrollPhysics(),
-          // clear of the floating bar (none on the desktop)
-          padding: EdgeInsets.only(
-            bottom: desktop
-                ? DelveTokens.space2
-                : MediaQuery.paddingOf(context).bottom,
-          ),
-          itemCount: lead + slots.length + (more ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (draft && index == 0) return const _DraftRow();
-            final i = index - lead;
-            if (i == slots.length) {
-              return LoadMoreFooter(
-                loading: paging.loading,
-                onVisible: _loadMore,
-              );
-            }
-            final slot = slots[i];
-            final head = slot.head;
-            if (head != null) {
-              return _SectionHeadRow(head: head, count: slot.count);
-            }
-            final entry = slot.entry!;
-            final tile = _entryTile(
-              entry,
-              archive: archive,
-              desktop: desktop,
-              card: slot.card,
-              ghost: slot.move == _SectionMove.leave,
-              models: models,
-            );
-            if (desktop) return tile;
-            return _SectionMotion(
-              key: ValueKey(
-                '${slot.card ? 'now' : 'recent'}'
-                '${slot.move == _SectionMove.leave ? '-out' : ''}'
-                ':${entry.id}',
-              ),
-              move: slot.move,
-              child: tile,
-            );
+        // a scroll closes an open swipe
+        child: NotificationListener<ScrollStartNotification>(
+          onNotification: (n) {
+            if (n.dragDetails != null) _openSwipe.value = null;
+            return false;
           },
+          child: ListView.builder(
+            key: const Key('chats.list'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            // clear of the floating bar (none on the desktop)
+            padding: EdgeInsets.only(
+              bottom: desktop
+                  ? DelveTokens.space2
+                  : MediaQuery.paddingOf(context).bottom,
+            ),
+            itemCount: lead + slots.length + (more ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (draft && index == 0) return const _DraftRow();
+              final i = index - lead;
+              if (i == slots.length) {
+                return LoadMoreFooter(
+                  loading: paging.loading,
+                  onVisible: _loadMore,
+                );
+              }
+              final slot = slots[i];
+              final head = slot.head;
+              if (head != null) {
+                return _SectionHeadRow(head: head, count: slot.count);
+              }
+              final entry = slot.entry!;
+              final tile = _entryTile(
+                entry,
+                archive: archive,
+                desktop: desktop,
+                card: slot.card,
+                ghost: slot.move == _SectionMove.leave,
+                models: models,
+              );
+              if (desktop) return tile;
+              return _SectionMotion(
+                key: ValueKey(
+                  '${slot.card ? 'now' : 'recent'}'
+                  '${slot.move == _SectionMove.leave ? '-out' : ''}'
+                  ':${entry.id}',
+                ),
+                move: slot.move,
+                child: tile,
+              );
+            },
+          ),
         ),
       );
     }
@@ -785,9 +797,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   }
 
   /// One chat with its swipe: archive to the left, restore to the right in
-  /// the archive (a mouse uses the hover action instead). R6: a card under
-  /// Now ([card], its reveal in the card's shape); a [ghost] (leaving its
-  /// side) cannot be swiped.
+  /// the archive. The phone ([SwipeReveal], Ákos 12-05): the swipe only
+  /// opens the action – a tap on it or a second swipe does it. A mouse
+  /// (the desktop) uses the hover action instead. R6: a card under Now
+  /// ([card], its action in the card's shape); a [ghost] (leaving its side)
+  /// cannot be swiped.
   Widget _entryTile(
     _Entry entry, {
     required bool archive,
@@ -797,33 +811,35 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     required Map<String, OrModelRow> models,
   }) {
     final l = AppLocalizations.of(context);
-    final direction = desktop || ghost
-        ? DismissDirection.none
-        : archive
-        ? DismissDirection.startToEnd
-        : DismissDirection.endToStart;
-    final radius = card ? ChatTile.cardRadius : 0.0;
-    final background = archive
-        ? SwipeBackground(
-            icon: DelveIcons.unarchive,
-            label: l.archivedRestore,
-            start: true,
-            radius: radius,
-          )
-        : SwipeBackground(
-            icon: DelveIcons.archive,
-            label: l.chatsArchive,
-            radius: radius,
-          );
+    Widget swipe(String key, Future<bool> Function() action, Widget child) {
+      if (desktop) {
+        return Dismissible(
+          key: ValueKey(key),
+          direction: DismissDirection.none,
+          confirmDismiss: (_) => action(),
+          child: child,
+        );
+      }
+      return SwipeReveal(
+        key: ValueKey(key),
+        id: key,
+        open: _openSwipe,
+        start: archive,
+        icon: archive ? DelveIcons.unarchive : DelveIcons.archive,
+        label: archive ? l.archivedRestore : l.chatsArchive,
+        radius: card ? ChatTile.cardRadius : 0,
+        enabled: !ghost,
+        onAction: action,
+        child: child,
+      );
+    }
+
     final g = entry.general;
     if (g != null) {
-      return Dismissible(
-        key: ValueKey('general.${g.id}'),
-        direction: direction,
-        confirmDismiss: (_) =>
-            archive ? _restoreGeneralRow(g.id) : _archiveGeneral(g.id),
-        background: background,
-        child: GeneralListRow(
+      return swipe(
+        'general.${g.id}',
+        () => archive ? _restoreGeneralRow(g.id) : _archiveGeneral(g.id),
+        GeneralListRow(
           chat: g,
           modelName: modelShortName(g.modelId, models[g.modelId]),
           selected: widget.selected == 'g:${g.id}',
@@ -840,12 +856,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     }
     final item = entry.agent!;
     final id = item.conversation.id;
-    final row = Dismissible(
-      key: ValueKey('chat.$id'),
-      direction: direction,
-      confirmDismiss: (_) => archive ? _restoreRow(id) : _archive(id),
-      background: background,
-      child: ChatRow(
+    final row = swipe(
+      'chat.$id',
+      () => archive ? _restoreRow(id) : _archive(id),
+      ChatRow(
         item: item,
         archived: archive,
         card: card,
@@ -1372,16 +1386,20 @@ class _SectionMotion extends StatefulWidget {
 
 class _SectionMotionState extends State<_SectionMotion>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: _SectionMotion.duration,
-    value: widget.move == _SectionMove.arrive ? 0 : 1,
-  );
-  late final CurvedAnimation _size = CurvedAnimation(
-    parent: _c,
-    curve: Curves.easeInOutCubic,
-  );
+  late final AnimationController _c;
+  late final CurvedAnimation _size;
   bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: _SectionMotion.duration,
+      value: widget.move == _SectionMove.arrive ? 0 : 1,
+    );
+    _size = CurvedAnimation(parent: _c, curve: Curves.easeInOutCubic);
+  }
 
   @override
   void didChangeDependencies() {

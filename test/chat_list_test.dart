@@ -654,6 +654,87 @@ void main() {
       expect(find.byType(FloatingNavBar), findsNothing);
     });
 
+    testWidgets('a swipe only opens Archive (12-05), however far: the row '
+        'springs back to show it, the icon 24 from the row, the word 24 '
+        'from the edge; a tap on the row closes it, opening another row '
+        'closes it; a tap on Archive archives', (t) async {
+      final env = await pumpDelve(t, before: seed);
+      env.server.on(
+        'PATCH',
+        '/api/v1/conversations/c_done',
+        (r) => FakeReply(200, {
+          ...conversation('c_done', title: 'Balaton water').toJson(),
+          'archived': true,
+        }),
+      );
+      final action = find.byKey(const Key('swipe.action'));
+      Rect row() => t.getRect(
+        find.ancestor(
+          of: find.text('Balaton water'),
+          matching: find.byKey(const Key('chats.quiet')),
+        ),
+      );
+      const patch = 'PATCH /api/v1/conversations/c_done';
+
+      await t.drag(find.text('Balaton water'), const Offset(-60, 0));
+      await t.pumpAndSettle();
+      expect(action, findsOneWidget);
+      expect(env.server.calls, isNot(contains(patch)));
+      final icon = t.getRect(
+        find.descendant(of: action, matching: find.byType(Icon)),
+      );
+      final word = t.getRect(
+        find.descendant(of: action, matching: find.text('Archive')),
+      );
+      final open = row().right;
+      expect(icon.left - open, moreOrLessEquals(24, epsilon: 0.5));
+      expect(448 - word.right, moreOrLessEquals(24, epsilon: 0.5));
+
+      // a tap on the row closes it (the chat does not open)
+      await t.tapAt(row().center);
+      await t.pumpAndSettle();
+      expect(action, findsNothing);
+      expect(row().right, 448);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
+
+      // far and fast: the same place, nothing archived
+      await t.fling(find.text('Balaton water'), const Offset(-400, 0), 2000);
+      await t.pump(const Duration(milliseconds: 80));
+      await t.pumpAndSettle();
+      expect(row().right, moreOrLessEquals(open, epsilon: 0.5));
+      expect(env.server.calls, isNot(contains(patch)));
+
+      // another row opens: this one closes
+      await t.drag(
+        find.text('llama-server memory after update'),
+        const Offset(-60, 0),
+      );
+      await t.pumpAndSettle();
+      expect(action, findsOneWidget);
+      expect(row().right, 448);
+      await t.tapAt(
+        t
+            .getRect(
+              find.ancestor(
+                of: find.text('llama-server memory after update'),
+                matching: find.byKey(const Key('chats.card')),
+              ),
+            )
+            .center,
+      );
+      await t.pumpAndSettle();
+      expect(action, findsNothing);
+
+      // open again, a tap on Archive archives
+      await t.drag(find.text('Balaton water'), const Offset(-60, 0));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(of: action, matching: find.text('Archive')));
+      await t.pumpAndSettle();
+      expect(env.server.calls, contains(patch));
+      expect(find.text('Balaton water'), findsNothing);
+      expect(find.text('Chat archived'), findsOneWidget);
+    });
+
     testWidgets('swipe archives on the server, Undo restores', (t) async {
       final env = await pumpDelve(t, before: seed);
       env.server.on('PATCH', '/api/v1/conversations/c_done', (r) {
@@ -664,7 +745,19 @@ void main() {
         });
       });
 
+      // the first swipe opens Archive, the second archives (12-05)
       await t.drag(find.text('Balaton water'), const Offset(-500, 0));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('swipe.action')), findsOneWidget);
+      await t.dragFrom(
+        t.getCenter(
+          find.ancestor(
+            of: find.text('Balaton water'),
+            matching: find.byKey(const Key('chats.quiet')),
+          ),
+        ),
+        const Offset(-500, 0),
+      );
       await t.pumpAndSettle();
       expect(env.server.calls, contains('PATCH /api/v1/conversations/c_done'));
       expect(find.text('Balaton water'), findsNothing);
@@ -686,7 +779,19 @@ void main() {
           'archived': true,
         }),
       );
+      // the first swipe opens Archive, the second archives (12-05)
       await t.drag(find.text('Balaton water'), const Offset(-500, 0));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('swipe.action')), findsOneWidget);
+      await t.dragFrom(
+        t.getCenter(
+          find.ancestor(
+            of: find.text('Balaton water'),
+            matching: find.byKey(const Key('chats.quiet')),
+          ),
+        ),
+        const Offset(-500, 0),
+      );
       await t.pumpAndSettle();
       expect(find.text('Chat archived'), findsOneWidget);
       await t.pump(const Duration(milliseconds: 4800));
@@ -699,7 +804,19 @@ void main() {
     testWidgets('archive failure keeps the row and says why', (t) async {
       final env = await pumpDelve(t, before: seed);
       env.server.unreachable = true;
+      // the first swipe opens Archive, the second archives (12-05)
       await t.drag(find.text('Balaton water'), const Offset(-500, 0));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('swipe.action')), findsOneWidget);
+      await t.dragFrom(
+        t.getCenter(
+          find.ancestor(
+            of: find.text('Balaton water'),
+            matching: find.byKey(const Key('chats.quiet')),
+          ),
+        ),
+        const Offset(-500, 0),
+      );
       await t.pumpAndSettle();
       expect(find.text('Balaton water'), findsOneWidget);
       expect(find.textContaining("Couldn't archive"), findsOneWidget);
@@ -783,7 +900,19 @@ void main() {
       await t.drag(find.text('Old archived chat'), const Offset(-500, 0));
       await t.pumpAndSettle();
       expect(find.text('Old archived chat'), findsOneWidget);
+      // the first swipe opens Restore, the second restores (12-05)
       await t.drag(find.text('Old archived chat'), const Offset(500, 0));
+      await t.pumpAndSettle();
+      expect(find.text('Restore'), findsOneWidget);
+      await t.dragFrom(
+        t.getCenter(
+          find.ancestor(
+            of: find.text('Old archived chat'),
+            matching: find.byKey(const Key('chats.quiet')),
+          ),
+        ),
+        const Offset(500, 0),
+      );
       await t.pumpAndSettle();
       expect(env.server.requests.last.data, {'archived': false});
       expect(find.text('Old archived chat'), findsNothing);
