@@ -1,5 +1,6 @@
 import 'package:delve/app/app.dart';
 import 'package:delve/ui/screens/settings_screen.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,7 +27,7 @@ void main() {
     ) async {
       await start(t);
       expect(find.text('Pair this phone'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(FloatingNavBar), findsNothing);
       expect(enabled(t), isFalse);
       await fill(t, 'archlinux.example.ts.net', '4821093');
       expect(enabled(t), isFalse);
@@ -49,7 +50,7 @@ void main() {
       await fill(t, 'archlinux.example.ts.net', '48210937');
       await t.tap(submit());
       await t.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
       expect((await env.store.read())?.token, 'dlv_new');
     });
 
@@ -280,7 +281,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Server version too old for this app'), findsOneWidget);
       expect(find.text('0.1.0 · API 1'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(FloatingNavBar), findsNothing);
 
       await t.tap(find.text('Check again'));
       await t.pumpAndSettle();
@@ -292,7 +293,7 @@ void main() {
       env.server.reset();
       await t.tap(find.text('Check again'));
       await t.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
     });
   });
 }

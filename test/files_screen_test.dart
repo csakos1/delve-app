@@ -6,6 +6,7 @@ import 'package:delve/terminal/ssh_link.dart';
 import 'package:delve/terminal/terminal_lock.dart';
 import 'package:delve/theme/delve_colors.dart';
 import 'package:delve/ui/screens/files_screen.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:delve/ui/widgets/zoom.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,8 +24,10 @@ Future<void> frames(WidgetTester t, [int n = 10]) async {
   }
 }
 
-Finder navItem(String label) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder navItem(String label) => find.descendant(
+  of: find.byType(FloatingNavBar),
+  matching: find.text(label),
+);
 
 Future<TerminalFakes> openFiles(
   WidgetTester t, {
@@ -415,7 +418,7 @@ void main() {
     expect(find.text('Read-only · 2 lines · UTF-8'), findsOneWidget);
     // the route below goes offstage once the transition (800 ms) ends
     await frames(t, 20);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(FloatingNavBar), findsNothing);
     await t.tap(find.byType(BackButton));
     await frames(t, 20);
     expect(find.byKey(const Key('files.list')), findsOneWidget);

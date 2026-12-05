@@ -514,6 +514,8 @@ Future<void> showTerminalSessions(
   required VoidCallback onSettings,
 }) => showModalBottomSheet<void>(
   context: context,
+  // over the floating bar (opened from the Terminal tab)
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   builder: (_) =>

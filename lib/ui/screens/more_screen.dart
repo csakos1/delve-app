@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -99,7 +101,14 @@ class MoreScreen extends ConsumerWidget {
     return TopLevelPage(
       title: l.navMore,
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: DelveTokens.space2),
+        // clear of the floating bar
+        padding: EdgeInsets.only(
+          top: DelveTokens.space2,
+          bottom: math.max(
+            DelveTokens.space2,
+            MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
         children: [
           for (final page in MorePage.values)
             if (page.shown(

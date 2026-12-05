@@ -407,6 +407,8 @@ Future<String?> showLocalModels(BuildContext context, SystemInfo info) {
   }
   return showModalBottomSheet<String>(
     context: context,
+    // over the floating bar (also opened from the Dashboard)
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,

@@ -23,6 +23,8 @@ import '../desktop/panes.dart' show KeyCap;
 import '../format.dart';
 import '../general/general_format.dart';
 import '../general/general_widgets.dart';
+import '../shell/app_shell.dart' show kChatsBranch;
+import '../shell/nav_bar.dart';
 import '../widgets/chat_row.dart';
 import '../widgets/connection_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -457,8 +459,12 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         child: ListView.builder(
           key: const Key('chats.list'),
           physics: const AlwaysScrollableScrollPhysics(),
-          // clear of the FAB (none on the desktop)
-          padding: EdgeInsets.only(bottom: desktop ? DelveTokens.space2 : 96),
+          // clear of the floating bar (none on the desktop)
+          padding: EdgeInsets.only(
+            bottom: desktop
+                ? DelveTokens.space2
+                : MediaQuery.paddingOf(context).bottom,
+          ),
           itemCount: lead + shown.length + (more ? 1 : 0),
           itemBuilder: (context, index) {
             if (draft && index == 0) return const _DraftRow();
@@ -525,6 +531,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       );
     }
 
+    if (!desktop) _offerNewChat(!empty);
     return Scaffold(
       backgroundColor: desktop ? cs.surfaceContainerLow : null,
       body: TopLevelPage(
@@ -602,14 +609,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               )
             : body,
       ),
-      floatingActionButton: empty || desktop
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => context.push(Routes.newChat),
-              icon: const SymbolIcon(DelveIcons.edit),
-              label: Text(l.newChat),
-            ),
     );
+  }
+
+  /// The bar's New chat button: not while the page shows its own (empty).
+  void _offerNewChat(bool on) {
+    final actions = ref.read(navActionsProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) actions.set(kChatsBranch, on: on);
+    });
   }
 
   static bool _matchesGeneral(GeneralChatRow g, String query) => [

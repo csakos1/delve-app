@@ -1,4 +1,5 @@
 import 'package:delve/data/db/database.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,7 +10,7 @@ void main() {
     tester,
   ) async {
     await pumpDelve(tester);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(FloatingNavBar), findsOneWidget);
     for (final label in ['Chats', 'Terminal', 'Files', 'Dashboard', 'More']) {
       expect(find.text(label), findsWidgets, reason: label);
     }
@@ -25,12 +26,12 @@ void main() {
 
     await tester.tap(find.text('System'));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(FloatingNavBar), findsNothing);
     expect(find.byType(BackButton), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(FloatingNavBar), findsOneWidget);
   });
 
   testWidgets('new chat is a detail screen without bottom navigation', (
@@ -39,7 +40,7 @@ void main() {
     await pumpDelve(tester);
     await tester.tap(find.text('New chat'));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(FloatingNavBar), findsNothing);
   });
 
   testWidgets('Approvals badge in the Chats header and the Chats dot', (
@@ -81,13 +82,13 @@ void main() {
     await pumpDelve(tester);
     await tester.tap(find.byKey(const Key('chats.approvals')));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(FloatingNavBar), findsNothing);
     expect(find.byType(BackButton), findsOneWidget);
     expect(find.text('Approvals'), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(FloatingNavBar), findsOneWidget);
     expect(find.text('New chat'), findsOneWidget);
   });
 }

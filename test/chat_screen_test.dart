@@ -14,6 +14,7 @@ import 'package:delve/ui/chat/tool_step_card.dart';
 import 'package:delve/ui/chat/usage.dart';
 import 'package:delve/ui/format.dart';
 import 'package:delve/ui/screens/chat_screen.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -491,7 +492,7 @@ void main() {
       await t.tap(find.byType(BackButton));
       await t.pumpAndSettle();
       expect(fake.calls, ['open c_1', 'close']);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
     });
   });
 

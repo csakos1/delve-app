@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -198,11 +199,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         color: context.delve.signal,
         onRefresh: _refresh,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             DelveTokens.space4,
             0,
             DelveTokens.space4,
-            DelveTokens.space6,
+            // clear of the floating bar on the phone
+            math.max(DelveTokens.space6, MediaQuery.paddingOf(context).bottom),
           ),
           children: [
             const Align(

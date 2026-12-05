@@ -10,6 +10,7 @@ import 'package:delve/terminal/tmux_terminal.dart';
 import 'package:delve/ui/screens/settings_screen.dart';
 import 'package:delve/ui/screens/share_screen.dart';
 import 'package:delve/ui/screens/terminal_screen.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:delve/ui/widgets/page_scaffolds.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,8 +27,10 @@ Future<void> frames(WidgetTester t, [int n = 10]) async {
   }
 }
 
-Finder navItem(String label) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder navItem(String label) => find.descendant(
+  of: find.byType(FloatingNavBar),
+  matching: find.text(label),
+);
 
 /// Scrolls the setup page until [f] is on screen, and lets the list come to
 /// rest first (the drag leaves it gliding, so a tap right away can miss).
@@ -70,10 +73,8 @@ void main() {
   testWidgets('the Terminal tab sits between Chats and Files', (t) async {
     await pumpDelve(t, settle: false);
     final labels = [
-      for (final e in t.widgetList<NavigationDestination>(
-        find.byType(NavigationDestination),
-      ))
-        e.label,
+      for (final e in t.widgetList<NavBarItem>(find.byType(NavBarItem)))
+        e.item.label,
     ];
     expect(labels, ['Chats', 'Terminal', 'Files', 'Dashboard', 'More']);
   });

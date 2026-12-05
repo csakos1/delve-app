@@ -608,6 +608,8 @@ Future<UploadSource?> showUploadSourceSheet(
   required String path,
 }) => showModalBottomSheet<UploadSource>(
   context: context,
+  // over the floating bar (opened from the Files tab)
+  useRootNavigator: true,
   showDragHandle: true,
   builder: (ctx) {
     final l = AppLocalizations.of(ctx);

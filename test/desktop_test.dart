@@ -53,6 +53,7 @@ import 'package:delve/ui/screens/settings_screen.dart';
 import 'package:delve/ui/screens/system_screen.dart';
 import 'package:delve/ui/screens/watch_detail_screen.dart';
 import 'package:delve/ui/screens/watches_screen.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:delve/ui/widgets/terminal_ui.dart' show ExtraKeys;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/gestures.dart';
@@ -421,7 +422,7 @@ void main() {
         'bottom navigation, no Terminal or Files', (t) async {
       await pumpDelve(t, caps: _linux, window: _frame);
       expect(find.byType(DesktopShell), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(FloatingNavBar), findsNothing);
       expect(find.byKey(const Key('desktop.rail')), findsOneWidget);
       expect(find.byKey(const Key('desktop.statusBar')), findsOneWidget);
       expect(find.byKey(const Key('rail.chats')), findsOneWidget);
@@ -441,7 +442,7 @@ void main() {
     testWidgets('the phone stays the phone in any window', (t) async {
       await pumpDelve(t, window: _frame);
       expect(find.byType(DesktopShell), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
     });
 
     testWidgets('area keys and the rail; an area page has no back arrow', (
@@ -491,7 +492,7 @@ void main() {
       setWindowSize(t, const Size(600, 900));
       await t.pumpAndSettle();
       expect(find.byType(DesktopShell), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
       expect(find.byType(DashboardScreen), findsOneWidget);
 
       setWindowSize(t, _frame);
@@ -503,7 +504,7 @@ void main() {
     testWidgets('Linux in a narrow window keeps the phone layout', (t) async {
       await pumpDelve(t, caps: _linux);
       expect(find.byType(DesktopShell), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(FloatingNavBar), findsOneWidget);
     });
   });
 

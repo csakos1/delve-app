@@ -9,6 +9,7 @@ import 'package:delve/sync/connection_status.dart';
 import 'package:delve/theme/delve_colors.dart';
 import 'package:delve/ui/format.dart';
 import 'package:delve/ui/screens/chats_screen.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -375,7 +376,7 @@ void main() {
       expect(find.text('Balaton water'), findsOneWidget);
       expect(find.text('Siófok 98 cm'), findsNothing);
       expect(find.byKey(const Key('chats.banner')), findsNothing);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byKey(const Key('nav.newChat')), findsOneWidget);
 
       // the title is 16 sp (a step above titleSmall)
       for (final e in find.byKey(const Key('chats.title')).evaluate()) {
@@ -475,7 +476,8 @@ void main() {
       await pumpDelve(t);
       expect(find.text('No chats yet'), findsOneWidget);
       expect(find.byKey(const Key('chats.emptyNew')), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsNothing);
+      // the bar's button gives way to the page's
+      expect(find.byKey(const Key('nav.newChat')), findsNothing);
     });
 
     testWidgets('first load while connecting shows the skeleton', (t) async {
@@ -509,7 +511,7 @@ void main() {
       await t.tap(find.text('Details'));
       await t.pumpAndSettle();
       expect(find.text('Connection log'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(FloatingNavBar), findsNothing);
     });
 
     testWidgets('swipe archives on the server, Undo restores', (t) async {
@@ -611,7 +613,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Archived chats'));
       await t.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(FloatingNavBar), findsNothing);
       expect(find.text('Old archived chat'), findsOneWidget);
       expect(find.text('Balaton water'), findsNothing); // not archived
 
@@ -633,7 +635,79 @@ void main() {
       await pumpDelve(t, before: seed);
       await t.tap(find.text('Balaton water'));
       await t.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(FloatingNavBar), findsNothing);
+    });
+  });
+
+  group('the floating bar (N2)', () {
+    Future<void> one(TestEnv env) =>
+        env.db.putConversation(conversation('c_1'));
+    Rect bar(WidgetTester t) => t.getRect(find.byKey(const Key('nav.bar')));
+    Finder item(String label) => find.descendant(
+      of: find.byType(FloatingNavBar),
+      matching: find.text(label),
+    );
+    final newChat = find.byKey(const Key('nav.newChat'));
+
+    testWidgets('Chats: the bar at the left, New chat beside it; the list '
+        'ends above them', (t) async {
+      await pumpDelve(t, before: one);
+      // 14 above the bottom of the 448 × 998 screen
+      expect(bar(t), const Rect.fromLTWH(14, 924, 352, 60));
+      expect(t.getRect(newChat), const Rect.fromLTWH(374, 924, 60, 60));
+      expect(
+        t.widget<ListView>(find.byKey(const Key('chats.list'))).padding,
+        const EdgeInsets.only(bottom: 82),
+      );
+      await t.tap(newChat);
+      await t.pumpAndSettle();
+      expect(find.byType(FloatingNavBar), findsNothing);
+    });
+
+    testWidgets('gesture navigation: the bar 7 above the handle, the list '
+        'ends above the bar', (t) async {
+      // a 24 dp gesture area: the handle's top is 14 above the bottom
+      t.view.viewPadding = const FakeViewPadding(bottom: 24 * 3);
+      t.view.padding = const FakeViewPadding(bottom: 24 * 3);
+      await pumpDelve(t, before: one);
+      expect(bar(t), const Rect.fromLTWH(14, 998 - 21 - 60, 352, 60));
+      expect(t.getRect(newChat), const Rect.fromLTWH(374, 917, 60, 60));
+      expect(
+        t.widget<ListView>(find.byKey(const Key('chats.list'))).padding,
+        const EdgeInsets.only(bottom: 21 + 60 + 8),
+      );
+    });
+
+    testWidgets('Dashboard: the button goes back into the bar and the bar '
+        'centres; on Chats it comes out again', (t) async {
+      await pumpDelve(t, before: one);
+      await t.tap(item('Dashboard'));
+      await t.pump();
+      // on its way in it takes no taps
+      expect(newChat, findsNothing);
+      await t.pumpAndSettle();
+      expect(bar(t).left, 48);
+      expect(find.byKey(const Key('nav.action.idle')), findsNothing);
+      await t.tap(item('Chats'));
+      await t.pump(const Duration(milliseconds: 30));
+      // still behind the bar (it starts 40 ms after the bar)
+      expect(newChat, findsNothing);
+      await t.pumpAndSettle();
+      expect(bar(t).left, 14);
+      expect(newChat, findsOneWidget);
+    });
+
+    testWidgets('with animations off it is there at once', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpDelve(t, before: one);
+      await t.tap(item('Dashboard'));
+      await t.pump();
+      expect(bar(t).left, 48);
+      // the Dashboard's first build leaves short timers: let them run
+      await t.pump(const Duration(seconds: 2));
+      expect(bar(t).left, 48);
     });
   });
 }

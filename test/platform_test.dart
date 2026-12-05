@@ -9,6 +9,7 @@ import 'package:delve/terminal/terminal_lock.dart';
 import 'package:delve/theme/delve_theme.dart';
 import 'package:delve/ui/chat/attachments.dart';
 import 'package:delve/ui/screens/settings_screen.dart';
+import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,8 +20,10 @@ import 'support/harness.dart';
 
 final _linux = PlatformCaps.linux(host: 'archlinux');
 
-Finder _navLabel(String label) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder _navLabel(String label) => find.descendant(
+  of: find.byType(FloatingNavBar),
+  matching: find.text(label),
+);
 
 Finder get _settingsList => find
     .descendant(
@@ -77,7 +80,7 @@ void main() {
       t,
     ) async {
       await pumpDelve(t, caps: _linux);
-      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.byType(NavBarItem), findsNWidgets(3));
       for (final label in ['Chats', 'Dashboard', 'More']) {
         expect(_navLabel(label), findsOneWidget, reason: label);
       }
@@ -122,7 +125,7 @@ void main() {
 
       await t.tap(find.byType(BackButton));
       await t.pumpAndSettle();
-      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(find.byType(NavBarItem), findsNWidgets(5));
       expect(_navLabel('Terminal'), findsOneWidget);
       expect(_navLabel('Files'), findsOneWidget);
       expect(find.text('Clipboard'), findsOneWidget);
@@ -135,13 +138,13 @@ void main() {
         caps: _linux,
         before: (env) => env.terminal.store.write(kDesktopToolsKey, '1'),
       );
-      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(find.byType(NavBarItem), findsNWidgets(5));
       expect(_navLabel('Terminal'), findsOneWidget);
     });
 
     testWidgets('the phone keeps everything and has no switch', (t) async {
       await pumpDelve(t);
-      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(find.byType(NavBarItem), findsNWidgets(5));
       await t.tap(_navLabel('More'));
       await t.pumpAndSettle();
       expect(find.text('Clipboard'), findsOneWidget);

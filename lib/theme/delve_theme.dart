@@ -6,6 +6,7 @@ import 'delve_tokens.dart';
 
 export 'delve_colors.dart';
 export 'delve_desktop.dart';
+export 'delve_nav_bar.dart';
 export 'delve_text.dart';
 export 'delve_tokens.dart';
 
@@ -62,9 +63,10 @@ ThemeData buildDelveTheme() {
       titleTextStyle: text.titleLarge,
       toolbarHeight: DelveTokens.topBar,
     ),
+    // the bottom bar is the N2 widget (FloatingNavBar, DelveNavBar), not a
+    // NavigationBar; this only keeps a stray one in the palette
     navigationBarTheme: NavigationBarThemeData(
-      // the old bar's height until the N2 bar (DelveNav) replaces it
-      height: 72,
+      height: DelveTokens.bottomNav,
       backgroundColor: cs.surfaceContainer,
       surfaceTintColor: Colors.transparent,
       elevation: 0,

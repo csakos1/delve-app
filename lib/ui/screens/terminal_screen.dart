@@ -22,6 +22,7 @@ import '../../terminal/terminal_trace.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/dock.dart';
 import '../desktop/pane_focus.dart';
+import '../shell/nav_bar.dart' show NavBarInsets;
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 import '../widgets/terminal_scroll.dart';
@@ -485,53 +486,68 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     final service = _service;
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      body: ListenableBuilder(
-        // every tab: their dots show in the tab bar
-        listenable: Listenable.merge([
-          service,
-          for (final t in service.tabs) t.connection,
-        ]),
-        builder: (context, _) {
-          final c = service.current?.connection;
-          if (!service.ready) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _prune();
-          });
-          final setupDone =
-              service.config.verified || c?.phase == TermPhase.live;
-          final setup =
-              c != null &&
-              (!setupDone ||
-                  c.phase == TermPhase.denied ||
-                  c.phase == TermPhase.verifying);
-          if (widget.dock) {
-            // setup and the lock live in the Terminal area
-            if (setup || service.lock.locked) {
-              return DockNotReady(onOpen: () => undockTerminal(context, ref));
-            }
-            return _dockSession(service);
-          }
-          if (setup) {
-            return _Setup(service: service);
-          }
-          if (service.lock.locked) {
-            if (_promptLock && _visible && !_unlocking) {
-              _promptLock = false;
+      // the floating bar's room: the terminal ends 6 above it (none in the
+      // desktop layout); the keyboard covers both. The shell's bottom
+      // padding (the bar's room for lists) stays out: the terminal makes
+      // its own, and it must not change when the keyboard comes and goes
+      body: MediaQuery.removePadding(
+        context: context,
+        removeBottom: true,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: NavBarInsets.maybeOf(context)?.terminal ?? 0,
+          ),
+          child: ListenableBuilder(
+            // every tab: their dots show in the tab bar
+            listenable: Listenable.merge([
+              service,
+              for (final t in service.tabs) t.connection,
+            ]),
+            builder: (context, _) {
+              final c = service.current?.connection;
+              if (!service.ready) {
+                return const Center(child: CircularProgressIndicator());
+              }
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) unawaited(_unlock());
+                if (mounted) _prune();
               });
-            }
-            return _Locked(
-              service: service,
-              busy: _unlocking,
-              problem: _unlockProblem,
-              onUnlock: _unlock,
-            );
-          }
-          return _session(context, service);
-        },
+              final setupDone =
+                  service.config.verified || c?.phase == TermPhase.live;
+              final setup =
+                  c != null &&
+                  (!setupDone ||
+                      c.phase == TermPhase.denied ||
+                      c.phase == TermPhase.verifying);
+              if (widget.dock) {
+                // setup and the lock live in the Terminal area
+                if (setup || service.lock.locked) {
+                  return DockNotReady(
+                    onOpen: () => undockTerminal(context, ref),
+                  );
+                }
+                return _dockSession(service);
+              }
+              if (setup) {
+                return _Setup(service: service);
+              }
+              if (service.lock.locked) {
+                if (_promptLock && _visible && !_unlocking) {
+                  _promptLock = false;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) unawaited(_unlock());
+                  });
+                }
+                return _Locked(
+                  service: service,
+                  busy: _unlocking,
+                  problem: _unlockProblem,
+                  onUnlock: _unlock,
+                );
+              }
+              return _session(context, service);
+            },
+          ),
+        ),
       ),
     );
   }

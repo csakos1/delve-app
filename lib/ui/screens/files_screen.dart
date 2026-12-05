@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
@@ -31,6 +32,8 @@ import '../desktop/intake.dart'
         pickedFromPath,
         pickedOfPaste;
 import '../desktop/panes.dart' show InspectorToggle;
+import '../shell/app_shell.dart' show kFilesBranch;
+import '../shell/nav_bar.dart';
 import '../widgets/files_dialogs.dart';
 import '../widgets/files_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -965,30 +968,11 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     _pick = ref.watch(filesPickProvider);
     if (_desktop) _registerKeys();
     return Scaffold(
-      floatingActionButton: _desktop
-          ? null
-          : ListenableBuilder(
-              listenable: Listenable.merge([_service, _terminal]),
-              // an empty folder has its own Upload button
-              builder: (context, _) =>
-                  _canWrite &&
-                      _service.entries!.isNotEmpty &&
-                      !_selecting &&
-                      _service.clip == null
-                  ? FloatingActionButton.extended(
-                      key: const Key('files.upload'),
-                      backgroundColor: context.colors.primary,
-                      foregroundColor: context.colors.onPrimary,
-                      onPressed: () => unawaited(_upload()),
-                      icon: const SymbolIcon(FileIcons.upload),
-                      label: Text(l.filesUpload),
-                    )
-                  : const SizedBox.shrink(),
-            ),
       body: ListenableBuilder(
         listenable: Listenable.merge([_service, _terminal, _wanted]),
         builder: (context, _) {
           final s = _service;
+          if (!_desktop) _offerUpload();
           if (!_terminal.ready) {
             return _page(l, const Center(child: CircularProgressIndicator()));
           }
@@ -1068,6 +1052,23 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
   }
 
   /// Upload and New folder: a folder listed, live, unlocked.
+  /// The bar's Upload button: not in selection mode, with the paste bar or
+  /// in an empty folder (it has its own Upload button).
+  void _offerUpload() {
+    final s = _service;
+    final on =
+        _terminal.ready &&
+        _canWrite &&
+        (s.entries?.isNotEmpty ?? false) &&
+        !_selecting &&
+        s.clip == null;
+    final actions = ref.read(navActionsProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      actions.set(kFilesBranch, on: on, onPressed: () => unawaited(_upload()));
+    });
+  }
+
   bool get _canWrite {
     final s = _service;
     return _terminal.ready &&
@@ -1168,7 +1169,13 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 0,
+                    // its bottom edge 8 above the floating bar (its own
+                    // inset is the 8)
+                    bottom: math.max(
+                      0.0,
+                      MediaQuery.paddingOf(context).bottom -
+                          FilesTokens.pasteBarInset,
+                    ),
                     child: _pasteBar(l, clip),
                   ),
               ],
@@ -1948,8 +1955,14 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
           interactive: true,
           child: ListView.builder(
             key: const Key('files.list'),
-            // room under the last row for the Upload button
-            padding: const EdgeInsets.only(bottom: 88),
+            // clear of the floating bar, and of the paste bar over it
+            padding: EdgeInsets.only(
+              bottom:
+                  MediaQuery.paddingOf(context).bottom +
+                  (s.clip != null && !_selecting
+                      ? FilesTokens.pasteBar + FilesTokens.pasteBarInset
+                      : 0),
+            ),
             itemCount: entries.length,
             itemExtent: FilesTokens.row,
             itemBuilder: (context, i) {
