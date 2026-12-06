@@ -75,6 +75,36 @@ void main() {
     );
   });
 
+  testWidgets('N991: the underline glides to the tab brought to the front – '
+      'the tabs\' own lines wait while it moves – and stays there', (t) async {
+    await openWithTabs(
+      t,
+      tabs: const SavedTabs([
+        SavedTab(session: 'delve-1'),
+        SavedTab(session: 'journal', app: false, statusRows: 1),
+      ], 0),
+    );
+    final line = find.byKey(const Key('terminal.tab.underline'));
+    expect(find.descendant(of: tab('delve-1'), matching: line), findsOneWidget);
+    expect(find.byKey(const Key('terminal.tabs.glide')), findsOneWidget);
+    await t.tap(tab('journal'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 40));
+    // on its way: no tab draws its own line
+    expect(line, findsNothing);
+    await frames(t);
+    expect(line, findsOneWidget);
+    expect(find.descendant(of: tab('journal'), matching: line), findsOneWidget);
+    // and back: the same again
+    await t.tap(tab('delve-1'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 40));
+    expect(line, findsNothing);
+    await frames(t);
+    expect(find.descendant(of: tab('delve-1'), matching: line), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('+ opens a new app session in a new tab, skipping the names '
       'on the desktop', (t) async {
     final fakes = await openWithTabs(

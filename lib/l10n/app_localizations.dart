@@ -1024,6 +1024,12 @@ abstract class AppLocalizations {
   /// **'Quote'**
   String get chatQuote;
 
+  /// No description provided for @chatSelectText.
+  ///
+  /// In en, this message translates to:
+  /// **'Select text'**
+  String get chatSelectText;
+
   /// No description provided for @chatLinkCopied.
   ///
   /// In en, this message translates to:

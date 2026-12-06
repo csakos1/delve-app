@@ -12,8 +12,10 @@ import '../../app/layout.dart';
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import 'code_block.dart' show CopyRoll;
+import 'markdown.dart';
 
 /// Copies [text] and says so: `copy`, the "Copied" snack bar. The desktop's
 /// menus and a long press off the phone's chats ([MessagePress]).
@@ -48,7 +50,7 @@ class MessageMenuScope extends InheritedWidget {
 }
 
 /// What the message menu does.
-enum MessageAction { copy, markdown, quote }
+enum MessageAction { copy, markdown, select, quote }
 
 /// H2b (M2 · B “Lift and dock”, round 16): a long press on a message in a
 /// phone chat. 100 ms in, the charge starts (`charge`) and the message
@@ -60,11 +62,15 @@ enum MessageAction { copy, markdown, quote }
 /// on the snappy spring:
 ///
 /// - **Copy** – the text without its Markdown ([plainText]), `copy`;
-/// - **Copy as Markdown** – the text as written, `copy`;
+/// - **Copy as Markdown** – the text as written, `copy` (an answer only:
+///   the user's own words copy as written already – N983);
+/// - **Select text** – the answer in a sheet, one selection across its
+///   blocks ([showSelectText]; an answer only – N982: the long press here
+///   lifts the message, it no longer starts a selection);
 /// - **Quote** – "> …" into the composer ([MessageMenuScope]), `segment`.
 ///
 /// A copy turns its icon into a check and the menu goes 520 ms later; Quote
-/// closes it at once. A tap outside or Back closes it; the message settles
+/// and Select text close it at once. A tap outside or Back closes it; the message settles
 /// back on the snappy spring. Let go, or moved 10 dp, before it fires: the
 /// charge stops (`hapticCancel`) and the message springs back. On a tall
 /// message the give and the lift stay small (at most 18 / 8 dp).
@@ -126,11 +132,27 @@ class MessagePress extends StatefulWidget {
   /// Over a tall message the menu sits this far above the finger.
   static const double overFinger = 18;
 
-  /// The menu: at least this wide, three rows of [menuRow].
+  /// The menu: at least this wide, a row of [menuRow] per action
+  /// ([actionsOf]).
   static const double menuWidth = 214;
   static const double menuRow = DelveTokens.touchTarget;
   static const double menuPad = 6;
-  static const double menuHeight = 2 * menuPad + 3 * menuRow;
+
+  /// The menu's rows: an answer (Markdown) has Copy, Copy as Markdown,
+  /// Select text and Quote; the user's own words (not Markdown) Copy and
+  /// Quote.
+  static List<MessageAction> actionsOf({required bool markdown}) => markdown
+      ? const [
+          MessageAction.copy,
+          MessageAction.markdown,
+          MessageAction.select,
+          MessageAction.quote,
+        ]
+      : const [MessageAction.copy, MessageAction.quote];
+
+  /// The menu's height with the rows of [actionsOf].
+  static double menuHeightOf({required bool markdown}) =>
+      2 * menuPad + actionsOf(markdown: markdown).length * menuRow;
 
   /// How far the menu slides in.
   static const double slide = 10;
@@ -280,6 +302,7 @@ class _MessagePressState extends State<MessagePress>
       link: _link,
       place: _place(box, details.globalPosition, reduced: reduced),
       reduced: reduced,
+      actions: MessagePress.actionsOf(markdown: widget.markdown),
       onPick: _pick,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
@@ -299,7 +322,7 @@ class _MessagePressState extends State<MessagePress>
     // the lifted message is a touch larger than its box
     final growX = reduced ? 0.0 : _grow * box.size.width / 2;
     final growY = reduced ? 0.0 : _grow * box.size.height / 2;
-    const h = MessagePress.menuHeight;
+    final h = MessagePress.menuHeightOf(markdown: widget.markdown);
     final gap = MessagePress.gap + growY;
     final end = widget.end;
     final x = end ? growX : -growX;
@@ -351,6 +374,9 @@ class _MessagePressState extends State<MessagePress>
       case MessageAction.markdown:
         context.haptic(HapticRecipe.copy);
         unawaited(Clipboard.setData(ClipboardData(text: widget.source)));
+      case MessageAction.select:
+        // a sheet opens: no haptic of its own (a plain tap)
+        unawaited(showSelectText(context, widget.source));
       case MessageAction.quote:
         context.haptic(HapticRecipe.segment);
         MessageMenuScope.maybeOf(context)?.onQuote(quoteOf(widget.source));
@@ -501,6 +527,7 @@ class _MenuRoute extends PopupRoute<void> {
     required this.link,
     required this.place,
     required this.reduced,
+    required this.actions,
     required this.onPick,
     required this.barrierLabel,
     required this.themes,
@@ -509,6 +536,9 @@ class _MenuRoute extends PopupRoute<void> {
   final LayerLink link;
   final _Place place;
   final bool reduced;
+
+  /// Its rows, in order ([MessagePress.actionsOf]).
+  final List<MessageAction> actions;
   final ValueChanged<MessageAction> onPick;
   final CapturedThemes themes;
 
@@ -591,7 +621,8 @@ class _MenuLayerState extends State<_MenuLayer> with TickerProviderStateMixin {
   void _tap(MessageAction action) {
     if (_picked != null) return;
     final route = widget.route;
-    if (action == MessageAction.quote) {
+    // Quote and Select text close it at once (the composer, a sheet)
+    if (action == MessageAction.quote || action == MessageAction.select) {
       route.dismiss();
       route.onPick(action);
       return;
@@ -648,7 +679,13 @@ class _MenuLayerState extends State<_MenuLayer> with TickerProviderStateMixin {
   Widget _menu(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
-    Widget row(MessageAction action, IconData icon, String label) {
+    Widget row(MessageAction action) {
+      final (icon, label) = switch (action) {
+        MessageAction.copy => (DelveIcons.copy, l.copy),
+        MessageAction.markdown => (DelveIcons.markdown, l.chatCopyMarkdown),
+        MessageAction.select => (DelveIcons.selectText, l.chatSelectText),
+        MessageAction.quote => (DelveIcons.quote, l.chatQuote),
+      };
       final done = _picked == action;
       return InkWell(
         key: Key('msgPress.${action.name}'),
@@ -702,18 +739,70 @@ class _MenuLayerState extends State<_MenuLayer> with TickerProviderStateMixin {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  row(MessageAction.copy, DelveIcons.copy, l.copy),
-                  row(
-                    MessageAction.markdown,
-                    DelveIcons.markdown,
-                    l.chatCopyMarkdown,
-                  ),
-                  row(MessageAction.quote, DelveIcons.quote, l.chatQuote),
+                  for (final action in widget.route.actions) row(action),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// N982: Select text – the answer in a sheet, rendered as in the chat, in
+/// one selection area (a selection runs across its blocks); the long press
+/// in the chat lifts the message instead.
+Future<void> showSelectText(BuildContext context, String source) =>
+    showDelveSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SelectTextSheet(source: source),
+    );
+
+/// The body of [showSelectText]: the title, the answer (scrolls past 70 %
+/// of the screen).
+class SelectTextSheet extends StatelessWidget {
+  const SelectTextSheet({super.key, required this.source});
+
+  /// The answer as written (Markdown).
+  final String source;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Padding(
+      key: const Key('msgPress.selectSheet'),
+      padding: const EdgeInsets.fromLTRB(
+        DelveTokens.space6,
+        0,
+        DelveTokens.space6,
+        DelveTokens.space4,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.chatSelectText, style: context.text.titleMedium),
+          const SizedBox(height: DelveTokens.space3),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+              ),
+              // the area outside the scroll: a selection dragged past the
+              // edge scrolls it
+              child: SelectionArea(
+                key: const Key('msgPress.selectArea'),
+                child: SingleChildScrollView(
+                  child: DelveMarkdown(data: source),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

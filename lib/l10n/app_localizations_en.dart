@@ -549,6 +549,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatQuote => 'Quote';
 
   @override
+  String get chatSelectText => 'Select text';
+
+  @override
   String get chatLinkCopied => 'Link copied';
 
   @override

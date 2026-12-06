@@ -174,7 +174,13 @@ void main() {
 
       final m = t.getRect(menu);
       expect(m.width, greaterThanOrEqualTo(MessagePress.menuWidth));
-      expect(m.height, MessagePress.menuHeight);
+      // N983: the user's own words – Copy and Quote, two rows
+      expect(m.height, MessagePress.menuHeightOf(markdown: false));
+      expect(m.height, 2 * MessagePress.menuPad + 2 * MessagePress.menuRow);
+      expect(find.byKey(const Key('msgPress.copy')), findsOneWidget);
+      expect(find.byKey(const Key('msgPress.quote')), findsOneWidget);
+      expect(find.byKey(const Key('msgPress.markdown')), findsNothing);
+      expect(find.byKey(const Key('msgPress.select')), findsNothing);
       // 8 dp above the lifted bubble, its end edge on the bubble's
       final grow = (lift - 1) / 2;
       expect(
@@ -272,6 +278,51 @@ void main() {
       expect(menu, findsNothing);
     });
 
+    testWidgets('an answer\'s menu: Copy, Copy as Markdown, Select text, '
+        'Quote, in that order', (t) async {
+      await t.pumpWidget(app(chat()));
+      await hold(t, reply);
+      final rows = [
+        for (final a in ['copy', 'markdown', 'select', 'quote'])
+          t.getRect(find.byKey(Key('msgPress.$a'))).top,
+      ];
+      expect(rows, orderedEquals([...rows]..sort()));
+      expect(t.getRect(menu).height, MessagePress.menuHeightOf(markdown: true));
+      expect(MessagePress.actionsOf(markdown: true), [
+        MessageAction.copy,
+        MessageAction.markdown,
+        MessageAction.select,
+        MessageAction.quote,
+      ]);
+      expect(MessagePress.actionsOf(markdown: false), [
+        MessageAction.copy,
+        MessageAction.quote,
+      ]);
+    });
+
+    testWidgets('N982 Select text: the menu goes at once, the answer opens in '
+        'a sheet, in one selection area; no haptic of its own', (t) async {
+      await t.pumpWidget(app(chat()));
+      await hold(t, reply);
+      await t.tap(find.byKey(const Key('msgPress.select')));
+      await t.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(fake.names, isEmpty);
+      final sheet = find.byKey(const Key('msgPress.selectSheet'));
+      expect(sheet, findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.text('Select text')),
+        findsOneWidget,
+      );
+      final area = find.byKey(const Key('msgPress.selectArea'));
+      expect(find.byType(SelectionArea), findsWidgets);
+      expect(
+        find.descendant(of: area, matching: find.byType(DelveMarkdown)),
+        findsOneWidget,
+      );
+      expect(scale(t, reply), moreOrLessEquals(1, epsilon: 1e-6));
+    });
+
     testWidgets('the user\'s Copy: the words as they are', (t) async {
       clipboard(t);
       await t.pumpWidget(app(chat()));
@@ -358,7 +409,9 @@ void main() {
       expect(
         m.top,
         moreOrLessEquals(
-          400 - MessagePress.overFinger - MessagePress.menuHeight,
+          400 -
+              MessagePress.overFinger -
+              MessagePress.menuHeightOf(markdown: true),
           epsilon: 1,
         ),
       );

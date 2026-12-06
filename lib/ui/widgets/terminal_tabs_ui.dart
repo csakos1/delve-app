@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../app/layout.dart';
 import '../../app/router.dart';
@@ -25,6 +27,12 @@ import 'terminal_ui.dart';
 /// with `elevation-1` (`pickUp`), each tab it passes ticks (`segment` 0.5),
 /// and it lands on the gentle curve, no bounce (`drop`, as it lands in its
 /// new place). Reduced motion: no lift in size, the shadow stays.
+///
+/// N991: when another tab comes to the front, its underline glides there
+/// from the one it left, on the snappy spring (the tabs' own lines wait
+/// until it lands). Not when a tab is moved, closed or new to the bar's
+/// left, and not with reduced motion: there the line is the tab's own at
+/// once.
 class TerminalTabBar extends StatefulWidget {
   const TerminalTabBar({
     super.key,
@@ -52,10 +60,25 @@ class TerminalTabBar extends StatefulWidget {
   State<TerminalTabBar> createState() => _TerminalTabBarState();
 }
 
-class _TerminalTabBarState extends State<TerminalTabBar> {
+class _TerminalTabBarState extends State<TerminalTabBar>
+    with SingleTickerProviderStateMixin {
   /// Where each tab was built (not a GlobalKey: the drag shows the same
   /// widget in its proxy).
   final _places = <int, BuildContext>{};
+
+  /// N991: each tab's box by its id, as it attaches (read as the glide
+  /// paints – an element may be inactive by then, its box detached); the
+  /// drag's proxy is a second box of the same tab.
+  final _boxes = <int, Set<RenderBox>>{};
+
+  /// N991: the underline's glide (0 → 1, snappy) from the tab [_glideFrom]
+  /// (or, turned round in flight, from [_glideStart]) to [_glideTo]; the
+  /// line it drew last ([_glideLast]), in the glide layer's coordinates.
+  late final AnimationController _glide;
+  int? _glideFrom;
+  int? _glideTo;
+  Rect? _glideStart;
+  Rect? _glideLast;
   int? _dragFrom;
   Rect? _dragRect;
 
@@ -76,6 +99,77 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
     SpringCurve(DelveMotion.gentle, _lifts.inMicroseconds / 1e6),
   );
 
+  @override
+  void initState() {
+    super.initState();
+    _glide = AnimationController.unbounded(vsync: this)
+      ..addStatusListener((s) {
+        // landed: the tab's own line again
+        if (s == AnimationStatus.completed && mounted) setState(() {});
+      });
+  }
+
+  @override
+  void dispose() {
+    _glide.dispose();
+    super.dispose();
+  }
+
+  bool get _gliding => _glide.isAnimating;
+
+  @override
+  void didUpdateWidget(TerminalTabBar old) {
+    super.didUpdateWidget(old);
+    int? idAt(List<TerminalTab> tabs, int i) =>
+        i >= 0 && i < tabs.length ? tabs[i].id : null;
+    final from = idAt(old.tabs, old.active);
+    final to = idAt(widget.tabs, widget.active);
+    // the same tab (moved, or nothing changed), or the one left is closed
+    if (from == null || to == null || from == to) return;
+    if (!widget.tabs.any((t) => t.id == from) ||
+        _dragFrom != null ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _glide.stop();
+      return;
+    }
+    // turned round in flight: from where the line is now
+    _glideStart = _gliding ? _glideLast : null;
+    _glideFrom = from;
+    _glideTo = to;
+    _glide.value = 0;
+    _glide.animateWith(
+      SpringSimulation(DelveMotion.snappy, 0, 1, 0, snapToEnd: true),
+    );
+  }
+
+  /// The underline of the tab [id] in [layer]'s coordinates; null if it is
+  /// not laid out (scrolled out of the lazy list).
+  Rect? _lineOf(int id, RenderBox layer) {
+    final box = _boxes[id]?.where((b) => b.attached && b.hasSize).firstOrNull;
+    if (box == null) return null;
+    final at = layer.globalToLocal(box.localToGlobal(Offset.zero)) & box.size;
+    return Rect.fromLTRB(
+      at.left + _Tab.lineStart,
+      at.bottom - DelveTokens.railWidth,
+      at.right - _Tab.lineEnd,
+      at.bottom,
+    );
+  }
+
+  /// Where the gliding line is (read as it paints: the tabs are laid out by
+  /// then, the list's scroll included); null: nothing to draw.
+  Rect? _glideRect(RenderBox layer) {
+    final to = _glideTo;
+    if (!_gliding || to == null) return null;
+    final end = _lineOf(to, layer);
+    final from = _glideFrom;
+    final start = _glideStart ?? (from == null ? null : _lineOf(from, layer));
+    if (end == null) return null;
+    final line = start == null ? end : Rect.lerp(start, end, _glide.value)!;
+    _glideLast = line;
+    return line;
+  }
+
   Rect? _rectOf(int index) {
     final place = _places[widget.tabs[index].id];
     if (place == null || !place.mounted) return null;
@@ -86,6 +180,7 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
 
   void _started(int index) {
     // where the tab is before the drag takes it off the bar
+    if (_gliding) setState(_glide.stop);
     _dragFrom = index;
     _dragRect = _rectOf(index);
     _starts = [for (var i = 0; i < widget.tabs.length; i++) _rectOf(i)];
@@ -140,12 +235,18 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
     Widget tab(int i) => Builder(
       builder: (place) {
         _places[tabs[i].id] = place;
-        return _Tab(
-          tab: tabs[i],
-          index: i,
-          count: tabs.length,
-          active: i == widget.active,
-          onTap: widget.onSelect == null ? null : () => widget.onSelect!(i),
+        return _TabBox(
+          id: tabs[i].id,
+          boxes: _boxes,
+          child: _Tab(
+            tab: tabs[i],
+            index: i,
+            count: tabs.length,
+            active: i == widget.active,
+            // N991: while the line glides here, the tab's own waits
+            underline: i == widget.active && !_gliding,
+            onTap: widget.onSelect == null ? null : () => widget.onSelect!(i),
+          ),
         );
       },
     );
@@ -199,6 +300,17 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
                     onPointerDown: (e) => _downX = e.position.dx,
                     onPointerMove: _dragged,
                     child: list,
+                  ),
+                ),
+                // N991: the line that glides to the tab in front
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: _GlideLayer(
+                      key: const Key('terminal.tabs.glide'),
+                      glide: _glide,
+                      line: _glideRect,
+                      color: context.delve.signal,
+                    ),
                   ),
                 ),
                 Positioned(
@@ -270,12 +382,139 @@ class _Lifted extends StatelessWidget {
   }
 }
 
+/// N991: the layer the underline glides in, over the tabs: it paints where
+/// [line] says (in its own coordinates) on each tick of [glide], and on
+/// each rebuild (a glide stopped by a drag leaves nothing behind).
+class _GlideLayer extends LeafRenderObjectWidget {
+  const _GlideLayer({
+    super.key,
+    required this.glide,
+    required this.line,
+    required this.color,
+  });
+
+  final Animation<double> glide;
+  final Rect? Function(RenderBox layer) line;
+  final Color color;
+
+  @override
+  _RenderGlide createRenderObject(BuildContext context) =>
+      _RenderGlide(glide, line, color);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGlide box) {
+    box
+      ..glide = glide
+      ..line = line
+      ..color = color
+      ..markNeedsPaint();
+  }
+}
+
+class _RenderGlide extends RenderBox {
+  _RenderGlide(this._glide, this.line, this.color);
+
+  Animation<double> _glide;
+  set glide(Animation<double> v) {
+    if (identical(v, _glide)) return;
+    if (attached) {
+      _glide.removeListener(markNeedsPaint);
+      v.addListener(markNeedsPaint);
+    }
+    _glide = v;
+  }
+
+  Rect? Function(RenderBox layer) line;
+  Color color;
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _glide.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _glide.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  bool hitTestSelf(Offset position) => false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    // read now: the tabs are laid out, the list's scroll included
+    final r = line(this);
+    if (r == null) return;
+    context.canvas.drawRRect(
+      RRect.fromRectAndRadius(r.shift(offset), const Radius.circular(1)),
+      Paint()..color = color,
+    );
+  }
+}
+
+/// N991: a tab's box, which says where it is as it attaches and detaches
+/// ([_TerminalTabBarState._boxes]).
+class _TabBox extends SingleChildRenderObjectWidget {
+  const _TabBox({required this.id, required this.boxes, required super.child});
+
+  final int id;
+  final Map<int, Set<RenderBox>> boxes;
+
+  @override
+  _RenderTabBox createRenderObject(BuildContext context) =>
+      _RenderTabBox(id, boxes);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTabBox box) =>
+      box.id = id;
+}
+
+class _RenderTabBox extends RenderProxyBox {
+  _RenderTabBox(this._id, this._boxes);
+
+  final Map<int, Set<RenderBox>> _boxes;
+  int _id;
+  set id(int v) {
+    if (v == _id) return;
+    if (attached) _leave();
+    _id = v;
+    if (attached) _boxes.putIfAbsent(_id, () => {}).add(this);
+  }
+
+  void _leave() {
+    final set = _boxes[_id];
+    set?.remove(this);
+    if (set != null && set.isEmpty) _boxes.remove(_id);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _boxes.putIfAbsent(_id, () => {}).add(this);
+  }
+
+  @override
+  void detach() {
+    _leave();
+    super.detach();
+  }
+}
+
 class _Tab extends StatelessWidget {
   const _Tab({
     required this.tab,
     required this.index,
     required this.count,
     required this.active,
+    required this.underline,
     this.onTap,
   });
 
@@ -283,7 +522,15 @@ class _Tab extends StatelessWidget {
   final int index;
   final int count;
   final bool active;
+
+  /// Its signal line under it (the tab in front; not while the line glides
+  /// to it – N991).
+  final bool underline;
   final VoidCallback? onTap;
+
+  /// The underline's insets from the tab's start and end.
+  static const double lineStart = 10;
+  static const double lineEnd = 12;
 
   @override
   Widget build(BuildContext context) {
@@ -328,11 +575,11 @@ class _Tab extends StatelessWidget {
                   ],
                 ),
               ),
-              if (active)
+              if (underline)
                 Positioned(
                   key: const Key('terminal.tab.underline'),
-                  left: 10,
-                  right: 12,
+                  left: lineStart,
+                  right: lineEnd,
                   bottom: 0,
                   height: DelveTokens.railWidth,
                   child: DecoratedBox(

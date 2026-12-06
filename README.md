@@ -563,7 +563,8 @@ lib/
                              opens its room), approval_motion.dart (an approval
                              comes and goes in its step's place), message_press.dart
                              (a long press lifts a message, its menu docks: Copy,
-                             Copy as Markdown, Quote)
+                             Copy as Markdown, Select text – an answer's text in a
+                             sheet –, Quote; the user's own: Copy, Quote)
   ui/                        shell (bottom navigation), screens, shared widgets;
                              format.dart: list times, previews, error texts; the
                              motion pieces (H1b): delve_sheet.dart (every sheet one
