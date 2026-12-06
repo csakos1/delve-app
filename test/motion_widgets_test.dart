@@ -49,7 +49,7 @@ void main() {
       }
     });
 
-    Future<void> open(WidgetTester t) async {
+    Future<void> open(WidgetTester t, {Widget? body}) async {
       await t.pumpWidget(
         app(
           Builder(
@@ -57,10 +57,12 @@ void main() {
               onPressed: () => showDelveSheet<void>(
                 context: context,
                 showDragHandle: true,
-                builder: (_) => const SizedBox(
-                  height: 300,
-                  child: Center(child: Text('sheet body')),
-                ),
+                builder: (_) =>
+                    body ??
+                    const SizedBox(
+                      height: 300,
+                      child: Center(child: Text('sheet body')),
+                    ),
               ),
               child: const Text('open'),
             ),
@@ -69,7 +71,7 @@ void main() {
       );
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
-      expect(find.text('sheet body'), findsOneWidget);
+      expect(find.byKey(const Key('delveSheet')), findsOneWidget);
       expect(find.byKey(const Key('delveSheet.handle')), findsOneWidget);
     }
 
@@ -109,6 +111,40 @@ void main() {
       await t.pumpAndSettle();
       expect(fake.names, ['click 0.80']);
       expect(find.text('sheet body'), findsNothing);
+    });
+
+    testWidgets('a swipe down on the dimmed screen above closes it', (t) async {
+      await open(t);
+      // above the sheet: the scrim
+      await t.timedDragFrom(
+        const Offset(400, 60),
+        const Offset(0, 260),
+        const Duration(milliseconds: 800),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('sheet body'), findsNothing);
+    });
+
+    testWidgets('a list at its top: pulled down, the sheet goes', (t) async {
+      await open(
+        t,
+        body: SizedBox(
+          height: 300,
+          child: ListView(
+            children: [
+              for (var i = 0; i < 30; i++)
+                SizedBox(height: 40, child: Text('row $i')),
+            ],
+          ),
+        ),
+      );
+      await t.timedDrag(
+        find.text('row 1'),
+        const Offset(0, 260),
+        const Duration(milliseconds: 800),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('row 1'), findsNothing);
     });
 
     testWidgets('a fast fling closes it short of the line', (t) async {

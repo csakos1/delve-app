@@ -9,8 +9,13 @@ import '../../theme/delve_theme.dart';
 /// The app's bottom sheet (H1b, round 16 Part 1, S2): it opens on the gentle
 /// spring; pulled down it follows the finger at 0.7, and past 96 dp of
 /// travel it lets go (follows 1 : 1, `thresholdIn`); back under, it holds
-/// again (`thresholdOut`). Let go past the line – or flung down – it closes;
-/// short of it, it springs back with a `snap` as strong as it came.
+/// again (`thresholdOut`). Let go past the line – or flicked down – it
+/// closes; short of it, it springs back on the bouncy spring with a `snap`
+/// as strong as it came.
+///
+/// A swipe down closes it from anywhere on the screen (Ákos 12-06): on the
+/// sheet, on the dimmed screen above it, and in a list inside it that is at
+/// its top (the list does not stretch there: the sheet moves instead).
 ///
 /// A drop-in for `showModalBottomSheet` with the arguments the app uses. The
 /// sheets one types in keep the plain sheet (Ákos 12-06), and so do the two
@@ -27,24 +32,76 @@ Future<T?> showDelveSheet<T>({
 }) {
   final theme = Theme.of(context).bottomSheetTheme;
   final handle = showDragHandle ?? theme.showDragHandle ?? false;
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: isScrollControlled,
-    useSafeArea: useSafeArea,
-    useRootNavigator: useRootNavigator,
-    // the drag, the handle and the surface are the frame's: it moves them
-    // together
-    enableDrag: false,
-    showDragHandle: false,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    sheetAnimationStyle: DelveSheetFrame.animation(context),
-    builder: (ctx) => DelveSheetFrame(
-      handle: handle,
-      color: backgroundColor,
-      shape: shape,
-      child: builder(ctx),
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  final drag = DelveSheetDrag();
+  return navigator.push(
+    DelveSheetRoute<T>(
+      drag: drag,
+      builder: (ctx) => DelveSheetFrame(
+        drag: drag,
+        handle: handle,
+        color: backgroundColor,
+        shape: shape,
+        child: builder(ctx),
+      ),
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
+      isScrollControlled: isScrollControlled,
+      useSafeArea: useSafeArea,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      modalBarrierColor: theme.modalBarrierColor,
+      // the drag, the handle and the surface are the frame's: it moves them
+      // together
+      enableDrag: false,
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      sheetAnimationStyle: DelveSheetFrame.animation(context),
     ),
+  );
+}
+
+/// The way from the dimmed screen above the sheet to the sheet's frame: a
+/// swipe that starts there moves the sheet.
+class DelveSheetDrag {
+  _DelveSheetFrameState? _frame;
+
+  void _start(DragStartDetails _) => _frame?._begin();
+  void _update(DragUpdateDetails d) => _frame?._move(d.delta.dy);
+  void _end(DragEndDetails d) => _frame?._release(d.primaryVelocity ?? 0);
+  void _cancel() => _frame?._release(0);
+}
+
+/// The sheet's route: the Material one, with a dimmed screen that also takes
+/// a swipe ([DelveSheetDrag]); a tap on it closes the sheet as before.
+class DelveSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  DelveSheetRoute({
+    required this.drag,
+    required super.builder,
+    required super.isScrollControlled,
+    super.capturedThemes,
+    super.barrierLabel,
+    super.modalBarrierColor,
+    super.backgroundColor,
+    super.elevation,
+    super.enableDrag,
+    super.showDragHandle,
+    super.useSafeArea,
+    super.sheetAnimationStyle,
+  });
+
+  final DelveSheetDrag drag;
+
+  @override
+  Widget buildModalBarrier() => GestureDetector(
+    key: const Key('delveSheet.scrim'),
+    onVerticalDragStart: drag._start,
+    onVerticalDragUpdate: drag._update,
+    onVerticalDragEnd: drag._end,
+    onVerticalDragCancel: drag._cancel,
+    child: super.buildModalBarrier(),
   );
 }
 
@@ -65,12 +122,16 @@ class DelveSheetFrame extends StatefulWidget {
   const DelveSheetFrame({
     super.key,
     required this.child,
+    this.drag,
     this.handle = true,
     this.color,
     this.shape,
   });
 
   final Widget child;
+
+  /// A swipe on the dimmed screen above (from the route).
+  final DelveSheetDrag? drag;
   final bool handle;
   final Color? color;
   final ShapeBorder? shape;
@@ -87,10 +148,16 @@ class DelveSheetFrame extends StatefulWidget {
   /// Pulled up it gives only this much of the finger's way.
   static const double upward = 0.15;
 
-  /// A fling down faster than this (dp/s) closes it short of the line.
+  /// A flick down faster than this (dp/s) closes it short of the line.
   static const double flingClose = 700;
 
-  /// The opening: the gentle spring (~300 ms); closing a short ease-in.
+  /// The spring it comes back on: bouncy, so the return is seen (Ákos 12-06:
+  /// snappy's 1.5 % did not show).
+  static const SpringDescription back = DelveMotion.bouncy;
+
+  /// The opening: the gentle spring (~300 ms) – it does not swing past, or
+  /// the sheet's foot would lift off the screen's edge; closing a short
+  /// ease-in.
   static AnimationStyle animation(BuildContext context) =>
       MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
@@ -126,7 +193,7 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
 
   /// The top's speed on a plain spring back from the line: a full `snap`.
   static final double _snapRef = DelveMotion.peakSpeed(
-    DelveMotion.snappy,
+    DelveSheetFrame.back,
     DelveSheetFrame.threshold,
   );
 
@@ -136,6 +203,10 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
   double _offset = 0;
   bool _armed = false;
   bool _closing = false;
+
+  /// A drag moves the sheet (the frame's, the scrim's or a list's at its
+  /// top).
+  bool _dragging = false;
 
   /// The spring back under way is worth a `snap` when it lands.
   bool _feel = false;
@@ -147,24 +218,36 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
   void initState() {
     super.initState();
     _back = AnimationController.unbounded(vsync: this)..addListener(_backTick);
+    widget.drag?._frame = this;
+  }
+
+  @override
+  void didUpdateWidget(DelveSheetFrame old) {
+    super.didUpdateWidget(old);
+    if (old.drag != widget.drag) {
+      if (old.drag?._frame == this) old.drag?._frame = null;
+      widget.drag?._frame = this;
+    }
   }
 
   @override
   void dispose() {
+    if (widget.drag?._frame == this) widget.drag?._frame = null;
     _back.dispose();
     super.dispose();
   }
 
-  void _start(DragStartDetails _) {
+  void _begin() {
     if (_closing) return;
+    _dragging = true;
     _springing = false;
     _back.stop();
     _travel = DelveSheetFrame.travelFor(_offset);
   }
 
-  void _update(DragUpdateDetails d) {
-    if (_closing) return;
-    _travel += d.delta.dy;
+  void _move(double dy) {
+    if (_closing || !_dragging) return;
+    _travel += dy;
     setState(() => _offset = DelveSheetFrame.shown(_travel));
     if (!_armed && _offset >= DelveSheetFrame.threshold) {
       _armed = true;
@@ -176,16 +259,38 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
     }
   }
 
-  void _end(DragEndDetails d) {
-    if (_closing) return;
-    final v = d.primaryVelocity ?? 0;
-    if (_armed || (v > DelveSheetFrame.flingClose && _offset > 0)) {
+  void _release(double velocity) {
+    if (_closing || !_dragging) return;
+    _dragging = false;
+    if (_armed || (velocity > DelveSheetFrame.flingClose && _offset > 0)) {
       // it closes from where it is: the route slides it the rest of the way
       _closing = true;
       Navigator.of(context).pop();
       return;
     }
-    _springBack(v);
+    _springBack(velocity);
+  }
+
+  /// A list in the sheet: pulled down at its top it moves the sheet (it
+  /// does not stretch there); scrolled back while the sheet is down, the
+  /// sheet comes up with it; let go, the sheet decides as for any drag.
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical || _closing) return false;
+    if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0 &&
+        n.metrics.pixels <= n.metrics.minScrollExtent) {
+      if (!_dragging) _begin();
+      _move(-n.overscroll);
+    } else if (n is ScrollUpdateNotification &&
+        n.dragDetails != null &&
+        _dragging &&
+        _offset > 0) {
+      _move(-(n.scrollDelta ?? 0));
+    } else if (n is ScrollEndNotification && _dragging) {
+      _release(n.dragDetails?.primaryVelocity ?? 0);
+    }
+    return false;
   }
 
   void _springBack(double velocity) {
@@ -208,7 +313,7 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
     _springing = true;
     unawaited(
       _back.animateWith(
-        SpringSimulation(DelveMotion.snappy, from, 0, velocity),
+        SpringSimulation(DelveSheetFrame.back, from, 0, velocity),
       ),
     );
   }
@@ -221,7 +326,7 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
       value: _back.value,
       velocity: _back.velocity,
       target: 0,
-      swings: DelveMotion.swings(DelveMotion.snappy),
+      swings: DelveMotion.swings(DelveSheetFrame.back),
       done: !_back.isAnimating,
     );
     if (!_back.isAnimating) _springing = false;
@@ -248,7 +353,14 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
         const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         );
-    var body = widget.child;
+    // a list inside does not stretch at its top: the sheet moves instead
+    Widget body = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: widget.child,
+      ),
+    );
     if (widget.handle) {
       // as the Material sheet lays it out: the handle centred in a 48 dp
       // band, the content under it
@@ -271,12 +383,10 @@ class _DelveSheetFrameState extends State<DelveSheetFrame>
       child: GestureDetector(
         key: const Key('delveSheet'),
         behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: _start,
-        onVerticalDragUpdate: _update,
-        onVerticalDragEnd: _end,
-        onVerticalDragCancel: () {
-          if (!_closing) _springBack(0);
-        },
+        onVerticalDragStart: (_) => _begin(),
+        onVerticalDragUpdate: (d) => _move(d.delta.dy),
+        onVerticalDragEnd: (d) => _release(d.primaryVelocity ?? 0),
+        onVerticalDragCancel: () => _release(0),
         child: Material(
           color: color,
           shape: shape,
