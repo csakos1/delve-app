@@ -7543,4 +7543,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refreshFailed => 'couldn\'t check';
+
+  @override
+  String chatNewBelow(int count) {
+    return '$count new';
+  }
 }

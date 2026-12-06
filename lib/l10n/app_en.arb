@@ -5498,5 +5498,14 @@
   "refreshFailed": "couldn't check",
   "@refreshFailed": {
     "description": "Pull to refresh (H2a): the refresh failed (the page says why)"
+  },
+  "chatNewBelow": "{count} new",
+  "@chatNewBelow": {
+    "description": "Chat (H2b): the pill over the composer when new items arrived below while scrolled up; an arrow icon stands before it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

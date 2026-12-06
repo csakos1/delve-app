@@ -3,6 +3,7 @@ import 'package:delve/api/protocol.dart';
 import 'package:delve/app/chat.dart';
 import 'package:delve/data/db/database.dart';
 import 'package:delve/data/db/store.dart';
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/l10n/app_localizations_en.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/sync/live_runs.dart';
@@ -665,6 +666,79 @@ void main() {
         find.text("Couldn't stop: not connected to the server"),
         findsOneWidget,
       );
+    });
+  });
+
+  group('H2b: the run ends', () {
+    /// run_c of [seedRunning] ends as [status]; its message with it.
+    Future<void> end(TestEnv env, String status) async {
+      final db = env.db;
+      await (db.update(db.runs)..where((r) => r.runId.equals('run_c'))).write(
+        RunsCompanion(
+          status: Value(status),
+          endedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+      await (db.update(db.messages)..where((m) => m.id.equals(2))).write(
+        MessagesCompanion(
+          content: const Value('Up 3 days.'),
+          status: Value(status == 'completed' ? 'final' : status),
+        ),
+      );
+    }
+
+    /// The run block's scale, frame by frame for [ms]: the lowest.
+    Future<double> settle(WidgetTester t, {int ms = 800}) async {
+      var low = 1.0;
+      for (var i = 0; i < ms ~/ 16; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        final block = find.ancestor(
+          of: find.byKey(const ValueKey('run.2')),
+          matching: find.byType(Transform),
+        );
+        if (block.evaluate().isEmpty) continue;
+        // x (getMaxScaleOnAxis counts z's 1)
+        final s = t.widget<Transform>(block.first).transform.storage[0];
+        if (s < low) low = s;
+      }
+      return low;
+    }
+
+    Future<TestEnv> running(WidgetTester t) async {
+      final env = await start(t, seedRunning);
+      await openChat(t, settle: false);
+      await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+      env.haptics.played.clear();
+      return env;
+    }
+
+    testWidgets('done in sight: the block settles from 0.97 and lands with '
+        'a confirm (0.5); the footer folds away', (t) async {
+      final env = await running(t);
+      expect(find.byKey(const Key('run.footer')), findsOneWidget);
+      await end(env, 'completed');
+      final low = await settle(t);
+      expect(low, lessThan(0.99));
+      expect(low, greaterThanOrEqualTo(0.97 - 1e-6));
+      const confirm = 'click 0.25 + click 0.50';
+      expect(env.haptics.names.where((n) => n == confirm), hasLength(1));
+      expect(find.byKey(const Key('run.footer')), findsNothing);
+    });
+
+    testWidgets('failed: a reject (1.0)', (t) async {
+      final env = await running(t);
+      await end(env, 'failed');
+      await settle(t);
+      const reject = 'click 1.00 + lowTick 0.50';
+      expect(env.haptics.names.where((n) => n == reject), hasLength(1));
+      expect(env.haptics.names, isNot(contains('click 0.25 + click 0.50')));
+    });
+
+    testWidgets('stopped: nothing to say', (t) async {
+      final env = await running(t);
+      await end(env, 'cancelled');
+      expect(await settle(t), 1);
+      expect(env.haptics.names, isEmpty);
     });
   });
 

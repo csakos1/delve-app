@@ -13,6 +13,7 @@ import '../../theme/delve_theme.dart';
 import '../chat/chat_items.dart';
 import '../chat/composer.dart' show thinkingPillPadding;
 import '../chat/markdown.dart';
+import '../chat/streaming_text.dart';
 import '../chat/thinking_block.dart';
 import '../chat/usage.dart' show DashedRing, contextWarnPct;
 import '../desktop/desktop_row.dart';
@@ -939,7 +940,10 @@ class GeneralAnswer extends StatelessWidget {
         if (text.trim().isNotEmpty)
           GestureDetector(
             onLongPress: () => _copy(context, text),
-            child: DelveMarkdown(data: text),
+            // H2b: an answer that streams comes in evenly, with a caret
+            child: streaming
+                ? StreamingText(key: ValueKey('stream.${m.id}'), data: text)
+                : DelveMarkdown(data: text),
           ),
         if (failed)
           Padding(

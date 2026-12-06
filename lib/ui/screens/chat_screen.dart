@@ -29,6 +29,7 @@ import '../../theme/delve_theme.dart';
 import '../chat/attachments.dart';
 import '../chat/chat_items.dart';
 import '../chat/composer.dart';
+import '../chat/new_below.dart';
 import '../chat/usage.dart';
 import '../desktop/areas.dart';
 import '../desktop/chat_find.dart';
@@ -144,6 +145,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final ChatFind _find = ChatFind();
   final FindScroller _scroller = FindScroller();
 
+  /// The chat list ("↓ N new", H2b).
+  final ScrollController _list = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -204,6 +208,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _opened?.close();
     _attachments.dispose();
     _text.dispose();
+    _list.dispose();
     super.dispose();
   }
 
@@ -790,32 +795,38 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             children: [
               if (finding) ChatFindBar(find: _find, count: matches.length),
               Expanded(
-                child: UnderBarFade(
-                  fadeKey: const Key('chat.fade'),
-                  child: DesktopSelectable(
-                    child: ListView.separated(
-                      key: const Key('chat.list'),
-                      reverse: true,
-                      padding: _listPadding,
-                      // while searching every item is built, so a match far up
-                      // can be scrolled to
-                      cacheExtent: finding ? 100000 : null,
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: DelveTokens.space3),
-                      // reversed: the newest item sits at the bottom, next to the
-                      // composer, and stays there while text streams in
-                      itemBuilder: (_, i) {
-                        final at = items.length - 1 - i;
-                        final item = items[at];
-                        final key = item.key;
-                        if (!desktop || key == null) return item;
-                        return FindMark(
-                          key: _scroller.keyOf(key),
-                          current: finding && at == current,
-                          child: item,
-                        );
-                      },
+                // H2b: new items below while it is scrolled up
+                child: NewBelow(
+                  controller: _list,
+                  count: items.length,
+                  child: UnderBarFade(
+                    fadeKey: const Key('chat.fade'),
+                    child: DesktopSelectable(
+                      child: ListView.separated(
+                        key: const Key('chat.list'),
+                        controller: _list,
+                        reverse: true,
+                        padding: _listPadding,
+                        // while searching every item is built, so a match far up
+                        // can be scrolled to
+                        cacheExtent: finding ? 100000 : null,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: DelveTokens.space3),
+                        // reversed: the newest item sits at the bottom, next to the
+                        // composer, and stays there while text streams in
+                        itemBuilder: (_, i) {
+                          final at = items.length - 1 - i;
+                          final item = items[at];
+                          final key = item.key;
+                          if (!desktop || key == null) return item;
+                          return FindMark(
+                            key: _scroller.keyOf(key),
+                            current: finding && at == current,
+                            child: item,
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),

@@ -2,16 +2,19 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/layout.dart';
 import '../../attachments/composer_attachments.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/pane_focus.dart' show PaneEntry;
 import '../desktop/panes.dart' show ReadingColumn;
 import '../widgets/page_scaffolds.dart';
 import 'attachments.dart';
+import 'send_flight.dart';
 
 /// The floating composer: a surface-1 container (radius 24, elevation-1) with
 /// the attachment chips and the message field on top and a row of [+], the
@@ -23,6 +26,9 @@ import 'attachments.dart';
 /// and Send / Stop are 36 dp circles in 48 dp targets, 10 dp in from the
 /// box's inner edge as before; the pill 8 dp after the “+”, its centre on
 /// the circles' line; the text 17 / 24.
+///
+/// H2b (M3): Send plays `send` and the text travels to its bubble
+/// ([SendFlight]); Stop presses in to 0.88 and comes back, with `stop`.
 class Composer extends StatefulWidget {
   const Composer({
     super.key,
@@ -90,10 +96,14 @@ class Composer extends StatefulWidget {
   State<Composer> createState() => _ComposerState();
 }
 
-class _ComposerState extends State<Composer> {
+class _ComposerState extends State<Composer> with TickerProviderStateMixin {
   TextEditingController? _own;
   final FocusNode _focus = FocusNode(debugLabel: 'composer');
   bool _sending = false;
+
+  /// The message field and its text style (where a sent message leaves).
+  final _field = GlobalKey();
+  TextStyle? _fieldStyle;
 
   TextEditingController get _controller => widget.controller ?? _own!;
 
@@ -139,6 +149,7 @@ class _ComposerState extends State<Composer> {
 
   @override
   void dispose() {
+    SendFlight.cancel(this);
     PaneEntry.unregister(this);
     widget.attachments?.removeListener(_changed);
     widget.controller?.removeListener(_changed);
@@ -159,6 +170,13 @@ class _ComposerState extends State<Composer> {
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (!_canSend || _sending) return;
+    // H2b: a click as the finger lifts, and the words leave for the bubble
+    context.haptic(HapticRecipe.send);
+    final field = _field.currentContext;
+    final style = _fieldStyle;
+    if (field != null && style != null) {
+      SendFlight.takeOff(field: field, text: text, style: style, vsync: this);
+    }
     setState(() => _sending = true);
     try {
       await widget.onSend(text);
@@ -210,6 +228,7 @@ class _ComposerState extends State<Composer> {
     final fieldText = desktop
         ? context.text.bodyLarge!
         : context.text.bodyLarge!.copyWith(fontSize: 17, height: 24 / 17);
+    _fieldStyle = fieldText;
     final attachments = widget.attachments;
     final hasContent =
         _controller.text.trim().isNotEmpty ||
@@ -223,13 +242,17 @@ class _ComposerState extends State<Composer> {
 
     final Widget action;
     if (stop) {
-      action = _RoundButton(
-        key: const Key('composer.stop'),
-        semantics: l.composerStop,
-        icon: DelveIcons.stop,
-        filledIcon: true,
-        onPressed: widget.onStop,
-        size: desktop ? DelveDesktop.composerSend : null,
+      action = _StopPress(
+        key: const ValueKey('composer.stopPress'),
+        onStop: widget.onStop,
+        button: (press) => _RoundButton(
+          key: const Key('composer.stop'),
+          semantics: l.composerStop,
+          icon: DelveIcons.stop,
+          filledIcon: true,
+          onPressed: press,
+          size: desktop ? DelveDesktop.composerSend : null,
+        ),
       );
     } else {
       action = _RoundButton(
@@ -333,33 +356,36 @@ class _ComposerState extends State<Composer> {
                   ),
                 _desktopKeys(
                   context,
-                  TextField(
-                    key: const Key('composer.field'),
-                    controller: _controller,
-                    focusNode: _focus,
-                    minLines: 1,
-                    maxLines: 6,
-                    keyboardType: TextInputType.multiline,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: fieldText,
-                    decoration: InputDecoration(
-                      hintText: widget.hintText ?? l.composerHint,
-                      hintStyle: fieldText.copyWith(color: d.textMuted),
-                      filled: false,
-                      isDense: true,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      // the desktop (Ákos, 12-05): 6 more above and below
-                      // the text – the box grows, the row stays at its bottom
-                      contentPadding: desktop
-                          ? const EdgeInsets.fromLTRB(10, 14, 10, 12)
-                          : const EdgeInsets.fromLTRB(
-                              10 + DelveTokens.space2 - _phoneInset,
-                              6,
-                              10 + DelveTokens.space2 - _phoneInset,
-                              8,
-                            ),
+                  KeyedSubtree(
+                    key: _field,
+                    child: TextField(
+                      key: const Key('composer.field'),
+                      controller: _controller,
+                      focusNode: _focus,
+                      minLines: 1,
+                      maxLines: 6,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: fieldText,
+                      decoration: InputDecoration(
+                        hintText: widget.hintText ?? l.composerHint,
+                        hintStyle: fieldText.copyWith(color: d.textMuted),
+                        filled: false,
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        // the desktop (Ákos, 12-05): 6 more above and below
+                        // the text – the box grows, the row stays at its bottom
+                        contentPadding: desktop
+                            ? const EdgeInsets.fromLTRB(10, 14, 10, 12)
+                            : const EdgeInsets.fromLTRB(
+                                10 + DelveTokens.space2 - _phoneInset,
+                                6,
+                                10 + DelveTokens.space2 - _phoneInset,
+                                8,
+                              ),
+                      ),
                     ),
                   ),
                 ),
@@ -427,6 +453,82 @@ class _ComposerState extends State<Composer> {
 
 /// The phone's inner padding at the sides and the bottom of the box.
 const double _phoneInset = 4;
+
+/// Stop (H2b, M3): the disc presses in to 0.88 and comes back on the
+/// bouncy spring, with `stop` as it is pressed. Reduced motion: it does not
+/// move; the haptic stays.
+class _StopPress extends StatefulWidget {
+  const _StopPress({super.key, required this.onStop, required this.button});
+
+  /// Pressed in to this.
+  static const double pressed = 0.88;
+  static const Duration down = Duration(milliseconds: 90);
+
+  final VoidCallback? onStop;
+
+  /// The button, with what its press does.
+  final Widget Function(VoidCallback? press) button;
+
+  @override
+  State<_StopPress> createState() => _StopPressState();
+}
+
+class _StopPressState extends State<_StopPress>
+    with SingleTickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _scale = AnimationController.unbounded(vsync: this, value: 1);
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  void _press() {
+    final stop = widget.onStop;
+    if (stop == null) return;
+    context.haptic(HapticRecipe.stop);
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      unawaited(
+        _scale
+            .animateTo(
+              _StopPress.pressed,
+              duration: _StopPress.down,
+              curve: Curves.easeOutCubic,
+            )
+            .then((_) {
+              if (!mounted) return;
+              unawaited(
+                _scale.animateWith(
+                  SpringSimulation(
+                    DelveMotion.bouncy,
+                    _StopPress.pressed,
+                    1,
+                    0,
+                    snapToEnd: true,
+                  ),
+                ),
+              );
+            }),
+      );
+    }
+    stop();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _scale,
+    builder: (context, button) =>
+        Transform.scale(scale: _scale.value, child: button),
+    child: widget.button(widget.onStop == null ? null : _press),
+  );
+}
 
 /// 36 dp circle in a 48 dp hit box; on the desktop a [size] circle that is
 /// its own hit box.

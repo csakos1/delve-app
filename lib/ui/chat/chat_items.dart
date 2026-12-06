@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../../api/models/models.dart';
@@ -19,6 +20,8 @@ import 'approval_card.dart';
 import 'attachments.dart';
 import 'markdown.dart';
 import 'screen_context.dart';
+import 'send_flight.dart';
+import 'streaming_text.dart';
 import 'thinking_block.dart';
 import 'tool_step_card.dart';
 
@@ -98,21 +101,25 @@ class UserBubble extends StatelessWidget {
                       onSelected: () => _copyWithNote(context, text),
                     ),
                   ],
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainer,
-                      borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(DelveTokens.rlg),
-                        topRight: Radius.circular(DelveTokens.rlg),
-                        bottomLeft: Radius.circular(DelveTokens.rlg),
-                        bottomRight: Radius.circular(4),
+                  // H2b: where a sent message lands ([SendFlight])
+                  child: SendLanding(
+                    text: text,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
                       ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainer,
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(DelveTokens.rlg),
+                          topRight: Radius.circular(DelveTokens.rlg),
+                          bottomLeft: Radius.circular(DelveTokens.rlg),
+                          bottomRight: Radius.circular(4),
+                        ),
+                      ),
+                      child: Text(text, style: context.text.bodyLarge),
                     ),
-                    child: Text(text, style: context.text.bodyLarge),
                   ),
                 ),
               ),
@@ -277,6 +284,12 @@ class FollowUpLine extends StatelessWidget {
 /// One run: interim remarks, tool steps and the answer on a rail (indent
 /// 20, 2 dp rail, 8 dp nodes). A run that is still going sits in a surface-1
 /// container with a signal rail and a "running · m:ss" footer.
+///
+/// H2b (M3): its answer streams in evenly with a caret ([StreamingText]);
+/// when it ends in sight, the container flows into the page, the footer
+/// fades and folds, and the run settles from 0.97 (bouncy) – a `confirm`
+/// (0.5) as it lands, a `reject` when it failed, nothing when stopped (Stop
+/// said it).
 class RunBlock extends StatelessWidget {
   const RunBlock({
     super.key,
@@ -388,6 +401,8 @@ class RunBlock extends StatelessWidget {
         ),
       if (text.trim().isNotEmpty)
         _RailItem(
+          // keyed: the reveal keeps its place as steps come in above
+          key: ValueKey('text.${message.id}'),
           rail: railColor,
           node: nodeColor,
           child: GestureDetector(
@@ -408,7 +423,12 @@ class RunBlock extends StatelessWidget {
                     onSelected: () => inspect(null),
                   ),
               ],
-              child: DelveMarkdown(data: text),
+              child: live != null
+                  ? StreamingText(
+                      key: ValueKey('stream.${message.id}'),
+                      data: text,
+                    )
+                  : DelveMarkdown(data: text),
             ),
           ),
         ),
@@ -427,18 +447,23 @@ class RunBlock extends StatelessWidget {
             style: context.text.labelMedium!.copyWith(color: d.textMuted),
           ),
         ),
-      if (isActive)
-        _RailItem(
-          rail: railColor,
-          node: nodeColor,
-          last: true,
-          child: _RunningFooter(
-            since: run?.startedAt ?? live?.startedAt ?? message.createdAt,
-            seed: run?.runId ?? message.runId ?? 'msg.${message.id}',
-            waiting: run?.status == 'waiting_for_approval',
-            queued: run?.status == 'queued',
-          ),
-        ),
+      // H2b: the footer fades and folds when the run ends
+      _FooterSlot(
+        key: ValueKey('footer.${message.id}'),
+        child: isActive
+            ? _RailItem(
+                rail: railColor,
+                node: nodeColor,
+                last: true,
+                child: _RunningFooter(
+                  since: run?.startedAt ?? live?.startedAt ?? message.createdAt,
+                  seed: run?.runId ?? message.runId ?? 'msg.${message.id}',
+                  waiting: run?.status == 'waiting_for_approval',
+                  queued: run?.status == 'queued',
+                ),
+              )
+            : null,
+      ),
     ];
 
     final column = Column(
@@ -446,23 +471,39 @@ class RunBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: items,
     );
-    if (!isActive) return column;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        DelveTokens.space3,
-        DelveTokens.space3,
-        DelveTokens.space3,
-        DelveTokens.space2 + 2,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        border: Border.all(
-          color: cs.primaryContainer,
-          width: DelveTokens.hairline,
+    // the running container flows into the page as the run ends (H2b)
+    final box = cs.surfaceContainerLow;
+    final edge = cs.primaryContainer;
+    return _RunEnd(
+      active: isActive,
+      outcome: failed
+          ? _RunOutcome.failed
+          : cancelled
+          ? _RunOutcome.stopped
+          : _RunOutcome.done,
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : DelveTokens.short,
+        curve: DelveTokens.shortCurve,
+        padding: isActive
+            ? const EdgeInsets.fromLTRB(
+                DelveTokens.space3,
+                DelveTokens.space3,
+                DelveTokens.space3,
+                DelveTokens.space2 + 2,
+              )
+            : EdgeInsets.zero,
+        decoration: BoxDecoration(
+          color: isActive ? box : box.withValues(alpha: 0),
+          border: Border.all(
+            color: isActive ? edge : edge.withValues(alpha: 0),
+            width: DelveTokens.hairline,
+          ),
+          borderRadius: BorderRadius.circular(DelveTokens.rlg),
         ),
-        borderRadius: BorderRadius.circular(DelveTokens.rlg),
+        child: column,
       ),
-      child: column,
     );
   }
 
@@ -514,6 +555,7 @@ double? thoughtSeconds(RunRow? run, LiveRun? live) {
 /// One entry on the run rail: the rail segment, its node, the content.
 class _RailItem extends StatelessWidget {
   const _RailItem({
+    super.key,
     required this.rail,
     required this.node,
     required this.child,
@@ -559,6 +601,205 @@ class _RailItem extends StatelessWidget {
           child: child,
         ),
       ],
+    );
+  }
+}
+
+/// How a run that ended in sight ended (H2b).
+enum _RunOutcome { done, failed, stopped }
+
+/// A run's end in sight (H2b, M3): it settles from [sink] on the bouncy
+/// spring and says how it ended as it lands – `confirm` 0.5, `reject` 1.0,
+/// nothing when stopped. Only an end seen happen, in sight (a chat opened
+/// on finished runs says nothing); reduced motion: no settling, the haptic
+/// at once.
+class _RunEnd extends StatefulWidget {
+  const _RunEnd({
+    required this.active,
+    required this.outcome,
+    required this.child,
+  });
+
+  static const double sink = 0.97;
+
+  final bool active;
+  final _RunOutcome outcome;
+  final Widget child;
+
+  @override
+  State<_RunEnd> createState() => _RunEndState();
+}
+
+class _RunEndState extends State<_RunEnd> with SingleTickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _settle;
+  final _landing = SpringLanding();
+  int _run = 0;
+
+  /// What the landing says (null: nothing).
+  (HapticRecipe, double)? _say;
+
+  @override
+  void initState() {
+    super.initState();
+    _settle = AnimationController.unbounded(vsync: this, value: 1)
+      ..addListener(_tick);
+  }
+
+  @override
+  void didUpdateWidget(_RunEnd oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active && !widget.active) _ended();
+  }
+
+  @override
+  void dispose() {
+    _settle.dispose();
+    super.dispose();
+  }
+
+  void _ended() {
+    final say = switch (widget.outcome) {
+      _RunOutcome.done => (HapticRecipe.confirm, 0.5),
+      _RunOutcome.failed => (HapticRecipe.reject, 1.0),
+      _RunOutcome.stopped => null,
+    };
+    // in sight only: the chat on top, the app in front
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (say == null ||
+        !TickerMode.valuesOf(context).enabled ||
+        (life != null && life != AppLifecycleState.resumed)) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      context.haptic(say.$1, strength: say.$2);
+      return;
+    }
+    _settle.value = _RunEnd.sink;
+    _say = say;
+    _run++;
+    unawaited(
+      _settle.animateWith(
+        SpringSimulation(
+          DelveMotion.bouncy,
+          _RunEnd.sink,
+          1,
+          0,
+          snapToEnd: true,
+        ),
+      ),
+    );
+  }
+
+  void _tick() {
+    final say = _say;
+    if (say == null) return;
+    final peak = _landing.sample(
+      run: _run,
+      value: _settle.value,
+      velocity: _settle.velocity,
+      target: 1,
+      swings: DelveMotion.swings(DelveMotion.bouncy),
+      done: !_settle.isAnimating,
+    );
+    if (peak == null) return;
+    _say = null;
+    if (mounted) context.haptic(say.$1, strength: say.$2);
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _settle,
+    builder: (context, child) =>
+        Transform.scale(scale: _settle.value, child: child),
+    child: widget.child,
+  );
+}
+
+/// The footer's place (H2b): while there is a [child] it shows; when it
+/// goes, the last one fades (250 ms) and folds (gentle) instead of
+/// vanishing. Reduced motion: it goes at once.
+class _FooterSlot extends StatefulWidget {
+  const _FooterSlot({super.key, required this.child});
+
+  static const Duration fade = Duration(milliseconds: 250);
+  static const Duration fold = Duration(milliseconds: 320);
+
+  final Widget? child;
+
+  @override
+  State<_FooterSlot> createState() => _FooterSlotState();
+}
+
+class _FooterSlotState extends State<_FooterSlot>
+    with SingleTickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _out;
+  late final CurvedAnimation _fold;
+  late final CurvedAnimation _fadeOut;
+
+  /// The footer that is going.
+  Widget? _last;
+
+  /// Keeps the footer's state (the run's clock) as it starts to go.
+  final _keep = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _out = AnimationController(vsync: this, duration: _FooterSlot.fold);
+    _fold = CurvedAnimation(parent: _out, curve: Curves.easeInOutCubic);
+    _fadeOut = CurvedAnimation(
+      parent: _out,
+      curve: Interval(
+        0,
+        _FooterSlot.fade.inMicroseconds / _FooterSlot.fold.inMicroseconds,
+        curve: Curves.easeOut,
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(_FooterSlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final gone = oldWidget.child;
+    if (gone != null && widget.child == null) {
+      if (MediaQuery.disableAnimationsOf(context)) return;
+      _last = gone;
+      unawaited(
+        _out.forward(from: 0).then((_) {
+          if (mounted) setState(() => _last = null);
+        }),
+      );
+    } else if (widget.child != null) {
+      _out.stop();
+      _last = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _fold.dispose();
+    _fadeOut.dispose();
+    _out.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = widget.child;
+    if (child != null) return KeyedSubtree(key: _keep, child: child);
+    final last = _last;
+    if (last == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: SizeTransition(
+        sizeFactor: ReverseAnimation(_fold),
+        axisAlignment: -1,
+        child: FadeTransition(
+          opacity: ReverseAnimation(_fadeOut),
+          child: KeyedSubtree(key: _keep, child: last),
+        ),
+      ),
     );
   }
 }

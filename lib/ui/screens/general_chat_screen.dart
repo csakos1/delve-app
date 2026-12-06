@@ -18,6 +18,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../chat/attachments.dart' show AttachSource;
 import '../chat/composer.dart';
+import '../chat/new_below.dart';
 import '../desktop/areas.dart';
 import '../desktop/chat_find.dart';
 import '../desktop/chat_inspector.dart';
@@ -73,6 +74,9 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
   final ChatFind _find = ChatFind();
   final FindScroller _scroller = FindScroller();
 
+  /// The chat list ("↓ N new", H2b).
+  final ScrollController _list = ScrollController();
+
   /// The model chip: the desktop's model picker opens under it.
   final GlobalKey _chipKey = GlobalKey(debugLabel: 'general.modelChip');
 
@@ -110,6 +114,7 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
     _find.dispose();
     _attachments.dispose();
     _text.dispose();
+    _list.dispose();
     super.dispose();
   }
 
@@ -733,38 +738,46 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
                 widget.kindSwitch!,
               if (finding) ChatFindBar(find: _find, count: matches.length),
               Expanded(
-                child: UnderBarFade(
-                  fadeKey: const Key('general.fade'),
-                  child: items.isEmpty
-                      ? (noKey ? const SizedBox.shrink() : _Intro(model: name))
-                      : DesktopSelectable(
-                          child: ListView.separated(
-                            key: const Key('general.list'),
-                            reverse: true,
-                            padding: const EdgeInsets.fromLTRB(
-                              DelveTokens.space4,
-                              UnderBarFade.height,
-                              DelveTokens.space4,
-                              DelveTokens.space4,
+                // H2b: new items below while it is scrolled up
+                child: NewBelow(
+                  controller: _list,
+                  count: items.length,
+                  child: UnderBarFade(
+                    fadeKey: const Key('general.fade'),
+                    child: items.isEmpty
+                        ? (noKey
+                              ? const SizedBox.shrink()
+                              : _Intro(model: name))
+                        : DesktopSelectable(
+                            child: ListView.separated(
+                              key: const Key('general.list'),
+                              controller: _list,
+                              reverse: true,
+                              padding: const EdgeInsets.fromLTRB(
+                                DelveTokens.space4,
+                                UnderBarFade.height,
+                                DelveTokens.space4,
+                                DelveTokens.space4,
+                              ),
+                              // while searching every item is built (Ctrl+F)
+                              cacheExtent: finding ? 100000 : null,
+                              itemCount: items.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: DelveTokens.space4),
+                              itemBuilder: (_, i) {
+                                final at = items.length - 1 - i;
+                                final item = items[at];
+                                final key = item.key;
+                                if (!desktop || key == null) return item;
+                                return FindMark(
+                                  key: _scroller.keyOf(key),
+                                  current: finding && at == current,
+                                  child: item,
+                                );
+                              },
                             ),
-                            // while searching every item is built (Ctrl+F)
-                            cacheExtent: finding ? 100000 : null,
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: DelveTokens.space4),
-                            itemBuilder: (_, i) {
-                              final at = items.length - 1 - i;
-                              final item = items[at];
-                              final key = item.key;
-                              if (!desktop || key == null) return item;
-                              return FindMark(
-                                key: _scroller.keyOf(key),
-                                current: finding && at == current,
-                                child: item,
-                              );
-                            },
                           ),
-                        ),
+                  ),
                 ),
               ),
               if (warning != null)

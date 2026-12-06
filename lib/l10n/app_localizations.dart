@@ -11744,6 +11744,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'couldn\'t check'**
   String get refreshFailed;
+
+  /// Chat (H2b): the pill over the composer when new items arrived below while scrolled up; an arrow icon stands before it
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new'**
+  String chatNewBelow(int count);
 }
 
 class _AppLocalizationsDelegate
