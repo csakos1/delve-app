@@ -9,6 +9,7 @@ import '../../theme/delve_theme.dart';
 import '../desktop/desktop_row.dart';
 import '../format.dart';
 import 'page_scaffolds.dart';
+import 'pressable.dart';
 
 /// One conversation: on the phone a [ChatTile] (R6, round 14) – a quiet
 /// row, or a card under Now ([card]); on the desktop the list column's
@@ -377,28 +378,31 @@ class ChatTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(cardRadius),
         side: BorderSide(color: cs.outline, width: DelveTokens.hairline),
       );
-      return Material(
-        key: const Key('chats.card'),
-        color: cs.surfaceContainerLow,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: shape,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.pressed)
-                ? cs.surfaceContainer
-                : Colors.transparent,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: cardMinHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: rowInset - cardMargin,
-                vertical: DelveTokens.space3,
+      // H1b: the card gives under the finger
+      return Pressable(
+        child: Material(
+          key: const Key('chats.card'),
+          color: cs.surfaceContainerLow,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: shape,
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.pressed)
+                  ? cs.surfaceContainer
+                  : Colors.transparent,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: cardMinHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: rowInset - cardMargin,
+                  vertical: DelveTokens.space3,
+                ),
+                child: Center(widthFactor: 1, child: content),
               ),
-              child: Center(widthFactor: 1, child: content),
             ),
           ),
         ),

@@ -35,6 +35,7 @@ import '../desktop/intake.dart'
 import '../desktop/panes.dart' show InspectorToggle;
 import '../shell/app_shell.dart' show kFilesBranch;
 import '../shell/nav_bar.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/files_dialogs.dart';
 import '../widgets/files_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -595,7 +596,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     _terminal.lock.keepAlive();
     final l = AppLocalizations.of(context);
     unawaited(
-      showModalBottomSheet<void>(
+      showDelveSheet<void>(
         context: context,
         // over the shell's snackbar (Moved to trash · Undo) and the nav
         useRootNavigator: true,
@@ -876,7 +877,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   void _transfers() {
     unawaited(
-      showModalBottomSheet<void>(
+      showDelveSheet<void>(
         context: context,
         // over the shell's snackbar (Moved to trash · Undo) and the nav
         useRootNavigator: true,

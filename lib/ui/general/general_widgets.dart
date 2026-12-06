@@ -19,6 +19,7 @@ import '../desktop/desktop_row.dart';
 import '../desktop/layers.dart' show showDesktopPopover;
 import '../format.dart';
 import '../widgets/chat_row.dart' show ChatTile;
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 import 'general_format.dart';
@@ -325,7 +326,7 @@ Future<EffortChoice?> showEffortSheet(
       ),
     );
   }
-  return showModalBottomSheet<EffortChoice>(
+  return showDelveSheet<EffortChoice>(
     context: context,
     showDragHandle: true,
     backgroundColor: context.colors.surfaceContainerHigh,

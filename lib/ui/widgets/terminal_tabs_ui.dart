@@ -12,6 +12,7 @@ import '../../terminal/terminal_tabs.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_row.dart';
 import '../format.dart';
+import 'delve_sheet.dart';
 import 'page_scaffolds.dart';
 import 'status_ui.dart';
 import 'terminal_ui.dart';
@@ -512,7 +513,7 @@ Future<void> showTerminalSessions(
   BuildContext context, {
   required TerminalService service,
   required VoidCallback onSettings,
-}) => showModalBottomSheet<void>(
+}) => showDelveSheet<void>(
   context: context,
   // over the floating bar (opened from the Terminal tab)
   useRootNavigator: true,

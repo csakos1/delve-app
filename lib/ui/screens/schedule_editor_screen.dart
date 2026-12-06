@@ -22,6 +22,7 @@ import '../desktop/panes.dart' show KeyCap, PaneHeader;
 import '../format.dart';
 import '../schedule_text.dart';
 import '../widgets/chat_row.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 
@@ -192,7 +193,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
         builder: (_) => const _ChatPicker(embedded: true),
       );
     } else {
-      picked = await showModalBottomSheet<(String, String)>(
+      picked = await showDelveSheet<(String, String)>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,

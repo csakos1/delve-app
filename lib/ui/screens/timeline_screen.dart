@@ -15,6 +15,7 @@ import '../desktop/desktop_page.dart';
 import '../desktop/layers.dart';
 import '../format.dart';
 import '../general/general_widgets.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/status_ui.dart';
@@ -519,7 +520,7 @@ Future<void> showTimelinePackages(BuildContext context, TimelineEvent event) {
       builder: (_) => sheet,
     );
   }
-  return showModalBottomSheet<void>(
+  return showDelveSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

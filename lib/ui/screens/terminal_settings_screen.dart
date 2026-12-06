@@ -15,6 +15,7 @@ import '../../terminal/terminal_service.dart';
 import '../../terminal/terminal_theme.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/layers.dart' show showDesktopDialog;
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/terminal_ui.dart';
 
@@ -113,7 +114,7 @@ class _TerminalSettingsScreenState
       );
       return;
     }
-    await showModalBottomSheet<void>(
+    await showDelveSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(child: body(ctx)),

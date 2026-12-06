@@ -11,6 +11,7 @@ import '../../theme/delve_theme.dart';
 import '../format.dart';
 import 'machine_ui.dart';
 import 'page_scaffolds.dart';
+import 'pressable.dart';
 
 /// How a More tile's second line speaks (B2a, round 13e): two stand-out
 /// states only – a problem (an error or a warning: icon + words in the
@@ -321,32 +322,35 @@ class _MoreTileState extends State<MoreTile> {
       borderRadius: BorderRadius.circular(MoreTile.radius),
       side: BorderSide(color: cs.outline, width: DelveTokens.hairline),
     );
-    final tile = Semantics(
-      button: true,
-      label: '${widget.title}, ${line.text}',
-      onTap: widget.onTap,
-      excludeSemantics: true,
-      child: Material(
-        color: cs.surfaceContainerLow,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: widget.onTap,
-          onFocusChange: (f) => setState(() => _focused = f),
-          customBorder: shape,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.pressed)
-                ? cs.surfaceContainer
-                : Colors.transparent,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: widget.wide
-                  ? MoreTile.wideMinHeight
-                  : MoreTile.minHeight,
+    // H1b: the tile gives under the finger
+    final tile = Pressable(
+      child: Semantics(
+        button: true,
+        label: '${widget.title}, ${line.text}',
+        onTap: widget.onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: cs.surfaceContainerLow,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            onFocusChange: (f) => setState(() => _focused = f),
+            customBorder: shape,
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.pressed)
+                  ? cs.surfaceContainer
+                  : Colors.transparent,
             ),
-            child: Padding(padding: MoreTile.padding, child: content),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: widget.wide
+                    ? MoreTile.wideMinHeight
+                    : MoreTile.minHeight,
+              ),
+              child: Padding(padding: MoreTile.padding, child: content),
+            ),
           ),
         ),
       ),

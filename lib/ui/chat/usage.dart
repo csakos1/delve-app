@@ -11,7 +11,9 @@ import '../../l10n/app_localizations.dart';
 import '../../sync/live_runs.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
+import '../widgets/rolling_text.dart';
 import 'tool_step_card.dart' show formatDuration;
 
 /// The context fill above which the context chip turns warn (as the backend's
@@ -164,9 +166,10 @@ class ContextChip extends StatelessWidget {
                         children: [
                           lead,
                           const SizedBox(width: 6),
-                          Text(
+                          // H1b: the percent rolls when it changes
+                          RollingText(
                             label,
-                            key: const Key('contextChip.label'),
+                            textKey: const Key('contextChip.label'),
                             style: context.text.labelMedium!.copyWith(
                               color: fg,
                               fontFeatures: const [
@@ -277,7 +280,7 @@ Future<void> showUsageSheet(
   BuildContext context, {
   required String conversationId,
   required String title,
-}) => showModalBottomSheet<void>(
+}) => showDelveSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,

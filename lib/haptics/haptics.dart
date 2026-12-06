@@ -67,8 +67,8 @@ class HapticStep {
 /// event feels like. The strengths are starting values; Settings → Haptics
 /// tunes them on the phone.
 enum HapticRecipe {
-  /// A tab, segment, chip or page settles.
-  segment([HapticStep(HapticPrimitive.tick, 0.5)]),
+  /// A tab, segment, chip or page settles (0.8: Ákos's tuning, H1a).
+  segment([HapticStep(HapticPrimitive.tick, 0.8)]),
   toggleOn([HapticStep(HapticPrimitive.click, 0.7)]),
   toggleOff([HapticStep(HapticPrimitive.lowTick, 0.6)]),
 
@@ -80,8 +80,9 @@ enum HapticRecipe {
   thresholdIn([HapticStep(HapticPrimitive.click, 0.8)]),
   thresholdOut([HapticStep(HapticPrimitive.tick, 0.35)]),
 
-  /// A spring lands; its strength is the spring's speed (0.4 – 0.8).
-  snap([HapticStep(HapticPrimitive.lowTick, 0.8)]),
+  /// A spring lands; its strength is the spring's speed (0.5 – 1; the top
+  /// is Ákos's tuning, H1a).
+  snap([HapticStep(HapticPrimitive.lowTick, 1)]),
   pickUp([
     HapticStep(HapticPrimitive.quickRise, 0.5),
     HapticStep(HapticPrimitive.click, 0.6),

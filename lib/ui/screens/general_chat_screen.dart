@@ -28,6 +28,7 @@ import '../general/general_format.dart';
 import '../general/general_usage.dart';
 import '../general/general_widgets.dart';
 import '../general/model_picker.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 
@@ -986,7 +987,7 @@ Future<_AddChoice?> _showAddSheet(
   BuildContext context, {
   required String model,
   required bool readsImages,
-}) => showModalBottomSheet<_AddChoice>(
+}) => showDelveSheet<_AddChoice>(
   context: context,
   showDragHandle: true,
   backgroundColor: context.colors.surfaceContainerHigh,

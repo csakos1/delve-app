@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../chat/usage.dart' show ContextBar, contextWarnPct;
 import '../format.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import 'general_format.dart';
 
@@ -18,7 +19,7 @@ import 'general_format.dart';
 Future<void> showGeneralUsageSheet(
   BuildContext context, {
   required String chatId,
-}) => showModalBottomSheet<void>(
+}) => showDelveSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,

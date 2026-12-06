@@ -15,6 +15,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/layers.dart';
 import '../format.dart';
+import 'delve_sheet.dart';
 import 'page_scaffolds.dart';
 import 'status_ui.dart';
 
@@ -406,7 +407,7 @@ Future<String?> showLocalModels(BuildContext context, SystemInfo info) {
       builder: (_) => LocalModelsSheet(info: info, embedded: true),
     );
   }
-  return showModalBottomSheet<String>(
+  return showDelveSheet<String>(
     context: context,
     // over the floating bar (also opened from the Dashboard)
     useRootNavigator: true,

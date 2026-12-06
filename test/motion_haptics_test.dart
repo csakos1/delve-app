@@ -215,7 +215,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(env.haptics.names, contains('tick 0.50'));
+      expect(env.haptics.names, contains('tick 0.80'));
     });
   });
 

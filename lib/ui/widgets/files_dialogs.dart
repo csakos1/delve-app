@@ -8,6 +8,7 @@ import '../../files/files_service.dart';
 import '../../files/remote_fs.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
+import 'delve_sheet.dart';
 import 'files_ui.dart';
 import 'page_scaffolds.dart';
 
@@ -606,7 +607,7 @@ Future<UploadSource?> showUploadSourceSheet(
   BuildContext context, {
   required String folder,
   required String path,
-}) => showModalBottomSheet<UploadSource>(
+}) => showDelveSheet<UploadSource>(
   context: context,
   // over the floating bar (opened from the Files tab)
   useRootNavigator: true,

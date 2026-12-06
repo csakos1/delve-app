@@ -28,7 +28,7 @@ class FakeHaptics implements HapticsPlatform {
   }
 
   /// The recipes played as `primitive strength` steps (for short checks:
-  /// `segment` is `tick 0.50`).
+  /// `segment` is `tick 0.80`).
   List<String> get names => [
     for (final steps in played)
       steps

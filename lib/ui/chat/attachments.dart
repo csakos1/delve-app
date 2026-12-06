@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/layers.dart' show showDesktopDialog;
 import '../format.dart';
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 
 // Attachments in the composer (design 17: thumbnail, name, ✕) and in the
@@ -517,7 +518,7 @@ Future<void> showFileSheet(
       ),
     );
   }
-  return showModalBottomSheet<void>(
+  return showDelveSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (_) => SafeArea(
@@ -585,7 +586,7 @@ enum AttachSource { photos, camera, file }
 Future<AttachSource?> showAttachSourceSheet(
   BuildContext context, {
   String? noImagesModel,
-}) => showModalBottomSheet<AttachSource>(
+}) => showDelveSheet<AttachSource>(
   context: context,
   showDragHandle: true,
   builder: (context) {

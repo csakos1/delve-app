@@ -10,6 +10,7 @@ import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/layers.dart' show showDesktopDialog;
+import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 
 /// "Screen · Firefox · hardverapro.hu" – what a context's tag says.
@@ -79,7 +80,7 @@ Future<void> showScreenContextSheet(BuildContext context, MessageContext c) {
       ),
     );
   }
-  return showModalBottomSheet<void>(
+  return showDelveSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

@@ -557,7 +557,10 @@ lib/
   ui/chat/                   chat pieces: run rail, tool step card, composer, Markdown,
                              attachments (chips, tiles, viewer)
   ui/                        shell (bottom navigation), screens, shared widgets;
-                             format.dart: list times, previews, error texts
+                             format.dart: list times, previews, error texts; the
+                             motion pieces (H1b): delve_sheet.dart (every sheet one
+                             does not type in), pressable.dart (cards and tiles give),
+                             rolling_text.dart (a number that rolls)
   l10n/app_en.arb            UI strings (English)
 test/
   contract_test.dart         models and frames against the backend contract
