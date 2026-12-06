@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/layers.dart' show showDesktopDialog;
 import '../format.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 import 'general_format.dart';
 
@@ -110,9 +111,10 @@ class _ModelPickerSheetState extends ConsumerState<ModelPickerSheet> {
     super.dispose();
   }
 
-  Future<void> _refresh({required bool force}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({required bool force}) async {
     final client = ref.read(openRouterClientProvider);
-    if (client == null) return;
+    if (client == null) return false;
     final l = AppLocalizations.of(context);
     setState(() => _loading = true);
     try {
@@ -125,9 +127,11 @@ class _ModelPickerSheetState extends ConsumerState<ModelPickerSheet> {
             SnackBar(content: Text(l.generalModelsFailed(e.message))),
           );
       }
+      return false;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+    return true;
   }
 
   Future<void> _toggleFavourite(String id) async {
@@ -340,8 +344,7 @@ class _ModelPickerSheetState extends ConsumerState<ModelPickerSheet> {
         else
           const SizedBox(height: 2),
         Expanded(
-          child: RefreshIndicator(
-            color: context.delve.signal,
+          child: DelveRefresh(
             onRefresh: () => _refresh(force: true),
             child: ListView(
               key: const Key('picker.list'),

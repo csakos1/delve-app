@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../api/models/models.dart';
 import '../../api/protocol.dart';
 import '../../app/chat.dart';
+import '../../app/chat_list.dart';
 import '../../app/layout.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
@@ -269,6 +270,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }) async {
     final actions = ref.read(chatActionsProvider);
     if (actions == null) return;
+    // the Chats list's confirm when this run ends (H2a)
+    final conversation = widget.conversationId;
+    if (conversation != null) ref.read(sentHereProvider).mark(conversation);
     final id = await actions.send(
       text,
       conversationId: widget.conversationId,
@@ -590,7 +594,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (created != null && !_moving) {
       _moving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.replace(Routes.chat(created.conversationId));
+        if (!mounted) return;
+        ref.read(sentHereProvider).mark(created.conversationId);
+        context.replace(Routes.chat(created.conversationId));
       });
     }
     final current = first == null

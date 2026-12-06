@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,6 +30,7 @@ import '../shell/nav_bar.dart';
 import '../widgets/chat_row.dart';
 import '../widgets/chats_header.dart';
 import '../widgets/connection_ui.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/status_ui.dart';
@@ -85,6 +87,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   final Set<String> _arriving = {};
   Timer? _sectionMove;
 
+  /// H2a: the rows that settle where they land (out of Now into Recent, or
+  /// back by Undo), and what each says as it does.
+  final Set<String> _settling = {};
+  final Map<String, _Feel> _feel = {};
+
+  /// Undo was tapped: these rows (`c:<id>` / `g:<id>`) settle back in
+  /// their place with a snap (when the server has them back).
+  final Map<String, DateTime> _returning = {};
+
   /// The phone's one open swipe (`c:<id>` / `g:<id>`); a scroll closes it.
   final _openSwipe = ValueNotifier<String?>(null);
 
@@ -135,6 +146,48 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     _leavingNow.clear();
     _leavingRecent.clear();
     _arriving.clear();
+    _settling.clear();
+    _feel.clear();
+  }
+
+  /// How long a row's word waits for its landing, an Undo for its row.
+  static const Duration _feelWait = Duration(seconds: 2);
+  static const Duration _returnWait = Duration(seconds: 10);
+
+  /// A run ended without going through: no confirm.
+  static const Set<String> _unhappyRuns = {'failed', 'stopped', 'cancelled'};
+
+  /// [entry] left Now: if this phone sent to it and the list is in sight,
+  /// its row confirms as it settles – when the run went through (H2a; the
+  /// list's own row says how the last run ended).
+  void _runEnded(_Entry entry, {required bool visible}) {
+    final item = entry.agent;
+    if (item == null) return;
+    final mine = ref.read(sentHereProvider).take(item.conversation.id);
+    final status = item.lastRunStatus;
+    if (!mine || !visible || status == null || _unhappyRuns.contains(status)) {
+      return;
+    }
+    _feel[entry.id] = (
+      recipe: HapticRecipe.confirm,
+      strength: 0.5,
+      at: DateTime.now(),
+    );
+  }
+
+  /// [id]'s row has settled: what it has to say, if the list is in sight.
+  void _landed(String id) {
+    final feel = _feel.remove(id);
+    if (feel != null) _say(feel);
+  }
+
+  void _say(_Feel feel) {
+    if (!mounted) return;
+    if (DateTime.now().difference(feel.at) > _feelWait) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return;
+    if (!TickerMode.valuesOf(context).enabled) return;
+    context.haptic(feel.recipe, strength: feel.strength);
   }
 
   /// R6 · Live first (round 14, Ákos 12-05), the phone's list: the chats
@@ -154,14 +207,32 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     ]..sort(_byLive);
     final nowIds = {for (final e in now) e.id};
     final byId = {for (final e in shown) e.id: e};
+    // the list in sight (its tab on top, nothing pushed over it)
+    final visible = TickerMode.valuesOf(context).enabled;
     if (_sectionsShown) {
       var moved = false;
       // out of Now, still in the list: the card shrinks, the row grows in
+      // and settles (H2a)
       for (final id in _wasNow.difference(nowIds)) {
         final was = _lastEntries[id];
         if (was != null && byId.containsKey(id)) {
           _leavingNow[id] = was;
           _arriving.add(id);
+          _settling.add(id);
+          _runEnded(byId[id]!, visible: visible);
+          moved = true;
+        }
+      }
+      // back by Undo: it grows in where it lands and settles with a snap
+      final at = DateTime.now();
+      _returning.removeWhere((_, asked) => at.difference(asked) > _returnWait);
+      for (final id in byId.keys) {
+        if (!_lastEntries.containsKey(id) && _returning.remove(id) != null) {
+          _arriving.add(id);
+          _settling.add(id);
+          if (visible) {
+            _feel[id] = (recipe: HapticRecipe.snap, strength: 0.5, at: at);
+          }
           moved = true;
         }
       }
@@ -182,6 +253,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
             _leavingNow.clear();
             _leavingRecent.clear();
             _arriving.clear();
+            _settling.clear();
           });
         });
       }
@@ -205,15 +277,26 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         : _arriving.contains(e.id)
         ? _SectionMove.arrive
         : _SectionMove.none;
+    bool settles(_Entry e, Map<String, _Entry> leaving) =>
+        motion(e, leaving) == _SectionMove.arrive && _settling.contains(e.id);
     return [
       if (nowSide.isNotEmpty) ...[
         _Slot.head(_SectionHead.now, count: nowSide.length),
         for (final e in nowSide)
-          _Slot.entry(e, card: true, move: motion(e, _leavingNow)),
+          _Slot.entry(
+            e,
+            card: true,
+            move: motion(e, _leavingNow),
+            settle: settles(e, _leavingNow),
+          ),
         const _Slot.head(_SectionHead.recent),
       ],
       for (final e in recentSide)
-        _Slot.entry(e, move: motion(e, _leavingRecent)),
+        _Slot.entry(
+          e,
+          move: motion(e, _leavingRecent),
+          settle: settles(e, _leavingRecent),
+        ),
     ];
   }
 
@@ -280,14 +363,25 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     if (!_searching) _search.clear();
   });
 
-  void _snack(String text, {SnackBarAction? action}) {
-    // H1a: Undo puts the row back – a soft snap as it does
+  /// [returning]: the row (`c:<id>` / `g:<id>`) Undo puts back.
+  void _snack(String text, {SnackBarAction? action, String? returning}) {
+    // H1a: Undo puts the row back – a soft snap as it does; on the phone's
+    // list (H2a) when the row has settled back in its place
     final undo = action == null
         ? null
         : SnackBarAction(
             label: action.label,
             onPressed: () {
-              if (mounted) context.haptic(HapticRecipe.snap, strength: 0.5);
+              if (mounted) {
+                if (returning != null &&
+                    !DesktopLayout.of(context) &&
+                    !_archived &&
+                    _search.text.trim().isEmpty) {
+                  _returning[returning] = DateTime.now();
+                } else {
+                  context.haptic(HapticRecipe.snap, strength: 0.5);
+                }
+              }
               action.onPressed();
             },
           );
@@ -307,13 +401,16 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       );
   }
 
-  Future<void> _refresh() async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh() async {
     final l = AppLocalizations.of(context);
     try {
       await ref.read(chatListPagerProvider(_inArchive).notifier).refresh();
     } on Exception catch (e) {
       if (mounted) _snack(l.chatsRefreshFailed(apiErrorText(l, e)));
+      return false;
     }
+    return true;
   }
 
   Future<void> _loadMore() async {
@@ -344,6 +441,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
           label: l.chatsUndo,
           onPressed: () => unawaited(_restore(pager, id)),
         ),
+        returning: 'c:$id',
       );
     }
     return true;
@@ -363,6 +461,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
           label: l.chatsUndo,
           onPressed: () => unawaited(service.archive(id, archived: false)),
         ),
+        returning: 'g:$id',
       );
     }
     return true;
@@ -648,9 +747,16 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       final slots = desktop
           ? [for (final e in shown) _Slot.entry(e)]
           : _sections(shown, sectioned: !archive && query.isEmpty);
-      body = RefreshIndicator(
-        color: context.delve.signal,
+      // the phone: a row keeps its state when the list shifts under it (a
+      // ghost above it goes) – its settling lands, an open swipe stays open
+      final keyed = <Key, int>{
+        if (!desktop)
+          for (final (i, slot) in slots.indexed)
+            if (slot.entry != null) _Slot.motionKey(slot): lead + i,
+      };
+      body = DelveRefresh(
         onRefresh: _refresh,
+        items: () => _rows,
         // a scroll closes an open swipe
         child: NotificationListener<ScrollStartNotification>(
           onNotification: (n) {
@@ -667,6 +773,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                   : MediaQuery.paddingOf(context).bottom,
             ),
             itemCount: lead + slots.length + (more ? 1 : 0),
+            findChildIndexCallback: desktop ? null : (key) => keyed[key],
             itemBuilder: (context, index) {
               if (draft && index == 0) return const _DraftRow();
               final i = index - lead;
@@ -692,12 +799,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               );
               if (desktop) return tile;
               return _SectionMotion(
-                key: ValueKey(
-                  '${slot.card ? 'now' : 'recent'}'
-                  '${slot.move == _SectionMove.leave ? '-out' : ''}'
-                  ':${entry.id}',
-                ),
+                key: _Slot.motionKey(slot),
                 move: slot.move,
+                settle: slot.settle,
+                onLanded: () => _landed(entry.id),
                 child: tile,
               );
             },
@@ -1329,16 +1434,22 @@ enum _SectionHead { now, recent }
 /// How a chat that just changed side moves (R6).
 enum _SectionMove { none, arrive, leave }
 
+/// What a row says as it settles (H2a): a recipe, its strength, and when
+/// it was asked for.
+typedef _Feel = ({HapticRecipe recipe, double strength, DateTime at});
+
 /// One item of the list: a head, or a chat – a card under Now or a row.
 class _Slot {
   const _Slot.head(_SectionHead this.head, {this.count = 0})
     : entry = null,
       card = false,
-      move = _SectionMove.none;
+      move = _SectionMove.none,
+      settle = false;
   const _Slot.entry(
     _Entry this.entry, {
     this.card = false,
     this.move = _SectionMove.none,
+    this.settle = false,
   }) : head = null,
        count = 0;
 
@@ -1347,6 +1458,16 @@ class _Slot {
   final _Entry? entry;
   final bool card;
   final _SectionMove move;
+
+  /// It settles as it arrives (H2a).
+  final bool settle;
+
+  /// A chat's key in the phone's list: its side, and whether it leaves.
+  static Key motionKey(_Slot slot) => ValueKey(
+    '${slot.card ? 'now' : 'recent'}'
+    '${slot.move == _SectionMove.leave ? '-out' : ''}'
+    ':${slot.entry!.id}',
+  );
 }
 
 /// “Now · 3” (8 above, 6 below) and “Recent” (12 under the last card's
@@ -1383,22 +1504,43 @@ class _SectionHeadRow extends StatelessWidget {
 /// A chat changing side (R6): it grows in at its new place and shrinks
 /// away from the old one, in [duration], easeInOutCubic; at once with
 /// animations off. A leaving one takes no taps.
+///
+/// [settle] (H2a): as it grows in it also settles – from [sink] up to its
+/// size on the gentle spring – and [onLanded] says when it has (at once
+/// with animations off).
 class _SectionMotion extends StatefulWidget {
-  const _SectionMotion({super.key, required this.move, required this.child});
+  const _SectionMotion({
+    super.key,
+    required this.move,
+    required this.child,
+    this.settle = false,
+    this.onLanded,
+  });
 
   static const Duration duration = Duration(milliseconds: 220);
 
+  /// Where a settling row starts (scale).
+  static const double sink = 0.97;
+
   final _SectionMove move;
   final Widget child;
+  final bool settle;
+  final VoidCallback? onLanded;
 
   @override
   State<_SectionMotion> createState() => _SectionMotionState();
 }
 
 class _SectionMotionState extends State<_SectionMotion>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  // both made in initState: a lazy one would be made (a ticker!) in dispose
   late final AnimationController _c;
   late final CurvedAnimation _size;
+
+  /// The settling (scale), H2a.
+  late final AnimationController _rest;
+  final _landing = SpringLanding();
+  bool _settling = false;
   bool _started = false;
 
   @override
@@ -1410,6 +1552,8 @@ class _SectionMotionState extends State<_SectionMotion>
       value: widget.move == _SectionMove.arrive ? 0 : 1,
     );
     _size = CurvedAnimation(parent: _c, curve: Curves.easeInOutCubic);
+    _rest = AnimationController.unbounded(vsync: this, value: 1)
+      ..addListener(_restTick);
   }
 
   @override
@@ -1420,17 +1564,56 @@ class _SectionMotionState extends State<_SectionMotion>
     final move = widget.move;
     if (move == _SectionMove.none) return;
     final to = move == _SectionMove.arrive ? 1.0 : 0.0;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (reduced) {
       _c.value = to;
     } else {
       unawaited(_c.animateTo(to));
     }
+    if (!widget.settle || move != _SectionMove.arrive) return;
+    if (reduced) {
+      // nothing moves; it has landed all the same
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onLanded?.call();
+      });
+      return;
+    }
+    _rest.value = _SectionMotion.sink;
+    _settling = true;
+    unawaited(
+      _rest.animateWith(
+        SpringSimulation(
+          DelveMotion.gentle,
+          _SectionMotion.sink,
+          1,
+          0,
+          snapToEnd: true,
+        ),
+      ),
+    );
+  }
+
+  /// A frame of the settling: [_SectionMotion.onLanded] when it lands.
+  void _restTick() {
+    if (!_settling) return;
+    final peak = _landing.sample(
+      run: this,
+      value: _rest.value,
+      velocity: _rest.velocity,
+      target: 1,
+      swings: DelveMotion.swings(DelveMotion.gentle),
+      done: !_rest.isAnimating,
+    );
+    if (peak == null) return;
+    _settling = false;
+    widget.onLanded?.call();
   }
 
   @override
   void dispose() {
     _size.dispose();
     _c.dispose();
+    _rest.dispose();
     super.dispose();
   }
 
@@ -1442,7 +1625,15 @@ class _SectionMotionState extends State<_SectionMotion>
     return SizeTransition(
       sizeFactor: _size,
       axisAlignment: -1,
-      child: FadeTransition(opacity: _c, child: child),
+      child: FadeTransition(
+        opacity: _c,
+        child: AnimatedBuilder(
+          animation: _rest,
+          builder: (context, row) =>
+              Transform.scale(scale: _rest.value, child: row),
+          child: child,
+        ),
+      ),
     );
   }
 }

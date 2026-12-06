@@ -14,6 +14,7 @@ import '../desktop/desktop_page.dart'
 import '../desktop/intake.dart'
     show ListCommandSlot, ListCommands, listCommandSlotProvider;
 import '../format.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 import '../widgets/watch_ui.dart';
@@ -75,16 +76,19 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
     context.open(Routes.watch(order[next]));
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     try {
       await ref.read(watchesProvider.notifier).refresh();
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       final l = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.watchesLoadFailed(apiErrorText(l, e)))),
       );
+      return false;
     }
+    return true;
   }
 
   @override
@@ -121,9 +125,11 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
         ),
         null => const Center(child: CircularProgressIndicator()),
         [] => _Empty(onNew: () => startWatchChat(context)),
-        final List<Watch> list => RefreshIndicator(
-          color: context.delve.signal,
+        final List<Watch> list => DelveRefresh(
           onRefresh: _refresh,
+          items: () =>
+              ref.read(watchesProvider).items?.map((w) => w.slug) ??
+              const <String>[],
           child: ListView(
             key: const Key('watches.rows'),
             padding: const EdgeInsets.only(

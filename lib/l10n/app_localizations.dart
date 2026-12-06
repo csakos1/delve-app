@@ -11720,6 +11720,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy report'**
   String get hapticsCopyReport;
+
+  /// Pull to refresh (H2a): what the refresh brought, beside the level
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new'**
+  String refreshNew(int count);
+
+  /// Pull to refresh (H2a): nothing new came
+  ///
+  /// In en, this message translates to:
+  /// **'up to date'**
+  String get refreshUpToDate;
+
+  /// Pull to refresh (H2a): after 4 s of loading; the seconds since it started
+  ///
+  /// In en, this message translates to:
+  /// **'still checking · {seconds} s'**
+  String refreshStillChecking(int seconds);
+
+  /// Pull to refresh (H2a): the refresh failed (the page says why)
+  ///
+  /// In en, this message translates to:
+  /// **'couldn\'t check'**
+  String get refreshFailed;
 }
 
 class _AppLocalizationsDelegate

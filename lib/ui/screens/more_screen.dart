@@ -22,6 +22,7 @@ import '../../persona/persona_controller.dart';
 import '../../sync/sync_providers.dart';
 import '../../terminal/desktop_clipboard.dart';
 import '../../theme/delve_theme.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/more_tiles.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -311,8 +312,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     return TopLevelPage(
       title: l.navMore,
       large: true,
-      child: RefreshIndicator(
-        color: context.delve.signal,
+      child: DelveRefresh(
         onRefresh: () => _refresh(all: true),
         child: ListView(
           key: const Key('more.list'),

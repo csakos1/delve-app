@@ -15,6 +15,7 @@ import '../desktop/desktop_page.dart';
 import '../desktop/layers.dart';
 import '../format.dart';
 import '../general/general_widgets.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/skeleton.dart';
@@ -134,13 +135,16 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     super.dispose();
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     try {
       await ref.read(timelineProvider.notifier).refresh();
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       _say(e);
+      return false;
     }
+    return true;
   }
 
   Future<void> _more() async {
@@ -270,9 +274,10 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
               // the chips stay put: the fade is under them
               : UnderBarFade(
                   whenScrolled: true,
-                  child: RefreshIndicator(
-                    color: context.delve.signal,
+                  child: DelveRefresh(
                     onRefresh: _refresh,
+                    items: () =>
+                        ref.read(timelineProvider).events.map((e) => e.id),
                     child: list,
                   ),
                 ),

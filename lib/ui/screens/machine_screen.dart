@@ -16,6 +16,7 @@ import '../desktop/desktop_page.dart';
 import '../desktop/layers.dart';
 import '../format.dart';
 import '../widgets/alerts_ui.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/delve_sheet.dart';
 import '../widgets/machine_ui.dart';
 import '../widgets/page_scaffolds.dart';
@@ -55,7 +56,8 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
     super.dispose();
   }
 
-  Future<void> _refresh({bool quiet = false, bool fresh = true}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false, bool fresh = true}) async {
     try {
       await ref.read(machineProvider.notifier).refresh(fresh: fresh);
       // the summary's last line: the newest row of the timeline (C2), which
@@ -69,15 +71,17 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
         }
       }
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       final l = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.machineLoadFailed(apiErrorText(l, e)))),
       );
+      return false;
     } finally {
       // the errors' list after the view: a fresh view read the journal too
       if (mounted && fresh) ref.invalidate(machineErrorsProvider);
     }
+    return true;
   }
 
   @override
@@ -117,8 +121,7 @@ class _MachineScreenState extends ConsumerState<MachineScreen> {
       ),
       null => const Center(child: CircularProgressIndicator()),
       final Machine data when desktop => _desktopBody(context, data),
-      final Machine data => RefreshIndicator(
-        color: context.delve.signal,
+      final Machine data => DelveRefresh(
         onRefresh: _refresh,
         child: ListView(
           key: const Key('machine.list'),

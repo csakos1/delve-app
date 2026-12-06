@@ -15,6 +15,7 @@ import '../format.dart';
 import '../general/general_format.dart';
 import '../general/general_widgets.dart';
 import '../widgets/chat_row.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 
 /// More → Archived chats: archived conversations, newest first. They are not
@@ -29,6 +30,9 @@ class ArchivedChatsScreen extends ConsumerStatefulWidget {
 }
 
 class _ArchivedChatsScreenState extends ConsumerState<ArchivedChatsScreen> {
+  /// The rows shown (`c:<id>` / `g:<id>`), for the pull's "N new".
+  List<String> _shown = const [];
+
   ChatListPager get _pager => ref.read(chatListPagerProvider(true).notifier);
 
   @override
@@ -56,13 +60,16 @@ class _ArchivedChatsScreenState extends ConsumerState<ArchivedChatsScreen> {
       );
   }
 
-  Future<void> _refresh() async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh() async {
     final l = AppLocalizations.of(context);
     try {
       await _pager.refresh();
     } on Exception catch (e) {
       if (mounted) _snack(l.chatsRefreshFailed(apiErrorText(l, e)));
+      return false;
     }
+    return true;
   }
 
   Future<void> _loadMore() async {
@@ -152,6 +159,10 @@ class _ArchivedChatsScreenState extends ConsumerState<ArchivedChatsScreen> {
         if (floor == null || !g.updatedAt.isBefore(floor))
           (g.updatedAt, null, g),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
+    _shown = [
+      for (final (_, i, g) in entries)
+        i != null ? 'c:${i.conversation.id}' : 'g:${g!.id}',
+    ];
 
     final Widget body;
     if (entries.isEmpty &&
@@ -183,9 +194,9 @@ class _ArchivedChatsScreenState extends ConsumerState<ArchivedChatsScreen> {
       );
     } else {
       final more = agentMore;
-      body = RefreshIndicator(
-        color: context.delve.signal,
+      body = DelveRefresh(
         onRefresh: _refresh,
+        items: () => _shown,
         child: ListView.builder(
           key: const Key('archived.list'),
           physics: const AlwaysScrollableScrollPhysics(),

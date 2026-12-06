@@ -15,6 +15,7 @@ import '../desktop/intake.dart'
     show ListCommandSlot, ListCommands, listCommandSlotProvider;
 import '../format.dart';
 import '../general/general_widgets.dart' show DelveFilterChip;
+import '../widgets/delve_refresh.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
@@ -131,7 +132,8 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     NewsFilterTopic(:final topic) => NewsListKey.topic(topic),
   };
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     try {
       final news = ref.read(newsProvider.notifier);
       final key = _listKey;
@@ -141,12 +143,14 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
         if (key != null) ref.read(newsListProvider(key).notifier).refresh(),
       ]);
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       final l = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.newsLoadFailed(apiErrorText(l, e)))),
       );
+      return false;
     }
+    return true;
   }
 
   void _select(NewsFilter f) {
@@ -165,6 +169,10 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     final view = ref.watch(newsProvider);
     final sections = view.sections;
     if (DesktopLayout.of(context)) return _desktop(context, l, view);
+    // the stories shown, for the pull's "N new"
+    final order = <int>[];
+    final body = _body(context, l, view, order: order);
+    _order = order;
     return Scaffold(
       appBar: SubPageBar(
         title: widget.weekly ? l.newsLastWeek : l.newsTitle,
@@ -178,9 +186,9 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
             ),
         ],
       ),
-      body: RefreshIndicator(
-        color: context.delve.signal,
+      body: DelveRefresh(
         onRefresh: _refresh,
+        items: () => _order,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -195,7 +203,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                   onSelect: _select,
                 ),
               ),
-            ..._body(context, l, view),
+            ...body,
             const SliverToBoxAdapter(
               child: SizedBox(height: DelveTokens.space6),
             ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
+import '../../haptics/haptics.dart';
 import '../../theme/delve_theme.dart';
 import 'chat_row.dart' show SwipeBackground;
 
@@ -18,6 +19,12 @@ import 'chat_row.dart' show SwipeBackground;
 /// clears it when it scrolls). [start]: the action is at the start and the
 /// swipe goes to the right (restore, in the archive). [enabled] false: no
 /// swipe (a row leaving Now).
+///
+/// Haptics (H2a): on the way to the open place a `detent` every 12 dp,
+/// stronger as it nears; `thresholdIn` where the action shows whole
+/// (`thresholdOut` 6 dp back). The second swipe's line is [further] past
+/// it. A `snap` as strong as the spring came when the row lands open; a
+/// `confirm` (0.6) as it slides out.
 class SwipeReveal extends StatefulWidget {
   const SwipeReveal({
     super.key,
@@ -43,6 +50,12 @@ class SwipeReveal extends StatefulWidget {
   /// fling of [fling] dp/s.
   static const double further = 48;
   static const double fling = 800;
+
+  /// A `detent` every this much on the way to a line…
+  static const double tooth = 12;
+
+  /// …and back under it by this much before it lets go (no chatter).
+  static const double hysteresis = 6;
 
   /// The row slides out, then its place folds.
   static const Duration slideOut = Duration(milliseconds: 180);
@@ -77,10 +90,25 @@ class _SwipeRevealState extends State<SwipeReveal>
   bool _startedOpen = false;
   bool _busy = false;
 
+  /// This drag's line and where its teeth start (H2a).
+  double _line = 0;
+  double _base = 0;
+  int _tooth = 0;
+  bool _armed = false;
+
+  /// The spring to the open place lands with a `snap`.
+  final _landing = SpringLanding();
+  int _run = 0;
+  double _target = 0;
+  bool _springing = false;
+
+  /// The row's speed on a plain spring to a usual open place: a full `snap`.
+  static final double _snapRef = DelveMotion.peakSpeed(SwipeReveal.spring, 120);
+
   @override
   void initState() {
     super.initState();
-    _pull = AnimationController.unbounded(vsync: this);
+    _pull = AnimationController.unbounded(vsync: this)..addListener(_tick);
     _size = AnimationController(
       vsync: this,
       duration: SwipeReveal.fold,
@@ -136,10 +164,17 @@ class _SwipeRevealState extends State<SwipeReveal>
 
   void _settle(double to, double velocity) {
     if (to == 0 && widget.open.value == widget.id) widget.open.value = null;
+    // landing open is worth a snap; closing is not
+    final feel = to > 0 && (_pull.value - to).abs() > 0.5;
     if (_reduced) {
+      _springing = false;
       _pull.value = to;
+      if (feel) context.haptic(HapticRecipe.snap, strength: 0.5);
       return;
     }
+    _run++;
+    _target = to;
+    _springing = feel;
     unawaited(
       _pull.animateWith(
         SpringSimulation(
@@ -154,11 +189,39 @@ class _SwipeRevealState extends State<SwipeReveal>
     );
   }
 
+  /// A frame of the spring to the open place: a `snap` when it lands.
+  void _tick() {
+    if (!_springing) return;
+    final peak = _landing.sample(
+      run: _run,
+      value: _pull.value,
+      velocity: _pull.velocity,
+      target: _target,
+      swings: DelveMotion.swings(SwipeReveal.spring),
+      done: !_pull.isAnimating,
+    );
+    if (!_pull.isAnimating) _springing = false;
+    if (peak != null && mounted) {
+      _springing = false;
+      context.haptic(
+        HapticRecipe.snap,
+        strength: (peak / _snapRef).clamp(0.0, 1.0),
+      );
+    }
+  }
+
   void _dragStart(DragStartDetails d) {
     if (_busy) return;
+    _springing = false;
     _pull.stop();
     _startedOpen = _isOpen;
     widget.open.value = widget.id;
+    // the first swipe's line is the open place, the second's further on
+    final open = _openAt;
+    _base = _startedOpen ? open : 0;
+    _line = _startedOpen ? open + SwipeReveal.further : open;
+    _armed = _pull.value >= _line;
+    _tooth = ((_pull.value - _base) / SwipeReveal.tooth).floor();
   }
 
   void _dragUpdate(DragUpdateDetails d) {
@@ -168,6 +231,26 @@ class _SwipeRevealState extends State<SwipeReveal>
       0.0,
       _width,
     );
+    _feel(_pull.value);
+  }
+
+  /// The teeth on the way to the line, the line itself.
+  void _feel(double pull) {
+    final tooth = ((pull - _base) / SwipeReveal.tooth).floor();
+    if (tooth != _tooth && tooth > 0 && !_armed && pull < _line) {
+      context.haptic(
+        HapticRecipe.detent,
+        strength: ((pull - _base) / (_line - _base)).clamp(0.0, 1.0),
+      );
+    }
+    _tooth = tooth;
+    if (!_armed && pull >= _line) {
+      _armed = true;
+      context.haptic(HapticRecipe.thresholdIn);
+    } else if (_armed && pull < _line - SwipeReveal.hysteresis) {
+      _armed = false;
+      context.haptic(HapticRecipe.thresholdOut);
+    }
   }
 
   void _dragEnd(DragEndDetails d) {
@@ -199,6 +282,7 @@ class _SwipeRevealState extends State<SwipeReveal>
   Future<void> _act() async {
     if (_busy) return;
     _busy = true;
+    _springing = false;
     if (widget.open.value == widget.id) widget.open.value = null;
     if (_reduced) {
       _pull.value = _width;
@@ -210,6 +294,8 @@ class _SwipeRevealState extends State<SwipeReveal>
       );
     }
     if (!mounted) return;
+    // out of the list: done (a refusal brings it back with its own word)
+    context.haptic(HapticRecipe.confirm, strength: 0.6);
     final folding = _reduced
         ? Future<void>.value()
         : _size.animateTo(0).orCancel.catchError((Object _) {});

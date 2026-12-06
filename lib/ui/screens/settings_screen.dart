@@ -31,6 +31,7 @@ import '../desktop/list_area.dart' show SectionRow;
 import '../format.dart';
 import '../general/general_format.dart';
 import '../widgets/connection_ui.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/news_ui.dart' show NewsIcons;
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
@@ -301,15 +302,16 @@ class SettingsScreen extends ConsumerWidget {
 
     return SubPage(
       title: l.moreSettings,
-      child: RefreshIndicator(
-        color: context.delve.signal,
+      child: DelveRefresh(
         onRefresh: () async {
           reload();
           try {
             await ref.read(serverStatusProvider.future);
           } on Object {
             // shown in the rows
+            return false;
           }
+          return true;
         },
         child: ListView(
           padding: const EdgeInsets.only(bottom: DelveTokens.space8),

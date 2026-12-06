@@ -19,6 +19,7 @@ import '../desktop/desktop_page.dart';
 import '../desktop/list_area.dart' show SectionRow;
 import '../desktop/panes.dart' show InspectorFrame;
 import '../format.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
@@ -68,13 +69,16 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     final l = AppLocalizations.of(context);
     try {
       await _config.refresh();
     } on Object catch (e) {
       if (!quiet) _snack(l.newsSettingsLoadFailed(apiErrorText(l, e)));
+      return false;
     }
+    return true;
   }
 
   /// Runs [save] with [key] pending; a failure is reported.
@@ -152,8 +156,7 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
               ),
             );
     } else {
-      body = RefreshIndicator(
-        color: context.delve.signal,
+      body = DelveRefresh(
         onRefresh: _refresh,
         child: ListView(
           key: const Key('newsSettings'),

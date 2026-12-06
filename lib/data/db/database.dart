@@ -134,7 +134,10 @@ class AppDatabase extends _$AppDatabase {
       'WHERE r.conversation_id = c.id AND r.status IN ($active)) '
       'AS active_runs, '
       '(SELECT count(*) FROM runs r '
-      "WHERE r.conversation_id = c.id AND r.status = 'queued') AS queued_runs "
+      "WHERE r.conversation_id = c.id AND r.status = 'queued') AS queued_runs, "
+      '(SELECT r.status FROM runs r '
+      'WHERE r.conversation_id = c.id AND r.ended_at IS NOT NULL '
+      'ORDER BY r.ended_at DESC LIMIT 1) AS last_run_status '
       'FROM conversations c WHERE c.archived = ? '
       'ORDER BY c.updated_at DESC, c.id DESC',
       variables: [Variable.withBool(archived)],
@@ -149,6 +152,7 @@ class AppDatabase extends _$AppDatabase {
             approvalCommand: row.readNullable<String>('approval_command'),
             activeRuns: row.read<int>('active_runs'),
             queuedRuns: row.read<int>('queued_runs'),
+            lastRunStatus: row.readNullable<String>('last_run_status'),
           ),
       ],
     );
@@ -231,6 +235,7 @@ class ChatListItem {
     this.approvalCommand,
     this.activeRuns = 0,
     this.queuedRuns = 0,
+    this.lastRunStatus,
   });
 
   final ConversationRow conversation;
@@ -249,4 +254,8 @@ class ChatListItem {
 
   /// Runs of this conversation waiting in the queue.
   final int queuedRuns;
+
+  /// The status of the run that ended last (the Chats list's confirm: did
+  /// the run that just ended go through?); null without one.
+  final String? lastRunStatus;
 }

@@ -560,7 +560,8 @@ lib/
                              format.dart: list times, previews, error texts; the
                              motion pieces (H1b): delve_sheet.dart (every sheet one
                              does not type in), pressable.dart (cards and tiles give),
-                             rolling_text.dart (a number that rolls)
+                             rolling_text.dart (a number that rolls); delve_refresh.dart
+                             (H2a: every list's pull to refresh, the context level)
   l10n/app_en.arb            UI strings (English)
 test/
   contract_test.dart         models and frames against the backend contract

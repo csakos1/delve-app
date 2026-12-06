@@ -4,6 +4,7 @@ import 'package:delve/app/chat_list.dart';
 import 'package:delve/app/session.dart';
 import 'package:delve/data/db/database.dart';
 import 'package:delve/data/db/store.dart';
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/l10n/app_localizations_en.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/theme/delve_colors.dart';
@@ -498,6 +499,52 @@ void main() {
       );
     });
 
+    /// [conversation]'s runs end as [status].
+    Future<void> endRuns(TestEnv env, String conversation, String status) =>
+        (env.db.update(env.db.runs)
+              ..where((r) => r.conversationId.equals(conversation)))
+            .write(RunsCompanion(status: Value(status), endedAt: Value(t0)));
+
+    const confirmHalf = 'click 0.25 + click 0.50';
+
+    testWidgets('H2a: a run sent from this phone ends with the list in '
+        'sight: its row settles under Recent with a confirm', (t) async {
+      final env = await pumpDelve(t, before: seed);
+      ProviderScope.containerOf(
+        t.element(find.byType(ChatsScreen)),
+      ).read(sentHereProvider).mark('c_run');
+      await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+      env.haptics.played.clear();
+      await endRuns(env, 'c_run', 'completed');
+      await t.pumpAndSettle();
+      expect(find.text('Now · 1'), findsOneWidget);
+      expect(env.haptics.names, contains(confirmHalf));
+    });
+
+    testWidgets('H2a: no confirm when the run failed, or when this phone '
+        'did not send to the chat', (t) async {
+      final env = await pumpDelve(t, before: seed);
+      final sent = ProviderScope.containerOf(
+        t.element(find.byType(ChatsScreen)),
+      ).read(sentHereProvider)..mark('c_run');
+      await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+      env.haptics.played.clear();
+      await endRuns(env, 'c_run', 'failed');
+      await t.pumpAndSettle();
+      expect(find.text('Now · 1'), findsOneWidget);
+      expect(env.haptics.names, isNot(contains(confirmHalf)));
+      expect(sent.take('c_run'), isFalse, reason: 'taken as it left Now');
+
+      // another run there (the desktop's): back under Now, then it ends
+      await env.db.into(env.db.runs).insert(run('run_9', 'c_run', 'running'));
+      await t.pumpAndSettle();
+      expect(find.text('Now · 2'), findsOneWidget);
+      await endRuns(env, 'c_run', 'completed');
+      await t.pumpAndSettle();
+      expect(find.text('Now · 1'), findsOneWidget);
+      expect(env.haptics.names, isNot(contains(confirmHalf)));
+    });
+
     testWidgets('the header keeps its colour; the fade shows while the list '
         'is scrolled', (t) async {
       await pumpDelve(
@@ -763,10 +810,15 @@ void main() {
       expect(find.text('Balaton water'), findsNothing);
       expect(find.text('Chat archived'), findsOneWidget);
 
+      await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+      env.haptics.played.clear();
       await t.tap(find.text('Undo'));
+      // H2a: no snap on the tap; it comes as the row settles back
+      expect(env.haptics.names, isEmpty);
       await t.pumpAndSettle();
       expect(env.server.requests.last.data, {'archived': false});
       expect(find.text('Balaton water'), findsOneWidget);
+      expect(env.haptics.names, contains('lowTick 0.75'));
     });
 
     testWidgets('the archive snackbar goes by itself after 5 s', (t) async {

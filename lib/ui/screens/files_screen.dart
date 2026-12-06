@@ -35,6 +35,7 @@ import '../desktop/intake.dart'
 import '../desktop/panes.dart' show InspectorToggle;
 import '../shell/app_shell.dart' show kFilesBranch;
 import '../shell/nav_bar.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/delve_sheet.dart';
 import '../widgets/files_dialogs.dart';
 import '../widgets/files_ui.dart';
@@ -1959,9 +1960,11 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     // a new scroll position (at the top) for each folder
     return KeyedSubtree(
       key: ValueKey(s.path),
-      child: RefreshIndicator(
-        color: context.delve.signal,
+      child: DelveRefresh(
         onRefresh: s.refresh,
+        items: () => [
+          for (final e in s.entries ?? const <RemoteEntry>[]) e.path,
+        ],
         child: Scrollbar(
           interactive: true,
           child: ListView.builder(

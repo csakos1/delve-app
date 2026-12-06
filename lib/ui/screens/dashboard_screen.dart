@@ -31,6 +31,7 @@ import '../widgets/alerts_ui.dart';
 import '../widgets/chart_paint.dart';
 import '../widgets/clipboard_ui.dart';
 import '../widgets/connection_ui.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/jobs_ui.dart';
 import '../widgets/machine_ui.dart';
 import '../widgets/model_ui.dart';
@@ -70,7 +71,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     super.dispose();
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     unawaited(_refreshSystem());
     unawaited(_refreshWatches());
     unawaited(_refreshNews());
@@ -80,17 +82,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // the Inbox block is the desktop's (L2e)
     if (DesktopLayout.of(context)) unawaited(_refreshInbox());
     final service = ref.read(dashboardServiceProvider);
-    if (service == null) return;
+    if (service == null) return false;
     try {
       await service.refresh();
       if (mounted) setState(() => _updated = DateTime.now());
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       final l = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.approvalsRefreshFailed(apiErrorText(l, e)))),
       );
+      return false;
     }
+    return true;
   }
 
   /// The Watches card keeps what it had when this fails.
@@ -195,8 +199,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
       ],
-      child: RefreshIndicator(
-        color: context.delve.signal,
+      child: DelveRefresh(
         onRefresh: _refresh,
         child: ListView(
           padding: EdgeInsets.fromLTRB(

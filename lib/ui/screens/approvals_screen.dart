@@ -22,6 +22,7 @@ import '../desktop/intake.dart'
     show ListCommandSlot, ListCommands, listCommandSlotProvider;
 import '../desktop/panes.dart' show KeyCap;
 import '../format.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 
@@ -94,17 +95,20 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
 
   /// [quiet]: the automatic reload on open says nothing when it fails (the
   /// stored approvals stay on screen).
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     final l = AppLocalizations.of(context);
     final service = ref.read(approvalInboxServiceProvider);
-    if (service == null) return;
+    if (service == null) return false;
     try {
       await service.refresh();
     } on Exception catch (e) {
       if (mounted && !quiet) {
         _snack(l.approvalsRefreshFailed(apiErrorText(l, e)));
       }
+      return false;
     }
+    return true;
   }
 
   Future<void> _answer(ApprovalRow a, ApprovalChoice choice) async {
@@ -193,9 +197,15 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
 
     return SubPage(
       title: l.navApprovals,
-      child: RefreshIndicator(
-        color: context.delve.signal,
+      child: DelveRefresh(
         onRefresh: _refresh,
+        items: () =>
+            ref
+                .read(approvalInboxProvider)
+                .value
+                ?.pending
+                .map((i) => i.approval.requestId) ??
+            const <String>[],
         child: ListView(
           key: const Key('approvals.list'),
           physics: const AlwaysScrollableScrollPhysics(),

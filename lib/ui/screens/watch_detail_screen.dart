@@ -17,6 +17,7 @@ import '../desktop/panes.dart' show InspectorFrame, InspectorTab;
 import '../format.dart';
 import '../links.dart';
 import '../watch_text.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 import '../widgets/watch_ui.dart';
@@ -63,7 +64,8 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     final l = AppLocalizations.of(context);
     try {
       await Future.wait([
@@ -72,7 +74,9 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
       ]);
     } on Object catch (e) {
       if (!quiet) _snack(l.watchesLoadFailed(apiErrorText(l, e)));
+      return false;
     }
+    return true;
   }
 
   Future<void> _act(WatchAction action) async {
@@ -138,9 +142,11 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
               ),
             );
     } else {
-      body = RefreshIndicator(
-        color: context.delve.signal,
+      body = DelveRefresh(
         onRefresh: _refresh,
+        items: () =>
+            ref.read(watchItemsProvider(widget.slug)).hits?.map((h) => h.id) ??
+            const <int>[],
         child: ListView(
           key: const Key('watch.detail'),
           padding: const EdgeInsets.only(

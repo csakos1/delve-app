@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
 import '../format.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/model_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
@@ -46,16 +47,19 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
     super.dispose();
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     try {
       await ref.read(systemProvider.notifier).refresh();
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       final l = AppLocalizations.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.systemLoadFailed(apiErrorText(l, e)))),
       );
+      return false;
     }
+    return true;
   }
 
   @override
@@ -84,8 +88,7 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
       ),
       null => const Center(child: CircularProgressIndicator()),
       final SystemInfo data when desktop => _desktopBody(context, l, data),
-      final SystemInfo data => RefreshIndicator(
-        color: context.delve.signal,
+      final SystemInfo data => DelveRefresh(
         onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(

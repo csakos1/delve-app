@@ -7527,4 +7527,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hapticsCopyReport => 'Copy report';
+
+  @override
+  String refreshNew(int count) {
+    return '$count new';
+  }
+
+  @override
+  String get refreshUpToDate => 'up to date';
+
+  @override
+  String refreshStillChecking(int seconds) {
+    return 'still checking · $seconds s';
+  }
+
+  @override
+  String get refreshFailed => 'couldn\'t check';
 }

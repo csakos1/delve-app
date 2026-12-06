@@ -14,6 +14,22 @@ final chatListProvider = StreamProvider.family<List<ChatListItem>, bool>(
       ref.watch(databaseProvider).watchChatList(archived: archived),
 );
 
+/// The conversations this phone sent a message to since the app started
+/// (H2a, Ákos 12-06): when a run there ends while the Chats list is in
+/// sight, the row that settles under Recent says so with a `confirm`. The
+/// runs of schedules, watches and the desktop end quietly.
+class SentHere {
+  final _ids = <String>{};
+
+  void mark(String conversationId) => _ids.add(conversationId);
+
+  /// Whether this phone sent to [conversationId]; it is forgotten (one
+  /// `confirm` for what was sent).
+  bool take(String conversationId) => _ids.remove(conversationId);
+}
+
+final sentHereProvider = Provider<SentHere>((ref) => SentHere());
+
 /// Where the event stream stands (the skeleton shows until the first load).
 final syncStateProvider = StreamProvider<SyncStateRow>(
   (ref) => ref.watch(databaseProvider).watchSyncState(),

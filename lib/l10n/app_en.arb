@@ -5472,5 +5472,31 @@
   "hapticsKeyboard": "Keyboard",
   "hapticsKeyboardHint": "Tap the field, wait, then close the keyboard: does the app's bottom move with it frame by frame?",
   "hapticsKeyboardField": "Tap here",
-  "hapticsCopyReport": "Copy report"
+  "hapticsCopyReport": "Copy report",
+  "refreshNew": "{count} new",
+  "@refreshNew": {
+    "description": "Pull to refresh (H2a): what the refresh brought, beside the level",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "refreshUpToDate": "up to date",
+  "@refreshUpToDate": {
+    "description": "Pull to refresh (H2a): nothing new came"
+  },
+  "refreshStillChecking": "still checking · {seconds} s",
+  "@refreshStillChecking": {
+    "description": "Pull to refresh (H2a): after 4 s of loading; the seconds since it started",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "refreshFailed": "couldn't check",
+  "@refreshFailed": {
+    "description": "Pull to refresh (H2a): the refresh failed (the page says why)"
+  }
 }

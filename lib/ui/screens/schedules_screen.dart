@@ -18,6 +18,7 @@ import '../desktop/layers.dart' show showDesktopConfirm;
 import '../desktop/panes.dart' show InspectorFrame;
 import '../format.dart';
 import '../schedule_text.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 
@@ -88,14 +89,17 @@ class _SchedulesScreenState extends ConsumerState<SchedulesScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     try {
       await ref.read(schedulesProvider.notifier).refresh();
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       final l = AppLocalizations.of(context);
       _snack(l.schedulesLoadFailed(apiErrorText(l, e)));
+      return false;
     }
+    return true;
   }
 
   Future<void> _toggle(Schedule s, bool on) async {
@@ -158,8 +162,7 @@ class _SchedulesScreenState extends ConsumerState<SchedulesScreen> {
           ),
         ),
         null => const Center(child: CircularProgressIndicator()),
-        final List<Schedule> list => RefreshIndicator(
-          color: context.delve.signal,
+        final List<Schedule> list => DelveRefresh(
           onRefresh: _refresh,
           child: ListView(
             padding: const EdgeInsets.only(

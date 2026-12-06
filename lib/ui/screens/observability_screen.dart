@@ -13,6 +13,7 @@ import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
 import '../format.dart';
 import '../widgets/chart_paint.dart';
+import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/stats_chart.dart';
 import '../widgets/status_ui.dart';
@@ -49,13 +50,16 @@ class _ObservabilityScreenState extends ConsumerState<ObservabilityScreen> {
     super.dispose();
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
+  /// False when it failed (the pull says so too).
+  Future<bool> _refresh({bool quiet = false}) async {
     try {
       await ref.read(observabilityProvider.notifier).refresh();
     } on Object catch (e) {
-      if (quiet || !mounted) return;
+      if (quiet || !mounted) return false;
       _snack(e);
+      return false;
     }
+    return true;
   }
 
   Future<void> _select(StatsRange range) async {
@@ -143,8 +147,7 @@ class _ObservabilityScreenState extends ConsumerState<ObservabilityScreen> {
                   ),
                 ),
                 null => const Center(child: CircularProgressIndicator()),
-                final Stats data => RefreshIndicator(
-                  color: context.delve.signal,
+                final Stats data => DelveRefresh(
                   onRefresh: _refresh,
                   child: ListView(
                     key: const Key('obs.list'),
