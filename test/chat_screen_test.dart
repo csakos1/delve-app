@@ -239,7 +239,8 @@ Future<void> seedRunning(TestEnv env) async {
 const restartCommand = 'systemctl --user restart llama-server';
 
 /// A run whose step asked for approval: [status] of the approval, the
-/// agent's deadline [left] from now.
+/// agent's deadline [left] from now. [approval] false: the step has not
+/// asked yet ([askApproval] asks).
 Future<void> seedApproval(
   TestEnv env, {
   String status = 'pending',
@@ -247,9 +248,9 @@ Future<void> seedApproval(
   String stepStatus = 'running',
   String? decidedBy,
   String? choice,
+  bool approval = true,
 }) async {
   final db = env.db;
-  final now = DateTime.now().toUtc();
   final waiting = status == 'pending';
   await db.putConversation(conversation('c_1'));
   await db.batch(
@@ -268,15 +269,33 @@ Future<void> seedApproval(
         run('run_e', waiting ? 'waiting_for_approval' : 'completed'),
       ])
       ..insertAll(db.toolSteps, [
-        step(
-          5,
-          'run_e',
-          stepStatus,
-          restartCommand,
-          null,
-        ).copyWith(approvalRequestId: const Value('apr_1')),
+        step(5, 'run_e', stepStatus, restartCommand, null).copyWith(
+          approvalRequestId: approval
+              ? const Value('apr_1')
+              : const Value.absent(),
+        ),
       ]),
   );
+  if (approval) {
+    await putApprovalRow(
+      db,
+      status: status,
+      left: left,
+      decidedBy: decidedBy,
+      choice: choice,
+    );
+  }
+}
+
+/// The approval apr_1 of step 5 (run_e, c_1) as [status].
+Future<void> putApprovalRow(
+  AppDatabase db, {
+  String status = 'pending',
+  Duration left = const Duration(seconds: 250),
+  String? decidedBy,
+  String? choice,
+}) async {
+  final now = DateTime.now().toUtc();
   await db.putApproval(
     Approval.fromJson(
       sample('approval', {
@@ -300,6 +319,15 @@ Future<void> seedApproval(
     stepId: 5,
   );
 }
+
+/// Step 5 asks for approval apr_1, as the server's event does (one
+/// transaction: the row and the step's link).
+Future<void> askApproval(AppDatabase db) => db.transaction(() async {
+  await putApprovalRow(db);
+  await (db.update(db.toolSteps)..where((s) => s.id.equals(5))).write(
+    const ToolStepsCompanion(approvalRequestId: Value('apr_1')),
+  );
+});
 
 const liveStatus = ConnectionStatus(phase: ConnectionPhase.live);
 
@@ -739,6 +767,189 @@ void main() {
       await end(env, 'cancelled');
       expect(await settle(t), 1);
       expect(env.haptics.names, isEmpty);
+    });
+  });
+
+  group('H2b: the approval in place', () {
+    const attention = 'quickRise 0.60 + click 1.00 + click 1.00';
+    const confirm = 'click 0.50 + click 1.00';
+    const reject = 'click 1.00 + lowTick 0.50';
+
+    /// The chat open on run_e; [asked]: step 5 already waits for apr_1.
+    Future<TestEnv> open(WidgetTester t, {bool asked = true}) async {
+      final env = await pumpDelve(
+        t,
+        actions: fake,
+        status: liveStatus,
+        settle: false,
+        before: (env) async {
+          fake.db = env.db;
+          await seedApproval(env, approval: asked);
+        },
+      );
+      await openChat(t, settle: false);
+      await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+      env.haptics.played.clear();
+      return env;
+    }
+
+    Future<void> frames(WidgetTester t, int n) async {
+      for (var i = 0; i < n; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    Future<void> tap(WidgetTester t, String key) async {
+      final f = find.byKey(Key(key));
+      await t.ensureVisible(f);
+      await t.pump();
+      await t.tap(f);
+      await t.pump();
+    }
+
+    final card = find.byKey(const Key('approval.apr_1'));
+    final slot = find.byKey(const ValueKey('approvalSlot.5'));
+    final outcome = find.byKey(const ValueKey('approval.outcome.apr_1'));
+
+    Color outline(WidgetTester t) =>
+        ((t.widget<Container>(card).decoration! as BoxDecoration).border!
+                as Border)
+            .top
+            .color;
+
+    Iterable<String> said(TestEnv env, String name) =>
+        env.haptics.names.where((n) => n == name);
+
+    testWidgets('it arrives in sight: the step unfolds into the card, its '
+        'outline passes once, attention as it lands', (t) async {
+      final env = await open(t, asked: false);
+      expect(card, findsNothing);
+      final step = t.getSize(slot).height;
+
+      await askApproval(env.db);
+      for (var i = 0; i < 10 && card.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(card, findsOneWidget);
+      expect(said(env, attention), isEmpty, reason: 'not before it lands');
+
+      final heights = <double>[t.getSize(slot).height];
+      final colors = <Color>{outline(t)};
+      for (var i = 0; i < 30; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        heights.add(t.getSize(slot).height);
+        colors.add(outline(t));
+      }
+      expect(heights.first, lessThan(heights.last));
+      expect(heights.first, greaterThanOrEqualTo(step - 1));
+      for (var i = 1; i < heights.length; i++) {
+        expect(heights[i], greaterThanOrEqualTo(heights[i - 1] - 0.5));
+      }
+      expect(colors.length, greaterThan(2), reason: 'the outline moves');
+      await frames(t, 20);
+      expect(said(env, attention), hasLength(1));
+      final rest = outline(t);
+      await frames(t, 10);
+      expect(outline(t), rest, reason: 'back to its own colour');
+    });
+
+    testWidgets('a chat opened on a waiting approval says nothing', (t) async {
+      final env = await open(t);
+      await frames(t, 60);
+      expect(card, findsOneWidget);
+      expect(said(env, attention), isEmpty);
+    });
+
+    testWidgets('Allow: the button fills, the card holds until it is '
+        'answered, folds into the step and confirms as it lands', (t) async {
+      final env = await open(t);
+      final tall = t.getSize(slot).height;
+      await tap(t, 'approval.once');
+      expect(fake.calls.last, 'answer apr_1 once');
+      await t.pump(const Duration(milliseconds: 16));
+      expect(find.byKey(const Key('approval.fill.once')), findsOneWidget);
+
+      // the answer is in before the fill is over: the card holds
+      await putApprovalRow(
+        env.db,
+        status: 'approved_once',
+        decidedBy: 'pixel',
+        choice: 'once',
+      );
+      await (env.db.update(env.db.toolSteps)..where((s) => s.id.equals(5)))
+          .write(const ToolStepsCompanion(status: Value('ok')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
+      expect(card, findsOneWidget, reason: 'it fills, then a moment more');
+      expect(said(env, confirm), isEmpty);
+
+      var last = t.getSize(slot).height;
+      for (var i = 0; i < 50; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        final now = t.getSize(slot).height;
+        expect(now, lessThanOrEqualTo(last + 0.5), reason: 'it folds');
+        last = now;
+      }
+      expect(card, findsNothing);
+      expect(outcome, findsOneWidget);
+      expect(last, lessThan(tall));
+      expect(said(env, confirm), hasLength(1));
+    });
+
+    testWidgets('Deny: reject and the shake at once; it folds once the '
+        'answer is in, without a confirm', (t) async {
+      final env = await open(t);
+      final x = t.getRect(card).left;
+      await tap(t, 'approval.deny');
+      expect(said(env, reject), hasLength(1));
+      var moved = false;
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        if ((t.getRect(card).left - x).abs() > 1) moved = true;
+      }
+      expect(moved, isTrue, reason: 'it shakes');
+
+      await putApprovalRow(env.db, status: 'denied', decidedBy: 'pixel');
+      await t.pump();
+      await frames(t, 50);
+      expect(card, findsNothing);
+      expect(outcome, findsOneWidget);
+      expect(said(env, confirm), isEmpty);
+    });
+
+    testWidgets('expired: it fades and narrows, then folds; nothing to feel', (
+      t,
+    ) async {
+      final env = await open(t);
+      await putApprovalRow(env.db, status: 'expired');
+      await t.pump();
+      await frames(t, 12);
+      expect(card, findsOneWidget, reason: 'it fades first');
+      final faded = t
+          .widget<Opacity>(
+            find.ancestor(of: card, matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+      expect(faded, lessThan(0.9));
+      await frames(t, 60);
+      expect(card, findsNothing);
+      expect(outcome, findsOneWidget);
+      expect(env.haptics.names, isEmpty);
+    });
+
+    testWidgets('a refused Allow takes its fill back; the card stays', (
+      t,
+    ) async {
+      fake.answerError = const RequestRejected(
+        'approval_not_pending',
+        'approval is no longer pending',
+      );
+      final env = await open(t);
+      await tap(t, 'approval.once');
+      await frames(t, 30);
+      expect(find.byKey(const Key('approval.fill.once')), findsNothing);
+      expect(card, findsOneWidget);
+      expect(said(env, confirm), isEmpty);
     });
   });
 

@@ -558,8 +558,10 @@ lib/
                              attachments (chips, tiles, viewer); the chat's motion
                              (H2b): send_flight.dart (what is sent rises into its
                              bubble and follows it), streaming_text.dart (the even
-                             reveal, the caret), new_below.dart ("↓ N new"),
-                             arrival.dart (what comes below opens its room)
+                             reveal, the caret), new_below.dart ("↓ N new",
+                             "↓ Approval needed"), arrival.dart (what comes below
+                             opens its room), approval_motion.dart (an approval
+                             comes and goes in its step's place)
   ui/                        shell (bottom navigation), screens, shared widgets;
                              format.dart: list times, previews, error texts; the
                              motion pieces (H1b): delve_sheet.dart (every sheet one

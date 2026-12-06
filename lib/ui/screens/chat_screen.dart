@@ -26,6 +26,8 @@ import '../../sync/live_runs.dart';
 import '../../sync/sync_engine.dart';
 import '../../sync/sync_providers.dart';
 import '../../theme/delve_theme.dart';
+import '../chat/approval_card.dart' show isAnswerable;
+import '../chat/approval_motion.dart';
 import '../chat/arrival.dart';
 import '../chat/attachments.dart';
 import '../chat/chat_items.dart';
@@ -153,6 +155,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// new chat moves to its conversation (its first message was showing).
   final ArrivalWatch _arrivals = ArrivalWatch();
 
+  /// Approvals that begin to wait while the chat shows (H2b, M4).
+  final ApprovalWatch _approvals = ApprovalWatch();
+
   @override
   void initState() {
     super.initState();
@@ -189,6 +194,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // another chat in this screen (not a new chat moving to its own)
     if (oldWidget.conversationId != null && id != oldWidget.conversationId) {
       _arrivals.reset();
+      _approvals.reset();
     }
     // a share sent to a new chat while this new chat was open
     final first = widget.firstClientMsgId;
@@ -515,6 +521,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       await actions.answer(approval.requestId, choice);
     } on Exception catch (e) {
       if (mounted) _snack(l.approvalFailed(_syncErrorText(l, e)));
+      // the card takes its fill back (H2b)
+      rethrow;
     }
   }
 
@@ -762,6 +770,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final carried = first == null
         ? null
         : ref.watch(_createdMessageProvider(first)).value;
+    // H2b: approvals that began to wait since the last build arrive
+    final waiting = data == null
+        ? null
+        : {
+            for (final a in data.approvals.values)
+              if (isAnswerable(a)) a.requestId,
+          };
+    final arrivedApprovals = _approvals.update(waiting);
     final items = data == null
         ? [if (carried != null) _writtenBubble(carried)]
         : _items(
@@ -770,6 +786,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             connected: connected,
             selfDevice: selfDevice,
             desktop: desktop,
+            arrivedApprovals: arrivedApprovals,
           );
     // H2b: what came below since the last build unfolds; an item keeps its
     // place (and state) by its key when items come below it
@@ -838,6 +855,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: NewBelow(
                   controller: _list,
                   count: items.length,
+                  waiting: waiting ?? const {},
+                  arrivedWaiting: arrivedApprovals,
                   child: UnderBarFade(
                     fadeKey: const Key('chat.fade'),
                     child: DesktopSelectable(
@@ -931,6 +950,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     required bool connected,
     String? selfDevice,
     bool desktop = false,
+    Set<String> arrivedApprovals = const {},
   }) {
     final out = <Widget>[];
     for (final m in data.messages) {
@@ -970,6 +990,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onRetry: asked == null ? null : () => unawaited(_resend(asked)),
               onAnswer: connected ? _answer : null,
               selfDevice: selfDevice,
+              arrivedApprovals: arrivedApprovals,
               // the desktop's “Show in inspector” (context menus, L2b2)
               onInspect: desktop && runId != null
                   ? (stepId) => showRunInInspector(

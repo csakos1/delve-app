@@ -539,6 +539,63 @@ void main() {
       expect(list.offset, 0);
       expect(fake.names, ['lowTick 1.00']);
     });
+
+    testWidgets('away, an approval that begins to wait says so at once: '
+        'attention and "Approval needed"; answered, the pill goes; near the '
+        'newest end the pill says nothing (the card does)', (t) async {
+      // (waiting, began to wait with this build)
+      final asks = ValueNotifier<(Set<String>, Set<String>)>(({}, {}));
+      await t.pumpWidget(
+        app(
+          ValueListenableBuilder<(Set<String>, Set<String>)>(
+            valueListenable: asks,
+            builder: (context, a, _) => NewBelow(
+              controller: list,
+              count: 40,
+              waiting: a.$1,
+              arrivedWaiting: a.$2,
+              child: ListView.builder(
+                controller: list,
+                reverse: true,
+                itemCount: 40,
+                itemBuilder: (context, i) =>
+                    SizedBox(height: 60, child: Text('row $i')),
+              ),
+            ),
+          ),
+        ),
+      );
+      final asking = find.byKey(const Key('chat.approvalBelow'));
+      list.jumpTo(800);
+      await t.pumpAndSettle();
+      await gap(t);
+      fake.played.clear();
+
+      asks.value = ({'apr_1'}, {'apr_1'});
+      await t.pump();
+      expect(fake.names, ['quickRise 0.60 + click 1.00 + click 1.00']);
+      await t.pumpAndSettle();
+      expect(asking, findsOneWidget);
+      expect(find.text('Approval needed'), findsOneWidget);
+      expect(pill, findsNothing);
+
+      asks.value = ({'apr_1'}, {});
+      await t.pumpAndSettle();
+      expect(asking, findsOneWidget, reason: 'still waiting');
+
+      asks.value = ({}, {});
+      await t.pumpAndSettle();
+      expect(asking, findsNothing, reason: 'answered');
+
+      list.jumpTo(0);
+      await t.pumpAndSettle();
+      await gap(t);
+      fake.played.clear();
+      asks.value = ({'apr_2'}, {'apr_2'});
+      await t.pumpAndSettle();
+      expect(fake.names, isEmpty);
+      expect(asking, findsNothing);
+    });
   });
   group('Arrival', () {
     late ValueNotifier<List<String>> items;

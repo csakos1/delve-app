@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../api/models/models.dart';
 import '../../api/protocol.dart';
+import '../../app/layout.dart';
 import '../../data/db/database.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
@@ -32,25 +34,63 @@ String approvalClassLabel(AppLocalizations l, String actionClass) =>
 /// The approval card (04 waiting, 08a expired in the agent): the class, the
 /// command verbatim, the countdown and Allow once / Deny (/ Allow for
 /// session while the agent still waits). `always` is never offered.
+///
+/// In the chat (H2b, M4 · A): one that [arrived] while the chat showed has
+/// its outline pass once through `signal` and back (700 ms, a colour, no
+/// glow); with [fills], an Allow fills from where it was touched (200 ms)
+/// and says so; a refused answer takes the fill back. The phone only;
+/// with reduced motion the outline does not pass and the fill fades in
+/// 110 ms.
 class ApprovalCard extends StatefulWidget {
-  const ApprovalCard({super.key, required this.approval, this.onAnswer});
+  const ApprovalCard({
+    super.key,
+    required this.approval,
+    this.onAnswer,
+    this.arrived = false,
+    this.fills = false,
+  });
 
   final ApprovalRow approval;
 
   /// Sends the answer. Null when not connected: the buttons are disabled
-  /// (an answer is never queued, decision 170).
+  /// (an answer is never queued, decision 170). An [Exception] it throws is
+  /// a refusal the host has already said: the card takes its fill back.
   final Future<void> Function(ApprovalChoice choice)? onAnswer;
+
+  /// It began to wait while the chat showed: the outline passes (read once).
+  final bool arrived;
+
+  /// Allow once / for session fill as they are pressed.
+  final bool fills;
 
   /// "Agent waits" turns alert-coloured at or below this.
   static const Duration urgent = Duration(seconds: 60);
+
+  /// The outline's pass through `signal`.
+  static const Duration outlinePass = Duration(milliseconds: 700);
+
+  /// An Allow's fill (reduced motion: a 110 ms fade).
+  static const Duration fill = Duration(milliseconds: 200);
+  static const Duration fillReduced = Duration(milliseconds: 110);
 
   @override
   State<ApprovalCard> createState() => _ApprovalCardState();
 }
 
-class _ApprovalCardState extends State<ApprovalCard> {
+class _ApprovalCardState extends State<ApprovalCard>
+    with TickerProviderStateMixin {
   Timer? _tick;
   bool _busy = false;
+
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _fill;
+  AnimationController? _outline;
+  bool _decided = false;
+
+  /// The Allow that fills, and where it was touched (its own box).
+  ApprovalChoice? _filling;
+  Offset? _from;
+  final Map<ApprovalChoice, Offset> _down = {};
 
   @override
   void initState() {
@@ -58,23 +98,131 @@ class _ApprovalCardState extends State<ApprovalCard> {
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+    _fill = AnimationController(vsync: this, duration: ApprovalCard.fill);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_decided) return;
+    _decided = true;
+    if (widget.arrived && !_still) {
+      _outline = AnimationController(
+        vsync: this,
+        duration: ApprovalCard.outlinePass,
+      )..forward();
+    }
   }
 
   @override
   void dispose() {
     _tick?.cancel();
+    _fill.dispose();
+    _outline?.dispose();
     super.dispose();
   }
+
+  /// No motion here: the desktop, or reduced motion.
+  bool get _still =>
+      DesktopLayout.of(context) || MediaQuery.disableAnimationsOf(context);
 
   Future<void> _answer(ApprovalChoice choice) async {
     final send = widget.onAnswer;
     if (send == null || _busy) return;
     setState(() => _busy = true);
+    _startFill(choice);
     try {
       await send(choice);
+    } on Exception {
+      // refused: the host said why; the button is as it was
+      if (mounted) unawaited(_fill.reverse());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// An Allow fills from its touch point; Deny takes a fill back.
+  void _startFill(ApprovalChoice choice) {
+    if (!widget.fills || DesktopLayout.of(context)) return;
+    if (choice == ApprovalChoice.deny) {
+      if (_fill.value > 0) unawaited(_fill.reverse());
+      return;
+    }
+    _filling = choice;
+    _from = _down[choice];
+    _fill.duration = MediaQuery.disableAnimationsOf(context)
+        ? ApprovalCard.fillReduced
+        : ApprovalCard.fill;
+    unawaited(_fill.forward(from: 0));
+  }
+
+  /// An Allow that fills as it is pressed (with [fills]).
+  Widget _fillable(
+    ApprovalChoice choice,
+    Widget button, {
+    required Color fill,
+    required Color on,
+  }) {
+    if (!widget.fills) return button;
+    final l = AppLocalizations.of(context);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: (e) => _down[choice] = e.localPosition,
+      child: Stack(
+        // the button as wide as it was without the fill
+        fit: StackFit.passthrough,
+        children: [
+          button,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _fill,
+                builder: (context, _) {
+                  final t = _fill.value;
+                  if (_filling != choice || t <= 0) {
+                    return const SizedBox.shrink();
+                  }
+                  return ClipRRect(
+                    key: Key('approval.fill.${choice.wire}'),
+                    borderRadius: BorderRadius.circular(DelveTokens.rmd),
+                    child: CustomPaint(
+                      painter: _FillPainter(
+                        from: _from,
+                        // reduced: the whole button fades in
+                        t: reduced ? 1 : Curves.easeOut.transform(t),
+                        color: reduced ? fill.withValues(alpha: t) : fill,
+                      ),
+                      child: Center(
+                        child: Opacity(
+                          opacity: t,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SymbolIcon(
+                                DelveIcons.check,
+                                size: DelveTokens.iconSm,
+                                color: on,
+                              ),
+                              const SizedBox(width: DelveTokens.space1),
+                              Text(
+                                l.approvalApproved,
+                                style: context.text.labelLarge!.copyWith(
+                                  color: on,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -174,10 +322,15 @@ class _ApprovalCardState extends State<ApprovalCard> {
       Row(
         children: [
           Expanded(
-            child: FilledButton(
-              key: const Key('approval.once'),
-              onPressed: press(ApprovalChoice.once),
-              child: Text(l.approvalAllowOnce),
+            child: _fillable(
+              ApprovalChoice.once,
+              FilledButton(
+                key: const Key('approval.once'),
+                onPressed: press(ApprovalChoice.once),
+                child: Text(l.approvalAllowOnce),
+              ),
+              fill: cs.primaryContainer,
+              on: cs.onPrimaryContainer,
             ),
           ),
           const SizedBox(width: DelveTokens.space2),
@@ -197,33 +350,51 @@ class _ApprovalCardState extends State<ApprovalCard> {
       if (waiting && a.choices.contains(ApprovalChoice.session.wire))
         SizedBox(
           width: double.infinity,
-          child: TextButton(
-            key: const Key('approval.session'),
-            onPressed: press(ApprovalChoice.session),
-            child: Text(l.approvalAllowSession),
+          child: _fillable(
+            ApprovalChoice.session,
+            TextButton(
+              key: const Key('approval.session'),
+              onPressed: press(ApprovalChoice.session),
+              child: Text(l.approvalAllowSession),
+            ),
+            fill: cs.primary,
+            on: cs.onPrimary,
           ),
         )
       else
         const SizedBox(height: DelveTokens.space3),
     ];
 
+    final edge = waiting ? d.warnBorder : d.infoBorder;
+    final outline = _outline;
     return Semantics(
       container: true,
-      child: Container(
-        key: ValueKey('approval.${a.requestId}'),
-        padding: const EdgeInsets.fromLTRB(
-          DelveTokens.space3,
-          DelveTokens.space3,
-          DelveTokens.space3,
-          0,
-        ),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHigh,
-          border: Border.all(
-            color: waiting ? d.warnBorder : d.infoBorder,
-            width: DelveTokens.hairline,
+      child: AnimatedBuilder(
+        animation: outline ?? kAlwaysCompleteAnimation,
+        builder: (context, column) => Container(
+          key: ValueKey('approval.${a.requestId}'),
+          padding: const EdgeInsets.fromLTRB(
+            DelveTokens.space3,
+            DelveTokens.space3,
+            DelveTokens.space3,
+            0,
           ),
-          borderRadius: BorderRadius.circular(DelveTokens.rlg),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHigh,
+            border: Border.all(
+              // H2b: once through signal and back as it arrives
+              color: outline == null || !outline.isAnimating
+                  ? edge
+                  : Color.lerp(
+                      edge,
+                      d.signal,
+                      math.sin(math.pi * outline.value),
+                    )!,
+              width: DelveTokens.hairline,
+            ),
+            borderRadius: BorderRadius.circular(DelveTokens.rlg),
+          ),
+          child: column,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,6 +403,37 @@ class _ApprovalCardState extends State<ApprovalCard> {
       ),
     );
   }
+}
+
+/// An Allow's fill: a circle growing from the touch point ([from]; the
+/// middle when there was none) until it covers the button.
+class _FillPainter extends CustomPainter {
+  const _FillPainter({
+    required this.from,
+    required this.t,
+    required this.color,
+  });
+
+  final Offset? from;
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final o = from ?? size.center(Offset.zero);
+    // the farthest corner: the radius that covers it all
+    final r = [
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ].map((c) => (c - o).distance).reduce(math.max);
+    canvas.drawCircle(o, r * t, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_FillPainter old) =>
+      old.from != from || old.t != t || old.color != color;
 }
 
 /// Class chip (`action_class`): h 28 · radius-full · surface-4 · labelMedium.

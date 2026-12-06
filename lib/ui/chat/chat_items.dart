@@ -16,7 +16,7 @@ import '../format.dart' show elapsedText;
 import '../widgets/page_scaffolds.dart';
 import '../widgets/run_pulse.dart';
 import '../widgets/status_ui.dart';
-import 'approval_card.dart';
+import 'approval_motion.dart';
 import 'attachments.dart';
 import 'markdown.dart';
 import 'screen_context.dart';
@@ -256,22 +256,23 @@ class _OutboxLineState extends State<_OutboxLine> {
   @override
   Widget build(BuildContext context) {
     final line = _line(context);
+    // the bubble's width either way: only the height moves
+    final room = line == null
+        ? const Align(heightFactor: 0)
+        : Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(top: DelveTokens.space1),
+              child: line,
+            ),
+          );
+    // reduced motion: at once (an AnimatedSize must not have a zero length)
+    if (MediaQuery.disableAnimationsOf(context)) return room;
     return AnimatedSize(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : DelveTokens.short,
+      duration: DelveTokens.short,
       curve: DelveTokens.shortCurve,
       alignment: Alignment.topRight,
-      // the bubble's width either way: only the height moves
-      child: line == null
-          ? const Align(heightFactor: 0)
-          : Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(top: DelveTokens.space1),
-                child: line,
-              ),
-            ),
+      child: room,
     );
   }
 }
@@ -367,6 +368,7 @@ class RunBlock extends StatelessWidget {
     this.onAnswer,
     this.selfDevice,
     this.onInspect,
+    this.arrivedApprovals = const {},
   });
 
   final MessageRow message;
@@ -391,6 +393,10 @@ class RunBlock extends StatelessWidget {
   /// The desktop: shows this run (and a step of it) in the inspector – the
   /// context menus' “Show in inspector”; null: not offered.
   final void Function(int? stepId)? onInspect;
+
+  /// Approvals (request ids) that began to wait while the chat showed: they
+  /// arrive (H2b, [ApprovalSlot]).
+  final Set<String> arrivedApprovals;
 
   bool get active =>
       (run != null && openRunStatuses.contains(run!.status)) ||
@@ -460,6 +466,9 @@ class RunBlock extends StatelessWidget {
         ),
       for (final step in steps)
         _RailItem(
+          // keyed: a step keeps its state (its approval's motion) as items
+          // come in above it
+          key: ValueKey('steprail.${step.id}'),
           rail: railColor,
           node: _stepNode(context, step, nodeColor),
           child: _step(step),
@@ -573,24 +582,27 @@ class RunBlock extends StatelessWidget {
   }
 
   /// An answerable approval replaces its step (04, 08a); otherwise the tool
-  /// card, with how its approval ended.
+  /// card, with how its approval ended. The slot moves between them (H2b).
   Widget _step(ToolStepRow step) {
     final approval = step.approvalRequestId == null
         ? null
         : approvals[step.approvalRequestId];
-    if (approval != null && isAnswerable(approval)) {
-      final answer = onAnswer;
-      return ApprovalCard(
-        approval: approval,
-        onAnswer: answer == null ? null : (c) => answer(approval, c),
-      );
-    }
+    final answer = onAnswer;
     final inspect = onInspect;
-    return ToolStepCard(
-      step: step,
+    return ApprovalSlot(
+      key: ValueKey('approvalSlot.${step.id}'),
       approval: approval,
-      selfDevice: selfDevice,
-      onInspect: inspect == null ? null : () => inspect(step.id),
+      arrived:
+          approval != null && arrivedApprovals.contains(approval.requestId),
+      onAnswer: approval == null || answer == null
+          ? null
+          : (c) => answer(approval, c),
+      step: ToolStepCard(
+        step: step,
+        approval: approval,
+        selfDevice: selfDevice,
+        onInspect: inspect == null ? null : () => inspect(step.id),
+      ),
     );
   }
 

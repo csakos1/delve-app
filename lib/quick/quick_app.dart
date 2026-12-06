@@ -547,6 +547,8 @@ class _QuickAskScreenState extends ConsumerState<QuickAskScreen> {
       await ref.read(chatActionsProvider)?.answer(approval.requestId, choice);
     } on Exception catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(l.approvalFailed('$e'))));
+      // the card takes its fill back (H2b)
+      rethrow;
     }
   }
 
