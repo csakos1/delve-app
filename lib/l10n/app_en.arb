@@ -347,6 +347,8 @@
     }
   },
   "chatCopied": "Copied",
+  "chatCopyMarkdown": "Copy as Markdown",
+  "chatQuote": "Quote",
   "chatLinkCopied": "Link copied",
   "chatCodeCopy": "Copy code",
   "chatCodeLabel": "code",

@@ -11,6 +11,8 @@ import 'package:delve/sync/sync_engine.dart';
 import 'package:delve/sync/sync_providers.dart';
 import 'package:delve/ui/chat/approval_card.dart';
 import 'package:delve/ui/chat/chat_items.dart';
+import 'package:delve/ui/chat/markdown.dart';
+import 'package:delve/ui/chat/message_press.dart';
 import 'package:delve/ui/chat/tool_step_card.dart';
 import 'package:delve/ui/chat/usage.dart';
 import 'package:delve/ui/format.dart';
@@ -18,6 +20,7 @@ import 'package:delve/ui/screens/chat_screen.dart';
 import 'package:delve/ui/shell/nav_bar.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -950,6 +953,71 @@ void main() {
       expect(find.byKey(const Key('approval.fill.once')), findsNothing);
       expect(card, findsOneWidget);
       expect(said(env, confirm), isEmpty);
+    });
+  });
+
+  group('H2b: a long press on a message', () {
+    final menu = find.byKey(const Key('msgPress.menu'));
+
+    /// The message [of] held until its menu shows.
+    Future<void> hold(WidgetTester t, Finder of) async {
+      final press = find
+          .ancestor(of: of, matching: find.byType(MessagePress))
+          .first;
+      await t.ensureVisible(press);
+      await t.pumpAndSettle();
+      await t.longPress(press);
+      await t.pumpAndSettle();
+      expect(menu, findsOneWidget);
+    }
+
+    testWidgets('the answer: Quote puts "> …" into the composer, which takes '
+        'the focus', (t) async {
+      await start(t, seedFinished);
+      await openChat(t);
+      await hold(
+        t,
+        find.descendant(
+          of: find.byKey(const ValueKey('text.2')),
+          matching: find.byType(DelveMarkdown),
+        ),
+      );
+      await t.tap(find.byKey(const Key('msgPress.quote')));
+      await t.pumpAndSettle();
+      expect(menu, findsNothing);
+      final field = t.widget<TextField>(
+        find.byKey(const Key('composer.field')),
+      );
+      expect(field.controller!.text, '> **Kernel** 7.2.11, `24` CPUs.\n\n');
+      expect(field.focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('the user\'s message: Copy takes it as written; the menu '
+        'goes after its check', (t) async {
+      String? copied;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await start(t, seedFinished);
+      await openChat(t);
+      await hold(t, find.text('Check the kernel'));
+      await t.tap(find.byKey(const Key('msgPress.copy')));
+      await t.pump();
+      expect(copied, 'Check the kernel');
+      await t.pumpAndSettle();
+      expect(menu, findsNothing);
     });
   });
 

@@ -582,6 +582,7 @@ abstract final class DelveIcons {
   static const IconData theaters = Symbols.theaters_rounded;
   static const IconData webPage = Symbols.language_rounded;
   static const IconData quote = Symbols.format_quote_rounded;
+  static const IconData markdown = Symbols.markdown_rounded;
   static const IconData filter = Symbols.filter_alt_rounded;
   static const IconData onHold = Symbols.pause_circle_rounded;
   static const IconData mic = Symbols.mic_rounded;

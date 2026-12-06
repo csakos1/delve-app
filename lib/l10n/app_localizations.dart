@@ -1012,6 +1012,18 @@ abstract class AppLocalizations {
   /// **'Copied'**
   String get chatCopied;
 
+  /// No description provided for @chatCopyMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy as Markdown'**
+  String get chatCopyMarkdown;
+
+  /// No description provided for @chatQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote'**
+  String get chatQuote;
+
   /// No description provided for @chatLinkCopied.
   ///
   /// In en, this message translates to:

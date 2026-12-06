@@ -561,7 +561,9 @@ lib/
                              reveal, the caret), new_below.dart ("↓ N new",
                              "↓ Approval needed"), arrival.dart (what comes below
                              opens its room), approval_motion.dart (an approval
-                             comes and goes in its step's place)
+                             comes and goes in its step's place), message_press.dart
+                             (a long press lifts a message, its menu docks: Copy,
+                             Copy as Markdown, Quote)
   ui/                        shell (bottom navigation), screens, shared widgets;
                              format.dart: list times, previews, error texts; the
                              motion pieces (H1b): delve_sheet.dart (every sheet one

@@ -543,6 +543,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatCopied => 'Copied';
 
   @override
+  String get chatCopyMarkdown => 'Copy as Markdown';
+
+  @override
+  String get chatQuote => 'Quote';
+
+  @override
   String get chatLinkCopied => 'Link copied';
 
   @override

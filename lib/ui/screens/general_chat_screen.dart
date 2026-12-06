@@ -19,6 +19,7 @@ import '../../theme/delve_theme.dart';
 import '../chat/arrival.dart';
 import '../chat/attachments.dart' show AttachSource;
 import '../chat/composer.dart';
+import '../chat/message_press.dart';
 import '../chat/new_below.dart';
 import '../desktop/areas.dart';
 import '../desktop/chat_find.dart';
@@ -51,6 +52,9 @@ class GeneralChatScreen extends ConsumerStatefulWidget {
 class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
   String? _chatId;
   late final TextEditingController _text = TextEditingController();
+
+  /// The field's focus: a quote from a message's menu moves it there (H2b).
+  final FocusNode _field = FocusNode(debugLabel: 'composer');
   final LocalImageApi _local = LocalImageApi();
   late final ComposerAttachments _attachments;
 
@@ -120,6 +124,7 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
     _find.dispose();
     _attachments.dispose();
     _text.dispose();
+    _field.dispose();
     _list.dispose();
     super.dispose();
   }
@@ -742,126 +747,139 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
           ],
         ],
       ),
-      body: DesktopDropZone(
-        onPaths: _dropped,
-        child: ReadingColumn(
-          child: Column(
-            children: [
-              if (chatId == null && widget.kindSwitch != null)
-                widget.kindSwitch!,
-              if (finding) ChatFindBar(find: _find, count: matches.length),
-              Expanded(
-                // H2b: new items below while it is scrolled up
-                child: NewBelow(
-                  controller: _list,
-                  count: items.length,
-                  child: UnderBarFade(
-                    fadeKey: const Key('general.fade'),
-                    child: items.isEmpty
-                        ? (noKey
-                              ? const SizedBox.shrink()
-                              : _Intro(model: name))
-                        : DesktopSelectable(
-                            child: ListView.builder(
-                              key: const Key('general.list'),
-                              controller: _list,
-                              reverse: true,
-                              padding: const EdgeInsets.fromLTRB(
-                                DelveTokens.space4,
-                                UnderBarFade.height,
-                                DelveTokens.space4,
-                                DelveTokens.space4,
-                              ),
-                              // while searching every item is built (Ctrl+F)
-                              cacheExtent: finding ? 100000 : null,
-                              itemCount: items.length,
-                              // the gap above an item is its own (it opens
-                              // with it, H2b)
-                              itemBuilder: (_, i) {
-                                final at = items.length - 1 - i;
-                                final item = items[at];
-                                final key = item.key;
-                                final gap = at == 0 ? 0.0 : DelveTokens.space4;
-                                if (desktop && key != null) {
-                                  return Padding(
-                                    padding: EdgeInsets.only(top: gap),
-                                    child: FindMark(
-                                      key: _scroller.keyOf(key),
-                                      current: finding && at == current,
+      body: MessageMenuScope(
+        onQuote: _quote,
+        child: DesktopDropZone(
+          onPaths: _dropped,
+          child: ReadingColumn(
+            child: Column(
+              children: [
+                if (chatId == null && widget.kindSwitch != null)
+                  widget.kindSwitch!,
+                if (finding) ChatFindBar(find: _find, count: matches.length),
+                Expanded(
+                  // H2b: new items below while it is scrolled up
+                  child: NewBelow(
+                    controller: _list,
+                    count: items.length,
+                    child: UnderBarFade(
+                      fadeKey: const Key('general.fade'),
+                      child: items.isEmpty
+                          ? (noKey
+                                ? const SizedBox.shrink()
+                                : _Intro(model: name))
+                          : DesktopSelectable(
+                              child: ListView.builder(
+                                key: const Key('general.list'),
+                                controller: _list,
+                                reverse: true,
+                                padding: const EdgeInsets.fromLTRB(
+                                  DelveTokens.space4,
+                                  UnderBarFade.height,
+                                  DelveTokens.space4,
+                                  DelveTokens.space4,
+                                ),
+                                // while searching every item is built (Ctrl+F)
+                                cacheExtent: finding ? 100000 : null,
+                                itemCount: items.length,
+                                // the gap above an item is its own (it opens
+                                // with it, H2b)
+                                itemBuilder: (_, i) {
+                                  final at = items.length - 1 - i;
+                                  final item = items[at];
+                                  final key = item.key;
+                                  final gap = at == 0
+                                      ? 0.0
+                                      : DelveTokens.space4;
+                                  if (desktop && key != null) {
+                                    return Padding(
+                                      padding: EdgeInsets.only(top: gap),
+                                      child: FindMark(
+                                        key: _scroller.keyOf(key),
+                                        current: finding && at == current,
+                                        child: item,
+                                      ),
+                                    );
+                                  }
+                                  if (key == null) {
+                                    return Padding(
+                                      padding: EdgeInsets.only(top: gap),
                                       child: item,
-                                    ),
-                                  );
-                                }
-                                if (key == null) {
-                                  return Padding(
-                                    padding: EdgeInsets.only(top: gap),
+                                    );
+                                  }
+                                  return Arrival(
+                                    key: Arrival.keyOf(key),
+                                    arrive: arrived.contains(key),
+                                    gap: gap,
                                     child: item,
                                   );
-                                }
-                                return Arrival(
-                                  key: Arrival.keyOf(key),
-                                  arrive: arrived.contains(key),
-                                  gap: gap,
-                                  child: item,
-                                );
-                              },
-                              findChildIndexCallback: desktop
-                                  ? null
-                                  : (key) => slots[key],
+                                },
+                                findChildIndexCallback: desktop
+                                    ? null
+                                    : (key) => slots[key],
+                              ),
                             ),
-                          ),
-                  ),
-                ),
-              ),
-              if (warning != null)
-                _Banner(
-                  child: StatusBanner(
-                    key: const Key('general.providerWarning'),
-                    kind: StatusKind.warn,
-                    icon: DelveIcons.shield,
-                    text: l.generalProviderWarning(warning.provider ?? '?'),
-                    actionLabel: l.generalAcknowledge,
-                    onAction: () => unawaited(
-                      ref
-                          .read(generalChatServiceProvider)
-                          .acknowledgeWarning(warning.id),
                     ),
                   ),
                 ),
-              if (unreadImages > 0 && warning == null)
-                _Banner(
-                  child: StatusBanner(
-                    key: const Key('general.noImages'),
-                    kind: StatusKind.info,
-                    icon: DelveIcons.imageGone,
-                    text: l.generalNoImages(name, unreadImages),
+                if (warning != null)
+                  _Banner(
+                    child: StatusBanner(
+                      key: const Key('general.providerWarning'),
+                      kind: StatusKind.warn,
+                      icon: DelveIcons.shield,
+                      text: l.generalProviderWarning(warning.provider ?? '?'),
+                      actionLabel: l.generalAcknowledge,
+                      onAction: () => unawaited(
+                        ref
+                            .read(generalChatServiceProvider)
+                            .acknowledgeWarning(warning.id),
+                      ),
+                    ),
                   ),
-                ),
-              if (noKey)
-                _NoKey(onAdd: () => context.open(Routes.generalSettings))
-              else
-                Composer(
-                  controller: _text,
-                  onSend: (text) => _send(text, modelId),
-                  onStop: streaming && chatId != null
-                      ? () => ref.read(generalChatServiceProvider).stop(chatId)
-                      : null,
-                  leading: [?pill],
-                  attachments: _attachments,
-                  onAdd: hasKey
-                      ? () => unawaited(_addImages(model, modelId))
-                      : null,
-                  hintText: l.generalComposerHint(name),
-                  sendBlocked:
-                      streaming || warning != null || !usable || !hasKey,
-                  onPaste: desktop && hasKey ? _paste : null,
-                  autofocus: desktop && chatId == null,
-                ),
-            ],
+                if (unreadImages > 0 && warning == null)
+                  _Banner(
+                    child: StatusBanner(
+                      key: const Key('general.noImages'),
+                      kind: StatusKind.info,
+                      icon: DelveIcons.imageGone,
+                      text: l.generalNoImages(name, unreadImages),
+                    ),
+                  ),
+                if (noKey)
+                  _NoKey(onAdd: () => context.open(Routes.generalSettings))
+                else
+                  Composer(
+                    controller: _text,
+                    focusNode: _field,
+                    onSend: (text) => _send(text, modelId),
+                    onStop: streaming && chatId != null
+                        ? () =>
+                              ref.read(generalChatServiceProvider).stop(chatId)
+                        : null,
+                    leading: [?pill],
+                    attachments: _attachments,
+                    onAdd: hasKey
+                        ? () => unawaited(_addImages(model, modelId))
+                        : null,
+                    hintText: l.generalComposerHint(name),
+                    sendBlocked:
+                        streaming || warning != null || !usable || !hasKey,
+                    onPaste: desktop && hasKey ? _paste : null,
+                    autofocus: desktop && chatId == null,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// A message's Quote (H2b): "> …" into the field, which takes the focus.
+  void _quote(String quote) {
+    insertQuote(_text, quote);
+    _field.requestFocus();
   }
 }
 

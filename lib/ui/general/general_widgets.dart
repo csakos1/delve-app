@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/layout.dart';
@@ -13,6 +12,7 @@ import '../../theme/delve_theme.dart';
 import '../chat/chat_items.dart';
 import '../chat/composer.dart' show thinkingPillPadding;
 import '../chat/markdown.dart';
+import '../chat/message_press.dart';
 import '../chat/streaming_text.dart';
 import '../chat/thinking_block.dart';
 import '../chat/usage.dart' show DashedRing, contextWarnPct;
@@ -899,7 +899,8 @@ class _CountdownState extends State<_Countdown> {
 /// One answer: the thought row, Markdown full width (no bubble, no rail),
 /// then the footer: done (model · cost · tokens, copy), writing (signal
 /// dot, clock), stopped. A failed answer shows the error banner after what
-/// arrived.
+/// arrived. A long press lifts the text and opens its menu (H2b,
+/// [MessagePress]).
 class GeneralAnswer extends StatelessWidget {
   const GeneralAnswer({
     super.key,
@@ -938,8 +939,9 @@ class GeneralAnswer extends StatelessWidget {
             ),
           ),
         if (text.trim().isNotEmpty)
-          GestureDetector(
-            onLongPress: () => _copy(context, text),
+          // H2b (M2): a long press lifts the answer, its menu docks
+          MessagePress(
+            source: text,
             // H2b: an answer that streams comes in evenly, with a caret
             child: streaming
                 ? StreamingText(key: ValueKey('stream.${m.id}'), data: text)
@@ -967,16 +969,6 @@ class GeneralAnswer extends StatelessWidget {
           ),
       ],
     );
-  }
-
-  static void _copy(BuildContext context, String text) {
-    context.haptic(HapticRecipe.copy);
-    unawaited(Clipboard.setData(ClipboardData(text: text)));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).chatCopied)),
-      );
   }
 
   Widget _footer(BuildContext context) {
@@ -1024,7 +1016,7 @@ class GeneralAnswer extends StatelessWidget {
                 tooltip: l.copy,
                 padding: EdgeInsets.zero,
                 iconSize: 16,
-                onPressed: () => _copy(context, m.content),
+                onPressed: () => copyWithNote(context, m.content),
                 icon: SymbolIcon(DelveIcons.copy, size: 16, color: d.textMuted),
               ),
             ),

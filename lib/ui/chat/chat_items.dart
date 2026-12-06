@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
 
 import '../../api/models/models.dart';
 import '../../api/protocol.dart';
@@ -19,26 +18,17 @@ import '../widgets/status_ui.dart';
 import 'approval_motion.dart';
 import 'attachments.dart';
 import 'markdown.dart';
+import 'message_press.dart';
 import 'screen_context.dart';
 import 'send_flight.dart';
 import 'streaming_text.dart';
 import 'thinking_block.dart';
 import 'tool_step_card.dart';
 
-void _copyWithNote(BuildContext context, String text) {
-  context.haptic(HapticRecipe.copy);
-  unawaited(Clipboard.setData(ClipboardData(text: text)));
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context).chatCopied)),
-    );
-}
-
 /// The user's message: surface-2 bubble on the right (radius 16/16/4/16),
 /// at most 86 % wide, its photos and files above it, above them the phone
-/// screen that went with it (V2b). Long press copies (the desktop: right
-/// click, Copy).
+/// screen that went with it (V2b). A long press lifts it and opens its menu
+/// (H2b, [MessagePress]; the desktop: right click, Copy).
 class UserBubble extends StatelessWidget {
   const UserBubble({
     super.key,
@@ -61,7 +51,6 @@ class UserBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -90,33 +79,33 @@ class UserBubble extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: Align(
               alignment: Alignment.centerRight,
-              child: GestureDetector(
-                onLongPress: () => _copyWithNote(context, text),
-                child: DesktopMenuRegion(
-                  items: () => [
-                    DesktopMenuItem(
-                      key: const Key('msg.menu.copy'),
-                      icon: DelveIcons.copy,
-                      label: AppLocalizations.of(context).desktopMenuCopy,
-                      onSelected: () => _copyWithNote(context, text),
+              child: DesktopMenuRegion(
+                items: () => [
+                  DesktopMenuItem(
+                    key: const Key('msg.menu.copy'),
+                    icon: DelveIcons.copy,
+                    label: AppLocalizations.of(context).desktopMenuCopy,
+                    onSelected: () => copyWithNote(context, text),
+                  ),
+                ],
+                // H2b: where a sent message lands ([SendFlight])
+                child: SendLanding(
+                  text: text,
+                  // H2b (M2): a long press lifts it, its menu docks
+                  child: MessagePress(
+                    source: text,
+                    markdown: false,
+                    end: true,
+                    bubble: const BorderRadius.only(
+                      topLeft: Radius.circular(DelveTokens.rlg),
+                      topRight: Radius.circular(DelveTokens.rlg),
+                      bottomLeft: Radius.circular(DelveTokens.rlg),
+                      bottomRight: Radius.circular(4),
                     ),
-                  ],
-                  // H2b: where a sent message lands ([SendFlight])
-                  child: SendLanding(
-                    text: text,
-                    child: Container(
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainer,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(DelveTokens.rlg),
-                          topRight: Radius.circular(DelveTokens.rlg),
-                          bottomLeft: Radius.circular(DelveTokens.rlg),
-                          bottomRight: Radius.circular(4),
-                        ),
                       ),
                       child: Text(text, style: context.text.bodyLarge),
                     ),
@@ -479,15 +468,18 @@ class RunBlock extends StatelessWidget {
           key: ValueKey('text.${message.id}'),
           rail: railColor,
           node: nodeColor,
-          child: GestureDetector(
-            onLongPress: () => _copyWithNote(context, message.content),
+          // H2b (M2): a long press lifts the answer, its menu docks
+          child: MessagePress(
+            source: live != null && live.text.isNotEmpty
+                ? live.text
+                : message.content,
             child: DesktopMenuRegion(
               items: () => [
                 DesktopMenuItem(
                   key: const Key('msg.menu.copy'),
                   icon: DelveIcons.copy,
                   label: l.desktopMenuCopy,
-                  onSelected: () => _copyWithNote(context, message.content),
+                  onSelected: () => copyWithNote(context, message.content),
                 ),
                 if (onInspect case final inspect?)
                   DesktopMenuItem(

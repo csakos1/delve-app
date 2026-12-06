@@ -32,6 +32,7 @@ import '../chat/arrival.dart';
 import '../chat/attachments.dart';
 import '../chat/chat_items.dart';
 import '../chat/composer.dart';
+import '../chat/message_press.dart';
 import '../chat/new_below.dart';
 import '../chat/usage.dart';
 import '../desktop/areas.dart';
@@ -134,6 +135,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// The message field (filled from [ChatScreen.draft]).
   late final TextEditingController _text;
 
+  /// Its focus: a quote from a message's menu moves it there (H2b).
+  final FocusNode _field = FocusNode(debugLabel: 'composer');
+
   /// The desktop's chat keys go to the chat that is open (L2b2).
   late final ChatCommandSlot _slot;
   late final ChatCommands _commands = ChatCommands(
@@ -223,6 +227,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _opened?.close();
     _attachments.dispose();
     _text.dispose();
+    _field.dispose();
     _list.dispose();
     super.dispose();
   }
@@ -496,6 +501,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onAdd: canAttach ? () => unawaited(_addAttachments()) : null,
       attachmentsAllowed: connected,
       controller: _text,
+      focusNode: _field,
       onPaste: DesktopLayout.of(context) ? _paste : null,
       autofocus: autofocus,
     );
@@ -684,43 +690,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       appBar: _ChatAppBar(title: l.newChat, desktop: DesktopLayout.of(context)),
-      body: DesktopDropZone(
-        onPaths: _dropped,
-        child: ReadingColumn(
-          child: Column(
-            children: [
-              if (_offersKinds && sent == null) _kindSwitch(ChatKind.agent),
-              Expanded(
-                child: UnderBarFade(
-                  fadeKey: const Key('chat.fade'),
-                  child: sent == null
-                      ? _NewChatIntro(host: host.split('.').first)
-                      : ListView(
-                          reverse: true,
-                          padding: _listPadding,
-                          children: [sent],
-                        ),
+      body: MessageMenuScope(
+        onQuote: _quote,
+        child: DesktopDropZone(
+          onPaths: _dropped,
+          child: ReadingColumn(
+            child: Column(
+              children: [
+                if (_offersKinds && sent == null) _kindSwitch(ChatKind.agent),
+                Expanded(
+                  child: UnderBarFade(
+                    fadeKey: const Key('chat.fade'),
+                    child: sent == null
+                        ? _NewChatIntro(host: host.split('.').first)
+                        : ListView(
+                            reverse: true,
+                            padding: _listPadding,
+                            children: [sent],
+                          ),
+                  ),
                 ),
-              ),
-              if (widget.draft?.watchHint ?? false)
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _text,
-                  // gone once something is typed or sent
-                  builder: (_, value, _) => value.text.isEmpty && sent == null
-                      ? _WatchHint(onPick: _fillExample)
-                      : const SizedBox.shrink(),
+                if (widget.draft?.watchHint ?? false)
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _text,
+                    // gone once something is typed or sent
+                    builder: (_, value, _) => value.text.isEmpty && sent == null
+                        ? _WatchHint(onPick: _fillExample)
+                        : const SizedBox.shrink(),
+                  ),
+                // the desktop's new chat: the composer has the focus (27W-2h)
+                _composer(
+                  connected: connected,
+                  thinking: _newThinking,
+                  autofocus: DesktopLayout.of(context),
                 ),
-              // the desktop's new chat: the composer has the focus (27W-2h)
-              _composer(
-                connected: connected,
-                thinking: _newThinking,
-                autofocus: DesktopLayout.of(context),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// A message's Quote (H2b): "> …" into the field, which takes the focus.
+  void _quote(String quote) {
+    insertQuote(_text, quote);
+    _field.requestFocus();
   }
 
   /// An example fills the composer; a `<film>` placeholder is selected.
@@ -844,98 +859,101 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
         ],
       ),
-      body: DesktopDropZone(
-        onPaths: _dropped,
-        child: ReadingColumn(
-          child: Column(
-            children: [
-              if (finding) ChatFindBar(find: _find, count: matches.length),
-              Expanded(
-                // H2b: new items below while it is scrolled up
-                child: NewBelow(
-                  controller: _list,
-                  count: items.length,
-                  waiting: waiting ?? const {},
-                  arrivedWaiting: arrivedApprovals,
-                  child: UnderBarFade(
-                    fadeKey: const Key('chat.fade'),
-                    child: DesktopSelectable(
-                      child: ListView.builder(
-                        key: const Key('chat.list'),
-                        controller: _list,
-                        reverse: true,
-                        padding: _listPadding,
-                        // while searching every item is built, so a match far up
-                        // can be scrolled to
-                        cacheExtent: finding ? 100000 : null,
-                        itemCount: items.length,
-                        // reversed: the newest item sits at the bottom, next to the
-                        // composer, and stays there while text streams in; the gap
-                        // above an item is its own (it opens with it, H2b)
-                        itemBuilder: (_, i) {
-                          final at = items.length - 1 - i;
-                          final item = items[at];
-                          final key = item.key;
-                          final gap = at == 0 ? 0.0 : DelveTokens.space3;
-                          if (desktop && key != null) {
-                            return Padding(
-                              padding: EdgeInsets.only(top: gap),
-                              child: FindMark(
-                                key: _scroller.keyOf(key),
-                                current: finding && at == current,
+      body: MessageMenuScope(
+        onQuote: _quote,
+        child: DesktopDropZone(
+          onPaths: _dropped,
+          child: ReadingColumn(
+            child: Column(
+              children: [
+                if (finding) ChatFindBar(find: _find, count: matches.length),
+                Expanded(
+                  // H2b: new items below while it is scrolled up
+                  child: NewBelow(
+                    controller: _list,
+                    count: items.length,
+                    waiting: waiting ?? const {},
+                    arrivedWaiting: arrivedApprovals,
+                    child: UnderBarFade(
+                      fadeKey: const Key('chat.fade'),
+                      child: DesktopSelectable(
+                        child: ListView.builder(
+                          key: const Key('chat.list'),
+                          controller: _list,
+                          reverse: true,
+                          padding: _listPadding,
+                          // while searching every item is built, so a match far up
+                          // can be scrolled to
+                          cacheExtent: finding ? 100000 : null,
+                          itemCount: items.length,
+                          // reversed: the newest item sits at the bottom, next to the
+                          // composer, and stays there while text streams in; the gap
+                          // above an item is its own (it opens with it, H2b)
+                          itemBuilder: (_, i) {
+                            final at = items.length - 1 - i;
+                            final item = items[at];
+                            final key = item.key;
+                            final gap = at == 0 ? 0.0 : DelveTokens.space3;
+                            if (desktop && key != null) {
+                              return Padding(
+                                padding: EdgeInsets.only(top: gap),
+                                child: FindMark(
+                                  key: _scroller.keyOf(key),
+                                  current: finding && at == current,
+                                  child: item,
+                                ),
+                              );
+                            }
+                            if (key == null) {
+                              return Padding(
+                                padding: EdgeInsets.only(top: gap),
                                 child: item,
-                              ),
-                            );
-                          }
-                          if (key == null) {
-                            return Padding(
-                              padding: EdgeInsets.only(top: gap),
+                              );
+                            }
+                            return Arrival(
+                              key: Arrival.keyOf(key),
+                              arrive: arrived.contains(key),
+                              gap: gap,
                               child: item,
                             );
-                          }
-                          return Arrival(
-                            key: Arrival.keyOf(key),
-                            arrive: arrived.contains(key),
-                            gap: gap,
-                            child: item,
-                          );
-                        },
-                        findChildIndexCallback: desktop
-                            ? null
-                            : (key) => slots[key],
+                          },
+                          findChildIndexCallback: desktop
+                              ? null
+                              : (key) => slots[key],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (conversation != null && conversation.contextWarn)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    DelveTokens.space3,
-                    0,
-                    DelveTokens.space3,
-                    DelveTokens.space2,
-                  ),
-                  child: StatusBanner(
-                    key: const Key('chat.contextWarn'),
-                    kind: StatusKind.warn,
-                    icon: DelveIcons.warning,
-                    text: l.chatContextWarn(
-                      (conversation.contextPct ?? 0).round(),
+                if (conversation != null && conversation.contextWarn)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      DelveTokens.space3,
+                      0,
+                      DelveTokens.space3,
+                      DelveTokens.space2,
                     ),
-                    actionLabel: l.newChat,
-                    onAction: () => context.pushReplacement(Routes.newChat),
+                    child: StatusBanner(
+                      key: const Key('chat.contextWarn'),
+                      kind: StatusKind.warn,
+                      icon: DelveIcons.warning,
+                      text: l.chatContextWarn(
+                        (conversation.contextPct ?? 0).round(),
+                      ),
+                      actionLabel: l.newChat,
+                      onAction: () => context.pushReplacement(Routes.newChat),
+                    ),
                   ),
+                _composer(
+                  connected: connected,
+                  onStop: stopTarget == null
+                      ? null
+                      : () => unawaited(_stop(stopTarget.runId)),
+                  queued: data?.queuedCount ?? 0,
+                  thinking: _thinkingPending ?? conversation?.thinking ?? false,
                 ),
-              _composer(
-                connected: connected,
-                onStop: stopTarget == null
-                    ? null
-                    : () => unawaited(_stop(stopTarget.runId)),
-                queued: data?.queuedCount ?? 0,
-                thinking: _thinkingPending ?? conversation?.thinking ?? false,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

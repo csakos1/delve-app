@@ -7,11 +7,13 @@ import 'package:delve/data/db/store.dart';
 import 'package:delve/general/general_database.dart';
 import 'package:delve/general/model_catalog.dart';
 import 'package:delve/general/openrouter_client.dart';
+import 'package:delve/ui/chat/message_press.dart';
 import 'package:delve/ui/screens/general_settings_screen.dart'
     show promptSaveDelay;
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -466,6 +468,52 @@ void main() {
     expect(find.text('Kimi K3.1 Pro'), findsOneWidget, reason: 'the chip');
     // Kimi can think without having to: the pill is a switch again
     expect(find.byKey(const Key('general.thinking.lock')), findsNothing);
+  });
+
+  testWidgets('General: a long press on the answer – Copy as Markdown, then '
+      'Quote into the composer', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await openChat(tester);
+    final menu = find.byKey(const Key('msgPress.menu'));
+    final answer = find
+        .ancestor(
+          of: rich('Star and Finn.'),
+          matching: find.byType(MessagePress),
+        )
+        .first;
+    await tester.longPress(answer);
+    await tester.pumpAndSettle();
+    expect(menu, findsOneWidget);
+    await tester.tap(find.byKey(const Key('msgPress.markdown')));
+    await tester.pump();
+    expect(copied, 'Star and Finn.');
+    await tester.pumpAndSettle();
+    expect(menu, findsNothing);
+
+    await tester.longPress(answer);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('msgPress.quote')));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('composer.field')),
+    );
+    expect(field.controller!.text, '> Star and Finn.\n\n');
+    expect(field.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('General: tokens in the footer when switched on', (tester) async {

@@ -41,6 +41,7 @@ class Composer extends StatefulWidget {
     this.onAdd,
     this.attachmentsAllowed = true,
     this.controller,
+    this.focusNode,
     this.hintText,
     this.sendBlocked = false,
     this.onPaste,
@@ -84,6 +85,10 @@ class Composer extends StatefulWidget {
   /// otherwise the composer keeps its own.
   final TextEditingController? controller;
 
+  /// The field's focus, when the caller moves it there (a quote, H2b);
+  /// otherwise the composer keeps its own.
+  final FocusNode? focusNode;
+
   /// The desktop's Ctrl+V in the field: true when it attached what the
   /// clipboard holds (an image, files); otherwise the field pastes the text.
   final Future<bool> Function()? onPaste;
@@ -98,7 +103,7 @@ class Composer extends StatefulWidget {
 
 class _ComposerState extends State<Composer> with TickerProviderStateMixin {
   TextEditingController? _own;
-  final FocusNode _focus = FocusNode(debugLabel: 'composer');
+  FocusNode? _ownFocus;
   bool _sending = false;
 
   /// The message field and its text style (where a sent message leaves).
@@ -106,11 +111,15 @@ class _ComposerState extends State<Composer> with TickerProviderStateMixin {
   TextStyle? _fieldStyle;
 
   TextEditingController get _controller => widget.controller ?? _own!;
+  FocusNode get _focus => widget.focusNode ?? _ownFocus!;
 
   @override
   void initState() {
     super.initState();
     if (widget.controller == null) _own = TextEditingController();
+    if (widget.focusNode == null) {
+      _ownFocus = FocusNode(debugLabel: 'composer');
+    }
     _controller.addListener(_changed);
     widget.attachments?.addListener(_changed);
     // Enter from the desktop's list comes here (L2d2)
@@ -141,6 +150,12 @@ class _ComposerState extends State<Composer> with TickerProviderStateMixin {
       }
       _controller.addListener(_changed);
     }
+    if (oldWidget.focusNode != widget.focusNode) {
+      if (widget.focusNode == null) {
+        _ownFocus ??= FocusNode(debugLabel: 'composer');
+      }
+      PaneEntry.register(this, _focus);
+    }
   }
 
   void _changed() {
@@ -154,7 +169,7 @@ class _ComposerState extends State<Composer> with TickerProviderStateMixin {
     widget.attachments?.removeListener(_changed);
     widget.controller?.removeListener(_changed);
     _own?.dispose();
-    _focus.dispose();
+    _ownFocus?.dispose();
     super.dispose();
   }
 
