@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -8,6 +9,7 @@ import '../../files/remote_fs.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
+import 'hold_press.dart';
 import 'page_scaffolds.dart';
 
 /// Design 23 sizes (delve_tokens.json → files).
@@ -232,6 +234,7 @@ class FileRow extends StatelessWidget {
     this.mono = false,
     this.selecting = false,
     this.selected = false,
+    this.popIn = false,
   });
 
   final RemoteEntry entry;
@@ -246,21 +249,25 @@ class FileRow extends StatelessWidget {
   final VoidCallback onMenu;
 
   /// Long press (selection mode starts with this row); null: the menu.
+  /// It charges and fires at 450 ms ([HoldPress], H3).
   final VoidCallback? onLongPress;
   final bool selecting;
   final bool selected;
+
+  /// Its check pops in as it is built (the row that began a selection).
+  final bool popIn;
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
     final muted = context.delve.textMuted;
     final dim = entry.hidden || locked;
-    return Material(
+    final row = Material(
       color: selected ? cs.primaryContainer : Colors.transparent,
       child: InkWell(
         key: Key('files.row.${entry.name}'),
         onTap: onTap,
-        onLongPress: onLongPress ?? onMenu,
+        onLongPress: onLongPress == null ? onMenu : null,
         child: SizedBox(
           height: FilesTokens.row,
           child: Padding(
@@ -274,6 +281,7 @@ class FileRow extends StatelessWidget {
                   SelectBox(
                     key: Key('files.check.${entry.name}'),
                     on: selected,
+                    popIn: popIn,
                   ),
                   const SizedBox(width: 14),
                 ],
@@ -326,37 +334,107 @@ class FileRow extends StatelessWidget {
         ),
       ),
     );
+    // H3: the row gives as the hold charges; at 450 ms it fires
+    return onLongPress == null
+        ? row
+        : HoldPress(
+            key: Key('files.hold.${entry.name}'),
+            onFire: onLongPress,
+            child: row,
+          );
   }
 }
 
 /// 18 dp checkbox (23d): radius 3, 2 dp outline; on = signal fill and a
 /// check on-signal.
-class SelectBox extends StatelessWidget {
-  const SelectBox({super.key, required this.on});
+class SelectBox extends StatefulWidget {
+  const SelectBox({super.key, required this.on, this.popIn = false});
 
   final bool on;
+
+  /// It pops in as it is built (when [on]): the row that began a selection.
+  final bool popIn;
+
+  /// Where a pop starts (H3: the check pops out on the bouncy spring).
+  static const double popFrom = 0.6;
+
+  @override
+  State<SelectBox> createState() => _SelectBoxState();
+}
+
+class _SelectBoxState extends State<SelectBox>
+    with SingleTickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _pop;
+  bool _decided = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pop = AnimationController.unbounded(vsync: this, value: 1);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // first build only: reduced motion is read here, not in initState
+    if (_decided) return;
+    _decided = true;
+    if (widget.on && widget.popIn) _popOut();
+  }
+
+  @override
+  void didUpdateWidget(SelectBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.on && !oldWidget.on) _popOut();
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  void _popOut() {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _pop.animateWith(
+      SpringSimulation(
+        DelveMotion.bouncy,
+        SelectBox.popFrom,
+        1,
+        0,
+        snapToEnd: true,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
+    final on = widget.on;
     return Semantics(
       checked: on,
-      child: AnimatedContainer(
-        duration: DelveTokens.short,
-        width: FilesTokens.check,
-        height: FilesTokens.check,
-        decoration: BoxDecoration(
-          color: on ? context.delve.signal : Colors.transparent,
-          borderRadius: BorderRadius.circular(FilesTokens.checkRadius),
-          border: on ? null : Border.all(color: cs.outline, width: 2),
+      child: AnimatedBuilder(
+        animation: _pop,
+        builder: (context, child) =>
+            Transform.scale(scale: _pop.value, child: child),
+        child: AnimatedContainer(
+          duration: DelveTokens.short,
+          width: FilesTokens.check,
+          height: FilesTokens.check,
+          decoration: BoxDecoration(
+            color: on ? context.delve.signal : Colors.transparent,
+            borderRadius: BorderRadius.circular(FilesTokens.checkRadius),
+            border: on ? null : Border.all(color: cs.outline, width: 2),
+          ),
+          child: on
+              ? SymbolIcon(
+                  FileIcons.check,
+                  size: FilesTokens.checkIcon,
+                  color: context.delve.onSignal,
+                )
+              : null,
         ),
-        child: on
-            ? SymbolIcon(
-                FileIcons.check,
-                size: FilesTokens.checkIcon,
-                color: context.delve.onSignal,
-              )
-            : null,
       ),
     );
   }

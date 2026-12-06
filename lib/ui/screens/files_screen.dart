@@ -60,7 +60,7 @@ class FilesScreen extends ConsumerStatefulWidget {
 }
 
 class _FilesScreenState extends ConsumerState<FilesScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   late final FilesService _service = ref.read(filesServiceProvider);
   late final TerminalService _terminal = ref.read(terminalServiceProvider);
   late final ValueNotifier<bool> _wanted = ref.read(transfersWantedProvider);
@@ -75,6 +75,15 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
   final Set<String> _selected = {};
   String? _selectedIn;
   bool get _selecting => _selected.isNotEmpty;
+
+  /// The row whose long press began the selection: its check pops in (H3).
+  String? _popIn;
+
+  /// Trashes on their way (H3): their rows slide out to the left and their
+  /// room closes. [_gone]: the controllers of those over, until the frame
+  /// ends.
+  final List<_Leave> _leaves = [];
+  final List<AnimationController> _gone = [];
 
   // the desktop's table (L2c4c)
   late final ListCommandSlot _keys;
@@ -131,11 +140,29 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_finished?.cancel());
     _tick?.cancel();
+    // the tickers go before the mixin's check
+    for (final run in [for (final x in _leaves) x.run, ..._gone]) {
+      run.dispose();
+    }
+    _leaves.clear();
+    _gone.clear();
     super.dispose();
   }
 
   void _onFinished(Transfer t) {
     if (!mounted || !_visible) return;
+    // H3: the last of a batch done, the Files in sight: a confirm
+    final front = switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed => true,
+      _ => false,
+    };
+    final busy = _service.transfers.any(
+      (x) =>
+          x.state == TransferState.queued || x.state == TransferState.running,
+    );
+    if (t.state == TransferState.done && front && !busy) {
+      context.haptic(HapticRecipe.confirm, strength: 0.6);
+    }
     final l = AppLocalizations.of(context);
     final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     if (t.toDesktop) {
@@ -259,6 +286,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   void _tapRow(RemoteEntry e) {
     if (_selecting) {
+      // H3: one more (or one less) in the selection
+      context.haptic(HapticRecipe.segment);
       _toggle(e);
       return;
     }
@@ -286,6 +315,11 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   void _toggle(RemoteEntry e) {
     _terminal.lock.keepAlive();
+    // the row that begins a selection: its check pops in as it appears
+    if (_selected.isEmpty) {
+      _popIn = e.path;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _popIn = null);
+    }
     setState(() {
       _selectedIn = _service.path;
       if (!_selected.remove(e.path)) _selected.add(e.path);
@@ -307,12 +341,15 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     ];
   }
 
-  void _selectAll() => setState(() {
-    _selectedIn = _service.path;
-    _selected.addAll([
-      for (final e in _service.entries ?? const <RemoteEntry>[]) e.path,
-    ]);
-  });
+  void _selectAll() {
+    context.haptic(HapticRecipe.segment);
+    setState(() {
+      _selectedIn = _service.path;
+      _selected.addAll([
+        for (final e in _service.entries ?? const <RemoteEntry>[]) e.path,
+      ]);
+    });
+  }
 
   void _clip(List<RemoteEntry> items, {required bool cut}) {
     if (items.isEmpty) return;
@@ -345,14 +382,22 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     _endSelection();
     if (items.length == 1) return _toTrashOrDelete(items.single);
     if (!items.any(_service.canTrash)) return _deleteAllForever(items);
+    final leave = _leave(items.where(_service.canTrash).toList());
     final TrashResult r;
     try {
       r = await _service.moveAllToTrash(items);
     } on Exception catch (err) {
+      _stay(leave);
       _snack(l.filesTrashFailed(writeErrorText(l, err)));
       return;
     }
     if (!mounted) return;
+    // what did not go to the trash comes back
+    final gone = {for (final i in r.items) i.original};
+    _stay(leave, [
+      for (final p in leave?.ghosts.keys ?? const <String>[])
+        if (!gone.contains(p)) p,
+    ]);
     if (r.failed.isNotEmpty) {
       final (name, err) = r.failed.first;
       _snack(l.filesTrashFailedName(name, writeErrorText(l, err)));
@@ -377,6 +422,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   Future<void> _undoTrashAll(List<TrashItem> items) async {
     final l = AppLocalizations.of(context);
+    _back([for (final i in items) i.original]);
     final failed = await _service.restoreAll(items);
     if (failed.isNotEmpty) {
       _snack(l.trashRestoreFailed(writeErrorText(l, failed.first.$2)));
@@ -547,6 +593,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   Future<void> _toTrash(RemoteEntry e) async {
     final l = AppLocalizations.of(context);
+    final leave = _leave([e]);
     try {
       final item = await _service.moveToTrash(e);
       _snack(
@@ -558,14 +605,118 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
         ),
       );
     } on NoTrash {
+      _stay(leave);
       if (mounted) await _deleteForever(e, otherFs: true);
     } on Exception catch (err) {
+      _stay(leave);
       _snack(l.filesTrashFailed(writeErrorText(l, err)));
     }
   }
 
+  // ------------------------------------------------------- leaving rows
+
+  /// H3: [items] go to the trash – `whoosh`; on the phone their rows slide
+  /// out to the left and their room closes ([_Leave]). Null when nothing
+  /// moves (the desktop, reduced motion, rows not on the list).
+  _Leave? _leave(List<RemoteEntry> items) {
+    context.haptic(HapticRecipe.whoosh);
+    final list = _service.entries;
+    final dir = _service.path;
+    if (list == null ||
+        dir == null ||
+        _desktop ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return null;
+    }
+    final at = {for (var i = 0; i < list.length; i++) list[i].path: i};
+    final ghosts = {
+      for (final e in items)
+        if (at[e.path] case final i?) e.path: (i, e),
+    };
+    if (ghosts.isEmpty) return null;
+    final run = AnimationController(vsync: this, duration: _Leave.length);
+    final leave = _Leave(dir, run, ghosts);
+    setState(() => _leaves.add(leave));
+    unawaited(run.forward());
+    return leave;
+  }
+
+  /// These rows stay after all (the trash failed for them): back at once.
+  /// Null [paths]: all of [leave]'s.
+  void _stay(_Leave? leave, [Iterable<String>? paths]) {
+    if (leave == null || !mounted) return;
+    setState(() {
+      if (paths == null) {
+        leave.ghosts.clear();
+      } else {
+        paths.toList().forEach(leave.ghosts.remove);
+      }
+      if (leave.ghosts.isEmpty) _drop(leave);
+    });
+  }
+
+  /// Undo brings [paths] back: no leave keeps them hidden any more.
+  void _back(List<String> paths) {
+    for (final leave in [..._leaves]) {
+      _stay(leave, paths.where(leave.ghosts.containsKey));
+    }
+  }
+
+  /// [leave] is over: it stops now, its controller goes after the frame
+  /// (the list still listens to it now).
+  void _drop(_Leave leave) {
+    final run = leave.run..stop();
+    _leaves.remove(leave);
+    _gone.add(run);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_gone.remove(run)) run.dispose();
+    });
+  }
+
+  /// The rows on the list now: the folder's, and those that left it still
+  /// sliding out, back at their places. Leaves of another folder, and those
+  /// done whose rows the folder no longer has, are over.
+  List<RemoteEntry> _shown(String? dir, List<RemoteEntry> entries) {
+    if (_leaves.isEmpty) return entries;
+    final there = {for (final e in entries) e.path};
+    for (final leave in [..._leaves]) {
+      if (leave.dir != dir ||
+          (leave.run.isCompleted &&
+              leave.ghosts.keys.every((p) => !there.contains(p)))) {
+        _drop(leave);
+      }
+    }
+    final ghosts = [
+      for (final leave in _leaves)
+        if (!leave.run.isCompleted)
+          for (final g in leave.ghosts.entries)
+            if (!there.contains(g.key)) g.value,
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (ghosts.isEmpty) return entries;
+    final out = [...entries];
+    for (final (i, e) in ghosts) {
+      out.insert(math.min(i, out.length), e);
+    }
+    return out;
+  }
+
+  /// A leaving row: how far it has slid out (0–1) and how much of its room
+  /// is left (1–0); null for a row that stays.
+  ({double out, double room})? _leavingOf(String path) {
+    for (final leave in _leaves) {
+      if (!leave.ghosts.containsKey(path)) continue;
+      final t = leave.run.value;
+      return (
+        out: _Leave.slide.transform(t),
+        room: 1 - _Leave.close.transform(t),
+      );
+    }
+    return null;
+  }
+
   Future<void> _undoTrash(TrashItem item) async {
     final l = AppLocalizations.of(context);
+    _back([item.original]);
     try {
       await _service.restore(item, onConflict: ConflictChoice.keepBoth);
     } on Exception catch (err) {
@@ -1967,32 +2118,69 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
         ],
         child: Scrollbar(
           interactive: true,
-          child: ListView.builder(
-            key: const Key('files.list'),
-            // clear of the floating bar, and of the paste bar over it
-            padding: EdgeInsets.only(
-              bottom:
-                  MediaQuery.paddingOf(context).bottom +
-                  (s.clip != null && !_selecting
-                      ? FilesTokens.pasteBar + FilesTokens.pasteBarInset
-                      : 0),
-            ),
-            itemCount: entries.length,
-            itemExtent: FilesTokens.row,
-            itemBuilder: (context, i) {
-              final e = entries[i];
-              final meta = _meta(l, e, now);
-              final locked = e.isDir && s.countKnown(e) && s.countOf(e) == null;
-              return FileRow(
-                entry: e,
-                meta: meta,
-                mono: e.isLink,
-                locked: locked,
-                selecting: _selecting,
-                selected: _selected.contains(e.path),
-                onTap: () => _tapRow(e),
-                onMenu: () => _actions(e),
-                onLongPress: () => _toggle(e),
+          // H3: while rows leave for the trash the list follows them frame
+          // by frame (always here: the list keeps its scroll position)
+          child: AnimatedBuilder(
+            animation: Listenable.merge([for (final x in _leaves) x.run]),
+            builder: (context, _) {
+              final shown = _shown(s.path, entries);
+              final leaving = _leaves.isNotEmpty;
+              return ListView.builder(
+                key: const Key('files.list'),
+                // clear of the floating bar, and of the paste bar over it
+                padding: EdgeInsets.only(
+                  bottom:
+                      MediaQuery.paddingOf(context).bottom +
+                      (s.clip != null && !_selecting
+                          ? FilesTokens.pasteBar + FilesTokens.pasteBarInset
+                          : 0),
+                ),
+                itemCount: shown.length,
+                itemExtent: leaving ? null : FilesTokens.row,
+                itemExtentBuilder: leaving
+                    ? (i, _) => i >= shown.length
+                          ? null
+                          : FilesTokens.row *
+                                (_leavingOf(shown[i].path)?.room ?? 1)
+                    : null,
+                itemBuilder: (context, i) {
+                  final e = shown[i];
+                  final meta = _meta(l, e, now);
+                  final locked =
+                      e.isDir && s.countKnown(e) && s.countOf(e) == null;
+                  final row = FileRow(
+                    entry: e,
+                    meta: meta,
+                    mono: e.isLink,
+                    locked: locked,
+                    selecting: _selecting,
+                    selected: _selected.contains(e.path),
+                    popIn: _popIn == e.path,
+                    onTap: () => _tapRow(e),
+                    onMenu: () => _actions(e),
+                    onLongPress: () => _toggle(e),
+                  );
+                  final going = _leavingOf(e.path);
+                  if (going == null) return row;
+                  // its room closed (a finder would still see a 0 high row)
+                  if (going.room <= 0) return const SizedBox.shrink();
+                  // slides out to the left and fades; its room closes
+                  // under it (the row keeps its own height, clipped)
+                  return IgnorePointer(
+                    key: Key('files.leaving.${e.name}'),
+                    child: ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minHeight: FilesTokens.row,
+                        maxHeight: FilesTokens.row,
+                        child: FractionalTranslation(
+                          translation: Offset(-going.out, 0),
+                          child: Opacity(opacity: 1 - going.out, child: row),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               );
             },
           ),
@@ -2163,6 +2351,24 @@ class _NextInState extends State<_NextIn> {
       ),
     );
   }
+}
+
+/// A trash on its way (H3): its rows slide out to the left over the first
+/// part of [length] and their room closes over the rest. [ghosts]: each
+/// row's place on the list as it began – where it shows while it slides,
+/// after the folder no longer has it; done, a row still in the folder stays
+/// hidden until the folder lets it go.
+class _Leave {
+  _Leave(this.dir, this.run, this.ghosts);
+
+  /// The folder it is in.
+  final String dir;
+  final AnimationController run;
+  final Map<String, (int, RemoteEntry)> ghosts;
+
+  static const Duration length = Duration(milliseconds: 450);
+  static const Curve slide = Interval(0, 0.45, curve: Curves.easeInCubic);
+  static const Curve close = Interval(0.4, 1, curve: Curves.easeInOutCubic);
 }
 
 class _SkeletonRow extends StatelessWidget {

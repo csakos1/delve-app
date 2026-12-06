@@ -15,6 +15,7 @@ import '../../files/files_providers.dart';
 import '../../files/files_service.dart';
 import '../../files/pdf_pages.dart';
 import '../../files/remote_fs.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/files_ui.dart';
@@ -102,6 +103,9 @@ class _FilePreviewScreenState extends ConsumerState<FilePreviewScreen> {
   late final bool _text = _kind == PreviewKind.text;
   int _pdfPage = 0;
   int _pdfCount = 0;
+
+  /// The image the pages last came to rest on.
+  late int _rest = widget.args.index;
   bool _zoomed = false;
   bool _pinching = false;
   int _down = 0;
@@ -235,28 +239,42 @@ class _FilePreviewScreenState extends ConsumerState<FilePreviewScreen> {
     onPointerDown: (_) => _fingers(1),
     onPointerUp: (_) => _fingers(-1),
     onPointerCancel: (_) => _fingers(-1),
-    child: PageView.builder(
-      key: const Key('preview.pages'),
-      controller: _pages,
-      physics: _zoomed || _pinching
-          ? const NeverScrollableScrollPhysics()
-          : null,
-      itemCount: _entries.length,
-      onPageChanged: (i) => setState(() {
-        _index = i;
-        _zoomed = false;
-      }),
-      itemBuilder: (context, i) => _ImagePage(
-        key: ValueKey(_entries[i].path),
-        entry: _entries[i],
-        service: _service,
-        onDownload: _download,
-        onZoomed: (zoomed) {
-          if (zoomed != _zoomed && mounted) setState(() => _zoomed = zoomed);
-        },
+    child: NotificationListener<ScrollEndNotification>(
+      onNotification: _settled,
+      child: PageView.builder(
+        key: const Key('preview.pages'),
+        controller: _pages,
+        physics: _zoomed || _pinching
+            ? const NeverScrollableScrollPhysics()
+            : null,
+        itemCount: _entries.length,
+        onPageChanged: (i) => setState(() {
+          _index = i;
+          _zoomed = false;
+        }),
+        itemBuilder: (context, i) => _ImagePage(
+          key: ValueKey(_entries[i].path),
+          entry: _entries[i],
+          service: _service,
+          onDownload: _download,
+          onZoomed: (zoomed) {
+            if (zoomed != _zoomed && mounted) setState(() => _zoomed = zoomed);
+          },
+        ),
       ),
     ),
   );
+
+  /// H3: a page settles on another image – `segment` 0.5 (a page turned
+  /// and let back is silent).
+  bool _settled(ScrollEndNotification n) {
+    if (n.depth != 0 || !_pages.hasClients) return false;
+    final page = _pages.page?.round();
+    if (page == null || page == _rest) return false;
+    _rest = page;
+    context.haptic(HapticRecipe.segment, strength: 0.5);
+    return false;
+  }
 
   void _fingers(int delta) {
     _down = math.max(0, _down + delta);

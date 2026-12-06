@@ -2,19 +2,23 @@ import 'dart:convert';
 
 import 'package:delve/files/pdf_pages.dart';
 import 'package:delve/files/transfer_notice.dart';
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/terminal/ssh_link.dart';
 import 'package:delve/terminal/terminal_lock.dart';
 import 'package:delve/theme/delve_colors.dart';
 import 'package:delve/ui/screens/files_screen.dart';
 import 'package:delve/ui/shell/nav_bar.dart';
+import 'package:delve/ui/widgets/files_ui.dart';
 import 'package:delve/ui/widgets/zoom.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'attachments_test.dart'
     show FakeAttachmentApi, FakePicker, FakePrep, file;
 import 'support/files_fakes.dart';
+import 'support/haptics_fakes.dart';
 import 'support/harness.dart';
 import 'support/terminal_fakes.dart';
 
@@ -22,6 +26,20 @@ Future<void> frames(WidgetTester t, [int n = 10]) async {
   for (var i = 0; i < n; i++) {
     await t.pump(const Duration(milliseconds: 50));
   }
+}
+
+/// What the phone played (the harness's fake), from the Files screen.
+FakeHaptics haptics(WidgetTester t) =>
+    ProviderScope.containerOf(
+          t.element(find.byType(FilesScreen, skipOffstage: false)),
+        ).read(hapticsPlatformProvider)
+        as FakeHaptics;
+
+/// Real time between two haptics (the 35 ms gap drops a second one); then
+/// a clean record.
+Future<void> quiet(WidgetTester t) async {
+  await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+  haptics(t).played.clear();
 }
 
 Finder navItem(String label) => find.descendant(
@@ -190,6 +208,7 @@ void main() {
         t.widget<Text>(find.byKey(const Key('preview.subtitle'))).data!;
     expect(title(), 'borito.png');
     expect(subtitle(), startsWith('1 / 2 · ~/Documents/hajos/evkonyv'));
+    await quiet(t);
     await t.fling(
       find.byKey(const Key('preview.pages')),
       const Offset(-400, 0),
@@ -198,6 +217,8 @@ void main() {
     await frames(t, 20);
     expect(title(), 'hatlap.png');
     expect(subtitle(), startsWith('2 / 2'));
+    // H3b: the page settles on the next image: a light segment
+    expect(haptics(t).names, ['tick 0.40']);
     // two fingers down: a pinch, the pages stand still until both are up
     PageView pager() =>
         t.widget<PageView>(find.byKey(const Key('preview.pages')));
@@ -1107,6 +1128,76 @@ void main() {
             .evaluate()
             .isNotEmpty,
       );
+      // H3b: the last of the batch done, the Files in sight: a confirm
+      expect(haptics(t).names, contains('click 0.30 + click 0.60'));
+    });
+
+    testWidgets('H3b: a long press charges and fires – the row gives, its '
+        'check pops in; a tap on another row ticks', (t) async {
+      await openFiles(t);
+      // the bar's capsule lands a while after the tab opens (a segment):
+      // the charge would be dropped next to it
+      await frames(t, 20);
+      await quiet(t);
+      double scale(Finder of) => t
+          .widget<Transform>(
+            find.descendant(of: of, matching: find.byType(Transform)).first,
+          )
+          .transform
+          .storage[0]; // x (getMaxScaleOnAxis counts z's 1)
+      final hold = find.byKey(const Key('files.hold.notes.txt'));
+      final g = await t.startGesture(t.getCenter(row('notes.txt')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 250));
+      expect(haptics(t).names, ['slowRise 0.35']);
+      expect(scale(hold), lessThan(1));
+      expect(find.byKey(const Key('files.select.count')), findsNothing);
+      await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+      await t.pump(const Duration(milliseconds: 250)); // past 450 ms: fired
+      expect(haptics(t).names, ['slowRise 0.35', 'click 1.00']);
+      await t.pump();
+      expect(count(t), '1 selected');
+      final check = find.byKey(const Key('files.check.notes.txt'));
+      expect(scale(check), lessThan(1), reason: 'it pops in');
+      await g.up();
+      await frames(t);
+      expect(scale(check), 1);
+      expect(scale(hold), 1);
+
+      await quiet(t);
+      await t.tap(row('file2.log'));
+      await t.pump();
+      expect(haptics(t).names, ['tick 0.80']);
+      await frames(t);
+      expect(count(t), '2 selected');
+    });
+
+    testWidgets('H3b: a row to the trash slides out to the left and its room '
+        'closes, with a whoosh', (t) async {
+      await openFiles(t);
+      await frames(t, 20);
+      await t.tap(find.byKey(const Key('files.menu.notes.txt')));
+      await frames(t);
+      await quiet(t);
+      await t.tap(find.byKey(const Key('files.act.trash')));
+      await t.pump();
+      expect(haptics(t).names, contains('quickFall 0.60'));
+      final leaving = find.byKey(const Key('files.leaving.notes.txt'));
+      await t.pump(const Duration(milliseconds: 120));
+      expect(leaving, findsOneWidget);
+      final slid = t.widget<FractionalTranslation>(
+        find.descendant(
+          of: leaving,
+          matching: find.byType(FractionalTranslation),
+        ),
+      );
+      expect(slid.translation.dx, lessThan(0));
+      await t.pump(const Duration(milliseconds: 200));
+      expect(t.getSize(leaving).height, lessThan(FilesTokens.row));
+      await frames(t);
+      expect(leaving, findsNothing);
+      expect(row('notes.txt'), findsNothing);
+      expect(find.byKey(const Key('files.trashed')), findsOneWidget);
     });
   });
 }
