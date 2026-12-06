@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The app icon for the desktop (design "App icon", concept B "D of depth"): the middle
-     72 of the Android adaptive icon's 108 canvas on its background colour, the corners
-     of the legacy launcher PNGs (radius 13.5 of 72). The paths are those of
-     android/app/src/main/res/drawable/ic_launcher_foreground.xml: change both together.
-     tool/linux-install.py copies it into the user's icon theme. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="18 18 72 72">
-  <rect x="18" y="18" width="72" height="72" rx="13.5" fill="#111213"/>
-  <g transform="translate(2 0)">
-    <path fill="#ECEEF0" d="M36,31H52A23,23 0 0 1 52,77H36A3,3 0 0 1 33,74V34A3,3 0 0 1 36,31Z"/>
-    <path fill="#7A7D83" d="M42.5,37.5H53A17.5,17.5 0 0 1 53,72.5H42.5A3,3 0 0 1 39.5,69.5V40.5A3,3 0 0 1 42.5,37.5Z"/>
-    <path fill="#323438" d="M48,44H54A12,12 0 0 1 54,68H48A2,2 0 0 1 46,66V46A2,2 0 0 1 48,44Z"/>
-    <path fill="#111213" d="M54,50.5H55A6.5,6.5 0 0 1 55,63.5H54A2,2 0 0 1 52,61.5V52.5A2,2 0 0 1 54,50.5Z"/>
-    <path fill="#6394F0" d="M54.5,58H58A1.5,1.5 0 0 1 59.5,59.5V59.5A1.5,1.5 0 0 1 58,61H54.5A1.5,1.5 0 0 1 53,59.5V59.5A1.5,1.5 0 0 1 54.5,58Z"/>
-  </g>
+<!-- The app icon for the desktop (design "App icon", F1a "the D in two planes"): a white plate
+     with the corners of the legacy launcher PNGs (radius 13.5 of 72), the glyph centred by its
+     box. The paths are those of android/app/src/main/res/drawable/ic_launcher_foreground.xml,
+     moved 4.68 left and 1.04 up (the Android file is placed for a circle): change both together.
+     Below 24 px hu.csakos.delve-small.svg is used. tool/linux-install.py copies both into the
+     user's icon theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 72 72">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="37.93" y1="13.85" x2="37.93" y2="62">
+      <stop offset="0" stop-color="#A8A8FF"/>
+      <stop offset="1" stop-color="#6394F0"/>
+    </linearGradient>
+  </defs>
+  <rect width="72" height="72" rx="13.5" fill="#FFFFFF"/>
+  <path fill="#1D386A" d="M18.67,10H31.19A24.07,24.07 0 0 1 31.19,58.15H18.67A5.78,5.78 0 0 1 12.89,52.37V15.78A5.78,5.78 0 0 1 18.67,10Z"/>
+  <path fill="url(#g)" d="M22.52,13.85H35.04A24.07,24.07 0 0 1 35.04,62H22.52A5.78,5.78 0 0 1 16.74,56.22V19.63A5.78,5.78 0 0 1 22.52,13.85Z"/>
+  <path fill="#1D386A" d="M30.22,24.06H34.27A13.87,13.87 0 0 1 34.27,51.79H30.22A2.89,2.89 0 0 1 27.33,48.9V26.95A2.89,2.89 0 0 1 30.22,24.06Z"/>
+  <path fill="#D6E4FF" d="M33.4,42.16H38.6A2.21,2.21 0 0 1 38.6,46.59H33.4A2.21,2.21 0 0 1 33.4,42.16Z"/>
 </svg>

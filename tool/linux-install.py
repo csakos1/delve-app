@@ -8,7 +8,8 @@
 - the launcher entry is ~/.local/share/applications/hu.csakos.delve.desktop - its name
   is the window's app id, so the compositor, the task bar and the notification daemon
   find the icon;
-- the icon is ~/.local/share/icons/hicolor/scalable/apps/hu.csakos.delve.svg.
+- the icon is ~/.local/share/icons/hicolor/scalable/apps/hu.csakos.delve.svg, and its small
+  form (no back plane) the same name in hicolor/16x16/apps and hicolor/22x22/apps.
 
 A second run is an update. The new bundle is copied next to the old one and the two
 are swapped, so a running Delve is not broken: it stays the old version until it is
@@ -32,6 +33,9 @@ ROOT = Path(__file__).resolve().parent.parent
 APP_ID = "hu.csakos.delve"  # APPLICATION_ID in linux/CMakeLists.txt: the window's app id
 BINARY = "delve"  # BINARY_NAME in linux/CMakeLists.txt
 ICON = ROOT / "linux" / "packaging" / f"{APP_ID}.svg"
+# below 24 px the icon drops its back plane (design "App icon", F1a: the small form)
+ICON_SMALL = ROOT / "linux" / "packaging" / f"{APP_ID}-small.svg"
+SMALL_SIZES = ("16x16", "22x22")
 ARCH = {"x86_64": "x64", "aarch64": "arm64"}
 
 # what a release bundle has: without lib/libapp.so it is a debug build
@@ -63,6 +67,10 @@ def icon_theme() -> Path:
 
 def icon_file() -> Path:
     return icon_theme() / "scalable" / "apps" / f"{APP_ID}.svg"
+
+
+def small_icon_files() -> list[Path]:
+    return [icon_theme() / size / "apps" / f"{APP_ID}.svg" for size in SMALL_SIZES]
 
 
 def default_bundle() -> Path:
@@ -209,9 +217,10 @@ def install(bundle: Path) -> int:
         print(f"{bundle} is not a release bundle (missing: {', '.join(missing)})")
         print("build it first: flutter build linux --release")
         return 1
-    if not ICON.is_file():
-        print(f"{ICON} is missing")
-        return 1
+    for source in (ICON, ICON_SMALL):
+        if not source.is_file():
+            print(f"{source} is missing")
+            return 1
 
     dest = app_dir()
     exe = dest / BINARY
@@ -233,9 +242,10 @@ def install(bundle: Path) -> int:
         os.rename(fresh, dest)
     print(f"{short(dest)}: {'updated' if update else 'installed'}")
 
-    icon = icon_file()
-    changed = write_if_changed(icon, ICON.read_text())
-    print(f"{short(icon)}: {'written' if changed else 'already there'}")
+    icons = [(icon_file(), ICON)] + [(small, ICON_SMALL) for small in small_icon_files()]
+    for icon, source in icons:
+        changed = write_if_changed(icon, source.read_text())
+        print(f"{short(icon)}: {'written' if changed else 'already there'}")
     entry = desktop_file()
     changed = write_if_changed(entry, desktop_entry(exe))
     print(f"{short(entry)}: {'written' if changed else 'already there'}")
@@ -251,7 +261,13 @@ def install(bundle: Path) -> int:
 def uninstall() -> int:
     dest = app_dir()
     alive = running(dest)
-    targets = [dest, desktop_file(), icon_file(), *leftovers(dest.parent)]
+    targets = [
+        dest,
+        desktop_file(),
+        icon_file(),
+        *small_icon_files(),
+        *leftovers(dest.parent),
+    ]
     for path in targets:
         if path.exists() or path.is_symlink():
             remove(path)

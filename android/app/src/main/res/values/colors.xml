@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- the app's background (surface #111213): icon background, launch window -->
-    <color name="ic_launcher_background">#111213</color>
+    <!-- the launcher icon's background layer (design "App icon", F1a): a white tile, like
+         the system apps' new icons next to it on the home screen -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- the app's background (surface #111213): the launch window and the window behind
+         Flutter; Android 12+ draws the white icon on it in the system splash -->
+    <color name="app_background">#111213</color>
 </resources>

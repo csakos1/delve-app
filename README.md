@@ -114,13 +114,15 @@ reached over Tailscale only.
   Dart takes it, and copies the shared content into the app's cache (files over 20 MB are
   not copied). Before pairing the share waits.
 
-- Icon and signing — the design's "App icon" (concept B, "D of depth": a D cut into four
-  contour layers with the cyan cursor at the deepest point): adaptive launcher icon with
-  a monochrome layer for themed icons, legacy PNGs, a white notification icon tinted with
-  the accent, a dark launch window, and the mark next to "Delve" on the new chat
-  (`DelveMark`, drawn from the same geometry). Release builds are signed with the key
-  from `android/key.properties` when it is there (see Development); otherwise with the
-  debug key.
+- Icon and signing — the design's "App icon" (F1a, "the D in two planes": a navy back plane
+  behind a front D with a lavender → signal gradient, a light cursor in the counter, on a
+  white tile; placed for the Pixel's circle, so the D is the same distance from the edge
+  where it comes closest): adaptive launcher icon with a monochrome layer for themed
+  icons, legacy PNGs, a white notification icon tinted with the signal blue, a dark
+  launch window (`app_background`; the icon's own background is `ic_launcher_background`),
+  and the mark next to "Delve" on the new chat (`DelveMark`, drawn from the same
+  geometry). Release builds are signed with the key from `android/key.properties` when it
+  is there (see Development); otherwise with the debug key.
 
 - W3: watches — what the agent checks on a schedule for the user (listings, tickets),
   made and changed in a chat. More → Watches lists them with their state and new hits
@@ -670,10 +672,12 @@ python3 tool/linux-install.py --uninstall
 `tool/linux-install.py` needs no root. It copies the bundle to `~/.local/opt/delve` and writes
 a launcher entry (`~/.local/share/applications/hu.csakos.delve.desktop`) and the icon
 (`~/.local/share/icons/hicolor/scalable/apps/hu.csakos.delve.svg`, from `linux/packaging/` –
-the Android icon's paths on its background). The entry is named after the window's app id
-(`APPLICATION_ID` in `linux/CMakeLists.txt`): that is how the compositor, a task bar and the
-notification daemon find the icon. An update copies the new bundle next to the old one and
-swaps them, so a running Delve keeps working and stays the old version until it is restarted.
+the Android icon's paths on a white plate, centred by their box; in `16x16/` and `22x22/` the
+small form without the back plane, from `hu.csakos.delve-small.svg`). The entry is named
+after the window's app id (`APPLICATION_ID` in `linux/CMakeLists.txt`): that is how the
+compositor, a task bar and the notification daemon find the icon. An update copies the new
+bundle next to the old one and swaps them, so a running Delve keeps working and stays the old
+version until it is restarted.
 **One instance:** starting Delve while it runs opens no second window – the running one comes
 to the front (the runner is a unique `GApplication`; a second launch only activates the first
 and exits, and under Hyprland also focuses the window by its class, since the compositor may

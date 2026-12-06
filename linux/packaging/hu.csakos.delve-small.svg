@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The app icon's small form, for 16 and 22 px (design "App icon", F1a): the same plate, the
+     front D and the cursor only, no back plane, centred by its box. tool/linux-install.py puts
+     it into the icon theme's 16x16 and 22x22 folders as hu.csakos.delve.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="36" y1="11.93" x2="36" y2="60.07">
+      <stop offset="0" stop-color="#A8A8FF"/>
+      <stop offset="1" stop-color="#6394F0"/>
+    </linearGradient>
+  </defs>
+  <rect width="72" height="72" rx="13.5" fill="#FFFFFF"/>
+  <path fill="url(#g)" d="M20.59,11.93H33.11A24.07,24.07 0 0 1 33.11,60.07H20.59A5.78,5.78 0 0 1 14.81,54.3V17.7A5.78,5.78 0 0 1 20.59,11.93Z"/>
+  <path fill="#1D386A" d="M28.3,22.13H32.34A13.87,13.87 0 0 1 32.34,49.87H28.3A2.89,2.89 0 0 1 25.41,46.98V25.02A2.89,2.89 0 0 1 28.3,22.13Z"/>
+  <path fill="#D6E4FF" d="M31.47,40.24H36.67A2.21,2.21 0 0 1 36.67,44.67H31.47A2.21,2.21 0 0 1 31.47,40.24Z"/>
+</svg>
