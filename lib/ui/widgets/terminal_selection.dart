@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/terminal_connection.dart';
 import '../../terminal/terminal_theme.dart';
@@ -243,7 +244,11 @@ class _TerminalSelectionLayerState extends State<TerminalSelectionLayer> {
     final cell = render.getCellOffset(
       Offset(aim.dx, aim.dy.clamp(0.0, math.max(0.0, height - 1))),
     );
-    widget.connection.dragSelectionTo(cell);
+    final c = widget.connection;
+    final before = c.selection.selection;
+    c.dragSelectionTo(cell);
+    // H3: the end moved on by a cell (or more): a grain
+    if (c.selection.selection != before) context.haptic(HapticRecipe.grain);
   }
 
   /// The handle dragged onto the pane's first or last row, towards that

@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/layout.dart';
 import '../../app/router.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/ssh_link.dart';
 import '../../terminal/terminal_service.dart';
@@ -20,6 +20,11 @@ import 'terminal_ui.dart';
 /// 22a tab bar: one tab per tmux session (T3). Tap = switch; long press and
 /// let go = the tab's menu; long press and drag = move it. [trailing]: `+`
 /// and `⋯`, pinned right; the tabs scroll under a fade.
+///
+/// H3 (M6 · B “Tight”): a tab taken up lifts to 1.03 on the snappy spring
+/// with `elevation-1` (`pickUp`), each tab it passes ticks (`segment` 0.5),
+/// and it lands on the gentle curve, no bounce (`drop`, as it lands in its
+/// new place). Reduced motion: no lift in size, the shadow stays.
 class TerminalTabBar extends StatefulWidget {
   const TerminalTabBar({
     super.key,
@@ -54,6 +59,23 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
   int? _dragFrom;
   Rect? _dragRect;
 
+  /// The tabs' places as the drag began, where the finger went down, and
+  /// the slot the dragged tab is over now (a tick at each change).
+  List<Rect?> _starts = const [];
+  double _downX = 0;
+  int _slot = 0;
+
+  /// The lift of a tab taken up (snappy) and its landing (gentle).
+  static const double lift = 1.03;
+  static const Duration _lifts = Duration(milliseconds: 250);
+  static final Curve _up = SpringCurve(
+    DelveMotion.snappy,
+    _lifts.inMicroseconds / 1e6,
+  );
+  static final Curve _down = FlippedCurve(
+    SpringCurve(DelveMotion.gentle, _lifts.inMicroseconds / 1e6),
+  );
+
   Rect? _rectOf(int index) {
     final place = _places[widget.tabs[index].id];
     if (place == null || !place.mounted) return null;
@@ -66,7 +88,29 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
     // where the tab is before the drag takes it off the bar
     _dragFrom = index;
     _dragRect = _rectOf(index);
-    unawaited(HapticFeedback.selectionClick());
+    _starts = [for (var i = 0; i < widget.tabs.length; i++) _rectOf(i)];
+    _slot = index;
+    context.haptic(HapticRecipe.pickUp);
+  }
+
+  /// The finger moved while a tab is held: the slot it is over – a tab is
+  /// passed when the dragged one's leading edge crosses its middle, as the
+  /// list decides – ticks when it changes.
+  void _dragged(PointerMoveEvent e) {
+    final from = _dragFrom;
+    final rect = _dragRect;
+    if (from == null || rect == null) return;
+    final dx = e.position.dx - _downX;
+    var slot = from;
+    for (var i = 0; i < _starts.length; i++) {
+      final other = _starts[i];
+      if (i == from || other == null) continue;
+      if (i > from && rect.right + dx >= other.center.dx) slot++;
+      if (i < from && rect.left + dx <= other.center.dx) slot--;
+    }
+    if (slot == _slot) return;
+    _slot = slot;
+    context.haptic(HapticRecipe.segment, strength: 0.5);
   }
 
   void _ended(int insert) {
@@ -74,6 +118,7 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
     final rect = _dragRect;
     _dragFrom = null;
     _dragRect = null;
+    _starts = const [];
     // let go where it was (the insert index counts the dragged tab, so one
     // more when it came back from the right): the menu, not a move
     if (from == null ||
@@ -120,11 +165,19 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
             itemCount: tabs.length,
             onReorderStart: _started,
             onReorderEnd: _ended,
-            onReorder: (from, to) => onMove(from, to > from ? to - 1 : to),
-            proxyDecorator: (child, _, _) => Material(
-              color: cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(DelveTokens.rsm),
-              child: child,
+            // called as the tab lands in its new place
+            onReorder: (from, to) {
+              final at = to > from ? to - 1 : to;
+              if (at != from) context.haptic(HapticRecipe.drop);
+              onMove(from, at);
+            },
+            proxyDecorator: (child, _, animation) => _Lifted(
+              animation: animation,
+              child: Material(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(DelveTokens.rsm),
+                child: child,
+              ),
             ),
             itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
               key: ValueKey(tabs[i].id),
@@ -140,7 +193,14 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
           Expanded(
             child: Stack(
               children: [
-                Positioned.fill(child: list),
+                Positioned.fill(
+                  // where a drag began and where it is (the slot's ticks)
+                  child: Listener(
+                    onPointerDown: (e) => _downX = e.position.dx,
+                    onPointerMove: _dragged,
+                    child: list,
+                  ),
+                ),
                 Positioned(
                   top: 0,
                   bottom: 0,
@@ -162,6 +222,50 @@ class _TerminalTabBarState extends State<TerminalTabBar> {
           ...widget.trailing,
         ],
       ),
+    );
+  }
+}
+
+/// A tab taken up: [animation] (the list's 0 → 1 as it lifts, back as it
+/// drops) lifts it to [_TerminalTabBarState.lift] with `elevation-1` –
+/// snappy up, gentle down; with reduced motion only the shadow.
+class _Lifted extends StatelessWidget {
+  const _Lifted({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final t = animation.value;
+        final a = animation.status.isForwardOrCompleted
+            ? _TerminalTabBarState._up.transform(t)
+            : _TerminalTabBarState._down.transform(t);
+        final shadow = a.clamp(0.0, 1.0);
+        return Transform.scale(
+          scale: reduced ? 1 : 1 + (_TerminalTabBarState.lift - 1) * a,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(DelveTokens.rsm),
+              boxShadow: [
+                for (final s in DelveTokens.elevation1)
+                  BoxShadow(
+                    color: s.color.withValues(alpha: s.color.a * shadow),
+                    blurRadius: s.blurRadius,
+                    offset: s.offset,
+                    spreadRadius: s.spreadRadius,
+                  ),
+              ],
+            ),
+            child: child,
+          ),
+        );
+      },
+      child: child,
     );
   }
 }

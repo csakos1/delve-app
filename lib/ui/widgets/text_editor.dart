@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../files/text_edit.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/terminal_theme.dart';
 import '../../theme/delve_theme.dart';
@@ -426,7 +426,8 @@ class EditorKeys extends StatelessWidget {
           canRequestFocus: false,
           onTap: enabled
               ? () {
-                  unawaited(HapticFeedback.selectionClick());
+                  // H3: the key row's light tick (as the terminal's)
+                  context.haptic(HapticRecipe.keypress);
                   onKey(k);
                 }
               : null,

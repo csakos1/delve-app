@@ -203,6 +203,8 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
   /// Another tab to the front; the keyboard stays as it was.
   void _select(int index) {
     final ime = _imeUp;
+    // H3: a tab comes to the front
+    if (index != _service.activeIndex) context.haptic(HapticRecipe.segment);
     _service.select(index);
     if (ime) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _showKeyboard());
@@ -258,7 +260,8 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
 
   void _pinchFont(double size) {
     unawaited(_service.setFontSize(size));
-    unawaited(HapticFeedback.selectionClick());
+    // H3: a step of the size, lighter than a segment
+    context.haptic(HapticRecipe.segment, strength: 0.5);
     _chipTimer?.cancel();
     setState(() => _chip = true);
     _chipTimer = Timer(DelveTokens.pinchChip, () {
@@ -300,8 +303,9 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     _pressAt = global;
     final c = _conn;
     if (c == null) return;
+    // H3: the long press fires as the word is taken
     if (selectWordAt(_front?.viewKey.currentState, c.selection, global)) {
-      unawaited(Feedback.forLongPress(context));
+      context.haptic(HapticRecipe.fire);
     }
   }
 
@@ -309,7 +313,10 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     final from = _pressAt;
     final c = _conn;
     if (from == null || c == null) return;
+    final before = c.selection.selection;
     selectWordAt(_front?.viewKey.currentState, c.selection, from, global);
+    // H3: the selection grows (or gives back) a word: a grain
+    if (c.selection.selection != before) context.haptic(HapticRecipe.grain);
   }
 
   /// The desktop: a mouse drag selects the cells it passes (L2c4a).
@@ -384,6 +391,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text;
     if (!mounted || text == null || text.isEmpty) return;
+    context.haptic(HapticRecipe.copy);
     c.terminal.paste(text);
   }
 

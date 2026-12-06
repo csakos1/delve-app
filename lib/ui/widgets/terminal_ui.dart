@@ -12,6 +12,7 @@ import '../../terminal/terminal_connection.dart';
 import '../../terminal/terminal_theme.dart';
 import '../../theme/delve_theme.dart';
 import 'page_scaffolds.dart';
+import 'pressable.dart';
 
 /// The word for a connection state (tab semantics, tooltips).
 String connectionWord(AppLocalizations l, TermPhase phase) => switch (phase) {
@@ -442,14 +443,24 @@ class _ExtraKeysState extends State<ExtraKeys> {
     final keys = widget.connection.keys;
     final term = widget.connection.terminal;
     void key(TerminalKey k) {
-      unawaited(HapticFeedback.selectionClick());
+      context.haptic(HapticRecipe.keypress);
       term.keyInput(k);
     }
 
     void char(String c) {
-      unawaited(HapticFeedback.selectionClick());
+      context.haptic(HapticRecipe.keypress);
       term.textInput(c);
       keys.consumed();
+    }
+
+    // H3: a sticky key says where it went – armed, locked, let go
+    void sticky(VoidCallback tap, StickyState Function() now) {
+      tap();
+      context.haptic(switch (now()) {
+        StickyState.armed => HapticRecipe.armed,
+        StickyState.locked => HapticRecipe.locked,
+        StickyState.off => HapticRecipe.unlocked,
+      });
     }
 
     final cs = context.colors;
@@ -485,13 +496,13 @@ class _ExtraKeysState extends State<ExtraKeys> {
                       _Key('Esc', () => key(TerminalKey.escape)),
                       _Key(
                         'Ctrl',
-                        keys.tapCtrl,
+                        () => sticky(keys.tapCtrl, () => keys.ctrl),
                         sticky: keys.ctrl,
                         semantics: l.termKeyCtrl,
                       ),
                       _Key(
                         'Alt',
-                        keys.tapAlt,
+                        () => sticky(keys.tapAlt, () => keys.alt),
                         sticky: keys.alt,
                         semantics: l.termKeyAlt,
                       ),
@@ -622,32 +633,35 @@ class _Key extends StatelessWidget {
           key: ValueKey('terminal.key.${label ?? icon!.codePoint}'),
           canRequestFocus: false,
           onTap: onTap,
-          child: Center(
-            child: Container(
-              height: DelveTokens.chip,
-              constraints: const BoxConstraints(minWidth: 30),
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: s == StickyState.locked ? cs.primaryContainer : null,
-                borderRadius: BorderRadius.circular(DelveTokens.chip),
-                border: s == StickyState.armed
-                    ? Border.all(color: context.delve.signal, width: 1.5)
-                    : null,
-              ),
-              child: icon != null
-                  ? SymbolIcon(icon!, size: 18, color: color)
-                  : Text(
-                      label!,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.visible,
-                      style: DelveText.mono.copyWith(
-                        color: color,
-                        fontSize: big ? 15 : null,
-                        fontWeight: FontWeight.w500,
+          // H3: the key gives under the finger (squish)
+          child: Pressable(
+            child: Center(
+              child: Container(
+                height: DelveTokens.chip,
+                constraints: const BoxConstraints(minWidth: 30),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: s == StickyState.locked ? cs.primaryContainer : null,
+                  borderRadius: BorderRadius.circular(DelveTokens.chip),
+                  border: s == StickyState.armed
+                      ? Border.all(color: context.delve.signal, width: 1.5)
+                      : null,
+                ),
+                child: icon != null
+                    ? SymbolIcon(icon!, size: 18, color: color)
+                    : Text(
+                        label!,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        style: DelveText.mono.copyWith(
+                          color: color,
+                          fontSize: big ? 15 : null,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),

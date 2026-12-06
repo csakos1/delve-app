@@ -5,6 +5,8 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:xterm/xterm.dart';
 
+import '../../haptics/haptics.dart';
+import '../../haptics/list_edge.dart';
 import '../../terminal/terminal_connection.dart';
 import '../../terminal/terminal_service.dart';
 import '../../terminal/terminal_wheel.dart';
@@ -170,7 +172,10 @@ class _TerminalScrollLayerState extends State<TerminalScrollLayer>
     final to = (p.pixels - dy).clamp(p.minScrollExtent, p.maxScrollExtent);
     sc.jumpTo(to);
     // at either end a fling would go on unseen (see [_flingAtEnd])
-    if (to == p.minScrollExtent || to == p.maxScrollExtent) _stop();
+    if (to == p.minScrollExtent || to == p.maxScrollExtent) {
+      if (_fling.isAnimating) _knock(_fling.velocity);
+      _stop();
+    }
   }
 
   void _onFling() {
@@ -178,7 +183,18 @@ class _TerminalScrollLayerState extends State<TerminalScrollLayer>
     final d = v - _flingLast;
     _flingLast = v;
     if (d != 0) _move(d);
-    if (_fling.isAnimating && _flingAtEnd()) _stop();
+    if (_fling.isAnimating && _flingAtEnd()) {
+      _knock(_fling.velocity);
+      _stop();
+    }
+  }
+
+  /// A fling meets an end (H3, like a list's end): `edge`, as strong as the
+  /// fling was fast.
+  void _knock(double velocity) {
+    final v = velocity.abs();
+    if (v < ListEdgeHaptics.minSpeed) return;
+    context.haptic(HapticRecipe.edge, strength: ListEdgeHaptics.strengthFor(v));
   }
 
   /// tmux can go no further this way, so the fling ends: going on unseen it
@@ -267,7 +283,10 @@ class _TerminalScrollLayerState extends State<TerminalScrollLayer>
                 if (v.abs() < 300) return;
                 _flingUp = v > 0;
                 _flingInCopyMode = widget.connection.terminal.inCopyMode;
-                if (_flingAtEnd()) return;
+                if (_flingAtEnd()) {
+                  _knock(v);
+                  return;
+                }
                 _flingLast = 0;
                 _fling.value = 0;
                 unawaited(

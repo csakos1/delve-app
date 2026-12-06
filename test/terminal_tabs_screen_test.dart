@@ -1,3 +1,4 @@
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/terminal/secrets.dart';
 import 'package:delve/terminal/terminal_connection.dart';
 import 'package:delve/terminal/terminal_providers.dart';
@@ -250,5 +251,67 @@ void main() {
     ]);
     expect(service(t).current!.session, 'delve-1');
     expect(find.byKey(const Key('terminal.tabMenu.close')), findsNothing);
+  });
+
+  testWidgets('H3a: a tap brings a tab to the front with a segment; one taken '
+      'up: pickUp, a tick for each tab it passes, drop as it lands, a lift '
+      'to 1.03', (t) async {
+    final fakes = TerminalFakes();
+    await TerminalSecrets(fakes.store).saveTabs(
+      const SavedTabs([
+        SavedTab(session: 'delve-1'),
+        SavedTab(session: 'delve-2'),
+        SavedTab(session: 'delve-3'),
+      ], 0),
+    );
+    final env = await openTerminal(t, setupDone: true, fakes: fakes);
+    Future<void> gap() =>
+        t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+    await gap();
+    env.haptics.played.clear();
+    await t.tap(tab('delve-2'));
+    await t.pump();
+    expect(env.haptics.names, ['tick 0.80']);
+    await frames(t);
+    await gap();
+    env.haptics.played.clear();
+
+    final one = t.getRect(tab('delve-1'));
+    final two = t.getRect(tab('delve-2'));
+    final three = t.getRect(tab('delve-3'));
+    final g = await t.startGesture(one.center);
+    await t.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    expect(env.haptics.names, ['quickRise 0.50 + click 0.60']);
+    await t.pump(const Duration(milliseconds: 300));
+    final lifted = find.byWidgetPredicate(
+      (w) => w is Transform && (w.transform.storage[0] - 1.03).abs() < 1e-3,
+    );
+    expect(lifted, findsOneWidget);
+
+    // its right edge past the middle of delve-2, then of delve-3
+    var moved = 0.0;
+    for (final to in [two.center.dx + 4, three.center.dx + 4]) {
+      await gap();
+      final step = (to - one.right - moved) / 5;
+      for (var i = 0; i < 5; i++) {
+        await g.moveBy(Offset(step, 0));
+        await t.pump();
+      }
+      moved = to - one.right;
+    }
+    await gap();
+    await g.up();
+    await frames(t);
+    expect(service(t).tabs.map((x) => x.session), [
+      'delve-2',
+      'delve-3',
+      'delve-1',
+    ]);
+    expect(env.haptics.names, [
+      'quickRise 0.50 + click 0.60',
+      'tick 0.40',
+      'tick 0.40',
+      'lowTick 0.70',
+    ]);
   });
 }

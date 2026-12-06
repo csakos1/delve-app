@@ -1,3 +1,4 @@
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/terminal/secrets.dart';
 import 'package:delve/terminal/ssh_link.dart';
 import 'package:delve/terminal/sticky_keys.dart';
@@ -454,6 +455,41 @@ void main() {
     expect(keys.ctrl, StickyState.locked);
   });
 
+  testWidgets('H3a: the extra row – a light tick per key, the key gives '
+      'under the finger; sticky Ctrl says armed, locked and let go', (t) async {
+    final env = await openTerminal(t, setupDone: true);
+    Future<void> gap() =>
+        t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+    await gap();
+    env.haptics.played.clear();
+    await t.tap(find.byKey(const ValueKey('terminal.key.Esc')));
+    await t.pump();
+    expect(env.haptics.names, ['tick 0.35']);
+
+    final ctrl = find.byKey(const ValueKey('terminal.key.Ctrl'));
+    for (final said in ['tick 0.60', 'tick 0.60 + tick 0.80', 'lowTick 0.40']) {
+      await gap();
+      env.haptics.played.clear();
+      await t.tap(ctrl);
+      await t.pump();
+      expect(env.haptics.names, [said]);
+    }
+
+    final tab = find.byKey(const ValueKey('terminal.key.Tab'));
+    final g = await t.startGesture(t.getCenter(tab));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final scale = t
+        .widget<Transform>(
+          find.descendant(of: tab, matching: find.byType(Transform)).first,
+        )
+        .transform
+        .storage[0]; // x (getMaxScaleOnAxis counts z's 1)
+    expect(scale, lessThan(1));
+    await g.up();
+    await frames(t);
+  });
+
   testWidgets('keystrokes from the extra row reach the desktop', (t) async {
     final env = await openTerminal(t, setupDone: true);
     await t.tap(find.byKey(const ValueKey('terminal.key.Esc')));
@@ -699,6 +735,34 @@ void main() {
       expect(selected(t), isNull);
     });
 
+    testWidgets('H3a: the long press that takes a word fires; the end '
+        'handle gives a grain as it moves on', (t) async {
+      final env = await openTerminal(t, setupDone: true);
+      env.terminal.dialer.last.send(
+        '\x1b[?1049h\x1b[?1000h\x1b[?1006hhello world',
+      );
+      await frames(t, 2);
+      Future<void> gap() =>
+          t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+      await gap();
+      env.haptics.played.clear();
+      await longPress(t, const CellOffset(1, 0));
+      expect(env.haptics.names, ['click 1.00']);
+      await gap();
+      final cell = t
+          .state<TerminalViewState>(find.byType(TerminalView))
+          .renderTerminal
+          .cellSize;
+      await t.drag(
+        find.byKey(const Key('terminal.select.end')),
+        Offset(cell.width * 6, 0),
+      );
+      await frames(t, 4);
+      expect(selected(t), 'hello world');
+      expect(env.haptics.names.first, 'click 1.00');
+      expect(env.haptics.names, contains('tick 0.25'));
+    });
+
     testWidgets('Send to chat: the chat picker, the selection as a code '
         'block with the cursor on an empty line above it', (t) async {
       await tmux(t, 'hello world');
@@ -894,8 +958,13 @@ void main() {
     await frames(t, 2);
     expect(term.copyAtTop, isTrue);
     final scroll = find.byKey(const Key('terminal.scroll'));
+    await t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
     await t.fling(scroll, const Offset(0, 300), 3000);
     await frames(t, 2);
+    // H3a: the fling meets the end – a knock, about as strong as it gets
+    final knocks = env.haptics.names.where((n) => n.startsWith('lowTick'));
+    expect(knocks, hasLength(1));
+    expect(double.parse(knocks.single.split(' ').last), greaterThan(0.6));
     final sent = link.written.length;
     await frames(t, 4);
     expect(link.written.length, sent, reason: 'no wheel steps after the drag');

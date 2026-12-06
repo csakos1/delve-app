@@ -69,12 +69,29 @@ class HapticStep {
 enum HapticRecipe {
   /// A tab, segment, chip or page settles (0.8: Ákos's tuning, H1a).
   segment([HapticStep(HapticPrimitive.tick, 0.8)]),
+
+  /// A key of the terminal's (or the editor's) key row (H3): lighter and
+  /// shorter than a segment, for fast typing.
+  keypress([HapticStep(HapticPrimitive.tick, 0.35)]),
   toggleOn([HapticStep(HapticPrimitive.click, 0.7)]),
   toggleOff([HapticStep(HapticPrimitive.lowTick, 0.6)]),
+
+  /// A sticky modifier (Ctrl, Alt): armed for the next key, locked (a
+  /// double tick, rising), let go.
+  armed([HapticStep(HapticPrimitive.tick, 0.6)]),
+  locked([
+    HapticStep(HapticPrimitive.tick, 0.6),
+    HapticStep(HapticPrimitive.tick, 0.8, delay: 50),
+  ]),
+  unlocked([HapticStep(HapticPrimitive.lowTick, 0.4)]),
 
   /// The teeth of a drag on its way to a threshold; its strength is the
   /// progress (0.15 → 0.5).
   detent([HapticStep(HapticPrimitive.tick, 0.5)]),
+
+  /// A selection's end moves on by a cell (the terminal's handles): the
+  /// finest texture.
+  grain([HapticStep(HapticPrimitive.tick, 0.25)]),
 
   /// A drag crosses its threshold / goes back under it.
   thresholdIn([HapticStep(HapticPrimitive.click, 0.8)]),
@@ -137,7 +154,7 @@ enum HapticRecipe {
   final List<HapticStep> steps;
 
   /// Dense teeth: dropped in Subtle and when they would crowd another event.
-  bool get texture => this == detent;
+  bool get texture => this == detent || this == grain;
 
   /// Whether a gesture's strength scales it ([gainFor]).
   bool get scaled => this == detent || this == snap || this == edge;
