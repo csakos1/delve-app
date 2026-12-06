@@ -29,13 +29,14 @@ import io.flutter.plugin.common.MethodChannel
  * The same engine also gets VoiceChannel (the microphone, V3),
  * SpeechChannel (reading answers aloud, V3c) and AssistantChannel
  * (Settings → Assistant's switches: Listen when opened, Send what I said,
- * Read answers aloud).
+ * Read answers aloud), and HapticsChannel (the app's haptic recipes, H0).
  */
 class AssistActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var voice: VoiceChannel? = null
     private var speech: SpeechChannel? = null
     private var switches: MethodChannel? = null
+    private var haptics: MethodChannel? = null
 
     /** The call this surface belongs to (finished when the surface goes). */
     private var session: DelveSession? = null
@@ -75,6 +76,7 @@ class AssistActivity : FlutterActivity() {
         voice = VoiceChannel(this, messenger)
         speech = SpeechChannel(this, messenger)
         switches = AssistantChannel.attach(this, messenger)
+        haptics = HapticsChannel.attach(this, messenger)
     }
 
     /**
@@ -105,6 +107,8 @@ class AssistActivity : FlutterActivity() {
         speech = null
         switches?.setMethodCallHandler(null)
         switches = null
+        haptics?.setMethodCallHandler(null)
+        haptics = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

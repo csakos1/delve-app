@@ -11558,6 +11558,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Server unreachable'**
   String get moreLineUnreachable;
+
+  /// No description provided for @settingsHaptics.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptics'**
+  String get settingsHaptics;
+
+  /// No description provided for @settingsHapticsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{level} · how the phone answers your touch'**
+  String settingsHapticsSub(String level);
+
+  /// No description provided for @hapticsLevelFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get hapticsLevelFull;
+
+  /// No description provided for @hapticsLevelSubtle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle'**
+  String get hapticsLevelSubtle;
+
+  /// No description provided for @hapticsLevelOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get hapticsLevelOff;
+
+  /// No description provided for @hapticsLevelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle plays every buzz at 60 % and leaves out the teeth of a drag. The phone\'s Touch feedback setting applies too.'**
+  String get hapticsLevelHint;
+
+  /// No description provided for @hapticsSectionLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get hapticsSectionLevel;
+
+  /// No description provided for @hapticsSectionDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone'**
+  String get hapticsSectionDevice;
+
+  /// No description provided for @hapticsSectionRecipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipes'**
+  String get hapticsSectionRecipes;
+
+  /// No description provided for @hapticsSectionMeasure.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurements'**
+  String get hapticsSectionMeasure;
+
+  /// No description provided for @hapticsDeviceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone does not say what its vibrator can do.'**
+  String get hapticsDeviceUnknown;
+
+  /// No description provided for @hapticsPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get hapticsPlay;
+
+  /// No description provided for @hapticsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get hapticsReset;
+
+  /// No description provided for @hapticsStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'strength'**
+  String get hapticsStrength;
+
+  /// No description provided for @hapticsPause.
+  ///
+  /// In en, this message translates to:
+  /// **'pause before'**
+  String get hapticsPause;
+
+  /// No description provided for @hapticsGesture.
+  ///
+  /// In en, this message translates to:
+  /// **'gesture'**
+  String get hapticsGesture;
+
+  /// No description provided for @hapticsLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap latency'**
+  String get hapticsLatency;
+
+  /// No description provided for @hapticsLatencyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the pad a few times: each tap plays segment. Does the buzz land with your finger?'**
+  String get hapticsLatencyHint;
+
+  /// No description provided for @hapticsFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame meter'**
+  String get hapticsFrames;
+
+  /// No description provided for @hapticsFramesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start it, use the app for up to a minute (swipe a chat, switch tabs, scroll a long chat), then come back and stop it.'**
+  String get hapticsFramesHint;
+
+  /// No description provided for @hapticsFramesStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get hapticsFramesStart;
+
+  /// No description provided for @hapticsFramesStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get hapticsFramesStop;
+
+  /// No description provided for @hapticsFramesRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording · {frames} frames'**
+  String hapticsFramesRecording(int frames);
+
+  /// No description provided for @hapticsKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get hapticsKeyboard;
+
+  /// No description provided for @hapticsKeyboardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the field, wait, then close the keyboard: does the app\'s bottom move with it frame by frame?'**
+  String get hapticsKeyboardHint;
+
+  /// No description provided for @hapticsKeyboardField.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap here'**
+  String get hapticsKeyboardField;
+
+  /// No description provided for @hapticsCopyReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy report'**
+  String get hapticsCopyReport;
 }
 
 class _AppLocalizationsDelegate

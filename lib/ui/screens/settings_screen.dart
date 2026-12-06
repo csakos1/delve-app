@@ -16,6 +16,7 @@ import '../../app/router.dart';
 import '../../app/session.dart';
 import '../../assist/assistant_settings.dart';
 import '../../general/general_providers.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../push/push_controller.dart';
 import '../../push/push_providers.dart';
@@ -33,6 +34,7 @@ import '../widgets/connection_ui.dart';
 import '../widgets/news_ui.dart' show NewsIcons;
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
+import 'haptics_screen.dart' show hapticLevelName;
 
 /// The sections of Settings, in their order (the phone's eyebrows; the
 /// desktop's list column, 27W-11a).
@@ -41,6 +43,7 @@ enum SettingsSection {
   device,
   notifications,
   assistant,
+  haptics,
   desktopTools,
   terminal,
   general,
@@ -58,6 +61,7 @@ enum SettingsSection {
     device => l.settingsThisDevice,
     notifications => l.settingsNotifications,
     assistant => l.settingsAssistant,
+    haptics => l.settingsHaptics,
     desktopTools => l.settingsDesktopTools,
     terminal => l.settingsTerminal,
     general => l.settingsGeneralSection,
@@ -70,6 +74,7 @@ enum SettingsSection {
     device => DelveIcons.device,
     notifications => DelveIcons.notifications,
     assistant => DelveIcons.assistant,
+    haptics => DelveIcons.haptics,
     desktopTools => DelveIcons.desktop,
     terminal => DelveIcons.terminal,
     general => DelveIcons.cloud,
@@ -79,7 +84,7 @@ enum SettingsSection {
 }
 
 /// The sections this app shows: Notifications where it gets them, the
-/// Assistant on the phone (V1b), Desktop tools where Terminal and Files are
+/// Assistant and Haptics on the phone (V1b, H0), Desktop tools where Terminal and Files are
 /// a choice (and in the desktop layout, which has its own settings there),
 /// Terminal once the tools are on.
 List<SettingsSection> settingsSections({
@@ -91,6 +96,7 @@ List<SettingsSection> settingsSections({
     if (switch (s) {
       SettingsSection.notifications => caps.notifications,
       SettingsSection.assistant => caps.phone,
+      SettingsSection.haptics => caps.phone,
       SettingsSection.desktopTools => !caps.desktopToolsByDefault || desktop,
       SettingsSection.terminal => tools,
       _ => true,
@@ -207,6 +213,7 @@ class SettingsScreen extends ConsumerWidget {
       // the phone (FCM) and the desktop (the socket, L3)
       SettingsSection.notifications => [_Notifications(device: device)],
       SettingsSection.assistant => [const _AssistantRow()],
+      SettingsSection.haptics => [const _HapticsRow()],
       SettingsSection.desktopTools => [
         if (!caps.desktopToolsByDefault)
           _Item(
@@ -859,6 +866,30 @@ class _AssistantRow extends ConsumerWidget {
           false => l.assistantNotDefault,
           null => l.settingsAssistantSub,
         },
+        trailing: SymbolIcon(
+          DelveIcons.chevronRight,
+          color: context.colors.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings → Haptics (H0, the phone): the level; the page has the lab.
+class _HapticsRow extends ConsumerWidget {
+  const _HapticsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final level = ref.watch(hapticsProvider.select((s) => s.level));
+    return InkWell(
+      key: const Key('settings.haptics'),
+      onTap: () => context.open(Routes.hapticsSettings),
+      child: _Item(
+        icon: DelveIcons.haptics,
+        title: l.settingsHaptics,
+        subtitle: l.settingsHapticsSub(hapticLevelName(l, level)),
         trailing: SymbolIcon(
           DelveIcons.chevronRight,
           color: context.colors.onSurfaceVariant,

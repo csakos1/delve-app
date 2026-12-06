@@ -64,6 +64,8 @@ import java.util.concurrent.Executors
  * running app.
  *
  * A seventh one (AssistantChannel) is Settings → Assistant (V1b).
+ *
+ * An eighth one (HapticsChannel) plays the app's haptic recipes (H0).
  */
 class MainActivity : FlutterFragmentActivity() {
     private var channel: MethodChannel? = null
@@ -73,6 +75,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var mirror: MethodChannel? = null
     private var launch: MethodChannel? = null
     private var assistant: MethodChannel? = null
+    private var haptics: MethodChannel? = null
 
     /** The chat the assistant's Continue in Delve asked for (until Dart takes it). */
     private var launchChat: String? = null
@@ -306,6 +309,7 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         assistant = AssistantChannel.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        haptics = HapticsChannel.attach(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     /** Runs a mirror call off the main thread (preferences, the Keystore), answers on it. */
@@ -593,6 +597,7 @@ class MainActivity : FlutterFragmentActivity() {
         mirror?.setMethodCallHandler(null)
         launch?.setMethodCallHandler(null)
         assistant?.setMethodCallHandler(null)
+        haptics?.setMethodCallHandler(null)
         // the transfers run in this activity's Flutter engine, which goes too
         TransfersService.listener = null
         TransfersService.stop(this)

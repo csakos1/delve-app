@@ -7437,4 +7437,94 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moreLineUnreachable => 'Server unreachable';
+
+  @override
+  String get settingsHaptics => 'Haptics';
+
+  @override
+  String settingsHapticsSub(String level) {
+    return '$level · how the phone answers your touch';
+  }
+
+  @override
+  String get hapticsLevelFull => 'Full';
+
+  @override
+  String get hapticsLevelSubtle => 'Subtle';
+
+  @override
+  String get hapticsLevelOff => 'Off';
+
+  @override
+  String get hapticsLevelHint =>
+      'Subtle plays every buzz at 60 % and leaves out the teeth of a drag. The phone\'s Touch feedback setting applies too.';
+
+  @override
+  String get hapticsSectionLevel => 'Strength';
+
+  @override
+  String get hapticsSectionDevice => 'This phone';
+
+  @override
+  String get hapticsSectionRecipes => 'Recipes';
+
+  @override
+  String get hapticsSectionMeasure => 'Measurements';
+
+  @override
+  String get hapticsDeviceUnknown =>
+      'The phone does not say what its vibrator can do.';
+
+  @override
+  String get hapticsPlay => 'Play';
+
+  @override
+  String get hapticsReset => 'Reset';
+
+  @override
+  String get hapticsStrength => 'strength';
+
+  @override
+  String get hapticsPause => 'pause before';
+
+  @override
+  String get hapticsGesture => 'gesture';
+
+  @override
+  String get hapticsLatency => 'Tap latency';
+
+  @override
+  String get hapticsLatencyHint =>
+      'Tap the pad a few times: each tap plays segment. Does the buzz land with your finger?';
+
+  @override
+  String get hapticsFrames => 'Frame meter';
+
+  @override
+  String get hapticsFramesHint =>
+      'Start it, use the app for up to a minute (swipe a chat, switch tabs, scroll a long chat), then come back and stop it.';
+
+  @override
+  String get hapticsFramesStart => 'Start';
+
+  @override
+  String get hapticsFramesStop => 'Stop';
+
+  @override
+  String hapticsFramesRecording(int frames) {
+    return 'Recording · $frames frames';
+  }
+
+  @override
+  String get hapticsKeyboard => 'Keyboard';
+
+  @override
+  String get hapticsKeyboardHint =>
+      'Tap the field, wait, then close the keyboard: does the app\'s bottom move with it frame by frame?';
+
+  @override
+  String get hapticsKeyboardField => 'Tap here';
+
+  @override
+  String get hapticsCopyReport => 'Copy report';
 }

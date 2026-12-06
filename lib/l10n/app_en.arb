@@ -5431,5 +5431,46 @@
       }
     }
   },
-  "moreLineUnreachable": "Server unreachable"
+  "moreLineUnreachable": "Server unreachable",
+  "settingsHaptics": "Haptics",
+  "settingsHapticsSub": "{level} · how the phone answers your touch",
+  "@settingsHapticsSub": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "hapticsLevelFull": "Full",
+  "hapticsLevelSubtle": "Subtle",
+  "hapticsLevelOff": "Off",
+  "hapticsLevelHint": "Subtle plays every buzz at 60 % and leaves out the teeth of a drag. The phone's Touch feedback setting applies too.",
+  "hapticsSectionLevel": "Strength",
+  "hapticsSectionDevice": "This phone",
+  "hapticsSectionRecipes": "Recipes",
+  "hapticsSectionMeasure": "Measurements",
+  "hapticsDeviceUnknown": "The phone does not say what its vibrator can do.",
+  "hapticsPlay": "Play",
+  "hapticsReset": "Reset",
+  "hapticsStrength": "strength",
+  "hapticsPause": "pause before",
+  "hapticsGesture": "gesture",
+  "hapticsLatency": "Tap latency",
+  "hapticsLatencyHint": "Tap the pad a few times: each tap plays segment. Does the buzz land with your finger?",
+  "hapticsFrames": "Frame meter",
+  "hapticsFramesHint": "Start it, use the app for up to a minute (swipe a chat, switch tabs, scroll a long chat), then come back and stop it.",
+  "hapticsFramesStart": "Start",
+  "hapticsFramesStop": "Stop",
+  "hapticsFramesRecording": "Recording · {frames} frames",
+  "@hapticsFramesRecording": {
+    "placeholders": {
+      "frames": {
+        "type": "int"
+      }
+    }
+  },
+  "hapticsKeyboard": "Keyboard",
+  "hapticsKeyboardHint": "Tap the field, wait, then close the keyboard: does the app's bottom move with it frame by frame?",
+  "hapticsKeyboardField": "Tap here",
+  "hapticsCopyReport": "Copy report"
 }

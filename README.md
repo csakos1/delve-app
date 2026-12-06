@@ -533,6 +533,10 @@ lib/
                              reading aloud (V3c): the speaker's channel
                              (speech_output.dart), the app's own cutting up
                              (speech_text.dart), one answer read (read_aloud.dart)
+  haptics/                   the phone's haptics (H0): the recipes, the level (Full /
+                             Subtle / Off) and the lab's tuning, kept in the device's
+                             store, the channel to Haptics.kt (haptics.dart); the lab's
+                             measurements – frame meter, keyboard trace (measure.dart)
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

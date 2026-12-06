@@ -17,6 +17,7 @@ import '../ui/screens/files_screen.dart';
 import '../ui/screens/folder_picker_screen.dart';
 import '../ui/screens/general_chat_screen.dart';
 import '../ui/screens/general_settings_screen.dart';
+import '../ui/screens/haptics_screen.dart';
 import '../ui/screens/machine_screen.dart';
 import '../ui/screens/mirror_screen.dart';
 import '../ui/screens/more_screen.dart';
@@ -142,6 +143,9 @@ abstract final class Routes {
 
   /// 28P-k Settings → Assistant (V1b, the phone).
   static const assistantSettings = '/more/settings/assistant';
+
+  /// Settings → Haptics (H0, the phone): the level and the lab.
+  static const hapticsSettings = '/more/settings/haptics';
   static const archived = '/more/archived';
 
   /// The desktop's clipboard (DA1): from More.
@@ -355,6 +359,11 @@ GoRouter buildRouter({
                             path: 'assistant',
                             parentNavigatorKey: rootKey,
                             builder: (_, _) => const AssistantSettingsScreen(),
+                          ),
+                          GoRoute(
+                            path: 'haptics',
+                            parentNavigatorKey: rootKey,
+                            builder: (_, _) => const HapticsScreen(),
                           ),
                         ],
                         if (page == MorePage.news) ...[

@@ -1,0 +1,266 @@
+import 'package:delve/app/platform.dart';
+import 'package:delve/haptics/haptics.dart';
+import 'package:delve/haptics/measure.dart';
+import 'package:delve/terminal/secrets.dart';
+import 'package:delve/terminal/terminal_providers.dart';
+import 'package:delve/ui/screens/haptics_screen.dart';
+import 'package:delve/ui/screens/settings_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/haptics_fakes.dart';
+import 'support/harness.dart';
+
+void main() {
+  ProviderContainer container({
+    FakeHaptics? haptics,
+    MemorySecretStore? store,
+    PlatformCaps caps = PlatformCaps.android,
+  }) {
+    final c = ProviderContainer(
+      overrides: [
+        hapticsPlatformProvider.overrideWithValue(haptics ?? FakeHaptics()),
+        terminalStoreProvider.overrideWithValue(store ?? MemorySecretStore()),
+        platformCapsProvider.overrideWithValue(caps),
+      ],
+    );
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  Future<void> settle() async {
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  double scaleOf(Map<String, Object> step) => step['s']! as double;
+
+  group('recipes and the level', () {
+    test('Full plays the steps as they are; Subtle at 0.6 without teeth; '
+        'Off nothing', () async {
+      final fake = FakeHaptics();
+      final c = container(haptics: fake);
+      final h = c.read(hapticsProvider.notifier);
+
+      await h.play(HapticRecipe.confirm);
+      expect(fake.played.single, [
+        {'p': 'click', 's': 0.5, 'd': 0},
+        {'p': 'click', 's': 1.0, 'd': 60},
+      ]);
+
+      await h.setLevel(HapticLevel.subtle);
+      await Future<void>.delayed(Haptics.minGap);
+      await h.play(HapticRecipe.toggleOn);
+      expect(scaleOf(fake.played.last.single), closeTo(0.42, 1e-9));
+      await Future<void>.delayed(Haptics.minGap);
+      expect(await h.play(HapticRecipe.detent, strength: 1), isNull);
+
+      await h.setLevel(HapticLevel.off);
+      await Future<void>.delayed(Haptics.minGap);
+      expect(await h.play(HapticRecipe.stop), isNull);
+      expect(fake.played, hasLength(2));
+
+      // the lab plays whatever the level
+      expect(await h.play(HapticRecipe.stop, lab: true), 120);
+      expect(scaleOf(fake.played.last.single), 0.7);
+    });
+
+    test('a gesture scales detent, snap and edge', () async {
+      expect(HapticRecipe.detent.gainFor(0), 0.3);
+      expect(HapticRecipe.detent.gainFor(1), 1);
+      expect(HapticRecipe.snap.gainFor(0), 0.5);
+      expect(HapticRecipe.edge.gainFor(0), 0.25);
+      expect(HapticRecipe.send.gainFor(0.5), 0.5);
+      expect(HapticRecipe.edge.gainFor(4), 1); // clamped
+
+      final fake = FakeHaptics();
+      final h = container(haptics: fake).read(hapticsProvider.notifier);
+      await h.play(HapticRecipe.detent, strength: 0);
+      // 0.5 × 0.3: the first tooth of a drag
+      expect(scaleOf(fake.played.single.single), closeTo(0.15, 1e-9));
+    });
+
+    test('events closer than 35 ms: a tooth never cuts in, an event may cut '
+        'a tooth, a second event is dropped', () async {
+      final fake = FakeHaptics();
+      final h = container(haptics: fake).read(hapticsProvider.notifier);
+      await h.play(HapticRecipe.detent, strength: 0.5);
+      await h.play(HapticRecipe.thresholdIn); // cuts the tooth
+      await h.play(HapticRecipe.detent, strength: 0.6); // dropped
+      await h.play(HapticRecipe.segment); // dropped
+      expect(fake.played, hasLength(2));
+      await Future<void>.delayed(Haptics.minGap);
+      await h.play(HapticRecipe.segment);
+      expect(fake.played, hasLength(3));
+    });
+
+    test('nothing plays on the desktop', () async {
+      final fake = FakeHaptics();
+      final h = container(
+        haptics: fake,
+        caps: PlatformCaps.linux(host: 'archlinux'),
+      ).read(hapticsProvider.notifier);
+      expect(await h.play(HapticRecipe.confirm, lab: true), isNull);
+      expect(fake.played, isEmpty);
+    });
+  });
+
+  group('the tuning is kept', () {
+    test('the level and tuned steps are stored and read back', () async {
+      final store = MemorySecretStore();
+      final h = container(store: store).read(hapticsProvider.notifier);
+      await h.setLevel(HapticLevel.subtle);
+      await h.tune(HapticRecipe.copy, const [
+        HapticStep(HapticPrimitive.tick, 0.8),
+        HapticStep(HapticPrimitive.tick, 0.3, delay: 55),
+      ]);
+
+      final again = container(store: store);
+      again.read(hapticsProvider);
+      await settle();
+      final s = again.read(hapticsProvider);
+      expect(s.level, HapticLevel.subtle);
+      expect(s.stepsOf(HapticRecipe.copy)[1].delay, 55);
+      expect(s.stepsOf(HapticRecipe.send), HapticRecipe.send.steps);
+
+      await again.read(hapticsProvider.notifier).reset(HapticRecipe.copy);
+      expect(
+        again.read(hapticsProvider).stepsOf(HapticRecipe.copy),
+        HapticRecipe.copy.steps,
+      );
+    });
+
+    test('broken, unknown or reshaped recipes fall back to the starting '
+        'steps', () {
+      final s = HapticsSettings.fromJson(
+        '{"level":"nope","tuned":{'
+        '"copy":[{"p":"tick","s":0.9,"d":0}],'
+        '"zap":[{"p":"tick","s":1,"d":0}],'
+        '"send":[{"p":"thud","s":0.4,"d":0}],'
+        '"stop":[{"p":"tick","s":"x","d":0}]}}',
+      );
+      expect(s.level, HapticLevel.full);
+      // copy has two steps: a one-step tuning is dropped
+      expect(s.tuned.containsKey(HapticRecipe.copy), isFalse);
+      expect(s.tuned.containsKey(HapticRecipe.stop), isFalse);
+      // the primitive stays the recipe's; only strength and pause tune
+      expect(
+        s.stepsOf(HapticRecipe.send).single.primitive,
+        HapticPrimitive.click,
+      );
+      expect(s.stepsOf(HapticRecipe.send).single.scale, 0.4);
+      expect(HapticsSettings.fromJson('not json').level, HapticLevel.full);
+    });
+  });
+
+  group('measurements', () {
+    test('the frame report counts frames over one refresh', () {
+      final r = FrameReport.of(
+        [
+          for (var i = 0; i < 18; i++) (build: 2.0, raster: 3.0),
+          (build: 9.5, raster: 3.0),
+          (build: 2.0, raster: 12.0),
+        ],
+        refreshRate: 120,
+        seconds: 4,
+      );
+      expect(r.frames, 20);
+      expect(r.budgetMs, closeTo(8.33, 0.01));
+      expect(r.over, 2);
+      expect(r.worstMs, [12.0, 9.5, 3.0]);
+      expect(r.buildMs.p50, 2);
+      expect(r.text(), contains('over 8.3 ms: 2 (10.0 %)'));
+    });
+
+    test('the keyboard trace tells a moving inset from a jump', () {
+      final moving = InsetTrace.of([
+        (ms: 0, inset: 0),
+        for (var i = 1; i <= 20; i++) (ms: i * 8, inset: i * 16.0),
+        (ms: 200, inset: 320),
+      ], opening: true);
+      expect(moving.animated, isTrue);
+      expect(moving.steps, 20);
+      expect(moving.spanMs, 160);
+      expect(moving.text(), contains('moves with the keyboard'));
+
+      final jump = InsetTrace.of([
+        (ms: 0, inset: 320),
+        (ms: 8, inset: 320),
+        (ms: 16, inset: 0),
+        (ms: 24, inset: 0),
+      ], opening: false);
+      expect(jump.animated, isFalse);
+      expect(jump.text(), startsWith('close: 320 → 0 dp, 1 steps'));
+    });
+  });
+
+  group('Settings → Haptics', () {
+    testWidgets('the row shows the level; the page sets it, plays a recipe '
+        'and shows what the phone can do', (t) async {
+      final env = await pumpDelve(t);
+      env.haptics.caps = {
+        'model': 'Pixel 9 Pro XL',
+        'sdk': 37,
+        'hasVibrator': true,
+        'amplitudeControl': true,
+        'touchFeedback': true,
+        'envelope': true,
+        'primitives': {for (final p in HapticPrimitive.values) p.name: true},
+        'durations': {'click': 12},
+      };
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Settings'));
+      await t.pumpAndSettle();
+      final row = find.byKey(const Key('settings.haptics'));
+      await t.scrollUntilVisible(
+        row,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(SettingsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(
+        find.descendant(of: row, matching: find.textContaining('Full')),
+        findsOneWidget,
+      );
+
+      await t.ensureVisible(row);
+      await t.pumpAndSettle();
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Pixel 9 Pro XL'), findsOneWidget);
+      expect(find.textContaining('click: yes · 12 ms'), findsOneWidget);
+
+      await t.tap(find.byKey(const Key('haptics.level.subtle')));
+      await t.pumpAndSettle();
+      expect(
+        env.terminal.store.values[kHapticsStore],
+        contains('"level":"subtle"'),
+      );
+
+      final play = find.byKey(const Key('haptics.play.confirm'));
+      await t.scrollUntilVisible(
+        play,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(HapticsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await t.ensureVisible(play);
+      await t.pumpAndSettle();
+      await t.tap(play);
+      await t.pumpAndSettle();
+      // the lab plays at full strength whatever the level
+      expect(env.haptics.played.last.last['s'], 1.0);
+    });
+  });
+}

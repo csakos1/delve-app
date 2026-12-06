@@ -14,6 +14,7 @@ import 'package:delve/data/db/database.dart';
 import 'package:delve/files/files_providers.dart';
 import 'package:delve/general/general_database.dart';
 import 'package:delve/general/general_providers.dart';
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/mirror/mirror_controller.dart';
 import 'package:delve/push/push_controller.dart';
 import 'package:delve/push/push_providers.dart';
@@ -37,6 +38,7 @@ import 'assistant_fakes.dart';
 import 'fake_openrouter.dart';
 import 'fake_server.dart';
 import 'files_fakes.dart';
+import 'haptics_fakes.dart';
 import 'mirror_fakes.dart';
 import 'terminal_fakes.dart';
 import 'voice_fakes.dart';
@@ -135,6 +137,9 @@ class TestEnv {
   /// The microphone (V3).
   final FakeVoice voice;
 
+  /// The vibrator (H0).
+  final FakeHaptics haptics = FakeHaptics();
+
   /// The speaker (V3c).
   final FakeSpeech speech;
 
@@ -169,6 +174,7 @@ class TestEnv {
       openRouterAdapterProvider.overrideWithValue(openRouter),
       mirrorPlatformProvider.overrideWithValue(mirror),
       assistantPlatformProvider.overrideWithValue(assistant),
+      hapticsPlatformProvider.overrideWithValue(haptics),
       voiceInputProvider.overrideWithValue(voice),
       speechOutputProvider.overrideWithValue(speech),
       desktopPasteboardProvider.overrideWithValue(pasteboard),
@@ -216,6 +222,7 @@ class TestEnv {
         openRouterAdapterProvider.overrideWithValue(openRouter),
         mirrorPlatformProvider.overrideWithValue(mirror),
         assistantPlatformProvider.overrideWithValue(assistant),
+        hapticsPlatformProvider.overrideWithValue(haptics),
         voiceInputProvider.overrideWithValue(voice),
         speechOutputProvider.overrideWithValue(speech),
         desktopPasteboardProvider.overrideWithValue(pasteboard),

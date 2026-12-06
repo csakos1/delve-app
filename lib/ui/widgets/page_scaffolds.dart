@@ -568,6 +568,7 @@ abstract final class DelveIcons {
   static const IconData person = Symbols.person_rounded;
   static const IconData power = Symbols.power_settings_new_rounded;
   static const IconData play = Symbols.play_arrow_rounded;
+  static const IconData haptics = Symbols.vibration_rounded;
   static const IconData photos = Symbols.photo_library_rounded;
   static const IconData camera = Symbols.photo_camera_rounded;
   static const IconData file = Symbols.description_rounded;
