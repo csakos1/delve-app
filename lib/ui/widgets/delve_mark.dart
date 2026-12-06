@@ -1,12 +1,15 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../../theme/delve_theme.dart';
 
-/// The Delve mark (design "App icon", concept B "D of depth"): a D cut into
-/// four contour layers – lighter is closer, darker is deeper – with the
-/// signal-blue cursor at the deepest point. The same geometry as the
-/// launcher icon, in the theme's colours. [height] is the mark's height; it
-/// is 46 × 48 wide.
+/// The Delve mark (design "App icon", F1a "the D in two planes"): a navy back
+/// plane 3.85 up-left of a front D whose fill runs from lavender at the top to
+/// the signal blue at the bottom; the counter shows the back plane and holds
+/// the light cursor. The same geometry as the launcher icon, in the same four
+/// colours (the design keeps them on the app's dark background too). [height]
+/// is the mark's height; it is 46.22 × 52 wide.
 class DelveMark extends StatelessWidget {
   const DelveMark({super.key, this.height = 32, this.semanticLabel});
 
@@ -15,8 +18,13 @@ class DelveMark extends StatelessWidget {
   /// Null: decorative (the wordmark next to it says "Delve").
   final String? semanticLabel;
 
-  /// The mark's box in the icon's 108 × 108 canvas.
-  static const Rect bounds = Rect.fromLTWH(32, 30, 46, 48);
+  /// The mark's box in the icon's 108 × 108 canvas: the back plane's top
+  /// left to the front D's bottom right.
+  static const Rect bounds = Rect.fromLTRB(35.57, 29.04, 81.79, 81.04);
+
+  /// The gradient's top: the one colour of the icon that is not a token (the
+  /// design's "App icon" README is its home).
+  static const Color lavender = Color(0xFFA8A8FF);
 
   @override
   Widget build(BuildContext context) {
@@ -26,13 +34,10 @@ class DelveMark extends StatelessWidget {
       height: height,
       child: CustomPaint(
         painter: DelveMarkPainter(
-          layers: [
-            cs.onSurface,
-            cs.outline,
-            cs.surfaceContainerHighest,
-            cs.surface,
-          ],
-          cursor: context.delve.signal,
+          back: cs.primaryContainer,
+          top: lavender,
+          bottom: context.delve.signal,
+          cursor: cs.onPrimaryContainer,
         ),
       ),
     );
@@ -42,8 +47,8 @@ class DelveMark extends StatelessWidget {
   }
 }
 
-/// One contour of the D: a straight top and bottom from [left] to [right],
-/// a half circle of [radius] on the right, rounded left corners ([corner]).
+/// A D: a straight top and bottom from [left] to [right], a half circle of
+/// [radius] on the right, rounded left corners ([corner]).
 @visibleForTesting
 Path dContour(
   double left,
@@ -65,26 +70,35 @@ Path dContour(
 }
 
 class DelveMarkPainter extends CustomPainter {
-  DelveMarkPainter({required this.layers, required this.cursor})
-    : assert(layers.length == 4, 'four contour colours, closest first');
+  DelveMarkPainter({
+    required this.back,
+    required this.top,
+    required this.bottom,
+    required this.cursor,
+  });
 
-  /// Closest (outer) first.
-  final List<Color> layers;
+  /// The back plane and the counter.
+  final Color back;
+
+  /// The front D's gradient, top and bottom.
+  final Color top;
+  final Color bottom;
   final Color cursor;
 
-  static final _contours = [
-    dContour(33, 31, 52, 23, 3),
-    dContour(39.5, 37.5, 53, 17.5, 3),
-    dContour(46, 44, 54, 12, 2),
-    dContour(52, 50.5, 55, 6.5, 2),
-  ];
-
-  static final _cursor = RRect.fromLTRBR(
-    53,
-    58,
-    59.5,
-    61,
-    const Radius.circular(1.5),
+  // the paths of ic_launcher_foreground.xml
+  @visibleForTesting
+  static final backPlane = dContour(35.57, 29.04, 53.87, 24.07, 5.78);
+  @visibleForTesting
+  static final front = dContour(39.42, 32.89, 57.72, 24.07, 5.78);
+  @visibleForTesting
+  static final counter = dContour(50.01, 43.1, 56.95, 13.87, 2.89);
+  @visibleForTesting
+  static final cursorShape = RRect.fromLTRBR(
+    53.87,
+    61.2,
+    63.49,
+    65.63,
+    const Radius.circular(2.215),
   );
 
   @override
@@ -95,20 +109,27 @@ class DelveMarkPainter extends CustomPainter {
       ..scale(size.width / b.width, size.height / b.height)
       ..translate(-b.left, -b.top);
     final paint = Paint()..isAntiAlias = true;
-    for (var i = 0; i < _contours.length; i++) {
-      canvas.drawPath(_contours[i], paint..color = layers[i]);
-    }
     canvas
-      ..drawRRect(_cursor, paint..color = cursor)
+      ..drawPath(backPlane, paint..color = back)
+      ..drawPath(
+        front,
+        Paint()
+          ..isAntiAlias = true
+          ..shader = ui.Gradient.linear(
+            const Offset(60.61, 32.89),
+            const Offset(60.61, 81.04),
+            [top, bottom],
+          ),
+      )
+      ..drawPath(counter, paint..color = back)
+      ..drawRRect(cursorShape, paint..color = cursor)
       ..restore();
   }
 
   @override
-  bool shouldRepaint(DelveMarkPainter old) {
-    if (old.cursor != cursor) return true;
-    for (var i = 0; i < layers.length; i++) {
-      if (old.layers[i] != layers[i]) return true;
-    }
-    return false;
-  }
+  bool shouldRepaint(DelveMarkPainter old) =>
+      old.back != back ||
+      old.top != top ||
+      old.bottom != bottom ||
+      old.cursor != cursor;
 }
