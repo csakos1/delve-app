@@ -1963,7 +1963,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     ].join(' · ');
   }
 
-  /// 23d: × · "3 selected" · Download · Copy · Move · Trash · ⋮.
+  /// 23d: × · "3 selected" · Download · Copy · Move · Trash · ⋮. 16 above and
+  /// 8 below, as the title row it stands in for ([TopLevelPage.bar]): the
+  /// header keeps its 72 dp and its buttons stay where the title row's were.
   Widget _selectionBar(BuildContext context, AppLocalizations l) {
     final items = _selection;
     final trashable = items.any(_service.canTrash);
@@ -1977,9 +1979,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         DelveTokens.space1,
+        DelveTokens.space4,
+        DelveTokens.space1,
         DelveTokens.space2,
-        DelveTokens.space1,
-        DelveTokens.space1,
       ),
       child: Row(
         children: [

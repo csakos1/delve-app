@@ -41,7 +41,11 @@ class TopLevelPage extends StatelessWidget {
   final Color? background;
 
   /// Replaces the title and actions (Files' selection mode, 23d): on
-  /// surface-2, the status bar included.
+  /// surface-2, the status bar included. On the phone it stands in the title
+  /// row's place, at the title row's height (the row is still laid out,
+  /// unseen), so nothing under the header moves as it comes and goes; its
+  /// own padding should be the title row's (16 above, 8 below), so their
+  /// buttons line up.
   final Widget? bar;
 
   /// What stays put under the title (Chats: the filter chips, the search
@@ -89,63 +93,80 @@ class TopLevelPage extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                bar ??
-                    (desktop
-                        // the desktop's 48 dp pane header (L2b)
-                        ? Container(
-                            key: const Key('page.header.bar'),
-                            height: DelveDesktop.paneHeader,
-                            padding: const EdgeInsets.only(left: 16, right: 10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Semantics(
+                if (desktop)
+                  bar ??
+                      // the desktop's 48 dp pane header (L2b)
+                      Container(
+                        key: const Key('page.header.bar'),
+                        height: DelveDesktop.paneHeader,
+                        padding: const EdgeInsets.only(left: 16, right: 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: DelveDesktopText.paneTitle.copyWith(
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            ...actions,
+                          ],
+                        ),
+                      )
+                else
+                  // the bar over the title row, at its height: the title row
+                  // stays laid out under it (unseen, out of the focus, the
+                  // semantics and the finders), so the header keeps its
+                  // height and nothing under it jumps when the bar comes or
+                  // goes (Files' selection: 60 against 72 dp before); centred,
+                  // as both rows have the same 16 / 8 padding, their buttons
+                  // line up – with a bigger font too
+                  IndexedStack(
+                    index: bar == null ? 0 : 1,
+                    alignment: AlignmentDirectional.centerStart,
+                    clipBehavior: Clip.none,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          DelveTokens.space4,
+                          DelveTokens.space4,
+                          DelveTokens.space2,
+                          DelveTokens.space2,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child:
+                                  heading ??
+                                  Semantics(
                                     header: true,
                                     child: Text(
                                       title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: DelveDesktopText.paneTitle
-                                          .copyWith(color: cs.onSurface),
+                                      style: large
+                                          ? context.text.headlineMedium!
+                                                .copyWith(
+                                                  fontSize: kPageTitleSize,
+                                                  height:
+                                                      kPageTitleLine /
+                                                      kPageTitleSize,
+                                                )
+                                          : context.text.headlineMedium,
                                     ),
                                   ),
-                                ),
-                                ...actions,
-                              ],
                             ),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              DelveTokens.space4,
-                              DelveTokens.space4,
-                              DelveTokens.space2,
-                              DelveTokens.space2,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child:
-                                      heading ??
-                                      Semantics(
-                                        header: true,
-                                        child: Text(
-                                          title,
-                                          style: large
-                                              ? context.text.headlineMedium!
-                                                    .copyWith(
-                                                      fontSize: kPageTitleSize,
-                                                      height:
-                                                          kPageTitleLine /
-                                                          kPageTitleSize,
-                                                    )
-                                              : context.text.headlineMedium,
-                                        ),
-                                      ),
-                                ),
-                                ...actions,
-                              ],
-                            ),
-                          )),
+                            ...actions,
+                          ],
+                        ),
+                      ),
+                      bar ?? const SizedBox.shrink(),
+                    ],
+                  ),
                 ?below,
               ],
             ),

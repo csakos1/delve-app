@@ -206,6 +206,61 @@ void main() {
       expect(header(), page);
       expect(fade(t, const Key('page.fade')), 1);
     });
+
+    testWidgets('a bar in the title\'s place keeps the header\'s height – a '
+        'bigger font too; its buttons where the actions were', (t) async {
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      // as Files' selection bar: 16 above, 8 below
+      const selection = Padding(
+        padding: EdgeInsets.fromLTRB(4, 16, 4, 8),
+        child: Row(
+          children: [
+            IconButton(
+              key: Key('bar.close'),
+              onPressed: null,
+              icon: Icon(Icons.close),
+            ),
+            Expanded(child: Text('1 selected')),
+          ],
+        ),
+      );
+      Widget withBar({Widget? bar}) => Scaffold(
+        body: TopLevelPage(
+          title: 'Files',
+          large: true,
+          bar: bar,
+          actions: [
+            IconButton(
+              key: const Key('act'),
+              onPressed: () {},
+              icon: const Icon(Icons.more_vert),
+            ),
+          ],
+          child: const SizedBox.expand(key: Key('body')),
+        ),
+      );
+      double top() => t.getTopLeft(find.byKey(const Key('body'))).dy;
+      for (final scale in [1.0, 1.5]) {
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        await t.pumpWidget(app(withBar()));
+        final y = top();
+        final act = t.getCenter(find.byKey(const Key('act'))).dy;
+        if (scale == 1) expect(y, 72, reason: '16 + 48 + 8');
+        await t.pumpWidget(app(withBar(bar: selection)));
+        expect(top(), y, reason: 'at $scale×');
+        expect(
+          t.getCenter(find.byKey(const Key('bar.close'))).dy,
+          closeTo(act, 0.01),
+          reason: 'at $scale×',
+        );
+        // the title row is still laid out under it, but out of the finders
+        expect(find.text('Files'), findsNothing);
+        expect(find.byKey(const Key('act')), findsNothing);
+        await t.pumpWidget(app(withBar()));
+        expect(top(), y);
+        expect(find.text('Files'), findsOneWidget);
+      }
+    });
   });
 
   group('switches on top: no check, the fill says it', () {

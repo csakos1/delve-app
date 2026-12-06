@@ -974,6 +974,44 @@ void main() {
       expect(find.byKey(const Key('files.select.count')), findsNothing);
     });
 
+    testWidgets('the selection bar keeps the header\'s height: the path, the '
+        'places and the rows stay put, its ⋮ where the title row\'s was', (
+      t,
+    ) async {
+      await openFiles(t);
+      final header = find.descendant(
+        of: find.byType(FilesScreen),
+        matching: find.byKey(const Key('page.header')),
+      );
+      final fixed = [
+        find.byKey(const Key('files.crumb./home/user')),
+        downloads,
+        find.byKey(const Key('files.list')),
+        row('notes.txt'),
+      ];
+      List<double> tops() => [for (final f in fixed) t.getTopLeft(f).dy];
+      final height = t.getSize(header).height;
+      final before = tops();
+      final menu = t.getCenter(find.byKey(const Key('files.menu'))).dy;
+      await t.longPress(row('notes.txt'));
+      await frames(t);
+      expect(count(t), '1 selected');
+      expect(t.getSize(header).height, height);
+      expect(tops(), [for (final y in before) closeTo(y, 0.01)]);
+      expect(
+        t.getCenter(find.byKey(const Key('files.select.menu'))).dy,
+        closeTo(menu, 0.01),
+      );
+      // the title row under the bar is out of the finders
+      expect(find.byKey(const Key('files.menu')), findsNothing);
+      await t.tap(find.byKey(const Key('files.select.close')));
+      await frames(t);
+      expect(find.byKey(const Key('files.select.count')), findsNothing);
+      expect(t.getSize(header).height, height);
+      expect(tops(), [for (final y in before) closeTo(y, 0.01)]);
+      expect(find.byKey(const Key('files.menu')), findsOneWidget);
+    });
+
     testWidgets('Move: the paste bar goes along to another folder, Paste '
         'there is a rename', (t) async {
       final fakes = await openFiles(t);
