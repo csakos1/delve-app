@@ -32,7 +32,7 @@ class HapticsScreen extends ConsumerStatefulWidget {
 }
 
 class _HapticsScreenState extends ConsumerState<HapticsScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Map<Object?, Object?>? _caps;
   bool _capsLoaded = false;
 
@@ -50,18 +50,26 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
   bool _opening = false;
   final _traces = <InsetTrace>[];
 
+  /// The inset (dp) when no trace runs: a change from it starts one.
+  double? _restInset;
+
   @override
   void initState() {
     super.initState();
-    _field.addListener(_focusChanged);
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadCaps());
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _restInset ??= _inset();
+  }
+
+  @override
   void dispose() {
-    _field
-      ..removeListener(_focusChanged)
-      ..dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _field.dispose();
     _ticker?.dispose();
     super.dispose();
   }
@@ -78,6 +86,12 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
 
   Haptics get _haptics => ref.read(hapticsProvider.notifier);
 
+  /// The new level, felt at once (Subtle softer, Off nothing).
+  Future<void> _setLevel(HapticLevel level) async {
+    await _haptics.setLevel(level);
+    if (mounted) context.haptic(HapticRecipe.segment);
+  }
+
   Future<void> _tap() async {
     final clock = Stopwatch()..start();
     final micros = await _haptics.play(HapticRecipe.segment, lab: true);
@@ -93,23 +107,38 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
     });
   }
 
-  // the keyboard: the inset at every frame for 1.5 s after a focus change
-  void _focusChanged() {
-    _samples.clear();
-    _opening = _field.hasFocus;
+  double _inset() {
+    final view = View.of(context);
+    return view.viewInsets.bottom / view.devicePixelRatio;
+  }
+
+  // the keyboard: the inset at every frame for 1.5 s after it starts to
+  // change – however the keyboard opens or closes (the back gesture closes
+  // it without taking the focus: H0's report)
+  @override
+  void didChangeMetrics() {
+    if (!mounted || (_ticker?.isActive ?? false)) return;
+    final rest = _restInset;
+    final now = _inset();
+    if (rest == null) {
+      _restInset = now;
+      return;
+    }
+    if ((now - rest).abs() <= 0.5) return;
+    _samples
+      ..clear()
+      ..add((ms: 0, inset: rest));
+    _opening = now > rest;
     final ticker = _ticker ??= createTicker(_sample);
-    if (ticker.isActive) ticker.stop();
     unawaited(ticker.start());
   }
 
   void _sample(Duration elapsed) {
-    final view = View.of(context);
-    _samples.add((
-      ms: elapsed.inMilliseconds,
-      inset: view.viewInsets.bottom / view.devicePixelRatio,
-    ));
+    final inset = _inset();
+    _samples.add((ms: elapsed.inMilliseconds, inset: inset));
     if (elapsed >= const Duration(milliseconds: 1500)) {
       _ticker?.stop();
+      _restInset = inset;
       setState(() {
         _traces.insert(0, InsetTrace.of(_samples, opening: _opening));
         if (_traces.length > 4) _traces.removeLast();
@@ -213,7 +242,7 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
                   ),
               ],
               selected: {s.level},
-              onSelectionChanged: (v) => unawaited(_haptics.setLevel(v.single)),
+              onSelectionChanged: (v) => unawaited(_setLevel(v.single)),
               style: SegmentedButton.styleFrom(
                 selectedBackgroundColor: context.colors.primaryContainer,
                 selectedForegroundColor: context.colors.onPrimaryContainer,
@@ -319,6 +348,7 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
               icon: const SymbolIcon(DelveIcons.copy),
               label: Text(l.hapticsCopyReport),
               onPressed: () async {
+                context.haptic(HapticRecipe.copy);
                 await Clipboard.setData(ClipboardData(text: _report(s, meter)));
                 if (context.mounted) {
                   ScaffoldMessenger.of(

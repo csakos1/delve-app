@@ -12,6 +12,7 @@ import '../../app/router.dart';
 import '../../data/db/database.dart';
 import '../../general/general_database.dart';
 import '../../general/general_providers.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/connection_status.dart';
 import '../../sync/sync_providers.dart';
@@ -280,6 +281,16 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   });
 
   void _snack(String text, {SnackBarAction? action}) {
+    // H1a: Undo puts the row back – a soft snap as it does
+    final undo = action == null
+        ? null
+        : SnackBarAction(
+            label: action.label,
+            onPressed: () {
+              if (mounted) context.haptic(HapticRecipe.snap, strength: 0.5);
+              action.onPressed();
+            },
+          );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -289,7 +300,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
             // itself too
             : SnackBar(
                 content: Text(text),
-                action: action,
+                action: undo,
                 persist: false,
                 duration: DelveTokens.undoSnack,
               ),

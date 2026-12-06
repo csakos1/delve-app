@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/models/models.dart';
 import '../../app/layout.dart';
 import '../../app/router.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../persona/persona_controller.dart';
 import '../../theme/delve_theme.dart';
@@ -791,7 +792,11 @@ class _CloudSwitch extends StatelessWidget {
           ),
         ),
         const SizedBox(width: DelveTokens.space2),
-        Switch(key: switchKey, value: value, onChanged: onChanged),
+        Switch(
+          key: switchKey,
+          value: value,
+          onChanged: context.toggling(onChanged),
+        ),
       ],
     );
   }
@@ -1138,7 +1143,7 @@ class _PersonaSectionEditorState extends State<PersonaSectionEditor> {
           title: Text(l.personaGeneralSwitch),
           subtitle: Text(l.personaGeneralSwitchSub),
           value: _general,
-          onChanged: (on) => setState(() => _general = on),
+          onChanged: context.toggling((on) => setState(() => _general = on)),
         ),
       ],
     );
@@ -1280,7 +1285,7 @@ class _PersonaTopicEditorState extends State<PersonaTopicEditor> {
           title: Text(l.personaGeneralSwitch),
           subtitle: Text(l.personaGeneralSwitchSub),
           value: _general,
-          onChanged: (on) => setState(() => _general = on),
+          onChanged: context.toggling((on) => setState(() => _general = on)),
         ),
       ],
     );

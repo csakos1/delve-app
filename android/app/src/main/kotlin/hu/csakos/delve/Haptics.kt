@@ -20,7 +20,8 @@ import io.flutter.plugin.common.MethodChannel
  * and this plays it on the phone's actuator, as touch feedback (the system's
  * "Touch feedback" switch and strength apply). Where a primitive is missing
  * it falls back to the nearest predefined effect. It also reports what the
- * phone can do, for the Haptics lab.
+ * phone can do, for the Haptics lab, and stops what is playing (a long
+ * press let go before it fired).
  *
  * Attached to MainActivity's engine and to the assistant's.
  */
@@ -43,6 +44,7 @@ object HapticsChannel {
                             result.success(mapOf("played" to played, "micros" to micros))
                         }
                     }
+                    "cancel" -> result.success(cancel(activity))
                     "capabilities" -> result.success(capabilities(activity))
                     else -> result.notImplemented()
                 }
@@ -95,6 +97,14 @@ object HapticsChannel {
         if (parsed.isEmpty()) return false
         val effect = compose(v, parsed) ?: fallback(parsed.first().first) ?: return false
         vibrate(v, effect)
+        return true
+    }
+
+    /** Stops what this app's vibration is playing; false without a vibrator. */
+    private fun cancel(context: Context): Boolean {
+        val v = vibrator(context) ?: return false
+        if (!v.hasVibrator()) return false
+        v.cancel()
         return true
     }
 

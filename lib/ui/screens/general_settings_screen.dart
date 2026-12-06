@@ -18,6 +18,7 @@ import '../../general/general_providers.dart';
 import '../../general/model_catalog.dart';
 import '../../general/openrouter_client.dart';
 import '../../general/openrouter_errors.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart' show DesktopSubPage;
@@ -549,10 +550,12 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
             title: Text(l.generalShowTokens),
             subtitle: Text(l.generalShowTokensSub),
             value: showTokens,
-            onChanged: (v) => unawaited(
-              ref
-                  .read(generalDatabaseProvider)
-                  .setMeta(GeneralMetaKeys.showTokens, v ? '1' : null),
+            onChanged: context.toggling(
+              (v) => unawaited(
+                ref
+                    .read(generalDatabaseProvider)
+                    .setMeta(GeneralMetaKeys.showTokens, v ? '1' : null),
+              ),
             ),
           ),
           _Section(l.generalSettingsPrompt),

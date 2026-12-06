@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/page_scaffolds.dart';
@@ -82,6 +83,7 @@ class _CodeBlockState extends State<CodeBlock> {
   }
 
   Future<void> _copy() async {
+    context.haptic(HapticRecipe.copy);
     await Clipboard.setData(ClipboardData(text: widget.code));
     if (!mounted) return;
     _copied?.cancel();
@@ -139,10 +141,13 @@ class _CodeBlockState extends State<CodeBlock> {
               constraints: const BoxConstraints.tightFor(width: 30, height: 30),
               padding: EdgeInsets.zero,
               onPressed: () => unawaited(_copy()),
-              icon: SymbolIcon(
-                copied ? DelveIcons.check : DelveIcons.copy,
-                size: DelveTokens.iconSm,
-                color: copied ? context.delve.signal : muted,
+              icon: CopyRoll(
+                copied: copied,
+                child: SymbolIcon(
+                  copied ? DelveIcons.check : DelveIcons.copy,
+                  size: DelveTokens.iconSm,
+                  color: copied ? context.delve.signal : muted,
+                ),
               ),
             ),
           ],
@@ -175,4 +180,41 @@ class _CodeBlockState extends State<CodeBlock> {
       ],
     );
   }
+}
+
+/// Copy → check (round 16, S2): the copy icon rolls up and out, the check
+/// rolls in from below on the bouncy curve, like the assistant's disc; and
+/// back the other way. With reduced motion it swaps at once.
+class CopyRoll extends StatelessWidget {
+  const CopyRoll({super.key, required this.copied, required this.child});
+
+  final bool copied;
+
+  /// The icon for [copied] (the check, or the copy icon).
+  final Widget child;
+
+  static const Duration duration = Duration(milliseconds: 260);
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : duration,
+    switchInCurve: Curves.easeOutBack,
+    switchOutCurve: Curves.easeIn,
+    transitionBuilder: (icon, animation) {
+      // the new icon comes from below; the old one leaves upward
+      final incoming = icon.key == ValueKey<bool>(copied);
+      return ClipRect(
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: Offset(0, incoming ? 0.8 : -0.8),
+            end: Offset.zero,
+          ).animate(animation),
+          child: FadeTransition(opacity: animation, child: icon),
+        ),
+      );
+    },
+    child: KeyedSubtree(key: ValueKey<bool>(copied), child: child),
+  );
 }

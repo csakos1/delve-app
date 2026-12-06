@@ -6,6 +6,7 @@ import 'delve_tokens.dart';
 
 export 'delve_colors.dart';
 export 'delve_desktop.dart';
+export 'delve_motion.dart';
 export 'delve_nav_bar.dart';
 export 'delve_text.dart';
 export 'delve_tokens.dart';

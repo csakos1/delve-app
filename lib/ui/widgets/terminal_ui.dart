@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/phone_key.dart';
 import '../../terminal/sticky_keys.dart';
@@ -902,13 +903,16 @@ class FingerprintBlock extends StatelessWidget {
         KeyWell(
           label: l.termVerifyCommand,
           text: 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
-          onCopy: () => unawaited(
-            Clipboard.setData(
-              const ClipboardData(
-                text: 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
+          onCopy: () {
+            context.haptic(HapticRecipe.copy);
+            unawaited(
+              Clipboard.setData(
+                const ClipboardData(
+                  text: 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
         const SizedBox(height: DelveTokens.space3),
         Wrap(

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../api/models/models.dart';
 import '../../app/layout.dart';
 import '../../app/observability.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
@@ -640,7 +641,10 @@ class _RangeChip extends StatelessWidget {
       side: selected
           ? BorderSide.none
           : BorderSide(color: context.colors.outline),
-      onSelected: (_) => onSelected(),
+      onSelected: (_) {
+        context.haptic(HapticRecipe.segment);
+        onSelected();
+      },
     );
   }
 }

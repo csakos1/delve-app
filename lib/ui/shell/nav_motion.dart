@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../theme/delve_motion.dart';
 import '../../theme/delve_nav_bar.dart';
 
 /// One spring of the bottom bar: a [SpringSimulation] from where it was,
@@ -35,6 +36,13 @@ class NavSpring {
   double _decay = 0;
   double _omega = 0;
   bool _swings = false;
+
+  /// The current run (each start is a new one: [SpringLanding] watches it).
+  int _run = 0;
+  int get run => _run;
+
+  /// Whether this spring swings past its target.
+  bool get swings => DelveMotion.swings(spring);
 
   /// Where it is going (the delayed target, while one waits).
   double get target => _nextAt == null ? _to : _next;
@@ -90,6 +98,7 @@ class NavSpring {
   bool done(double t) => _nextAt == null && _isDone(t);
 
   void _start(double t, double to, double kick) {
+    _run++;
     final x = value(t);
     final v = velocity(t) + kick;
     _t0 = t;
@@ -111,6 +120,28 @@ class NavSpring {
       _omega = math.sqrt(k / m);
     }
   }
+}
+
+enum NavLandingKind { capsule, button }
+
+/// Something of the bar landed: the haptic's moment ([NavMotion.landings]);
+/// [strength] 0–1 from the run's speed.
+@immutable
+class NavLanding {
+  const NavLanding(this.kind, this.strength);
+
+  final NavLandingKind kind;
+  final double strength;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NavLanding && other.kind == kind && other.strength == strength;
+
+  @override
+  int get hashCode => Object.hash(kind, strength);
+
+  @override
+  String toString() => 'NavLanding(${kind.name}, $strength)';
 }
 
 /// The bar's state at one moment (dp from the screen's left; [capsule] in
@@ -201,6 +232,19 @@ class NavMotion {
   double? _fadeAt;
   bool _fadeIn = false;
 
+  final _capsuleLands = SpringLanding();
+  final _buttonLands = SpringLanding();
+
+  /// Landings told by a change without motion (reduced), not yet taken.
+  final _pending = <NavLanding>[];
+
+  /// The button's highest speed on a plain run out (0 → 1): its `snap` at
+  /// full strength.
+  static final double _buttonRef = DelveMotion.peakSpeed(
+    DelveNavBar.buttonSpring,
+    1,
+  );
+
   int get index => _index;
   bool get button => _button;
   List<NavSpring> get _all => [_left, _right, _e, _c, _beat, _iconIn];
@@ -218,9 +262,17 @@ class NavMotion {
     bool reduced = false,
   }) {
     final was = _button;
+    final moved = _index != index;
     _index = index;
     _button = button;
     if (reduced) {
+      // no motion, the same events: the capsule is there, the button out
+      _capsuleLands.reset();
+      _buttonLands.reset();
+      if (moved) _pending.add(const NavLanding(NavLandingKind.capsule, 1));
+      if (!was && button) {
+        _pending.add(const NavLanding(NavLandingKind.button, 1));
+      }
       _left.jump(left);
       _right.jump(right);
       _e.jump(button ? 1 : 0);
@@ -270,6 +322,45 @@ class NavMotion {
   /// The button was pressed: its beat.
   void press(double t, {bool reduced = false}) {
     if (!reduced) _beat.aim(t, 1, kick: DelveNavBar.beatKick);
+  }
+
+  /// What landed since the last call, at frame [t]: the capsule on its
+  /// item (`segment`), the button out of the bar (`snap`, with the run's
+  /// speed). Leaving and the beat tell nothing.
+  List<NavLanding> landings(double t) {
+    for (final s in _all) {
+      s.advance(t);
+    }
+    final out = [..._pending];
+    _pending.clear();
+    final c = _capsuleLands.sample(
+      run: _c.run,
+      value: _c.value(t),
+      velocity: _c.velocity(t),
+      target: _c.target,
+      swings: _c.swings,
+      done: _c.done(t),
+    );
+    if (c != null) out.add(const NavLanding(NavLandingKind.capsule, 1));
+    // only a run out: the button tucking in is not an arrival
+    if (_e.target == 1) {
+      final e = _buttonLands.sample(
+        run: _e.run,
+        value: _e.value(t),
+        velocity: _e.velocity(t),
+        target: 1,
+        swings: _e.swings,
+        done: _e.done(t),
+      );
+      if (e != null) {
+        out.add(
+          NavLanding(NavLandingKind.button, (e / _buttonRef).clamp(0.0, 1.0)),
+        );
+      }
+    } else {
+      _buttonLands.reset();
+    }
+    return out;
   }
 
   NavPose at(double t) {

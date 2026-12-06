@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../general/general_widgets.dart' show ChatsFilter;
@@ -64,7 +65,10 @@ class ChatsKindSwitch extends StatelessWidget {
                 icon: icon,
                 label: label,
                 semantics: l.chatsFilterLabel(label),
-                onTap: () => onChanged(value == kind ? ChatsFilter.all : kind),
+                onTap: () {
+                  context.haptic(HapticRecipe.segment);
+                  onChanged(value == kind ? ChatsFilter.all : kind);
+                },
               ),
             ),
           ],

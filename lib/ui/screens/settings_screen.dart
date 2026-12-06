@@ -181,6 +181,7 @@ class SettingsScreen extends ConsumerWidget {
             tooltip: l.copy,
             icon: const SymbolIcon(DelveIcons.copy),
             onPressed: () async {
+              context.haptic(HapticRecipe.copy);
               await Clipboard.setData(
                 ClipboardData(text: creds.server.toString()),
               );
@@ -223,8 +224,10 @@ class SettingsScreen extends ConsumerWidget {
             trailing: Switch(
               key: const Key('settings.desktopTools'),
               value: tools,
-              onChanged: (on) => unawaited(
-                ref.read(desktopToolsProvider.notifier).set(on: on),
+              onChanged: context.toggling(
+                (on) => unawaited(
+                  ref.read(desktopToolsProvider.notifier).set(on: on),
+                ),
               ),
             ),
           ),
@@ -620,7 +623,9 @@ class _NotificationsState extends ConsumerState<_Notifications> {
           trailing: Switch(
             key: Key('settings.notify.$key'),
             value: on,
-            onChanged: canChange ? (v) => unawaited(_set(key, v)) : null,
+            onChanged: context.toggling(
+              canChange ? (v) => unawaited(_set(key, v)) : null,
+            ),
           ),
         ),
       );
@@ -744,10 +749,13 @@ class _NotificationsState extends ConsumerState<_Notifications> {
               trailing: Switch(
                 key: const Key('settings.jobs.command'),
                 value: _pending['jobs.command'] ?? jobs.commandInPush,
-                onChanged: _pending.containsKey('jobs.command')
-                    ? null
-                    : (v) =>
-                          unawaited(_setJobs('jobs.command', commandInPush: v)),
+                onChanged: context.toggling(
+                  _pending.containsKey('jobs.command')
+                      ? null
+                      : (v) => unawaited(
+                          _setJobs('jobs.command', commandInPush: v),
+                        ),
+                ),
               ),
             ),
           ),
@@ -1031,7 +1039,7 @@ class _DesktopPrefsRows extends ConsumerWidget {
           trailing: Switch(
             key: const Key('settings.rememberPanes'),
             value: prefs.rememberPanes,
-            onChanged: (on) => ctl.setRememberPanes(on: on),
+            onChanged: context.toggling((on) => ctl.setRememberPanes(on: on)),
           ),
         ),
         _Item(
@@ -1041,7 +1049,9 @@ class _DesktopPrefsRows extends ConsumerWidget {
           trailing: Switch(
             key: const Key('settings.inspectorDefault'),
             value: prefs.inspectorByDefault,
-            onChanged: (on) => ctl.setInspectorByDefault(on: on),
+            onChanged: context.toggling(
+              (on) => ctl.setInspectorByDefault(on: on),
+            ),
           ),
         ),
         _Item(

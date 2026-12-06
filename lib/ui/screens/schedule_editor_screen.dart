@@ -12,6 +12,7 @@ import '../../app/cron_preset.dart';
 import '../../app/layout.dart';
 import '../../app/router.dart';
 import '../../app/schedules.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart' show DesktopPageBody;
@@ -510,7 +511,10 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
         ButtonSegment(value: Repeat.cron, label: Text(l.schedCron)),
       ],
       selected: {_repeat},
-      onSelectionChanged: (v) => _setRepeat(v.single),
+      onSelectionChanged: (v) {
+        context.haptic(HapticRecipe.segment);
+        _setRepeat(v.single);
+      },
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: context.colors.primaryContainer,
         selectedForegroundColor: context.colors.onPrimaryContainer,
@@ -578,6 +582,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
               selected: _days.contains(d),
               showCheckmark: false,
               onSelected: (on) => setState(() {
+                context.haptic(HapticRecipe.segment);
                 _days = on ? {..._days, d} : ({..._days}..remove(d));
                 _errors.remove('timing');
               }),
@@ -676,7 +681,7 @@ class _ScheduleEditorScreenState extends ConsumerState<ScheduleEditorScreen> {
       title: Text(l.schedThinking),
       subtitle: Text(l.schedThinkingSub),
       value: _thinking,
-      onChanged: (v) => setState(() => _thinking = v),
+      onChanged: context.toggling((v) => setState(() => _thinking = v)),
     ),
     if (_original != null) ...[
       const SizedBox(height: DelveTokens.space6),

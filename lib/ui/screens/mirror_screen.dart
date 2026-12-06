@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../mirror/mirror_controller.dart';
 import '../../mirror/mirror_platform.dart';
@@ -146,9 +147,9 @@ class _MirrorScreenState extends ConsumerState<MirrorScreen> {
           subtitle: Text(l.mirrorEnabledSub),
           value: s.enabled,
           // without the access there is nothing to turn on; off always works
-          onChanged: s.granted || s.enabled
-              ? (on) => unawaited(_toggle(on))
-              : null,
+          onChanged: context.toggling(
+            s.granted || s.enabled ? (on) => unawaited(_toggle(on)) : null,
+          ),
         ),
         if (s.enabled && !s.batteryExempt)
           InkWell(
@@ -290,10 +291,12 @@ class _MirrorScreenState extends ConsumerState<MirrorScreen> {
               null => app.package,
             }),
             value: app.selected,
-            onChanged: (on) => unawaited(
-              ref
-                  .read(mirrorProvider.notifier)
-                  .setSelected(app.package, on: on),
+            onChanged: context.toggling(
+              (on) => unawaited(
+                ref
+                    .read(mirrorProvider.notifier)
+                    .setSelected(app.package, on: on),
+              ),
             ),
           ),
         Padding(

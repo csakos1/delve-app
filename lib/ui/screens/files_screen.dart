@@ -14,6 +14,7 @@ import '../../files/device_files.dart';
 import '../../files/files_providers.dart';
 import '../../files/files_service.dart';
 import '../../files/remote_fs.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/terminal_lock.dart';
 import '../../terminal/terminal_providers.dart';
@@ -327,6 +328,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   Future<void> _copyPaths(List<RemoteEntry> items) async {
     final l = AppLocalizations.of(context);
+    context.haptic(HapticRecipe.copy);
     await Clipboard.setData(
       ClipboardData(text: [for (final e in items) e.path].join('\n')),
     );
@@ -465,6 +467,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   Future<void> _copyPath(RemoteEntry e) async {
     final l = AppLocalizations.of(context);
+    context.haptic(HapticRecipe.copy);
     await Clipboard.setData(ClipboardData(text: e.path));
     if (!mounted) return;
     ScaffoldMessenger.of(context)

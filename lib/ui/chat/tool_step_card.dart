@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/db/database.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_row.dart';
@@ -122,6 +123,7 @@ class _ToolStepCardState extends State<ToolStepCard> {
   bool _all = false;
 
   void _copy(String text) {
+    context.haptic(HapticRecipe.copy);
     unawaited(Clipboard.setData(ClipboardData(text: text)));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../haptics/haptics.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/page_scaffolds.dart';
 import 'nav_motion.dart';
@@ -195,8 +196,25 @@ class _FloatingNavBarState extends State<FloatingNavBar>
 
   void _tick(Duration elapsed) {
     _now = _base + elapsed.inMicroseconds / 1e6;
+    _land();
     if (_motion?.settled(_now) ?? true) _ticker?.stop();
     setState(() {});
+  }
+
+  /// H1a: the capsule settling on its item is a `segment`, the button
+  /// springing out a `snap` as strong as its run was fast – at the moment
+  /// each lands (its first overshoot peak), not at the tap.
+  void _land() {
+    final motion = _motion;
+    if (motion == null) return;
+    for (final l in motion.landings(_now)) {
+      switch (l.kind) {
+        case NavLandingKind.capsule:
+          context.haptic(HapticRecipe.segment);
+        case NavLandingKind.button:
+          context.haptic(HapticRecipe.snap, strength: l.strength);
+      }
+    }
   }
 
   void _run() {

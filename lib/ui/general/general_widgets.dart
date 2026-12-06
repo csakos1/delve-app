@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/layout.dart';
 import '../../general/general_database.dart';
 import '../../general/general_providers.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../chat/chat_items.dart';
@@ -964,6 +965,7 @@ class GeneralAnswer extends StatelessWidget {
   }
 
   static void _copy(BuildContext context, String text) {
+    context.haptic(HapticRecipe.copy);
     unawaited(Clipboard.setData(ClipboardData(text: text)));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -1383,7 +1385,10 @@ class DelveFilterChip extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: () {
+            context.haptic(HapticRecipe.segment);
+            onTap();
+          },
           child: SizedBox(
             height: desktop ? 26 : 32,
             child: Padding(
@@ -1472,7 +1477,10 @@ class ChatKindSwitch extends StatelessWidget {
             color: on ? cs.primaryContainer : Colors.transparent,
             child: InkWell(
               key: Key('newChat.kind.${kind.name}'),
-              onTap: () => onChanged(kind),
+              onTap: () {
+                context.haptic(HapticRecipe.segment);
+                onChanged(kind);
+              },
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 72),
                 child: Padding(
@@ -1583,7 +1591,10 @@ class ChatKindSwitch extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: Key('newChat.kind.${kind.name}'),
-              onTap: () => onChanged(kind),
+              onTap: () {
+                context.haptic(HapticRecipe.segment);
+                onChanged(kind);
+              },
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,

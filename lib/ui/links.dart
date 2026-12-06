@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../haptics/haptics.dart';
 import '../l10n/app_localizations.dart';
 
 /// Opens a link outside the app (the browser, or the app that handles it);
@@ -36,6 +37,7 @@ Future<void> openLink(BuildContext context, WidgetRef ref, String url) async {
 Future<void> copyLink(BuildContext context, String url) async {
   final messenger = ScaffoldMessenger.of(context);
   final l = AppLocalizations.of(context);
+  context.haptic(HapticRecipe.copy);
   await Clipboard.setData(ClipboardData(text: url));
   messenger
     ..hideCurrentSnackBar()

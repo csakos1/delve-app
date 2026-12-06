@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import 'code_block.dart';
@@ -97,6 +98,7 @@ class DelveMarkdown extends StatelessWidget {
       styleSheet: sheet,
       onTapLink: (text, href, title) {
         if (href == null) return;
+        context.haptic(HapticRecipe.copy);
         unawaited(Clipboard.setData(ClipboardData(text: href)));
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()

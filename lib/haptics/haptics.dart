@@ -228,6 +228,9 @@ abstract interface class HapticsPlatform {
 
   /// What the phone can do (the lab); null where it cannot say.
   Future<Map<Object?, Object?>?> capabilities();
+
+  /// Stops what is playing (a long press let go before it fired).
+  Future<void> cancel();
 }
 
 class ChannelHapticsPlatform implements HapticsPlatform {
@@ -258,6 +261,17 @@ class ChannelHapticsPlatform implements HapticsPlatform {
       return null;
     } on MissingPluginException {
       return null;
+    }
+  }
+
+  @override
+  Future<void> cancel() async {
+    try {
+      await _channel.invokeMethod<bool>('cancel');
+    } on PlatformException {
+      // nothing to stop
+    } on MissingPluginException {
+      // an engine without the channel
     }
   }
 }
@@ -352,16 +366,42 @@ class Haptics extends Notifier<HapticsSettings> {
       for (final step in s.stepsOf(recipe)) step.wire(gain),
     ]);
   }
+
+  /// Stops what is playing: a `charge` let go before its `fire`.
+  Future<void> cancel() async {
+    if (!ref.read(platformCapsProvider).phone) return;
+    await ref.read(hapticsPlatformProvider).cancel();
+  }
 }
 
 final hapticsProvider = NotifierProvider<Haptics, HapticsSettings>(Haptics.new);
 
 extension HapticsOf on BuildContext {
+  /// The haptics, or null outside a provider scope (a bare widget test).
+  Haptics? get _haptics =>
+      findAncestorWidgetOfExactType<UncontrolledProviderScope>()?.container
+          .read(hapticsProvider.notifier);
+
   /// Plays [recipe] (fire and forget); [strength] as in [Haptics.play].
-  void haptic(HapticRecipe recipe, {double strength = 1}) => unawaited(
-    ProviderScope.containerOf(
-      this,
-      listen: false,
-    ).read(hapticsProvider.notifier).play(recipe, strength: strength),
-  );
+  void haptic(HapticRecipe recipe, {double strength = 1}) {
+    final h = _haptics;
+    if (h != null) unawaited(h.play(recipe, strength: strength));
+  }
+
+  /// A switch's [onChanged] with its haptic: `toggleOn` / `toggleOff` as the
+  /// switch flips (H1a; Android's own switches answer the tap the same
+  /// way). Null stays null: a disabled switch says nothing.
+  ValueChanged<bool>? toggling(ValueChanged<bool>? onChanged) {
+    if (onChanged == null) return null;
+    return (on) {
+      haptic(on ? HapticRecipe.toggleOn : HapticRecipe.toggleOff);
+      onChanged(on);
+    };
+  }
+
+  /// Stops what is playing (fire and forget).
+  void hapticCancel() {
+    final h = _haptics;
+    if (h != null) unawaited(h.cancel());
+  }
 }

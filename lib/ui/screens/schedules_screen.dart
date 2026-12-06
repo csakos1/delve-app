@@ -7,6 +7,7 @@ import '../../api/models/models.dart';
 import '../../app/layout.dart';
 import '../../app/router.dart';
 import '../../app/schedules.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
@@ -305,7 +306,7 @@ class DesktopSwitch extends StatelessWidget {
     child: FittedBox(
       child: Switch(
         value: value,
-        onChanged: onChanged,
+        onChanged: context.toggling(onChanged),
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     ),
@@ -1042,7 +1043,7 @@ class ScheduleRow extends StatelessWidget {
                 Switch(
                   key: Key('schedule.${s.id}.switch'),
                   value: enabled,
-                  onChanged: switching ? null : onToggle,
+                  onChanged: context.toggling(switching ? null : onToggle),
                 ),
               ],
             ),

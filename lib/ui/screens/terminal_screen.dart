@@ -9,6 +9,7 @@ import 'package:xterm/xterm.dart';
 
 import '../../app/layout.dart';
 import '../../app/router.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../share/share_channel.dart';
 import '../../terminal/secrets.dart';
@@ -331,6 +332,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     c.clearSelection();
     if (text == null) return;
     final l = AppLocalizations.of(context);
+    context.haptic(HapticRecipe.copy);
     await _copyForKeyboard(text);
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -891,6 +893,7 @@ class _Menu extends StatelessWidget {
         c?.retryNow();
       case 'trace':
         final lines = terminalTrace.lines;
+        if (context.mounted) context.haptic(HapticRecipe.copy);
         await Clipboard.setData(ClipboardData(text: terminalTrace.text));
         if (!context.mounted) return;
         ScaffoldMessenger.of(context)
@@ -1055,6 +1058,7 @@ class _SetupState extends State<_Setup> {
 
   Future<void> _copy(String text) async {
     final l = AppLocalizations.of(context);
+    context.haptic(HapticRecipe.copy);
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context)

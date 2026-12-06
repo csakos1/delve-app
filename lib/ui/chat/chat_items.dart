@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../api/models/models.dart';
 import '../../api/protocol.dart';
 import '../../data/db/database.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/live_runs.dart';
 import '../../theme/delve_theme.dart';
@@ -22,6 +23,7 @@ import 'thinking_block.dart';
 import 'tool_step_card.dart';
 
 void _copyWithNote(BuildContext context, String text) {
+  context.haptic(HapticRecipe.copy);
   unawaited(Clipboard.setData(ClipboardData(text: text)));
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

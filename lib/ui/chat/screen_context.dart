@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../api/models/models.dart';
 import '../../app/layout.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/layers.dart' show showDesktopDialog;
@@ -170,6 +171,7 @@ class ScreenContextDetails extends StatelessWidget {
             icon: const SymbolIcon(DelveIcons.copy, size: 18),
             label: Text(l.screenContextCopy),
             onPressed: () {
+              context.haptic(HapticRecipe.copy);
               unawaited(Clipboard.setData(ClipboardData(text: text)));
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()

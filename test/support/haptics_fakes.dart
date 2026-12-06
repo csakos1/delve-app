@@ -18,4 +18,21 @@ class FakeHaptics implements HapticsPlatform {
 
   @override
   Future<Map<Object?, Object?>?> capabilities() async => caps;
+
+  /// How many times what was playing was stopped.
+  int cancels = 0;
+
+  @override
+  Future<void> cancel() async {
+    cancels++;
+  }
+
+  /// The recipes played as `primitive strength` steps (for short checks:
+  /// `segment` is `tick 0.50`).
+  List<String> get names => [
+    for (final steps in played)
+      steps
+          .map((s) => '${s['p']} ${(s['s']! as num).toStringAsFixed(2)}')
+          .join(' + '),
+  ];
 }

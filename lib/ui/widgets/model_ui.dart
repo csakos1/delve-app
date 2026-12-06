@@ -10,6 +10,7 @@ import '../../api/models/models.dart';
 import '../../app/chat_list.dart';
 import '../../app/layout.dart';
 import '../../app/system.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/layers.dart';
@@ -1150,6 +1151,7 @@ class CommandWell extends StatelessWidget {
               padding: EdgeInsets.zero,
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
+                context.haptic(HapticRecipe.copy);
                 await Clipboard.setData(ClipboardData(text: command));
                 messenger
                   ..hideCurrentSnackBar()

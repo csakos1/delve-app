@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../files/transfers_host.dart';
+import '../haptics/list_edge.dart';
 import '../l10n/app_localizations.dart';
 import '../mirror/mirror_controller.dart';
 import '../push/push_host.dart';
@@ -101,7 +102,10 @@ class _DelveAppState extends ConsumerState<DelveApp>
         final app = SyncLifecycle(
           child: PushHost(
             child: ShareHost(
-              child: TransfersHost(child: child ?? const SizedBox()),
+              child: TransfersHost(
+                // H1a: every list's end, felt (the phone)
+                child: ListEdgeHaptics(child: child ?? const SizedBox()),
+              ),
             ),
           ),
         );

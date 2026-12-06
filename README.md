@@ -502,7 +502,8 @@ is held in memory and overlaid on the stored message until the run finishes.
 ```
 lib/
   main.dart, app/            app widget, router, providers
-  theme/                     design tokens: colours, text styles, spacing, ThemeData
+  theme/                     design tokens: colours, text styles, spacing, ThemeData;
+                             the shared springs and when one lands (delve_motion.dart)
   api/models/                conversation, message, run, approval, tool step, server info
   api/events.dart            WebSocket frames → sealed ServerEvent / ConnectionFrame
   api/protocol.dart          REST routes, client frames, minimum API revision
@@ -536,7 +537,8 @@ lib/
   haptics/                   the phone's haptics (H0): the recipes, the level (Full /
                              Subtle / Off) and the lab's tuning, kept in the device's
                              store, the channel to Haptics.kt (haptics.dart); the lab's
-                             measurements – frame meter, keyboard trace (measure.dart)
+                             measurements – frame meter, keyboard trace (measure.dart);
+                             a list's end felt app-wide (list_edge.dart, H1a)
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

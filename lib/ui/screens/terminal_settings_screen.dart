@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/layout.dart';
 import '../../app/platform.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/secrets.dart';
 import '../../terminal/terminal_providers.dart';
@@ -122,6 +123,7 @@ class _TerminalSettingsScreenState
   Future<void> _copy(BuildContext ctx, String text) async {
     final l = AppLocalizations.of(ctx);
     final messenger = ScaffoldMessenger.of(context);
+    ctx.haptic(HapticRecipe.copy);
     await Clipboard.setData(ClipboardData(text: text));
     messenger
       ..hideCurrentSnackBar()
@@ -218,7 +220,9 @@ class _TerminalSettingsScreenState
                   subtitle: Text(l.termBackgroundSub),
                   isThreeLine: true,
                   value: s.keepConnected,
-                  onChanged: (on) => unawaited(s.setKeepConnected(on: on)),
+                  onChanged: context.toggling(
+                    (on) => unawaited(s.setKeepConnected(on: on)),
+                  ),
                 ),
               if (caps.backgroundService && s.keepConnected && s.keepRefused)
                 _Row(

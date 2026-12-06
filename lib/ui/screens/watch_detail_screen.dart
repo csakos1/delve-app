@@ -9,6 +9,7 @@ import '../../api/protocol.dart';
 import '../../app/layout.dart';
 import '../../app/router.dart';
 import '../../app/watches.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
@@ -414,6 +415,7 @@ class _WatchDetailScreenState extends ConsumerState<WatchDetailScreen> {
               mono: true,
               oneLine: true,
               onTap: () {
+                context.haptic(HapticRecipe.copy);
                 unawaited(Clipboard.setData(ClipboardData(text: w.url)));
                 _snack(l.chatLinkCopied);
               },

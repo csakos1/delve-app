@@ -12,6 +12,7 @@ import '../../app/news.dart';
 import '../../app/platform.dart';
 import '../../app/router.dart';
 import '../../app/session.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
@@ -349,11 +350,13 @@ class _NewsSettingsScreenState extends ConsumerState<NewsSettingsScreen> {
         trailing: Switch(
           key: const Key('newsSettings.push'),
           value: push,
-          onChanged: pushBusy
-              ? null
-              : (v) => unawaited(
-                  _save('push', v, () => _config.setSettings(push: v)),
-                ),
+          onChanged: context.toggling(
+            pushBusy
+                ? null
+                : (v) => unawaited(
+                    _save('push', v, () => _config.setSettings(push: v)),
+                  ),
+          ),
         ),
       ),
       _Row(
@@ -577,7 +580,7 @@ class _TopicRow extends StatelessWidget {
               Switch(
                 key: Key('newsSettings.topic.switch.${topic.id}'),
                 value: on,
-                onChanged: busy ? null : onSwitch,
+                onChanged: context.toggling(busy ? null : onSwitch),
               ),
             ],
           ),
@@ -738,7 +741,9 @@ class _TopicEditorState extends ConsumerState<_TopicEditor> {
                 Switch(
                   key: const Key('newsSettings.editor.switch'),
                   value: _on,
-                  onChanged: _saving ? null : (v) => setState(() => _on = v),
+                  onChanged: context.toggling(
+                    _saving ? null : (v) => setState(() => _on = v),
+                  ),
                 ),
               ],
             ),
@@ -947,7 +952,7 @@ class _FeedRow extends StatelessWidget {
             Switch(
               key: Key('newsSettings.feed.switch.${s.id}'),
               value: on,
-              onChanged: busy ? null : onSwitch,
+              onChanged: context.toggling(busy ? null : onSwitch),
             ),
           ],
         ),
@@ -1218,6 +1223,7 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
                 key: const Key('newsFeed.copy'),
                 tooltip: l.newsFeedCopyAddress,
                 onPressed: () async {
+                  context.haptic(HapticRecipe.copy);
                   await Clipboard.setData(ClipboardData(text: s.url));
                   _snack(l.newsFeedAddressCopied);
                 },
@@ -1292,7 +1298,9 @@ class _NewsFeedScreenState extends ConsumerState<NewsFeedScreen> {
           contentPadding: EdgeInsets.zero,
           title: Text(l.newsFeedCollect, style: context.text.bodyLarge),
           value: on,
-          onChanged: _pendingOn != null ? null : (v) => unawaited(_setOn(v)),
+          onChanged: context.toggling(
+            _pendingOn != null ? null : (v) => unawaited(_setOn(v)),
+          ),
         ),
         const SizedBox(height: DelveTokens.space4),
         OutlinedButton.icon(

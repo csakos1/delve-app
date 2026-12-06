@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../assist/assistant_settings.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/page_scaffolds.dart';
@@ -118,7 +119,7 @@ class _AssistantSettingsScreenState
       title: Text(title),
       subtitle: Text(subtitle),
       value: s.of(w),
-      onChanged: (on) => unawaited(_set(w, on: on)),
+      onChanged: context.toggling((on) => unawaited(_set(w, on: on))),
     );
 
     return ListView(

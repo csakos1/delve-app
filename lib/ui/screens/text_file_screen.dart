@@ -13,6 +13,7 @@ import '../../files/files_providers.dart';
 import '../../files/files_service.dart';
 import '../../files/remote_fs.dart';
 import '../../files/text_edit.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/editor_dialogs.dart';
@@ -341,6 +342,7 @@ class _TextFileScreenState extends ConsumerState<TextFileScreen> {
 
   Future<void> _copyAll() async {
     final l = AppLocalizations.of(context);
+    context.haptic(HapticRecipe.copy);
     await Clipboard.setData(ClipboardData(text: _text.text));
     if (mounted) _snack(l.editorCopied);
   }
