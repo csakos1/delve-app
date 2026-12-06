@@ -16,6 +16,7 @@ import '../../general/model_catalog.dart';
 import '../../general/openrouter_errors.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
+import '../chat/arrival.dart';
 import '../chat/attachments.dart' show AttachSource;
 import '../chat/composer.dart';
 import '../chat/new_below.dart';
@@ -77,6 +78,9 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
   /// The chat list ("↓ N new", H2b).
   final ScrollController _list = ScrollController();
 
+  /// What came below while the chat showed: it unfolds (H2b).
+  final ArrivalWatch _arrivals = ArrivalWatch();
+
   /// The model chip: the desktop's model picker opens under it.
   final GlobalKey _chipKey = GlobalKey(debugLabel: 'general.modelChip');
 
@@ -104,6 +108,8 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
   void didUpdateWidget(GeneralChatScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.chatId != oldWidget.chatId && widget.chatId != null) {
+      // another chat (not a new one that got its id here)
+      if (_chatId != widget.chatId) _arrivals.reset();
       _chatId = widget.chatId;
     }
   }
@@ -622,6 +628,13 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
 
     final desktop = DesktopLayout.of(context);
     if (desktop) _slot.register(this, _commands);
+    // H2b: what came below since the last build unfolds; an item keeps its
+    // place (and state) by its key when items come below it
+    final arrived = _arrivals.update([for (final i in items) i.key]);
+    final slots = <Key, int>{
+      for (var i = 0; i < items.length; i++)
+        if (items[items.length - 1 - i].key case final k?) Arrival.keyOf(k): i,
+    };
     // Ctrl+F (L2b2): the matches newest first, the current one framed
     final finding = desktop && _find.open && chatId != null;
     final matches = finding
@@ -749,7 +762,7 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
                               ? const SizedBox.shrink()
                               : _Intro(model: name))
                         : DesktopSelectable(
-                            child: ListView.separated(
+                            child: ListView.builder(
                               key: const Key('general.list'),
                               controller: _list,
                               reverse: true,
@@ -762,19 +775,39 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
                               // while searching every item is built (Ctrl+F)
                               cacheExtent: finding ? 100000 : null,
                               itemCount: items.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: DelveTokens.space4),
+                              // the gap above an item is its own (it opens
+                              // with it, H2b)
                               itemBuilder: (_, i) {
                                 final at = items.length - 1 - i;
                                 final item = items[at];
                                 final key = item.key;
-                                if (!desktop || key == null) return item;
-                                return FindMark(
-                                  key: _scroller.keyOf(key),
-                                  current: finding && at == current,
+                                final gap = at == 0 ? 0.0 : DelveTokens.space4;
+                                if (desktop && key != null) {
+                                  return Padding(
+                                    padding: EdgeInsets.only(top: gap),
+                                    child: FindMark(
+                                      key: _scroller.keyOf(key),
+                                      current: finding && at == current,
+                                      child: item,
+                                    ),
+                                  );
+                                }
+                                if (key == null) {
+                                  return Padding(
+                                    padding: EdgeInsets.only(top: gap),
+                                    child: item,
+                                  );
+                                }
+                                return Arrival(
+                                  key: Arrival.keyOf(key),
+                                  arrive: arrived.contains(key),
+                                  gap: gap,
                                   child: item,
                                 );
                               },
+                              findChildIndexCallback: desktop
+                                  ? null
+                                  : (key) => slots[key],
                             ),
                           ),
                   ),

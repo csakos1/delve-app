@@ -555,7 +555,11 @@ lib/
   data/credentials.dart      token and server URL in Android secure storage
   data/db/                   drift tables and queries; store.dart: server objects → rows
   ui/chat/                   chat pieces: run rail, tool step card, composer, Markdown,
-                             attachments (chips, tiles, viewer)
+                             attachments (chips, tiles, viewer); the chat's motion
+                             (H2b): send_flight.dart (what is sent rises into its
+                             bubble and follows it), streaming_text.dart (the even
+                             reveal, the caret), new_below.dart ("↓ N new"),
+                             arrival.dart (what comes below opens its room)
   ui/                        shell (bottom navigation), screens, shared widgets;
                              format.dart: list times, previews, error texts; the
                              motion pieces (H1b): delve_sheet.dart (every sheet one

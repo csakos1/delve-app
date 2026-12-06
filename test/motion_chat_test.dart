@@ -1,9 +1,11 @@
 import 'package:delve/app/platform.dart';
+import 'package:delve/data/db/database.dart' show OutboxRow;
 import 'package:delve/haptics/haptics.dart';
 import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/terminal/secrets.dart';
 import 'package:delve/terminal/terminal_providers.dart';
 import 'package:delve/theme/delve_theme.dart';
+import 'package:delve/ui/chat/arrival.dart';
 import 'package:delve/ui/chat/chat_items.dart';
 import 'package:delve/ui/chat/composer.dart';
 import 'package:delve/ui/chat/markdown.dart';
@@ -17,7 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/haptics_fakes.dart';
 
 /// H2b-1: the chat's motion – the stream's reveal and caret, Send's flight,
-/// Stop's press, "↓ N new". (The run's end: chat_screen_test.)
+/// Stop's press, "↓ N new"; what comes below unfolds, the outbox line's
+/// quiet (H2b-1c). (The run's end: chat_screen_test.)
 void main() {
   late FakeHaptics fake;
 
@@ -257,6 +260,123 @@ void main() {
       expect(opacity(t), 1);
     });
 
+    testWidgets('the chat moves under the flight (a run unfolds below): the '
+        'words follow their bubble and it shows exactly where they are', (
+      t,
+    ) async {
+      final below = ValueNotifier<double>(0);
+      await t.pumpWidget(
+        app(
+          StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                Expanded(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: below,
+                    builder: (context, h, _) => ListView(
+                      reverse: true,
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        SizedBox(height: h),
+                        for (final s in sent.reversed) UserBubble(text: s),
+                      ],
+                    ),
+                  ),
+                ),
+                Composer(
+                  onSend: (text) async => setState(() => sent.add(text)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await type(t, 'moved');
+      await t.tap(find.byKey(const Key('composer.send')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
+      await t.pump(const Duration(milliseconds: 60));
+      final before = t.getRect(find.byType(SendLanding));
+
+      // the run comes below: the bubble is laid out 120 dp higher at once
+      below.value = 120;
+      await t.pump(const Duration(milliseconds: 16));
+      final bubble = t.getRect(find.byType(SendLanding));
+      expect(bubble.top, moreOrLessEquals(before.top - 120, epsilon: 0.5));
+      expect(opacity(t), 0);
+
+      // the way follows it, frame by frame, without a jump
+      var last = t.getRect(flight);
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        if (flight.evaluate().isEmpty) break;
+        final now = t.getRect(flight);
+        expect(now.top, lessThanOrEqualTo(last.top + 0.5), reason: 'up only');
+        last = now;
+      }
+      expect(
+        last.top,
+        moreOrLessEquals(bubble.top, epsilon: 10),
+        reason: 'near the bubble where it is now, not 120 dp below',
+      );
+
+      await t.pumpAndSettle();
+      expect(flight, findsNothing);
+      expect(opacity(t), 1);
+      // the bubble shows where the words were at the end (no jump)
+      expect(
+        t.getRect(find.byType(SendLanding)).top,
+        moreOrLessEquals(last.top, epsilon: 10),
+      );
+    });
+
+    testWidgets('a bubble that replaces it mid-flight (the server\'s message '
+        'for the outbox entry) is where the words land', (t) async {
+      final swapped = ValueNotifier(false);
+      await t.pumpWidget(
+        app(
+          StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                Expanded(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: swapped,
+                    builder: (context, swap, _) => ListView(
+                      reverse: true,
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        for (final s in sent.reversed)
+                          UserBubble(
+                            key: ValueKey(swap ? 'msg.$s' : 'outbox.$s'),
+                            text: s,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Composer(
+                  onSend: (text) async => setState(() => sent.add(text)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await type(t, 'swap');
+      await t.tap(find.byKey(const Key('composer.send')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
+      await t.pump(const Duration(milliseconds: 60));
+      swapped.value = true;
+      await t.pump(const Duration(milliseconds: 16));
+      expect(flight, findsOneWidget);
+      expect(opacity(t), 0, reason: 'the new bubble waits for the flight');
+      await t.pumpAndSettle();
+      expect(flight, findsNothing);
+      expect(opacity(t), 1);
+      expect(find.text('swap'), findsOneWidget);
+    });
+
     testWidgets('reduced motion: the click, the bubble just appears', (
       t,
     ) async {
@@ -418,6 +538,157 @@ void main() {
       await t.pump();
       expect(list.offset, 0);
       expect(fake.names, ['lowTick 1.00']);
+    });
+  });
+  group('Arrival', () {
+    late ValueNotifier<List<String>> items;
+    late ArrivalWatch watch;
+    setUp(() {
+      items = ValueNotifier(['a']);
+      watch = ArrivalWatch();
+    });
+
+    /// A chat list as the screens build it: reversed, keyed, the gap above
+    /// an item its own.
+    Widget list() => ValueListenableBuilder<List<String>>(
+      valueListenable: items,
+      builder: (context, list, _) {
+        final keys = [for (final s in list) ValueKey('item.$s')];
+        final arrived = watch.update(keys);
+        return ListView.builder(
+          reverse: true,
+          itemCount: list.length,
+          itemBuilder: (_, i) {
+            final at = list.length - 1 - i;
+            final key = keys[at];
+            return Arrival(
+              key: Arrival.keyOf(key),
+              arrive: arrived.contains(key),
+              gap: at == 0 ? 0 : 12,
+              child: SizedBox(key: key, height: 100, child: Text(list[at])),
+            );
+          },
+          findChildIndexCallback: (k) {
+            for (var i = 0; i < keys.length; i++) {
+              if (Arrival.keyOf(keys[keys.length - 1 - i]) == k) return i;
+            }
+            return null;
+          },
+        );
+      },
+    );
+
+    double room(WidgetTester t, String item) => t
+        .getSize(
+          find.byKey(
+            Arrival.keyOf(ValueKey('item.$item')),
+            skipOffstage: false,
+          ),
+        )
+        .height;
+
+    double top(WidgetTester t, String item) =>
+        t.getRect(find.byKey(ValueKey('item.$item'))).top;
+
+    testWidgets('what is there at first is just there; what comes below '
+        'opens its room on the spring and the chat above glides up', (t) async {
+      await t.pumpWidget(app(list()));
+      expect(room(t, 'a'), 100);
+      final start = top(t, 'a');
+
+      items.value = ['a', 'b'];
+      await t.pump();
+      expect(room(t, 'b'), lessThan(5));
+      expect(top(t, 'a'), moreOrLessEquals(start, epsilon: 5));
+
+      var last = top(t, 'a');
+      var steps = 0;
+      while (room(t, 'b') < 112 - 0.01 && steps++ < 40) {
+        await t.pump(const Duration(milliseconds: 16));
+        final now = top(t, 'a');
+        expect(now, lessThanOrEqualTo(last + 0.01), reason: 'up only');
+        expect(last - now, lessThan(30), reason: 'no jump');
+        last = now;
+      }
+      await t.pumpAndSettle();
+      expect(room(t, 'b'), 112, reason: 'the item and the gap above it');
+      expect(top(t, 'a'), moreOrLessEquals(start - 112, epsilon: 0.01));
+    });
+
+    testWidgets('the item keeps its place when another comes below it', (
+      t,
+    ) async {
+      await t.pumpWidget(app(list()));
+      items.value = ['a', 'b'];
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      final opening = room(t, 'b');
+      items.value = ['a', 'b', 'c'];
+      await t.pump();
+      expect(room(t, 'b'), greaterThanOrEqualTo(opening), reason: 'goes on');
+      await t.pumpAndSettle();
+      expect(room(t, 'b'), 112);
+      expect(room(t, 'c'), 112);
+    });
+
+    testWidgets('reduced motion: it is just there', (t) async {
+      await t.pumpWidget(app(list(), reduced: true));
+      items.value = ['a', 'b'];
+      await t.pump();
+      expect(room(t, 'b'), 112);
+    });
+  });
+
+  group('Outbox line', () {
+    OutboxRow row(String state) => OutboxRow(
+      clientMsgId: 'cm_1',
+      body: 'hi',
+      createdAt: DateTime.utc(2026, 12, 6),
+      state: state,
+      attempts: 1,
+      attachments: const [],
+    );
+
+    Widget bubble(ValueNotifier<OutboxRow> r) => ListView(
+      children: [
+        ValueListenableBuilder<OutboxRow>(
+          valueListenable: r,
+          builder: (context, value, _) =>
+              OutboxBubble(row: value, onRetry: () {}, onDiscard: () {}),
+        ),
+      ],
+    );
+
+    testWidgets('sending says nothing at first, only once it takes a while; '
+        'the bubble keeps its height until then', (t) async {
+      final r = ValueNotifier(row('sending'));
+      await t.pumpWidget(app(bubble(r)));
+      final plain = t.getSize(find.byType(OutboxBubble)).height;
+      expect(find.text('Sending…'), findsNothing);
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Sending…'), findsNothing);
+      expect(t.getSize(find.byType(OutboxBubble)).height, plain);
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pumpAndSettle();
+      expect(find.text('Sending…'), findsOneWidget);
+      expect(t.getSize(find.byType(OutboxBubble)).height, greaterThan(plain));
+
+      // acknowledged: the line closes
+      r.value = row('sent');
+      await t.pumpAndSettle();
+      expect(find.text('Sending…'), findsNothing);
+      expect(t.getSize(find.byType(OutboxBubble)).height, plain);
+    });
+
+    testWidgets('waiting for the connection and not sent show at once', (
+      t,
+    ) async {
+      final r = ValueNotifier(row('pending'));
+      await t.pumpWidget(app(bubble(r)));
+      expect(find.text('Waiting for the connection'), findsOneWidget);
+      r.value = row('failed');
+      await t.pump();
+      expect(find.text('Retry'), findsOneWidget);
     });
   });
 }

@@ -26,6 +26,7 @@ import '../../sync/live_runs.dart';
 import '../../sync/sync_engine.dart';
 import '../../sync/sync_providers.dart';
 import '../../theme/delve_theme.dart';
+import '../chat/arrival.dart';
 import '../chat/attachments.dart';
 import '../chat/chat_items.dart';
 import '../chat/composer.dart';
@@ -148,6 +149,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// The chat list ("↓ N new", H2b).
   final ScrollController _list = ScrollController();
 
+  /// What came below while the chat showed: it unfolds (H2b). Kept when a
+  /// new chat moves to its conversation (its first message was showing).
+  final ArrivalWatch _arrivals = ArrivalWatch();
+
   @override
   void initState() {
     super.initState();
@@ -181,6 +186,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.didUpdateWidget(oldWidget);
     final id = widget.conversationId;
     if (id != null && id != oldWidget.conversationId) _openAfterFrame(id);
+    // another chat in this screen (not a new chat moving to its own)
+    if (oldWidget.conversationId != null && id != oldWidget.conversationId) {
+      _arrivals.reset();
+    }
     // a share sent to a new chat while this new chat was open
     final first = widget.firstClientMsgId;
     if (id == null && first != null && first != oldWidget.firstClientMsgId) {
@@ -441,7 +450,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// What Ctrl+F searches, item by item as [_items] lays them out.
   static List<String> _texts(ChatData data) => [
     for (final m in data.messages) '${m.content}\n${m.interim ?? ''}',
-    for (final o in data.outbox) o.body,
+    for (final o in _pending(data)) o.body,
   ];
 
   /// The desktop: this chat takes the chat keys while it is built.
@@ -527,13 +536,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// The user's own message in the moment between its outbox entry and the
   /// chat that holds it (a new chat moving to its conversation): the same
   /// bubble, so nothing blinks.
-  Widget _writtenBubble(MessageRow m) => UserBubble(
-    key: ValueKey('msg.${m.id}'),
-    text: m.content,
-    attachments: m.attachments,
-    onOpenAttachment: _openAttachment,
-    screen: m.context,
+  Widget _writtenBubble(MessageRow m) => _sent(
+    m.clientMsgId,
+    UserBubble(
+      key: ValueKey('msg.${m.id}'),
+      text: m.content,
+      attachments: m.attachments,
+      onOpenAttachment: _openAttachment,
+      screen: m.context,
+    ),
   );
+
+  /// A message sent from here keeps one place in the list from its outbox
+  /// entry to the server's message made of it (H2b: what unfolds goes on).
+  static Key _sendKey(String clientMsgId) => ValueKey('send.$clientMsgId');
+
+  static Widget _sent(String? clientMsgId, Widget bubble) => clientMsgId == null
+      ? bubble
+      : KeyedSubtree(key: _sendKey(clientMsgId), child: bubble);
+
+  /// The outbox entries the server has not made a message of yet (the
+  /// message is written a moment before its entry goes: it alone shows).
+  static List<OutboxRow> _pending(ChatData data) {
+    final written = {for (final m in data.messages) ?m.clientMsgId};
+    return [
+      for (final o in data.outbox)
+        if (!written.contains(o.clientMsgId)) o,
+    ];
+  }
 
   /// A plain new chat offers Agent / General (not one opened with a draft
   /// or a shared first message, and not once its first message is sent).
@@ -641,6 +671,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         : created != null
         ? _writtenBubble(created)
         : null;
+    // the first message showing: what comes below it in the chat unfolds
+    _arrivals.update([if (sent != null && first != null) _sendKey(first)]);
 
     return Scaffold(
       appBar: _ChatAppBar(title: l.newChat, desktop: DesktopLayout.of(context)),
@@ -739,6 +771,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             selfDevice: selfDevice,
             desktop: desktop,
           );
+    // H2b: what came below since the last build unfolds; an item keeps its
+    // place (and state) by its key when items come below it
+    final arrived = _arrivals.update([for (final i in items) i.key]);
+    final slots = <Key, int>{
+      for (var i = 0; i < items.length; i++)
+        if (items[items.length - 1 - i].key case final k?) Arrival.keyOf(k): i,
+    };
     // Ctrl+F (L2b2): the matches newest first, the current one framed
     final finding = desktop && _find.open;
     final matches = finding && data != null
@@ -802,7 +841,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   child: UnderBarFade(
                     fadeKey: const Key('chat.fade'),
                     child: DesktopSelectable(
-                      child: ListView.separated(
+                      child: ListView.builder(
                         key: const Key('chat.list'),
                         controller: _list,
                         reverse: true,
@@ -811,21 +850,40 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         // can be scrolled to
                         cacheExtent: finding ? 100000 : null,
                         itemCount: items.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: DelveTokens.space3),
                         // reversed: the newest item sits at the bottom, next to the
-                        // composer, and stays there while text streams in
+                        // composer, and stays there while text streams in; the gap
+                        // above an item is its own (it opens with it, H2b)
                         itemBuilder: (_, i) {
                           final at = items.length - 1 - i;
                           final item = items[at];
                           final key = item.key;
-                          if (!desktop || key == null) return item;
-                          return FindMark(
-                            key: _scroller.keyOf(key),
-                            current: finding && at == current,
+                          final gap = at == 0 ? 0.0 : DelveTokens.space3;
+                          if (desktop && key != null) {
+                            return Padding(
+                              padding: EdgeInsets.only(top: gap),
+                              child: FindMark(
+                                key: _scroller.keyOf(key),
+                                current: finding && at == current,
+                                child: item,
+                              ),
+                            );
+                          }
+                          if (key == null) {
+                            return Padding(
+                              padding: EdgeInsets.only(top: gap),
+                              child: item,
+                            );
+                          }
+                          return Arrival(
+                            key: Arrival.keyOf(key),
+                            arrive: arrived.contains(key),
+                            gap: gap,
                             child: item,
                           );
                         },
+                        findChildIndexCallback: desktop
+                            ? null
+                            : (key) => slots[key],
                       ),
                     ),
                   ),
@@ -880,12 +938,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       switch (m.role) {
         case 'user':
           out.add(
-            UserBubble(
-              key: key,
-              text: m.content,
-              attachments: m.attachments,
-              onOpenAttachment: _openAttachment,
-              screen: m.context,
+            _sent(
+              m.clientMsgId,
+              UserBubble(
+                key: key,
+                text: m.content,
+                attachments: m.attachments,
+                onOpenAttachment: _openAttachment,
+                screen: m.context,
+              ),
             ),
           );
         case 'assistant':
@@ -933,16 +994,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           }
       }
     }
-    for (final o in data.outbox) {
+    for (final o in _pending(data)) {
       out.add(
-        OutboxBubble(
-          key: ValueKey('outbox.${o.clientMsgId}'),
-          row: o,
-          onOpenAttachment: _openAttachment,
-          onRetry: () =>
-              unawaited(ref.read(chatActionsProvider)?.retry(o.clientMsgId)),
-          onDiscard: () =>
-              unawaited(ref.read(chatActionsProvider)?.discard(o.clientMsgId)),
+        _sent(
+          o.clientMsgId,
+          OutboxBubble(
+            key: ValueKey('outbox.${o.clientMsgId}'),
+            row: o,
+            onOpenAttachment: _openAttachment,
+            onRetry: () =>
+                unawaited(ref.read(chatActionsProvider)?.retry(o.clientMsgId)),
+            onDiscard: () => unawaited(
+              ref.read(chatActionsProvider)?.discard(o.clientMsgId),
+            ),
+          ),
         ),
       );
     }

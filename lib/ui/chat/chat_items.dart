@@ -51,7 +51,7 @@ class UserBubble extends StatelessWidget {
 
   final String text;
 
-  /// Under the bubble (outbox state).
+  /// Under the bubble (outbox state; it brings its own room above it).
   final Widget? footer;
   final List<Attachment> attachments;
   final void Function(Attachment)? onOpenAttachment;
@@ -125,11 +125,7 @@ class UserBubble extends StatelessWidget {
               ),
             ),
           ),
-        if (footer != null)
-          Padding(
-            padding: const EdgeInsets.only(top: DelveTokens.space1),
-            child: footer,
-          ),
+        ?footer,
       ],
     );
   }
@@ -154,59 +150,128 @@ class OutboxBubble extends StatelessWidget {
   final void Function(Attachment)? onOpenAttachment;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UserBubble(
+    key: ValueKey('outbox.${row.clientMsgId}'),
+    text: row.body,
+    footer: _OutboxLine(row: row, onRetry: onRetry, onDiscard: onDiscard),
+    attachments: row.attachments,
+    onOpenAttachment: onOpenAttachment,
+    screen: row.context,
+  );
+}
+
+/// An outbox bubble's state line. "Sending…" only once sending takes a
+/// while (H2b): a send that goes through at once says nothing, so its
+/// bubble does not grow a line under the flight and lose it a moment
+/// later; waiting for the connection and not sent show at once. The line
+/// opens and closes on the short curve.
+class _OutboxLine extends StatefulWidget {
+  const _OutboxLine({
+    required this.row,
+    required this.onRetry,
+    required this.onDiscard,
+  });
+
+  final OutboxRow row;
+  final VoidCallback onRetry;
+  final VoidCallback onDiscard;
+
+  /// How long sending goes unsaid.
+  static const Duration quiet = Duration(milliseconds: 800);
+
+  @override
+  State<_OutboxLine> createState() => _OutboxLineState();
+}
+
+class _OutboxLineState extends State<_OutboxLine> {
+  Timer? _quiet;
+
+  @override
+  void initState() {
+    super.initState();
+    _quiet = Timer(_OutboxLine.quiet, () {
+      _quiet = null;
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _quiet?.cancel();
+    super.dispose();
+  }
+
+  Widget? _line(BuildContext context) {
     final l = AppLocalizations.of(context);
     final d = context.delve;
-    final Widget? footer;
-    if (row.state == 'sent') {
-      footer = null;
-    } else if (row.state == 'failed') {
-      footer = Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: DelveTokens.space1,
-        children: [
-          SymbolIcon(
-            DelveIcons.error,
-            size: 14,
-            filled: true,
-            color: d.alertFg,
-          ),
-          Text(switch (row.lastError) {
-            null => l.outboxFailed,
-            // the loaded local model has no image input (M)
-            'model_no_vision' => l.outboxFailedWhy(l.outboxNoVision),
-            final String why => l.outboxFailedWhy(why),
-          }, style: context.text.labelSmall!.copyWith(color: d.alertFg)),
-          TextButton(onPressed: onRetry, child: Text(l.outboxRetry)),
-          TextButton(onPressed: onDiscard, child: Text(l.outboxDiscard)),
-        ],
-      );
-    } else {
-      final sending = row.state == 'sending';
-      footer = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SymbolIcon(
-            sending ? DelveIcons.sync : DelveIcons.schedule,
-            size: 14,
-            color: d.textMuted,
-          ),
-          const SizedBox(width: DelveTokens.space1),
-          Text(
-            sending ? l.outboxSending : l.outboxWaiting,
-            style: context.text.labelSmall!.copyWith(color: d.textMuted),
-          ),
-        ],
-      );
+    final row = widget.row;
+    switch (row.state) {
+      case 'sent':
+        return null;
+      case 'failed':
+        return Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: DelveTokens.space1,
+          children: [
+            SymbolIcon(
+              DelveIcons.error,
+              size: 14,
+              filled: true,
+              color: d.alertFg,
+            ),
+            Text(switch (row.lastError) {
+              null => l.outboxFailed,
+              // the loaded local model has no image input (M)
+              'model_no_vision' => l.outboxFailedWhy(l.outboxNoVision),
+              final String why => l.outboxFailedWhy(why),
+            }, style: context.text.labelSmall!.copyWith(color: d.alertFg)),
+            TextButton(onPressed: widget.onRetry, child: Text(l.outboxRetry)),
+            TextButton(
+              onPressed: widget.onDiscard,
+              child: Text(l.outboxDiscard),
+            ),
+          ],
+        );
     }
-    return UserBubble(
-      key: ValueKey('outbox.${row.clientMsgId}'),
-      text: row.body,
-      footer: footer,
-      attachments: row.attachments,
-      onOpenAttachment: onOpenAttachment,
-      screen: row.context,
+    final sending = row.state == 'sending';
+    if (sending && _quiet != null) return null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SymbolIcon(
+          sending ? DelveIcons.sync : DelveIcons.schedule,
+          size: 14,
+          color: d.textMuted,
+        ),
+        const SizedBox(width: DelveTokens.space1),
+        Text(
+          sending ? l.outboxSending : l.outboxWaiting,
+          style: context.text.labelSmall!.copyWith(color: d.textMuted),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = _line(context);
+    return AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : DelveTokens.short,
+      curve: DelveTokens.shortCurve,
+      alignment: Alignment.topRight,
+      // the bubble's width either way: only the height moves
+      child: line == null
+          ? const Align(heightFactor: 0)
+          : Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: DelveTokens.space1),
+                child: line,
+              ),
+            ),
     );
   }
 }

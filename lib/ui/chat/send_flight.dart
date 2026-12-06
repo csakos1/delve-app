@@ -1,5 +1,8 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../app/layout.dart';
@@ -10,12 +13,15 @@ import '../../theme/delve_theme.dart';
 /// (whole by 60 % of the way), and the real bubble shows once it has
 /// landed. The phone only; with reduced motion the bubble just appears.
 ///
-/// The composer takes off ([takeOff]); the first bubble with the same text
-/// that appears takes the landing ([SendLanding]) – the agent's outbox
-/// bubble and the General chat's own, alike. A bubble that replaces it
-/// mid-flight (the server's message for the outbox entry) stays hidden
-/// until the flight is over. Nothing claims it in [wait]: it goes. The
-/// flight runs on the composer's ticker and ends with it ([cancel]).
+/// The composer takes off ([takeOff]); a bubble with the same text that
+/// appears while it flies is where it lands ([SendLanding]) – the agent's
+/// outbox bubble, the server's message that replaces it, the General
+/// chat's own, alike; of several, the lowest. The way follows the bubble
+/// frame by frame: when the chat moves under it (the run that unfolds
+/// below, a line that goes), the words still land on it, and the bubble
+/// shows exactly where they are. Hidden while the flight is on, every
+/// such bubble shows when it is over. Nothing appears in [wait]: it goes.
+/// The flight runs on the composer's ticker and ends with it ([cancel]).
 abstract final class SendFlight {
   static _Flight? _current;
 
@@ -94,37 +100,59 @@ class _Flight extends ChangeNotifier {
   final TextStyle style;
   final OverlayState overlay;
   final TickerProvider vsync;
-  Rect? to;
-  bool claimed = false;
   bool done = false;
 
   OverlayEntry? _entry;
   Ticker? _ticker;
 
+  /// The bubbles of [text] that appeared while it flies (laid out or not).
+  final List<_SendLandingState> _landings = [];
+
+  /// Where the bubble was last seen (global): kept when it goes for a frame
+  /// (a list that swaps it for the server's message).
+  Rect? _last;
+
   /// When the way started (on the ticker's clock).
   Duration? _start;
-  final _t = ValueNotifier<double>(0);
+
+  /// The way so far (0…1) and the frame (the overlay is placed every
+  /// frame: the bubble can move while [t] barely does).
+  double t = 0;
+  final _frames = ValueNotifier<int>(0);
   static final _spring = SpringSimulation(DelveMotion.gentle, 0, 1, 0);
 
-  /// The bubble is laid out at [target]: the way starts.
-  void land(Rect target) {
-    if (!done) to = target;
+  /// Where the bubble is laid out now (global), the lowest of them; the
+  /// last one seen when none is. Read after layout (a tick, a paint): a
+  /// box's size is not to be read while another is laid out.
+  Rect? target() {
+    Rect? lowest;
+    for (final l in _landings) {
+      final box = l.box;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final r = box.localToGlobal(Offset.zero) & box.size;
+      if (lowest == null || r.bottom > lowest.bottom) lowest = r;
+    }
+    if (lowest != null) _last = lowest;
+    return _last;
   }
 
   void _tick(Duration elapsed) {
-    if (to == null) {
-      if (elapsed >= SendFlight.wait) _end();
-      return;
+    if (_start == null) {
+      if (target() == null) {
+        if (elapsed >= SendFlight.wait) _end();
+        return;
+      }
+      _start = elapsed;
     }
-    final start = _start ??= elapsed;
-    final s = (elapsed - start).inMicroseconds / 1e6;
+    final s = (elapsed - _start!).inMicroseconds / 1e6;
     final seconds = SendFlight.length.inMicroseconds / 1e6;
     if (s >= seconds || _spring.isDone(s)) {
-      _t.value = 1;
+      t = 1;
       _end();
       return;
     }
-    _t.value = _spring.x(s).clamp(0.0, 1.0);
+    t = _spring.x(s).clamp(0.0, 1.0);
+    _frames.value++;
   }
 
   void _end() {
@@ -137,54 +165,138 @@ class _Flight extends ChangeNotifier {
     _entry = null;
     if (identical(SendFlight._current, this)) SendFlight._current = null;
     notifyListeners();
-    _t.dispose();
+    _frames.dispose();
   }
 
   Widget _build(BuildContext context) {
     final cs = context.colors;
     final bubble = context.text.bodyLarge!;
-    return ValueListenableBuilder<double>(
-      valueListenable: _t,
-      builder: (context, t, _) {
-        final target = to ?? from;
-        final r = Rect.lerp(from, target, t)!;
-        return Positioned(
-          left: r.left,
-          top: r.top,
-          width: r.width,
-          child: IgnorePointer(
-            child: Container(
-              key: const Key('send.flight'),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainer.withValues(
-                  alpha: (t / 0.6).clamp(0.0, 1.0),
-                ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(DelveTokens.rlg),
-                  topRight: Radius.circular(DelveTokens.rlg),
-                  bottomLeft: Radius.circular(DelveTokens.rlg),
-                  bottomRight: Radius.circular(4),
-                ),
+    return ListenableBuilder(
+      listenable: _frames,
+      builder: (context, _) => IgnorePointer(
+        child: _FlightPlace(
+          flight: this,
+          t: t,
+          child: Container(
+            key: const Key('send.flight'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainer.withValues(
+                alpha: (t / 0.6).clamp(0.0, 1.0),
               ),
-              child: Text(
-                text,
-                style: TextStyle.lerp(
-                  style,
-                  bubble,
-                  t,
-                )!.copyWith(color: cs.onSurface),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(DelveTokens.rlg),
+                topRight: Radius.circular(DelveTokens.rlg),
+                bottomLeft: Radius.circular(DelveTokens.rlg),
+                bottomRight: Radius.circular(4),
               ),
             ),
+            child: Text(
+              text,
+              style: TextStyle.lerp(
+                style,
+                bubble,
+                t,
+              )!.copyWith(color: cs.onSurface),
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
+/// The flying bubble over the whole screen: laid out at the way's width,
+/// painted where the way is in this very frame – between the field and
+/// where its bubble is laid out now (read at paint, after every layout).
+class _FlightPlace extends SingleChildRenderObjectWidget {
+  const _FlightPlace({
+    required this.flight,
+    required this.t,
+    required super.child,
+  });
+
+  final _Flight flight;
+  final double t;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFlightPlace(flight, t);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFlightPlace r) {
+    r
+      ..flight = flight
+      ..t = t
+      // the bubble may have moved even if the way did not
+      ..markNeedsPaint();
+  }
+}
+
+class _RenderFlightPlace extends RenderBox
+    with RenderObjectWithChildMixin<RenderBox> {
+  _RenderFlightPlace(this._flight, this._t);
+
+  _Flight _flight;
+  set flight(_Flight v) {
+    if (identical(v, _flight)) return;
+    _flight = v;
+    markNeedsLayout();
+  }
+
+  double _t;
+  set t(double v) {
+    if (v == _t) return;
+    _t = v;
+    markNeedsLayout();
+  }
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+
+  @override
+  void performLayout() {
+    // the width the bubble had when last seen (not read now: it may not be
+    // laid out yet in this frame)
+    final to = _flight._last ?? _flight.from;
+    child?.layout(
+      BoxConstraints.tightFor(
+        width: lerpDouble(_flight.from.width, to.width, _t),
+      ),
+    );
+  }
+
+  /// The bubble's top left now, in this box.
+  Offset _at() {
+    final to = _flight.target() ?? _flight.from;
+    return globalToLocal(Offset.lerp(_flight.from.topLeft, to.topLeft, _t)!);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final c = child;
+    if (c != null) context.paintChild(c, offset + _at());
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final at = _at();
+    transform.multiply(Matrix4.translationValues(at.dx, at.dy, 0));
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      false;
+}
+
 /// Where a sent message lands (the bubble's body): hidden while its flight
-/// is on the way; the first one to appear tells the flight where it is.
+/// is on the way; the flight follows it wherever the list moves it.
 class SendLanding extends StatefulWidget {
   const SendLanding({super.key, required this.text, required this.child});
 
@@ -198,22 +310,17 @@ class SendLanding extends StatefulWidget {
 class _SendLandingState extends State<SendLanding> {
   _Flight? _flight;
 
+  /// This bubble's box while it is in the render tree (set and cleared by
+  /// the box itself: a deactivated element cannot be asked for it).
+  RenderBox? box;
+
   @override
   void initState() {
     super.initState();
     if (!SendFlight.flies(widget.text)) return;
     final f = SendFlight._current!;
     _flight = f..addListener(_landed);
-    if (f.claimed) return;
-    f.claimed = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final box = context.findRenderObject();
-      if (!mounted || box is! RenderBox || !box.hasSize) {
-        f._end();
-        return;
-      }
-      f.land(box.localToGlobal(Offset.zero) & box.size);
-    });
+    f._landings.add(this);
   }
 
   /// The flight is over: the bubble shows. It can end as the composer goes
@@ -232,7 +339,9 @@ class _SendLandingState extends State<SendLanding> {
 
   @override
   void dispose() {
-    _flight?.removeListener(_landed);
+    _flight
+      ?..removeListener(_landed)
+      .._landings.remove(this);
     super.dispose();
   }
 
@@ -240,6 +349,48 @@ class _SendLandingState extends State<SendLanding> {
   Widget build(BuildContext context) {
     final f = _flight;
     final hidden = f != null && !f.done;
-    return Opacity(opacity: hidden ? 0 : 1, child: widget.child);
+    return _LandingBox(
+      landing: this,
+      child: Opacity(opacity: hidden ? 0 : 1, child: widget.child),
+    );
+  }
+}
+
+/// The bubble's box, telling its [SendLanding] while it is attached.
+class _LandingBox extends SingleChildRenderObjectWidget {
+  const _LandingBox({required this.landing, required super.child});
+
+  final _SendLandingState landing;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLandingBox(landing);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderLandingBox r) =>
+      r.landing = landing;
+}
+
+class _RenderLandingBox extends RenderProxyBox {
+  _RenderLandingBox(this._landing);
+
+  _SendLandingState _landing;
+  set landing(_SendLandingState v) {
+    if (identical(v, _landing)) return;
+    if (identical(_landing.box, this)) _landing.box = null;
+    _landing = v;
+    if (attached) v.box = this;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _landing.box = this;
+  }
+
+  @override
+  void detach() {
+    if (identical(_landing.box, this)) _landing.box = null;
+    super.detach();
   }
 }
