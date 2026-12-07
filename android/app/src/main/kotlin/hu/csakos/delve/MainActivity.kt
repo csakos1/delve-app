@@ -20,6 +20,7 @@ import android.provider.OpenableColumns
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.webkit.MimeTypeMap
+import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -86,6 +87,19 @@ class MainActivity : FlutterFragmentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private val pdfs = PdfPages()
     private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * H5a: predictive back. The activity's own FlutterFragment hands the
+     * framework only "back" – never the gesture's start, progress or cancel –
+     * so no page followed the finger: the same fragment, with
+     * [BackGestureFragment]'s back callback.
+     */
+    override fun createFlutterFragment(): FlutterFragment {
+        val built = super.createFlutterFragment()
+        return BackGestureFragment().apply {
+            arguments = Bundle(built.arguments ?: Bundle())
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
