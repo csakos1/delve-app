@@ -241,6 +241,49 @@ Future<void> seedRunning(TestEnv env) async {
   );
 }
 
+/// N1030 (b): one run of [count] steps (`echo i`); [errors] failed,
+/// [running] still running (the run then too).
+Future<void> seedLongRun(
+  TestEnv env, {
+  int count = 12,
+  Set<int> errors = const {},
+  int? running,
+}) async {
+  final db = env.db;
+  final open = running != null;
+  await db.putConversation(conversation('c_1'));
+  await db.batch(
+    (b) => b
+      ..insertAll(db.messages, [
+        message(1, 'user', 'Clean the disk', runId: 'run_l'),
+        message(
+          2,
+          'assistant',
+          open ? '' : 'Done.',
+          runId: 'run_l',
+          status: open ? 'streaming' : 'final',
+        ),
+      ])
+      ..insertAll(db.runs, [run('run_l', open ? 'running' : 'completed')])
+      ..insertAll(db.toolSteps, [
+        for (var i = 1; i <= count; i++)
+          step(
+            i,
+            'run_l',
+            i == running
+                ? 'running'
+                : errors.contains(i)
+                ? 'error'
+                : 'ok',
+            'echo $i',
+            i == running
+                ? null
+                : {'exit_code': errors.contains(i) ? 1 : 0, 'output': '$i'},
+          ),
+      ]),
+  );
+}
+
 const restartCommand = 'systemctl --user restart llama-server';
 
 /// A run whose step asked for approval: [status] of the approval, the
@@ -1578,6 +1621,103 @@ void main() {
       final live = buffer['c']!;
       expect(live.contextStart, 40);
       expect(live.contextGrowth, 40);
+    });
+  });
+
+  group('a long run folds (N1030 b)', () {
+    Finder stepCard(int id) => find.byKey(ValueKey('step.$id'));
+    String label(WidgetTester t) =>
+        t.widget<Text>(find.byKey(const Key('steps.fold.label'))).data!;
+
+    testWidgets('above 8 steps the earlier ones fold into one row; the last '
+        '3 show; a tap opens them in place and folds them again', (t) async {
+      await start(t, (env) => seedLongRun(env, errors: {2, 5}));
+      await openChat(t);
+
+      expect(find.byKey(const Key('steps.fold')), findsOneWidget);
+      expect(label(t), '9 earlier steps');
+      expect(find.text('2 failed'), findsOneWidget);
+      for (var i = 1; i <= 9; i++) {
+        expect(stepCard(i), findsNothing, reason: 'step $i is folded');
+      }
+      for (var i = 10; i <= 12; i++) {
+        expect(stepCard(i), findsOneWidget);
+      }
+      await t.tap(find.byKey(const Key('steps.fold')));
+      await t.pumpAndSettle();
+      for (var i = 1; i <= 12; i++) {
+        expect(stepCard(i), findsOneWidget);
+      }
+      // in order: the folded ones above the ones that showed
+      expect(
+        t.getTopLeft(stepCard(9)).dy,
+        lessThan(t.getTopLeft(stepCard(10)).dy),
+      );
+
+      await t.ensureVisible(find.byKey(const Key('steps.fold')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('steps.fold')));
+      await t.pumpAndSettle();
+      expect(stepCard(1), findsNothing);
+      expect(stepCard(10), findsOneWidget);
+    });
+
+    testWidgets('8 steps or fewer stay as they are', (t) async {
+      await start(t, (env) => seedLongRun(env, count: 8));
+      await openChat(t);
+      expect(find.byKey(const Key('steps.fold')), findsNothing);
+      for (var i = 1; i <= 8; i++) {
+        expect(stepCard(i), findsOneWidget);
+      }
+    });
+
+    testWidgets('while the run goes on, finished steps slip into the row and '
+        'the running one always shows', (t) async {
+      final env = await start(
+        t,
+        (env) => seedLongRun(env, count: 10, running: 10),
+      );
+      await openChat(t, settle: false);
+      // 10 steps, the 10th running: all but the last 3 fold
+      expect(label(t), '7 earlier steps');
+      expect(stepCard(10), findsOneWidget);
+
+      final db = env.db;
+      await (db.update(db.toolSteps)..where((s) => s.id.equals(10))).write(
+        const ToolStepsCompanion(
+          status: Value('ok'),
+          result: Value({'exit_code': 0, 'output': '10'}),
+        ),
+      );
+      await db
+          .into(db.toolSteps)
+          .insert(step(11, 'run_l', 'running', 'x', null));
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(label(t), '8 earlier steps');
+      expect(stepCard(8), findsNothing);
+      expect(stepCard(9), findsOneWidget);
+      expect(stepCard(11), findsOneWidget);
+    });
+
+    test('what folds: none up to 8, all but 3 above, never from a running '
+        'step on, at least two', () {
+      List<ToolStepRow> steps(int n, {int? running}) => [
+        for (var i = 1; i <= n; i++)
+          ToolStepRow(
+            id: i,
+            runId: 'r',
+            tool: 'terminal',
+            status: i == running ? 'running' : 'ok',
+          ),
+      ];
+      expect(foldedSteps(steps(8), const {}), 0);
+      expect(foldedSteps(steps(9), const {}), 6);
+      expect(foldedSteps(steps(84), const {}), 81);
+      expect(foldedSteps(steps(20, running: 5), const {}), 4);
+      expect(foldedSteps(steps(20, running: 2), const {}), 0);
+      expect(foldedSteps(steps(20, running: 19), const {}), 17);
     });
   });
 

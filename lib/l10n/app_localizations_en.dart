@@ -575,6 +575,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatRunStopped => 'Run stopped';
 
   @override
+  String chatStepsEarlier(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier steps',
+      one: '1 earlier step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatStepsFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
   String chatRunWaiting(String clock) {
     return 'waiting for approval · $clock';
   }

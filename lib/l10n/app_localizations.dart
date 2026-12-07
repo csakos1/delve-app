@@ -1072,6 +1072,18 @@ abstract class AppLocalizations {
   /// **'Run stopped'**
   String get chatRunStopped;
 
+  /// No description provided for @chatStepsEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 earlier step} other{{count} earlier steps}}'**
+  String chatStepsEarlier(int count);
+
+  /// No description provided for @chatStepsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String chatStepsFailed(int count);
+
   /// No description provided for @chatRunWaiting.
   ///
   /// In en, this message translates to:

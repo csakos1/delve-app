@@ -14,8 +14,10 @@ import '../../theme/delve_theme.dart';
 import '../desktop/desktop_row.dart';
 import '../format.dart' show elapsedText;
 import '../widgets/page_scaffolds.dart';
+import '../widgets/rolling_text.dart';
 import '../widgets/run_pulse.dart';
 import '../widgets/status_ui.dart';
+import 'approval_card.dart' show isAnswerable;
 import 'approval_motion.dart';
 import 'attachments.dart';
 import 'markdown.dart';
@@ -346,6 +348,10 @@ class FollowUpLine extends StatelessWidget {
 /// fades and folds, and the run settles from 0.97 (bouncy) – a `confirm`
 /// (0.5) as it lands, a `reject` when it failed, nothing when stopped (Stop
 /// said it).
+///
+/// N1030 (b): a run with more than [foldOver] steps folds its earlier
+/// finished steps into one row on the rail ([foldedSteps]) – a long run
+/// opens light (84 steps built at once cost ~90 ms).
 class RunBlock extends StatelessWidget {
   const RunBlock({
     super.key,
@@ -392,6 +398,12 @@ class RunBlock extends StatelessWidget {
       (run != null && openRunStatuses.contains(run!.status)) ||
       message.status == 'streaming';
 
+  /// Above this many steps a run folds its earlier ones (N1030 b).
+  static const int foldOver = 8;
+
+  /// The last steps a folded run still shows.
+  static const int foldKeep = 3;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -428,6 +440,14 @@ class RunBlock extends StatelessWidget {
         interim.isEmpty &&
         (live != null ? live.isThinking : text.trim().isEmpty);
 
+    // N1030 (b): the earlier finished steps of a long run, folded
+    final fold = foldedSteps(steps, approvals);
+    var foldFailed = 0;
+    for (final step in steps.take(fold)) {
+      final look = stepLook(step, _approvalOf(step));
+      if (look == StepLook.error || look == StepLook.blocked) foldFailed++;
+    }
+
     final items = <Widget>[
       if (thinkingRun)
         _RailItem(
@@ -454,16 +474,18 @@ class RunBlock extends StatelessWidget {
             ),
           ),
         ),
-      for (final step in steps)
-        _RailItem(
-          // keyed: a step keeps its state (its approval's motion) as items
-          // come in above it
-          key: ValueKey('steprail.${step.id}'),
+      if (fold > 0)
+        _StepFold(
+          key: ValueKey('fold.${message.id}'),
+          storage: 'steps.fold.${message.id}',
+          count: fold,
+          failed: foldFailed,
           rail: railColor,
-          node: _stepNode(context, step, nodeColor),
-          // H5-0: the lab's probe (what a tool step costs)
-          child: CostProbe(label: 'step', child: _step(step)),
+          node: foldFailed > 0 ? d.alertFg : nodeColor,
+          step: (i) => _railStep(context, steps[i], railColor, nodeColor),
         ),
+      for (final step in steps.skip(fold))
+        _railStep(context, step, railColor, nodeColor),
       if (text.trim().isNotEmpty)
         _RailItem(
           // keyed: the reveal keeps its place as steps come in above
@@ -575,6 +597,25 @@ class RunBlock extends StatelessWidget {
     );
   }
 
+  ApprovalRow? _approvalOf(ToolStepRow step) =>
+      step.approvalRequestId == null ? null : approvals[step.approvalRequestId];
+
+  /// One step on the rail.
+  Widget _railStep(
+    BuildContext context,
+    ToolStepRow step,
+    Color rail,
+    Color node,
+  ) => _RailItem(
+    // keyed: a step keeps its state (its approval's motion) as items come
+    // in above it
+    key: ValueKey('steprail.${step.id}'),
+    rail: rail,
+    node: _stepNode(context, step, node),
+    // H5-0: the lab's probe (what a tool step costs)
+    child: CostProbe(label: 'step', child: _step(step)),
+  );
+
   /// An answerable approval replaces its step (04, 08a); otherwise the tool
   /// card, with how its approval ended. The slot moves between them (H2b).
   Widget _step(ToolStepRow step) {
@@ -610,6 +651,150 @@ class RunBlock extends StatelessWidget {
       StepLook.error || StepLook.blocked => d.alertFg,
       _ => normal,
     };
+  }
+}
+
+/// N1030 (b): how many of a run's first steps fold into one row – none up
+/// to [RunBlock.foldOver] steps; above that all but the last
+/// [RunBlock.foldKeep], never from the first step still running or waiting
+/// for an answer on (it shows, and what follows it), and at least two (one
+/// step stays a step).
+int foldedSteps(List<ToolStepRow> steps, Map<String, ApprovalRow> approvals) {
+  if (steps.length <= RunBlock.foldOver) return 0;
+  var n = steps.length - RunBlock.foldKeep;
+  for (var i = 0; i < n; i++) {
+    final step = steps[i];
+    final approval = step.approvalRequestId == null
+        ? null
+        : approvals[step.approvalRequestId];
+    final look = stepLook(step, approval);
+    if (look == StepLook.running ||
+        look == StepLook.waiting ||
+        (approval != null && isAnswerable(approval))) {
+      n = i;
+      break;
+    }
+  }
+  return n < 2 ? 0 : n;
+}
+
+/// N1030 (b): a long run's earlier steps folded into one row on the rail –
+/// "81 earlier steps · 2 failed" (a red node when any failed); a tap opens
+/// them in place, above the steps that show, and folds them again. While
+/// the run goes on, the count rolls as finished steps slip in. Open or
+/// folded is kept while the chat is open (the page's storage).
+class _StepFold extends StatefulWidget {
+  const _StepFold({
+    super.key,
+    required this.storage,
+    required this.count,
+    required this.failed,
+    required this.rail,
+    required this.node,
+    required this.step,
+  });
+
+  /// The page-storage identifier of open / folded.
+  final String storage;
+
+  /// The steps folded, and how many of them failed.
+  final int count;
+  final int failed;
+
+  final Color rail;
+  final Color node;
+
+  /// Builds the [index]th folded step (only when open).
+  final Widget Function(int index) step;
+
+  @override
+  State<_StepFold> createState() => _StepFoldState();
+}
+
+class _StepFoldState extends State<_StepFold> {
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final kept = PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: widget.storage);
+    if (kept is bool) _open = kept;
+  }
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    PageStorage.maybeOf(
+      context,
+    )?.writeState(context, _open, identifier: widget.storage);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final d = context.delve;
+    final muted = context.text.labelMedium!.copyWith(color: d.textMuted);
+    final row = _RailItem(
+      rail: widget.rail,
+      node: widget.node,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: InkWell(
+          key: const Key('steps.fold'),
+          onTap: _toggle,
+          borderRadius: BorderRadius.circular(DelveTokens.rxs),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 28),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SymbolIcon(
+                  DelveIcons.history,
+                  size: DelveTokens.iconSm,
+                  color: d.textMuted,
+                ),
+                const SizedBox(width: 6),
+                RollingText(
+                  l.chatStepsEarlier(widget.count),
+                  textKey: const Key('steps.fold.label'),
+                  style: muted,
+                ),
+                if (widget.failed > 0) ...[
+                  Text(' · ', style: muted),
+                  Text(
+                    l.chatStepsFailed(widget.failed),
+                    key: const Key('steps.fold.failed'),
+                    style: muted.copyWith(color: d.alertFg),
+                  ),
+                ],
+                const SizedBox(width: DelveTokens.space1),
+                SymbolIcon(
+                  _open ? DelveIcons.expandLess : DelveIcons.expandMore,
+                  size: 18,
+                  color: d.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return AnimatedSize(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : DelveTokens.medium,
+      curve: DelveTokens.standard,
+      alignment: Alignment.topCenter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          if (_open)
+            for (var i = 0; i < widget.count; i++) widget.step(i),
+        ],
+      ),
+    );
   }
 }
 

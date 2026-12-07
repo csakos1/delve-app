@@ -16,7 +16,8 @@ reached over Tailscale only.
   approval markers; swipe to archive (with Undo), search, paging, empty state, first-load
   skeleton, reconnecting banner; More → Archived chats (swipe to restore).
 - A4b: the chat — messages, runs on a rail (interim remarks, tool step cards in every
-  state, Markdown answers), the streaming run overlaid live, failed runs with Retry,
+  state, Markdown answers; above 8 steps the earlier finished ones fold into one row,
+  "81 earlier steps · 2 failed", a tap opens them), the streaming run overlaid live, failed runs with Retry,
   the composer (outbox states, Stop, queue note), context warning, new chat. While a
   run goes its last line is three dots turning round a centre, each in turn
   brightening and moving out from it, with a word for the run (Delving, Pondering, …,

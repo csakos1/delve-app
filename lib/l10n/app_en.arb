@@ -364,6 +364,22 @@
     }
   },
   "chatRunStopped": "Run stopped",
+  "chatStepsEarlier": "{count, plural, =1{1 earlier step} other{{count} earlier steps}}",
+  "@chatStepsEarlier": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatStepsFailed": "{count} failed",
+  "@chatStepsFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatRunWaiting": "waiting for approval · {clock}",
   "@chatRunWaiting": {
     "placeholders": {
