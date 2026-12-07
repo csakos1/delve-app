@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -43,9 +41,6 @@ abstract class VoiceInput {
 
   /// The app's page in the system settings (the microphone was blocked).
   Future<void> openSettings();
-
-  /// A short tick: listening started, or stopped by itself.
-  void haptic();
 
   /// [onLevel]: a chunk's level (dBFS, -96 … 0) while it records; [onEnd]:
   /// the recorder stopped by itself – `limit` (the longest recording) or
@@ -138,11 +133,6 @@ class ChannelVoiceInput implements VoiceInput {
     } on PlatformException {
       // nothing to open
     }
-  }
-
-  @override
-  void haptic() {
-    unawaited(HapticFeedback.lightImpact().catchError((Object _) {}));
   }
 
   @override

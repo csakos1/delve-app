@@ -149,6 +149,9 @@ class _ShareScreenState extends ConsumerState<ShareScreen> {
     final actions = ref.read(chatActionsProvider);
     if (actions == null) return;
     final target = _target;
+    // the Chats list's confirm when this run ends (N947, as the chat's own
+    // sends; a new chat is marked by its screen once the server made it)
+    if (target != null) ref.read(sentHereProvider).mark(target);
     final id = await actions.send(
       text,
       conversationId: target,

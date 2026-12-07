@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/models/models.dart';
 import '../api/protocol.dart';
 import '../data/db/database.dart';
+import '../haptics/haptics.dart';
 import '../l10n/app_localizations.dart';
 import '../sync/live_runs.dart';
 import '../theme/delve_assistant.dart';
@@ -10,6 +11,7 @@ import '../theme/delve_theme.dart';
 import '../ui/chat/approval_card.dart';
 import '../ui/chat/chat_items.dart';
 import '../ui/chat/markdown.dart';
+import '../ui/chat/message_press.dart';
 import '../ui/chat/tool_step_card.dart';
 import '../ui/widgets/delve_mark.dart';
 import '../ui/widgets/page_scaffolds.dart';
@@ -19,7 +21,8 @@ import '../voice/read_aloud.dart';
 
 /// Ákos's question in the answer card: right-aligned, at most 86 % wide,
 /// what went with it above the text – the screen's tag (V1b), the other
-/// attachments.
+/// attachments. A long press lifts it and docks its menu, as in the chat
+/// (H4b, [MessagePress]: Copy, Quote).
 class AssistQuestion extends StatelessWidget {
   const AssistQuestion({
     super.key,
@@ -52,20 +55,9 @@ class AssistQuestion extends StatelessWidget {
           constraints: BoxConstraints(
             maxWidth: box.maxWidth * DelveAssistant.bubbleMaxFraction,
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: ShapeDecoration(
-              color: cs.surfaceContainerHigh,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(18),
-                  bottomLeft: Radius.circular(18),
-                  bottomRight: Radius.circular(4),
-                ),
-              ),
-            ),
-            child: Column(
+          child: _bubble(
+            context,
+            Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -107,6 +99,39 @@ class AssistQuestion extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  static const _corners = BorderRadius.only(
+    topLeft: Radius.circular(18),
+    topRight: Radius.circular(18),
+    bottomLeft: Radius.circular(18),
+    bottomRight: Radius.circular(4),
+  );
+
+  /// The surface-3 bubble: painted by its long press when it has words to
+  /// copy (lighter while lifted), else a plain one.
+  Widget _bubble(BuildContext context, Widget column) {
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: column,
+    );
+    if (text.trim().isEmpty) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          color: context.colors.surfaceContainerHigh,
+          shape: const RoundedRectangleBorder(borderRadius: _corners),
+        ),
+        child: body,
+      );
+    }
+    return MessagePress(
+      source: text,
+      markdown: false,
+      end: true,
+      bubble: _corners,
+      onCard: true,
+      child: body,
     );
   }
 }
@@ -177,21 +202,27 @@ class AssistStepLine extends StatelessWidget {
   }
 }
 
-/// The answer: Markdown, then a meta line (model · context), Read aloud
-/// (Stop reading while it is read) and Copy.
+/// The answer: Markdown, then a meta line (model · context) and Read aloud
+/// (Stop reading while it is read). A long press lifts it and docks its
+/// menu, as in the chat (H4b, Ákos 12-07: Copy, Copy as Markdown, Select
+/// text, Quote – instead of the meta line's Copy); a double tap still
+/// selects a word.
 class AssistAnswer extends StatelessWidget {
   const AssistAnswer({
     super.key,
     required this.text,
+    String? source,
     this.meta,
-    this.onCopy,
     this.onRead,
     this.reading = false,
-  });
+  }) : source = source ?? text;
 
   final String text;
+
+  /// The answer as written, for its menu (the streamed text while it
+  /// streams; [text] may start with “…”).
+  final String source;
   final String? meta;
-  final VoidCallback? onCopy;
 
   /// Read aloud, or stop reading when [reading].
   final VoidCallback? onRead;
@@ -205,8 +236,12 @@ class AssistAnswer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        DelveMarkdown(data: text),
-        if (meta != null || onCopy != null || onRead != null)
+        MessagePress(
+          source: source,
+          onCard: true,
+          child: DelveMarkdown(data: text),
+        ),
+        if (meta != null || onRead != null)
           SizedBox(
             height: DelveAssistant.metaLine,
             child: OverflowBox(
@@ -244,21 +279,6 @@ class AssistAnswer extends StatelessWidget {
                                 color: reading
                                     ? context.delve.signal
                                     : d.textMuted,
-                              ),
-                            ),
-                          ),
-                        if (onCopy case final copy?)
-                          SizedBox.square(
-                            dimension: DelveAssistant.metaButton,
-                            child: IconButton(
-                              key: const Key('assist.copy'),
-                              padding: EdgeInsets.zero,
-                              tooltip: l.desktopMenuCopy,
-                              onPressed: copy,
-                              icon: SymbolIcon(
-                                DelveIcons.copy,
-                                size: DelveTokens.iconMd,
-                                color: d.textMuted,
                               ),
                             ),
                           ),
@@ -359,7 +379,6 @@ class AssistRunActions {
     this.onStartLlama,
     this.onCancel,
     this.onRetry,
-    this.onCopy,
     this.onRead,
     this.onStopReading,
   });
@@ -376,7 +395,6 @@ class AssistRunActions {
 
   /// A failed run: the question again.
   final VoidCallback? onRetry;
-  final void Function(String text)? onCopy;
 
   /// A finished answer read aloud (V3c); [onStopReading]: silence.
   final void Function(MessageRow answer)? onRead;
@@ -499,15 +517,16 @@ class AssistRun extends StatelessWidget {
 
     final reading = this.reading;
     if (text.trim().isNotEmpty) {
-      final copy = actions.onCopy;
       final read = actions.onRead;
       final stopReading = actions.onStopReading;
       parts.add(
         AssistAnswer(
           key: ValueKey('assist.answer.${message.id}'),
           text: text,
+          source: live != null && live.text.isNotEmpty
+              ? live.text
+              : message.content,
           meta: active ? null : meta,
-          onCopy: active || copy == null ? null : () => copy(message.content),
           onRead: active || read == null
               ? null
               : reading != null
@@ -564,16 +583,21 @@ class AssistRun extends StatelessWidget {
       );
     }
 
-    return Column(
-      key: ValueKey('assist.run.${message.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (i, p) in parts.indexed) ...[
-          if (i > 0) const SizedBox(height: DelveTokens.space2),
-          p,
+    return AssistRunEnd(
+      active: active,
+      failed: failed,
+      cancelled: cancelled,
+      child: Column(
+        key: ValueKey('assist.run.${message.id}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, p) in parts.indexed) ...[
+            if (i > 0) const SizedBox(height: DelveTokens.space2),
+            p,
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -582,6 +606,49 @@ class AssistRun extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: lines,
   );
+}
+
+/// A run's end while the surface is up (H4b): its answer done, a `snap`
+/// 0.5 (plan 4.8); failed, `reject` (as in the chat); stopped, nothing –
+/// Stop said `stop` at the tap. Only an end seen happen, with the surface in
+/// front.
+class AssistRunEnd extends StatefulWidget {
+  const AssistRunEnd({
+    super.key,
+    required this.active,
+    required this.failed,
+    required this.cancelled,
+    required this.child,
+  });
+
+  final bool active;
+  final bool failed;
+  final bool cancelled;
+  final Widget child;
+
+  @override
+  State<AssistRunEnd> createState() => _AssistRunEndState();
+}
+
+class _AssistRunEndState extends State<AssistRunEnd> {
+  @override
+  void didUpdateWidget(AssistRunEnd old) {
+    super.didUpdateWidget(old);
+    if (!old.active || widget.active || widget.cancelled) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (!TickerMode.valuesOf(context).enabled ||
+        (life != null && life != AppLifecycleState.resumed)) {
+      return;
+    }
+    if (widget.failed) {
+      context.haptic(HapticRecipe.reject);
+    } else {
+      context.haptic(HapticRecipe.snap, strength: 0.5);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Not paired (or a server too old): no pill, one card that sends Ákos to

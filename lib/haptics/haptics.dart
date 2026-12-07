@@ -146,7 +146,15 @@ enum HapticRecipe {
   wake([
     HapticStep(HapticPrimitive.slowRise, 0.5),
     HapticStep(HapticPrimitive.click, 1),
-  ]);
+  ]),
+
+  /// The assistant's disc turns over half way between its faces (H4b).
+  roll([HapticStep(HapticPrimitive.lowTick, 0.35)]),
+
+  /// The microphone starts listening / stops by itself: the voice breathes
+  /// in and out (H4b; none while it listens).
+  listenOn([HapticStep(HapticPrimitive.quickRise, 0.4)]),
+  listenOff([HapticStep(HapticPrimitive.quickFall, 0.4)]);
 
   const HapticRecipe(this.steps);
 
@@ -313,9 +321,14 @@ class Haptics extends Notifier<HapticsSettings> {
   bool _lastTexture = false;
   bool _changed = false;
 
+  /// The stored level and tuning on their way (null once read): the first
+  /// haptic of an engine waits for them (H4b, N918) – the assistant's engine
+  /// starts fresh with every call, and Off must be off from its first tick.
+  Future<void>? _loading;
+
   @override
   HapticsSettings build() {
-    unawaited(_load());
+    _loading = _load();
     return const HapticsSettings();
   }
 
@@ -325,6 +338,8 @@ class Haptics extends Notifier<HapticsSettings> {
       stored = await ref.read(terminalStoreProvider).read(kHapticsStore);
     } on Object {
       stored = null; // the store failed: the starting values
+    } finally {
+      _loading = null;
     }
     if (stored == null || !ref.mounted || _changed) return;
     state = HapticsSettings.fromJson(stored);
@@ -367,6 +382,8 @@ class Haptics extends Notifier<HapticsSettings> {
     bool lab = false,
   }) async {
     if (!ref.read(platformCapsProvider).phone) return null;
+    if (_loading case final loading?) await loading;
+    if (!ref.mounted) return null;
     final s = state;
     final level = lab ? HapticLevel.full : s.level;
     if (recipe.texture && level == HapticLevel.subtle) return null;
@@ -388,6 +405,9 @@ class Haptics extends Notifier<HapticsSettings> {
   /// Stops what is playing: a `charge` let go before its `fire`.
   Future<void> cancel() async {
     if (!ref.read(platformCapsProvider).phone) return;
+    // after a play still waiting for the stored level (it goes first)
+    if (_loading case final loading?) await loading;
+    if (!ref.mounted) return;
     await ref.read(hapticsPlatformProvider).cancel();
   }
 }

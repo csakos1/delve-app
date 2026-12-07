@@ -436,7 +436,8 @@ reached over Tailscale only.
   and the time, the disc is Stop. The question ends by itself after ~1.2 s of silence
   once speech was heard (`lib/voice/silence.dart`: the room's noise followed down at
   once and up slowly), by Stop, or at `/meta`'s `stt_max_s` (60 s); nothing heard in
-  6 s gives up. A short haptic tick when it starts and when it stops by itself. Then
+  6 s gives up. The voice breathes in as it starts (`listenOn`) and out when it stops
+  by itself (`listenOff`; Stop by hand says nothing – H4b). Then
   **Transcribing…** (the bars fall flat, the disc inert): the recording goes as WAV to
   `POST /stt` – the computer's Parakeet, the server's corrections –, and the text comes
   back **Recognised**: it is sent after 1 s, with the screen when attached, unless Undo
@@ -527,7 +528,9 @@ lib/
   assist/                    the assistant over another app (V): the surface and its
                              motion, the pill, the answer card, the activity's channel,
                              the Screen chip and screen.md (V1b), Settings → Assistant's
-                             channel
+                             channel; its haptics (H4b: the disc's roll, the voice,
+                             send, Stop, a run's end, the pull down, the Screen chip)
+                             and the chat's long press on its questions and answers
   voice/                     the microphone (V3): its channel (voice_input.dart), the
                              end of a spoken question by silence (silence.dart), WAV,
                              one take from the microphone to the text (voice_take.dart);
@@ -538,7 +541,8 @@ lib/
                              Subtle / Off) and the lab's tuning, kept in the device's
                              store, the channel to Haptics.kt (haptics.dart); the lab's
                              measurements – frame meter, keyboard trace (measure.dart);
-                             a list's end felt app-wide (list_edge.dart, H1a)
+                             a list's end felt app-wide (list_edge.dart, H1a); an
+                             engine's first haptic waits for the stored level (H4b)
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair
@@ -564,7 +568,8 @@ lib/
                              comes and goes in its step's place), message_press.dart
                              (a long press lifts a message, its menu docks: Copy,
                              Copy as Markdown, Select text – an answer's text in a
-                             sheet –, Quote; the user's own: Copy, Quote)
+                             sheet –, Quote; the user's own: Copy, Quote; H4b: the
+                             assistant's too, its menu over the dim)
   ui/                        shell (bottom navigation), screens, shared widgets;
                              format.dart: list times, previews, error texts; the
                              motion pieces (H1b): delve_sheet.dart (every sheet one

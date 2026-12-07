@@ -30,16 +30,23 @@ void copyWithNote(BuildContext context, String text) {
 }
 
 /// A chat on the phone whose messages open their menu on a long press
-/// ([MessagePress]); Quote hands "> …" to [onQuote] (the composer).
-/// Elsewhere (the quick reply, the assistant) a long press copies at once.
+/// ([MessagePress]); Quote hands "> …" to [onQuote] (the composer; the
+/// assistant's pill, H4b). Elsewhere (the quick reply) a long press copies
+/// at once.
 class MessageMenuScope extends InheritedWidget {
   const MessageMenuScope({
     super.key,
     required this.onQuote,
+    this.screen = false,
     required super.child,
   });
 
   final ValueChanged<String> onQuote;
+
+  /// The menu docks anywhere on the screen (less its insets and the
+  /// keyboard), not only inside the messages' list – the assistant (H4b):
+  /// its card is small, the menu may stand over the dim above it.
+  final bool screen;
 
   /// Read when it is needed, not watched: the screen's callback of now.
   static MessageMenuScope? maybeOf(BuildContext context) =>
@@ -87,6 +94,7 @@ class MessagePress extends StatefulWidget {
     this.markdown = true,
     this.end = false,
     this.bubble,
+    this.onCard = false,
   });
 
   /// The message as written (Copy as Markdown, Quote).
@@ -103,6 +111,11 @@ class MessagePress extends StatefulWidget {
   /// The bubble's corners: it paints the bubble (surface-2, a step lighter
   /// while lifted). Null: no bubble (an answer gets its plate when lifted).
   final BorderRadius? bubble;
+
+  /// It sits on a surface-2 card (the assistant's, H4b): the bubble is
+  /// surface-3 (surface-4 lifted), an answer's plate surface-3 – a step
+  /// lighter than what is under it, as in the chat.
+  final bool onCard;
 
   final Widget child;
 
@@ -353,14 +366,24 @@ class _MessagePressState extends State<MessagePress>
     );
   }
 
-  /// What of the chat shows (global): its list, else the screen less its
-  /// insets.
+  /// What of the chat shows (global): its list, else (and in a
+  /// [MessageMenuScope.screen] scope) the screen less its insets and the
+  /// keyboard.
   Rect _view() {
+    final media = MediaQuery.of(context);
+    if (MessageMenuScope.maybeOf(context)?.screen ?? false) {
+      final p = media.padding;
+      return EdgeInsets.fromLTRB(
+        p.left,
+        p.top,
+        p.right,
+        math.max(p.bottom, media.viewInsets.bottom),
+      ).deflateRect(Offset.zero & media.size);
+    }
     final list = Scrollable.maybeOf(context)?.context.findRenderObject();
     if (list is RenderBox && list.hasSize) {
       return list.localToGlobal(Offset.zero) & list.size;
     }
-    final media = MediaQuery.of(context);
     return media.padding.deflateRect(Offset.zero & media.size);
   }
 
@@ -395,17 +418,18 @@ class _MessagePressState extends State<MessagePress>
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
+    final card = widget.onCard;
     final painted = CustomPaint(
       painter: _LiftPainter(
         lift: _lift,
         bubble: widget.bubble,
-        rest: cs.surfaceContainer,
-        raised: cs.surfaceContainerHigh,
-        plate: cs.surfaceContainer,
+        rest: card ? cs.surfaceContainerHigh : cs.surfaceContainer,
+        raised: card ? cs.surfaceContainerHighest : cs.surfaceContainerHigh,
+        plate: card ? cs.surfaceContainerHigh : cs.surfaceContainer,
       ),
       child: widget.child,
     );
-    // the desktop, the quick reply, the assistant: a long press copies
+    // the desktop, the quick reply: a long press copies
     if (DesktopLayout.of(context) ||
         MessageMenuScope.maybeOf(context) == null) {
       return GestureDetector(

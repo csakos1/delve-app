@@ -96,6 +96,44 @@ void main() {
       expect(fake.played, hasLength(3));
     });
 
+    test(
+      'the first haptic waits for the stored level: Off is off from the '
+      'first one (H4b, N918 – the assistant starts an engine per call)',
+      () async {
+        final store = MemorySecretStore({
+          kHapticsStore: const HapticsSettings(level: HapticLevel.off).toJson(),
+        });
+        final fake = FakeHaptics();
+        final h = container(
+          haptics: fake,
+          store: store,
+        ).read(hapticsProvider.notifier);
+        // asked before the store has answered
+        expect(await h.play(HapticRecipe.roll), isNull);
+        await h.cancel();
+        expect(fake.played, isEmpty);
+
+        // Full: the assistant's recipes as they start
+        await h.setLevel(HapticLevel.full);
+        await h.play(HapticRecipe.listenOn);
+        await Future<void>.delayed(Haptics.minGap * 2);
+        await h.play(HapticRecipe.listenOff);
+        await Future<void>.delayed(Haptics.minGap * 2);
+        await h.play(HapticRecipe.roll);
+        expect(fake.played, [
+          [
+            {'p': 'quickRise', 's': 0.4, 'd': 0},
+          ],
+          [
+            {'p': 'quickFall', 's': 0.4, 'd': 0},
+          ],
+          [
+            {'p': 'lowTick', 's': 0.35, 'd': 0},
+          ],
+        ]);
+      },
+    );
+
     test('nothing plays on the desktop', () async {
       final fake = FakeHaptics();
       final h = container(

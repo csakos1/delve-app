@@ -25,6 +25,8 @@ import '../attachments/composer_attachments.dart';
 import '../attachments/image_prep.dart';
 import '../attachments/picker.dart';
 import '../data/db/database.dart';
+import '../haptics/haptics.dart';
+import '../haptics/list_edge.dart';
 import '../l10n/app_localizations.dart';
 import '../sync/connection_status.dart';
 import '../sync/live_runs.dart';
@@ -34,6 +36,7 @@ import '../theme/delve_assistant.dart';
 import '../theme/delve_theme.dart';
 import '../ui/chat/attachments.dart';
 import '../ui/chat/chat_items.dart';
+import '../ui/chat/message_press.dart';
 import '../ui/widgets/page_scaffolds.dart';
 import '../ui/widgets/status_ui.dart';
 import '../voice/read_aloud.dart';
@@ -91,6 +94,10 @@ class AssistApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
+      // H4b: a fling to a list's end is felt, as in the app (N926) – the
+      // card, a sheet over it
+      builder: (context, child) =>
+          ListEdgeHaptics(child: child ?? const SizedBox()),
       home: SyncLifecycle(child: AssistSurface(window: window)),
     );
   }
@@ -109,6 +116,15 @@ class AssistApp extends StatelessWidget {
 /// what I said; Listen when opened starts it with the opening). The answer
 /// to a spoken question is read aloud (V3c; Read answers aloud), any
 /// finished answer by its meta line's button.
+///
+/// Its haptics (H4b; none of its own at the opening – the system's power
+/// button already says it): the disc's `roll` half way, the microphone's
+/// `listenOn` / `listenOff` (by itself only), `send`, Stop's `stop`,
+/// Thinking's `toggleOn` / `toggleOff`, the Screen chip attached `snap`
+/// 0.4, a run's end (`AssistRunEnd`), and the pull down: `detent` every
+/// 12 dp, `thresholdIn` / `thresholdOut` at the line, a `snap` when it
+/// springs back. A long press on a question or an answer lifts it and docks
+/// its menu, as in the chat (Quote goes into the pill).
 class AssistSurface extends ConsumerStatefulWidget {
   const AssistSurface({
     super.key,
@@ -260,14 +276,43 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   /// it closes the surface).
   bool _dragExpands = false;
 
+  /// The pull down is past the line (it closes when let go): `thresholdIn`,
+  /// back under it by [_dragHysteresis] `thresholdOut` (H4b).
+  bool _dragArmed = false;
+
+  /// The pull springs back (not the finger, not the closing): its landing
+  /// is a `snap` as strong as it came ([_dragFeel]: a pull worth feeling).
+  bool _dragSpringing = false;
+  bool _dragFeel = false;
+  int _dragRun = 0;
+  final _dragLanding = SpringLanding();
+
+  /// A `detent` every this much on the way to the line…
+  static const double _dragTooth = 12;
+
+  /// …and back under it by this much before it holds again (no chatter).
+  static const double _dragHysteresis = 6;
+
+  /// The top's speed on a spring back from the line: a full `snap`.
+  static final double _dragSnapRef = DelveMotion.peakSpeed(
+    DelveAssistant.springBack,
+    DelveAssistant.closeDistance,
+  );
+
   @override
   void initState() {
     super.initState();
+    // this engine is new with every call: the stored level is read now, so
+    // the first haptic already plays at it (N918; a play waits for it)
+    ref.read(hapticsProvider);
     _text.addListener(_textChanged);
     _voice = VoiceTake(
       input: ref.read(voiceInputProvider),
       transcribe: _transcribe,
       onText: _heard,
+      haptic: (recipe) {
+        if (mounted) context.haptic(recipe);
+      },
     )..addListener(_voiceChanged);
     _reader = ReadAloud(
       output: ref.read(speechOutputProvider),
@@ -289,7 +334,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       vsync: this,
       duration: DelveAssistant.closeReverse,
     );
-    _drag = AnimationController.unbounded(vsync: this);
+    _drag = AnimationController.unbounded(vsync: this)..addListener(_dragTick);
     _expand = AnimationController.unbounded(vsync: this);
     widget.window.listen(onShow: _restart, onDisplayed: _displayed);
     unawaited(_loadScreen());
@@ -422,6 +467,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       _screenAttached = true;
       _screenShot = sendShot;
     });
+    // the miniature flies in above the pill
+    context.haptic(HapticRecipe.snap, strength: 0.4);
   }
 
   /// The server takes the screen as the message's context (API 29).
@@ -503,6 +550,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
 
   void _startOpening() {
     _closing = false;
+    _dragArmed = false;
+    _dragSpringing = false;
     _close.value = 0;
     _drag.value = 0;
     _expand.value = 0;
@@ -574,18 +623,66 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   void _dragUpdate(DragUpdateDetails d) {
     if (_closing) return;
     _finishOpening();
+    _dragSpringing = false;
     _drag.stop();
-    _drag.value = math.max(0, _drag.value + d.delta.dy);
+    final before = _drag.value;
+    _drag.value = math.max(0, before + d.delta.dy);
+    _feelDrag(before, _drag.value);
   }
 
-  /// Released past 96 dp or fast enough: it leaves downwards; otherwise it
-  /// springs back.
+  /// The teeth on the way to the line, the line itself (as a row's swipe).
+  void _feelDrag(double before, double pull) {
+    const line = DelveAssistant.closeDistance;
+    final tooth = (pull / _dragTooth).floor();
+    if (tooth != (before / _dragTooth).floor() &&
+        tooth > 0 &&
+        !_dragArmed &&
+        pull < line) {
+      context.haptic(
+        HapticRecipe.detent,
+        strength: (pull / line).clamp(0.0, 1.0),
+      );
+    }
+    if (!_dragArmed && pull >= line) {
+      _dragArmed = true;
+      context.haptic(HapticRecipe.thresholdIn);
+    } else if (_dragArmed && pull < line - _dragHysteresis) {
+      _dragArmed = false;
+      context.haptic(HapticRecipe.thresholdOut);
+    }
+  }
+
+  /// A spring back lands: a `snap` as strong as it came.
+  void _dragTick() {
+    if (!_dragSpringing) return;
+    final peak = _dragLanding.sample(
+      run: _dragRun,
+      value: _drag.value,
+      velocity: _drag.velocity,
+      target: 0,
+      swings: DelveMotion.swings(DelveAssistant.springBack),
+      done: !_drag.isAnimating,
+    );
+    if (!_drag.isAnimating) _dragSpringing = false;
+    if (peak != null && _dragFeel && mounted) {
+      context.haptic(
+        HapticRecipe.snap,
+        strength: (peak / _dragSnapRef).clamp(0.0, 1.0),
+      );
+    }
+  }
+
+  /// Released past 96 dp (or still past the line: not yet back under it by
+  /// its hysteresis – what the haptics said), or fast enough: it leaves
+  /// downwards; otherwise it springs back.
   Future<void> _dragEnd(DragEndDetails d) async {
     if (_closing) return;
     final v = d.velocity.pixelsPerSecond.dy;
-    if (_drag.value > DelveAssistant.closeDistance ||
+    if (_dragArmed ||
+        _drag.value > DelveAssistant.closeDistance ||
         v > DelveAssistant.closeVelocity) {
       _closing = true;
+      _dragSpringing = false;
       _stopVoice();
       _field.unfocus();
       final height = MediaQuery.sizeOf(context).height;
@@ -597,6 +694,11 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       await widget.window.close();
       return;
     }
+    _dragArmed = false;
+    // a pull of a few dp is not a landing worth feeling
+    _dragFeel = _drag.value > 4;
+    _dragRun++;
+    _dragSpringing = true;
     unawaited(
       _drag.animateWith(
         SpringSimulation(DelveAssistant.springBack, _drag.value, 0, v),
@@ -683,6 +785,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     final text = _text.text.trim();
     final actions = ref.read(chatActionsProvider);
     if (!_canSend || actions == null || _sending) return;
+    // the question goes (typed, or what was said after its second)
+    context.haptic(HapticRecipe.send);
     final spoken = _fromVoice;
     unawaited(_reader.stop()); // a new question: the old answer is enough
     setState(() => _sending = true);
@@ -789,6 +893,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   }
 
   void _toggleThinking(bool on) {
+    context.haptic(on ? HapticRecipe.toggleOff : HapticRecipe.toggleOn);
     final id = _conversationId;
     if (id == null) {
       setState(() => _thinking = !on);
@@ -840,9 +945,13 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     );
   }
 
-  void _copy(String text) {
-    unawaited(Clipboard.setData(ClipboardData(text: text)));
-    _say(AppLocalizations.of(context).chatCopied);
+  /// The message menu's Quote: "> …" into the pill (as the chat's
+  /// composer), the keyboard up for the follow-up.
+  void _quote(String quote) {
+    _finishOpening();
+    _keepSpoken();
+    insertQuote(_text, quote);
+    _field.requestFocus();
   }
 
   Future<void> _add() {
@@ -1208,34 +1317,44 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       child: Scaffold(
         backgroundColor: Colors.transparent,
         resizeToAvoidBottomInset: false,
-        body: AnimatedBuilder(
-          animation: Listenable.merge([_open, _close, _drag, _expand]),
-          builder: (context, _) => _layout(
-            context,
-            session: session,
-            paired: paired,
-            noConnection: noConnection,
-            items: items,
-            pill: (reveal) => AssistPill(
-              controller: _text,
-              focus: _field,
-              enabled: paired && !noConnection,
-              hint: id == null && first == null
-                  ? l.assistHint
-                  : l.assistFollowUpHint,
-              thinking: thinking,
-              onThinking: () => _toggleThinking(thinking),
-              onAdd: canAttach ? () => unawaited(_add()) : null,
-              action: action,
-              onAction: switch (action) {
-                AssistAction.send => () => unawaited(_send()),
-                AssistAction.stop => () => unawaited(_stop(stopTarget!.runId)),
-                AssistAction.mic => () => unawaited(_listen()),
-                AssistAction.listening => () => unawaited(_voice.finish()),
-                AssistAction.transcribing => null,
-              },
-              reveal: reveal,
-              voice: pillVoice,
+        // H4b (N990, Ákos 12-07): a long press on a question or an answer
+        // lifts it and docks its menu, as in the chat; the menu may stand
+        // over the dim above the card
+        body: MessageMenuScope(
+          onQuote: _quote,
+          screen: true,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_open, _close, _drag, _expand]),
+            builder: (context, _) => _layout(
+              context,
+              session: session,
+              paired: paired,
+              noConnection: noConnection,
+              items: items,
+              pill: (reveal) => AssistPill(
+                controller: _text,
+                focus: _field,
+                enabled: paired && !noConnection,
+                hint: id == null && first == null
+                    ? l.assistHint
+                    : l.assistFollowUpHint,
+                thinking: thinking,
+                onThinking: () => _toggleThinking(thinking),
+                onAdd: canAttach ? () => unawaited(_add()) : null,
+                action: action,
+                onAction: switch (action) {
+                  AssistAction.send => () => unawaited(_send()),
+                  AssistAction.stop => () {
+                    context.haptic(HapticRecipe.stop);
+                    unawaited(_stop(stopTarget!.runId));
+                  },
+                  AssistAction.mic => () => unawaited(_listen()),
+                  AssistAction.listening => () => unawaited(_voice.finish()),
+                  AssistAction.transcribing => null,
+                },
+                reveal: reveal,
+                voice: pillVoice,
+              ),
             ),
           ),
         ),
@@ -1717,7 +1836,6 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
         onStartLlama: () => unawaited(_startLlama()),
         onCancel: (runId) => unawaited(_stop(runId)),
         onRetry: asked == null ? null : () => _retry(asked),
-        onCopy: _copy,
         onRead: (answer) => unawaited(_reader.read(answer.id, answer.content)),
         onStopReading: () => unawaited(_reader.stop()),
       ),

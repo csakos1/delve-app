@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:delve/api/api_error.dart';
 import 'package:delve/api/models/models.dart';
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/voice/read_aloud.dart';
 import 'package:delve/voice/silence.dart';
 import 'package:delve/voice/speech_output.dart';
@@ -150,12 +151,16 @@ void main() {
     late List<Uint8List> sent;
     late List<String> texts;
 
+    /// The haptics the take asked for (H4b).
+    late List<HapticRecipe> felt;
+
     /// [answers] in turn: an [SttResult] comes back, an [ApiError] is
     /// thrown, a [Completer] waits.
     VoiceTake take(List<Object> answers) {
       mic = FakeVoice();
       sent = [];
       texts = [];
+      felt = [];
       var n = 0;
       final t = VoiceTake(
         input: mic,
@@ -168,6 +173,7 @@ void main() {
           return a as SttResult;
         },
         onText: texts.add,
+        haptic: felt.add,
       );
       addTearDown(t.dispose);
       return t;
@@ -180,13 +186,14 @@ void main() {
         expect(await t.start(maxSeconds: 60), isTrue);
         expect(t.phase, VoicePhase.listening);
         expect(mic.starts, [60.0]);
-        expect(mic.haptics, 1);
+        expect(felt, [HapticRecipe.listenOn]);
         mic.question();
         expect(t.elapsed, const Duration(milliseconds: 60 * 35));
         expect(t.levels, hasLength(35));
         await _settle();
         expect(mic.stops, 1);
-        expect(mic.haptics, 2);
+        // stopped by itself: the voice breathes out
+        expect(felt, [HapticRecipe.listenOn, HapticRecipe.listenOff]);
         expect(sent.single.sublist(0, 4), 'RIFF'.codeUnits);
         expect(t.phase, VoicePhase.recognised);
         expect(t.text, 'Mennyi a vízállás?');

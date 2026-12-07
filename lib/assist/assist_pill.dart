@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 
+import '../haptics/haptics.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/delve_assistant.dart';
 import '../theme/delve_theme.dart';
@@ -545,7 +546,8 @@ class _Recognised extends StatelessWidget {
 /// rolls it back ([DelveAssistant.discRoll]); while it turns, its top and
 /// bottom darken and it dips a little. Reduced motion: a 100 ms
 /// cross-fade. The other changes (microphone ↔ Stop, the voice states)
-/// swap in place.
+/// swap in place. Half way, as the new face tips over, a `roll` (H4b; with
+/// reduced motion too).
 class _ActionDisc extends StatefulWidget {
   const _ActionDisc({
     required this.action,
@@ -565,10 +567,11 @@ class _ActionDiscState extends State<_ActionDisc>
     with SingleTickerProviderStateMixin {
   /// 0: the empty field's face in front, 1: Send in front (a little past
   /// either while the spring swings).
-  late final AnimationController _roll = AnimationController.unbounded(
-    vsync: this,
-    value: _target(widget.action),
-  );
+  late final AnimationController _roll;
+
+  /// Send is the face in front (past half way): where it changes, the ball
+  /// tips over.
+  late bool _sendInFront;
 
   /// The face Send rolls away from and back to: the last action that was
   /// not Send.
@@ -580,6 +583,23 @@ class _ActionDiscState extends State<_ActionDisc>
 
   static double _target(AssistAction action) =>
       action == AssistAction.send ? 1 : 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final at = _target(widget.action);
+    _sendInFront = at >= 0.5;
+    _roll = AnimationController.unbounded(vsync: this, value: at)
+      ..addListener(_rolled);
+  }
+
+  /// Half way the new face tips over: `roll`.
+  void _rolled() {
+    final send = _roll.value >= 0.5;
+    if (send == _sendInFront) return;
+    _sendInFront = send;
+    context.haptic(HapticRecipe.roll);
+  }
 
   @override
   void didUpdateWidget(_ActionDisc oldWidget) {

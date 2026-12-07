@@ -27,7 +27,6 @@ class FakeVoice implements VoiceInput {
   final starts = <double>[];
   int stops = 0;
   int cancels = 0;
-  int haptics = 0;
   int settingsOpened = 0;
 
   /// What the next [stop] hands over (default: 2 s of samples).
@@ -70,9 +69,6 @@ class FakeVoice implements VoiceInput {
 
   @override
   Future<void> openSettings() async => settingsOpened++;
-
-  @override
-  void haptic() => haptics++;
 
   @override
   void listen({

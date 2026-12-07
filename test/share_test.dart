@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:delve/app/chat_list.dart';
 import 'package:delve/data/db/store.dart';
 import 'package:delve/files/files_service.dart';
 import 'package:delve/share/share_channel.dart';
@@ -8,6 +9,7 @@ import 'package:delve/sync/connection_status.dart';
 import 'package:delve/ui/screens/share_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'attachments_test.dart'
@@ -241,6 +243,11 @@ void main() {
       expect(actions.calls, contains('send https://archlinux.org/news c_1'));
       expect(find.byKey(const Key('chat.title')), findsOneWidget);
       expect(find.text('Kernel check'), findsWidgets);
+      // N947: sent from this phone – the Chats list confirms its run's end
+      final sent = ProviderScope.containerOf(
+        t.element(find.byKey(const Key('chat.title'))),
+      ).read(sentHereProvider);
+      expect(sent.take('c_1'), isTrue);
     });
 
     testWidgets('more than four: four chips and a note', (t) async {

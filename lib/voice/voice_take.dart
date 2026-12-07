@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_error.dart';
 import '../api/models/models.dart';
+import '../haptics/haptics.dart';
 import 'silence.dart';
 import 'voice_input.dart';
 import 'wav.dart';
@@ -92,11 +93,17 @@ const Duration kVoiceMinLength = Duration(milliseconds: 300);
 /// to the computer as WAV, the text back. The recording is kept in memory
 /// only until the text is back – or, when that failed, for Retry while the
 /// surface is up.
+///
+/// Its haptics (H4b): [haptic] gets `listenOn` when the microphone starts
+/// and `listenOff` when it stops by itself (silence, its limit, nothing
+/// heard); Stop by hand says nothing (the finger knows), and nothing plays
+/// while it listens.
 class VoiceTake extends ChangeNotifier {
   VoiceTake({
     required this.input,
     required this.transcribe,
     this.onText,
+    this.haptic,
     this.chunk = const Duration(milliseconds: 60),
     SilenceDetector Function()? detector,
   }) : _newDetector = detector ?? SilenceDetector.new;
@@ -108,6 +115,9 @@ class VoiceTake extends ChangeNotifier {
 
   /// The text is back (phase [VoicePhase.recognised]).
   final void Function(String text)? onText;
+
+  /// Plays a haptic (the surface's; null: none).
+  final void Function(HapticRecipe recipe)? haptic;
 
   /// One level per chunk (the recorder's 60 ms).
   final Duration chunk;
@@ -196,7 +206,7 @@ class VoiceTake extends ChangeNotifier {
     _chunks = 0;
     _detector = _newDetector();
     _phase = VoicePhase.listening;
-    input.haptic();
+    haptic?.call(HapticRecipe.listenOn);
     _changed();
     return true;
   }
@@ -210,10 +220,10 @@ class VoiceTake extends ChangeNotifier {
     _changed();
     final full = elapsed.inMilliseconds >= _maxSeconds * 1000;
     if (verdict == SilenceVerdict.done || full) {
-      input.haptic();
+      haptic?.call(HapticRecipe.listenOff);
       unawaited(finish());
     } else if (verdict == SilenceVerdict.nothingHeard) {
-      input.haptic();
+      haptic?.call(HapticRecipe.listenOff);
       unawaited(_giveUp());
     }
   }
@@ -221,7 +231,7 @@ class VoiceTake extends ChangeNotifier {
   void _ended(String why) {
     if (_phase != VoicePhase.listening || _disposed) return;
     if (why == 'limit') {
-      input.haptic();
+      haptic?.call(HapticRecipe.listenOff);
       unawaited(finish());
     } else {
       unawaited(_abandon(VoiceFailure.micBusy));

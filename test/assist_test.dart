@@ -9,6 +9,7 @@ import 'package:delve/assist/assist_window.dart';
 import 'package:delve/assist/assistant_settings.dart';
 import 'package:delve/data/db/database.dart';
 import 'package:delve/data/db/store.dart';
+import 'package:delve/haptics/haptics.dart';
 import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/theme/delve_assistant.dart';
@@ -220,18 +221,21 @@ void main() {
           );
       await t.pumpAndSettle();
       expect(find.textContaining('GPU 1 runs at 91 °C.'), findsOneWidget);
-      expect(find.byKey(const Key('assist.copy')), findsOneWidget);
+      // H4b (Ákos 12-07): no Copy on the meta line – the long press copies
+      expect(find.byKey(const Key('assist.copy')), findsNothing);
+      expect(find.byKey(const Key('assist.read')), findsOneWidget);
       // the meta line sits low: its words as far from the card's bottom
       // as from its side
       expect(
         t.getRect(find.byKey(const Key('assist.card'))).bottom -
-            t.getCenter(find.byKey(const Key('assist.copy'))).dy,
+            t.getCenter(find.byKey(const Key('assist.read'))).dy,
         closeTo(DelveTokens.hairline + DelveAssistant.cardPadding + 8, 0.5),
       );
-      // … and Copy's icon as far from its right edge as from its bottom
+      // … and its last button's icon as far from its right edge as from
+      // its bottom
       expect(
         t.getRect(find.byKey(const Key('assist.card'))).right -
-            t.getCenter(find.byKey(const Key('assist.copy'))).dx,
+            t.getCenter(find.byKey(const Key('assist.read'))).dx,
         closeTo(
           DelveTokens.hairline +
               DelveAssistant.cardPadding +
@@ -253,6 +257,10 @@ void main() {
 
     group('the voice (V3a)', () {
       Finder disc(String name) => find.byKey(Key('assist.action.$name'));
+
+      /// Real time between two haptics (the 35 ms gap drops a second one).
+      Future<void> gap(WidgetTester t) =>
+          t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
 
       /// What `POST /stt` got (the WAV bodies, their content types).
       late List<Uint8List> heard;
@@ -300,7 +308,9 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 120));
         expect(voice.starts, [60.0]);
-        expect(voice.haptics, 1);
+        // H4b: the voice breathes in
+        expect(env.haptics.names, ['quickRise 0.40']);
+        await gap(t);
         expect(find.byKey(const Key('assist.voice.listening')), findsOneWidget);
         expect(find.byKey(const Key('assist.voice.bars')), findsOneWidget);
         expect(find.text('0:00'), findsOneWidget);
@@ -320,7 +330,8 @@ void main() {
         await t.pump();
         expect(voice.recording, isFalse);
         expect(voice.stops, 1);
-        expect(voice.haptics, 2); // stopped by itself
+        // stopped by itself: it breathes out
+        expect(env.haptics.names, ['quickRise 0.40', 'quickFall 0.40']);
         await settle(t);
         expect(heard, hasLength(1));
         expect(String.fromCharCodes(heard.single.sublist(0, 4)), 'RIFF');
@@ -364,7 +375,8 @@ void main() {
         await t.tap(disc('listening'));
         await t.pump();
         expect(voice.stops, 1);
-        expect(voice.haptics, 1); // Stop by hand: no tick
+        // Stop by hand: nothing (the finger knows)
+        expect(env.haptics.names, ['quickRise 0.40']);
         await settle(t);
         await t.tap(find.byKey(const Key('assist.voice.undo')));
         await t.pump(const Duration(seconds: 2));
@@ -482,11 +494,12 @@ void main() {
         await t.tap(disc('mic'));
         await t.pump();
         expect(voice.starts, [30.0]);
+        await gap(t);
         // the recorder reached it by itself: the recording goes
         voice.end('limit');
         await t.pump();
         expect(voice.stops, 1);
-        expect(voice.haptics, 2);
+        expect(env.haptics.names, ['quickRise 0.40', 'quickFall 0.40']);
         // the request ends before the test does (no timer left behind)
         await settle(t);
         expect(heard, hasLength(1));
@@ -535,11 +548,12 @@ void main() {
         stt(env, [said('  ')]);
         await t.tap(disc('mic'));
         await t.pump();
+        await gap(t);
         voice.silence(100);
         await t.pump();
         expect(voice.recording, isFalse);
         expect(voice.cancels, 1);
-        expect(voice.haptics, 2);
+        expect(env.haptics.names, ['quickRise 0.40', 'quickFall 0.40']);
         expect(find.textContaining("Didn't catch that"), findsOneWidget);
         expect(env.server.calls, isNot(contains('POST /api/v1/stt')));
         await t.pump(const Duration(seconds: 5));
