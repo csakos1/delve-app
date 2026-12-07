@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/db/database.dart';
 import '../../haptics/haptics.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_row.dart';
@@ -88,6 +91,34 @@ String? stepResultText(ToolStepRow step) {
   return body;
 }
 
+/// The start of [text] that [lines] lines of a result well can show
+/// (H5a-1): its first [lines] + 2 hard lines, at most [lines] × 400
+/// characters – a closed well of a long chat lays out a few hundred
+/// characters, not the whole output, and its lines and ellipsis fall the
+/// same (two lines hold far fewer). Never half a surrogate pair.
+String clipLines(String text, int lines) {
+  var end = -1;
+  for (var i = 0; i < lines + 2; i++) {
+    end = text.indexOf('\n', end + 1);
+    if (end < 0) break;
+  }
+  var cut = math.min(end < 0 ? text.length : end, lines * 400);
+  if (cut >= text.length) return text;
+  final unit = cut > 0 ? text.codeUnitAt(cut - 1) : 0;
+  if (unit >= 0xD800 && unit <= 0xDBFF) cut--;
+  return text.substring(0, cut);
+}
+
+/// More than [lines] hard lines in [text] (counted only that far).
+bool moreLinesThan(String text, int lines) {
+  var at = -1;
+  for (var i = 0; i < lines; i++) {
+    at = text.indexOf('\n', at + 1);
+    if (at < 0) return false;
+  }
+  return true;
+}
+
 /// A command as shown: hyphens do not break lines (U+2060 after each '-'),
 /// so lines break at spaces only. Copying uses the raw text.
 String displayCommand(String command) => command.replaceAll('-', '-⁠');
@@ -122,6 +153,26 @@ class _ToolStepCardState extends State<ToolStepCard> {
   bool _expanded = false;
   bool _all = false;
 
+  // H5a-1: the result text, kept while the step's result stays the same
+  // (a long chat rebuilds every step; a JSON result is encoded once)
+  ToolStepRow? _textOf;
+  String? _text;
+
+  String? _resultText(ToolStepRow step) {
+    final seen = _textOf;
+    if (seen == null || !_sameResult(seen, step)) {
+      _text = stepResultText(step);
+    }
+    _textOf = step;
+    return _text;
+  }
+
+  static bool _sameResult(ToolStepRow a, ToolStepRow b) =>
+      identical(a, b) ||
+      (a.status == b.status &&
+          a.resultRaw == b.resultRaw &&
+          mapEquals(a.result, b.result));
+
   void _copy(String text) {
     context.haptic(HapticRecipe.copy);
     unawaited(Clipboard.setData(ClipboardData(text: text)));
@@ -154,14 +205,14 @@ class _ToolStepCardState extends State<ToolStepCard> {
       StepLook.waiting => l.stepWaitingNote,
       _ => null,
     };
+    final output = _resultText(step);
     final result = switch (look) {
       StepLook.denied || StepLook.blocked || StepLook.waiting => null,
-      StepLook.timeout => _lastLine(stepResultText(step)),
-      _ => stepResultText(step),
+      StepLook.timeout => _lastLine(output),
+      _ => output,
     };
     final duration = step.durationS;
     final command = step.preview?.trim();
-    final output = stepResultText(step);
 
     // the desktop: right click – Copy command, Copy output, Show in inspector
     return DesktopMenuRegion(
@@ -282,12 +333,16 @@ class _ToolStepCardState extends State<ToolStepCard> {
                   DelveTokens.space3,
                   DelveTokens.space2 + 2,
                 ),
-                child: Text(
-                  displayCommand(command),
-                  style: DelveText.mono.copyWith(
-                    color: struck ? d.textMuted : cs.onSurface,
-                    decoration: struck ? TextDecoration.lineThrough : null,
-                    decorationColor: d.textMuted,
+                // H5a-1: the lab's probes (what a command and a result cost)
+                child: CostProbe(
+                  label: 'step.cmd',
+                  child: Text(
+                    displayCommand(command),
+                    style: DelveText.mono.copyWith(
+                      color: struck ? d.textMuted : cs.onSurface,
+                      decoration: struck ? TextDecoration.lineThrough : null,
+                      decorationColor: d.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -329,12 +384,15 @@ class _ToolStepCardState extends State<ToolStepCard> {
               duration: DelveTokens.medium,
               curve: DelveTokens.standard,
               alignment: Alignment.topCenter,
-              child: _ResultWell(
-                text: result,
-                expanded: _expanded,
-                all: _all,
-                onShowMore: () => setState(() => _all = true),
-                onCopy: () => _copy(result),
+              child: CostProbe(
+                label: 'step.well',
+                child: _ResultWell(
+                  text: result,
+                  expanded: _expanded,
+                  all: _all,
+                  onShowMore: () => setState(() => _all = true),
+                  onCopy: () => _copy(result),
+                ),
               ),
             ),
           if (look == StepLook.running) const LinearProgressIndicator(),
@@ -345,8 +403,8 @@ class _ToolStepCardState extends State<ToolStepCard> {
 
   static String? _lastLine(String? text) {
     if (text == null) return null;
-    final lines = text.trimRight().split('\n');
-    return lines.isEmpty ? null : '…${lines.last.trim()}';
+    final trimmed = text.trimRight();
+    return '…${trimmed.substring(trimmed.lastIndexOf('\n') + 1).trim()}';
   }
 }
 
@@ -369,7 +427,6 @@ class _ResultWell extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
-    final lines = '\n'.allMatches(text).length + 1;
     final maxLines = !expanded
         ? 2
         : all
@@ -387,7 +444,8 @@ class _ResultWell extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            text,
+            // H5a-1: only what the lines can show is laid out
+            maxLines == null ? text : clipLines(text, maxLines),
             key: const Key('step.result'),
             maxLines: maxLines,
             overflow: maxLines == null ? null : TextOverflow.ellipsis,
@@ -397,7 +455,7 @@ class _ResultWell extends StatelessWidget {
           if (expanded)
             Row(
               children: [
-                if (!all && lines > 12)
+                if (!all && moreLinesThan(text, 12))
                   TextButton(onPressed: onShowMore, child: Text(l.showMore)),
                 const Spacer(),
                 IconButton(

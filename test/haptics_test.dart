@@ -255,6 +255,58 @@ void main() {
       expect(blind.text(), contains('- 50.0 build / 3.0 raster ms · no probe'));
     });
 
+    test('the binding\'s phases go beside the probes: a slow frame says '
+        'where its time went, with no probe in it too (H5a-1)', () {
+      addTearDown(Probe.reset);
+      Probe.reset();
+      Probe.drawBegins();
+      Probe.flushed(ProbeFlush.layout, 20000);
+      Probe.flushed(ProbeFlush.paint, 6000);
+      Probe.flushed(ProbeFlush.paint, 2000);
+      Probe.flushed(ProbeFlush.semantics, 500);
+      Probe.framePhases(
+        anim: 300,
+        micro: 100,
+        draw: 40500,
+        handle: 41000,
+        number: 77,
+      );
+      final frame = Probe.frames[77]!;
+      // build: the draw less its flushes; post: semantics and after the draw
+      expect(frame.phases, [300, 100, 12000, 20000, 8000, 1000]);
+      const phases =
+          'anim 0.3 · micro 0.1 · build 12.0 · layout 20.0 · paint 8.0 · '
+          'post 1.0';
+      expect(frame.phaseText(), phases);
+
+      FrameReport report() => FrameReport.of(
+        [(build: 2.0, raster: 3.0), (build: 41.0, raster: 5.0)],
+        refreshRate: 120,
+        seconds: 1,
+        numbers: [76, 77],
+        probes: Map.of(Probe.frames),
+      );
+      expect(
+        report().text(),
+        contains('- 41.0 build / 5.0 raster ms · $phases · no probe'),
+      );
+      frame.add('tab.files', ProbePhase.build, 9000, top: true);
+      expect(
+        report().text(),
+        contains('· $phases · probed 9.0 – tab.files 9.0/–/–'),
+      );
+      // a new draw starts its flushes from nothing
+      Probe.drawBegins();
+      Probe.framePhases(
+        anim: 0,
+        micro: 0,
+        draw: 1000,
+        handle: 1000,
+        number: 78,
+      );
+      expect(Probe.frames[78]!.phases, [0, 0, 1000, 0, 0, 0]);
+    });
+
     testWidgets('a probe times its part while the meter records – build, '
         'layout and paint, inclusive and nested – and only passes through '
         'otherwise', (t) async {

@@ -37,7 +37,15 @@ class SlowFrame {
     final p = probes;
     final head = '${_ms(build)} build / ${_ms(raster)} raster ms';
     if (p == null) return '$head · no probe';
-    return '$head · probed ${_ms(p.topMicros / 1000)} – ${p.text()}';
+    return [
+      head,
+      // H5a-1: the frame's phases, as the binding timed them
+      ?p.phaseText(),
+      if (p.parts.isEmpty)
+        'no probe'
+      else
+        'probed ${_ms(p.topMicros / 1000)} – ${p.text()}',
+    ].join(' · ');
   }
 }
 
@@ -87,7 +95,7 @@ class FrameReport {
     final matched = slow.any((f) => f.probes != null);
     final probedOnly = matched || probes.isEmpty
         ? const <ProbeFrame>[]
-        : (probes.values.toList()
+        : (probes.values.where((p) => p.parts.isNotEmpty).toList()
                 ..sort((a, b) => b.topMicros.compareTo(a.topMicros)))
               .take(slowKept)
               .toList();
@@ -145,7 +153,9 @@ class FrameReport {
     if (slow.isEmpty && probedOnly.isEmpty) return '';
     final lines = <String>[
       '',
-      'slowest frames · parts as ×builds build/layout/paint ms, inclusive',
+      'slowest frames · phases in ms (build: with the scene and disposal; '
+          'post: after the engine got the frame) · parts as ×builds '
+          'build/layout/paint ms, inclusive',
       for (final f in slow) '- ${f.text()}',
       if (probedOnly.isNotEmpty) ...[
         'no frame numbers · the costliest probed frames',

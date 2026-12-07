@@ -11,10 +11,12 @@ import 'app/launch.dart';
 import 'app/providers.dart';
 import 'assist/assist_app.dart';
 import 'data/db/database.dart';
+import 'haptics/probe.dart';
 import 'quick/quick_app.dart';
 
 void main(List<String> args) {
-  WidgetsFlutterBinding.ensureInitialized();
+  // H5a-1: the lab's binding times a frame's phases while it measures
+  ProbeBinding.ensureInitialized();
   // Quick ask (Ú2, the Linux build's `--quick`): the small window beside the
   // app, with a database of its own in memory - the chat is on the server,
   // the app's own database is never opened twice

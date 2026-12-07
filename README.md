@@ -545,7 +545,9 @@ lib/
                              engine's first haptic waits for the stored level (H4b);
                              probe.dart (H5-0): CostProbe times a part's build,
                              layout and paint while the frame meter records, and
-                             the report takes the slowest frames apart by them
+                             the report takes the slowest frames apart by them;
+                             ProbeBinding (H5a-1, main) times each frame's phases
+                             (anim, micro, build, layout, paint, post) beside them
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

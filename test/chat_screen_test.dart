@@ -4,11 +4,13 @@ import 'package:delve/app/chat.dart';
 import 'package:delve/data/db/database.dart';
 import 'package:delve/data/db/store.dart';
 import 'package:delve/haptics/haptics.dart';
+import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/l10n/app_localizations_en.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/sync/live_runs.dart';
 import 'package:delve/sync/sync_engine.dart';
 import 'package:delve/sync/sync_providers.dart';
+import 'package:delve/theme/delve_theme.dart';
 import 'package:delve/ui/chat/approval_card.dart';
 import 'package:delve/ui/chat/chat_items.dart';
 import 'package:delve/ui/chat/markdown.dart';
@@ -1648,6 +1650,89 @@ void main() {
       expect(stepLook(s, null), StepLook.running);
       expect(stepLook(s, approval('pending')), StepLook.waiting);
       expect(stepLook(s, approval('denied')), StepLook.running);
+    });
+
+    test('a result well lays out only what its lines can show (H5a-1)', () {
+      const short = 'a\nb\nc';
+      expect(clipLines(short, 2), same(short));
+      final lines = [for (var i = 0; i < 30; i++) 'line $i'].join('\n');
+      // two lines: four hard lines (the ellipsis falls the same)
+      expect(clipLines(lines, 2), 'line 0\nline 1\nline 2\nline 3');
+      expect(clipLines(lines, 12).split('\n'), hasLength(14));
+      // one long line (a JSON result): 400 characters a line
+      final json = 'x' * 50000;
+      expect(clipLines(json, 2), hasLength(800));
+      expect(clipLines(json, 12), hasLength(4800));
+      // never half a surrogate pair
+      expect(clipLines('${'x' * 799}😀${'y' * 100}', 2), 'x' * 799);
+
+      String hard(int n) => [for (var i = 0; i < n; i++) 'l'].join('\n');
+      expect(moreLinesThan(hard(12), 12), isFalse);
+      expect(moreLinesThan(hard(13), 12), isTrue);
+      expect(moreLinesThan(lines, 12), isTrue);
+    });
+
+    testWidgets('a closed result well holds its start, an open one its '
+        'first lines, Show more all of it; Copy takes all of it (H5a-1)', (
+      t,
+    ) async {
+      final output = [
+        for (var i = 0; i < 40; i++) 'line $i ${'-' * 20}',
+      ].join('\n');
+      String? copied;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildDelveTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ToolStepCard(
+                step: ToolStepRow(
+                  id: 7,
+                  runId: 'r',
+                  tool: 'terminal',
+                  status: 'ok',
+                  preview: 'cat big.log',
+                  result: {'exit_code': 0, 'output': output},
+                  durationS: 0.4,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      String shown() =>
+          t.widget<Text>(find.byKey(const Key('step.result'))).data!;
+      expect(shown(), output.split('\n').take(4).join('\n'));
+
+      await t.tap(find.text('terminal'));
+      await t.pumpAndSettle();
+      expect(shown().split('\n'), hasLength(14));
+      // Copy takes all of it, the first lines open too
+      await t.ensureVisible(find.byTooltip('Copy'));
+      await t.tap(find.byTooltip('Copy'));
+      await t.pump();
+      expect(copied, output);
+      await t.ensureVisible(find.text('Show more'));
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(shown(), output);
     });
 
     test('open runs: the active one first, then the queue in order', () async {
