@@ -10,6 +10,7 @@ import 'package:xterm/xterm.dart';
 import '../../app/layout.dart';
 import '../../app/router.dart';
 import '../../haptics/haptics.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../share/share_channel.dart';
 import '../../terminal/secrets.dart';
@@ -781,26 +782,30 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                 // every touch is the layer's: xterm's own long press opened
                 // the keyboard and clicked into tmux (T2a phone test)
                 child: IgnorePointer(
-                  child: TerminalView(
-                    c.terminal,
-                    key: v.viewKey,
-                    controller: c.selection,
-                    focusNode: _focus,
-                    scrollController: v.scroll,
-                    theme: delveTerminalViewTheme,
-                    textStyle: delveTerminalStyle(fontSize),
-                    padding: dock
-                        ? DelveDesktop.dockPadding
-                        : const EdgeInsets.all(DelveTokens.terminalPadding),
-                    // the dock is built under every area: it must not take
-                    // the focus from the page (Ctrl+` or a click does)
-                    autofocus: !dock,
-                    onKeyEvent: dock ? _dockKey : null,
-                    deleteDetection: true,
-                    // the scroll layer sends the wheel (xterm's own report
-                    // is Shift+wheel, and arrow keys would page the shell
-                    // history)
-                    simulateScroll: false,
+                  // H5-0d: the lab's probe (the terminal's own view)
+                  child: CostProbe(
+                    label: 'terminal.view',
+                    child: TerminalView(
+                      c.terminal,
+                      key: v.viewKey,
+                      controller: c.selection,
+                      focusNode: _focus,
+                      scrollController: v.scroll,
+                      theme: delveTerminalViewTheme,
+                      textStyle: delveTerminalStyle(fontSize),
+                      padding: dock
+                          ? DelveDesktop.dockPadding
+                          : const EdgeInsets.all(DelveTokens.terminalPadding),
+                      // the dock is built under every area: it must not take
+                      // the focus from the page (Ctrl+` or a click does)
+                      autofocus: !dock,
+                      onKeyEvent: dock ? _dockKey : null,
+                      deleteDetection: true,
+                      // the scroll layer sends the wheel (xterm's own report
+                      // is Shift+wheel, and arrow keys would page the shell
+                      // history)
+                      simulateScroll: false,
+                    ),
                   ),
                 ),
               ),

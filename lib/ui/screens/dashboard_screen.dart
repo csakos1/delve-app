@@ -17,6 +17,7 @@ import '../../app/router.dart';
 import '../../app/system.dart';
 import '../../app/timeline.dart';
 import '../../app/watches.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/connection_status.dart';
 import '../../sync/sync_providers.dart';
@@ -210,24 +211,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             // clear of the floating bar on the phone
             math.max(DelveTokens.space6, MediaQuery.paddingOf(context).bottom),
           ),
+          // H5-0d: the lab's probes (each card)
           children: [
             const Align(
               alignment: Alignment.centerLeft,
               child: _ConnectionPill(),
             ),
             const SizedBox(height: DelveTokens.space4),
-            const ClipboardQuickRow(),
+            const CostProbe(
+              label: 'dash.clipboard',
+              child: ClipboardQuickRow(),
+            ),
             // what is wrong on the machine first; nothing while all is well
-            const AlertsCard(),
-            water,
-            const JobsCard(),
-            const BriefCard(),
+            const CostProbe(label: 'dash.alerts', child: AlertsCard()),
+            CostProbe(label: 'dash.water', child: water),
+            const CostProbe(label: 'dash.jobs', child: JobsCard()),
+            const CostProbe(label: 'dash.brief', child: BriefCard()),
             // under the brief (the brief itself says nothing of the machine)
-            const MachineCard(),
-            const NewsCard(),
-            const WatchesCard(),
+            const CostProbe(label: 'dash.machine', child: MachineCard()),
+            const CostProbe(label: 'dash.news', child: NewsCard()),
+            const CostProbe(label: 'dash.watches', child: WatchesCard()),
             const SizedBox(height: DelveTokens.space3),
-            const SystemCard(),
+            const CostProbe(label: 'dash.system', child: SystemCard()),
           ],
         ),
       ),

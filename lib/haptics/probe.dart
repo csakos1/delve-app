@@ -165,7 +165,7 @@ class ProbeFrame {
   }
 
   /// `label ×builds build/layout/paint` (ms) for the costliest [max] parts.
-  String text({int max = 7}) {
+  String text({int max = 9}) {
     final byCost = parts.entries.toList()
       ..sort((a, b) => b.value.totalMicros.compareTo(a.value.totalMicros));
     String ms(int us) => us == 0 ? '–' : (us / 1000).toStringAsFixed(1);

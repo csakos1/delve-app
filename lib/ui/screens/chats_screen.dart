@@ -14,6 +14,7 @@ import '../../data/db/database.dart';
 import '../../general/general_database.dart';
 import '../../general/general_providers.dart';
 import '../../haptics/haptics.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/connection_status.dart';
 import '../../sync/sync_providers.dart';
@@ -803,7 +804,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 move: slot.move,
                 settle: slot.settle,
                 onLanded: () => _landed(entry.id),
-                child: tile,
+                // H5-0d: the lab's probe (a row of the list)
+                child: CostProbe(label: 'chats.row', child: tile),
               );
             },
           ),

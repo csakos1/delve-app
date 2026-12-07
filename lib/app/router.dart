@@ -226,7 +226,11 @@ GoRouter buildRouter({
         ],
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(shell: shell),
+        // H5-0d: the lab's probes (the shell around the tabs)
+        builder: (context, state, shell) => CostProbe(
+          label: 'shell',
+          child: AppShell(shell: shell),
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -348,22 +352,27 @@ GoRouter buildRouter({
                     GoRoute(
                       path: page.segment,
                       parentNavigatorKey: rootKey,
-                      builder: (_, state) => switch (page) {
-                        MorePage.settings => const SettingsScreen(),
-                        MorePage.archived => const ArchivedChatsScreen(),
-                        MorePage.system => const SystemScreen(),
-                        MorePage.machine => const MachineScreen(),
-                        MorePage.timeline => const TimelineScreen(),
-                        MorePage.schedules => const SchedulesScreen(),
-                        MorePage.observability => const ObservabilityScreen(),
-                        MorePage.watches => const WatchesScreen(),
-                        MorePage.news => NewsScreen(
-                          weekly: state.uri.queryParameters['view'] == 'weekly',
-                        ),
-                        MorePage.clipboard => const ClipboardScreen(),
-                        MorePage.mirroring => const MirrorScreen(),
-                        MorePage.about => const PersonaScreen(),
-                      },
+                      // H5-0d: the lab's probes (a More page)
+                      builder: (_, state) => CostProbe(
+                        label: 'more.${page.segment}',
+                        child: switch (page) {
+                          MorePage.settings => const SettingsScreen(),
+                          MorePage.archived => const ArchivedChatsScreen(),
+                          MorePage.system => const SystemScreen(),
+                          MorePage.machine => const MachineScreen(),
+                          MorePage.timeline => const TimelineScreen(),
+                          MorePage.schedules => const SchedulesScreen(),
+                          MorePage.observability => const ObservabilityScreen(),
+                          MorePage.watches => const WatchesScreen(),
+                          MorePage.news => NewsScreen(
+                            weekly:
+                                state.uri.queryParameters['view'] == 'weekly',
+                          ),
+                          MorePage.clipboard => const ClipboardScreen(),
+                          MorePage.mirroring => const MirrorScreen(),
+                          MorePage.about => const PersonaScreen(),
+                        },
+                      ),
                       routes: [
                         if (page == MorePage.settings) ...[
                           GoRoute(

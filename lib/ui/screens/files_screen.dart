@@ -15,6 +15,7 @@ import '../../files/files_providers.dart';
 import '../../files/files_service.dart';
 import '../../files/remote_fs.dart';
 import '../../haptics/haptics.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/terminal_lock.dart';
 import '../../terminal/terminal_providers.dart';
@@ -2150,17 +2151,21 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
                   final meta = _meta(l, e, now);
                   final locked =
                       e.isDir && s.countKnown(e) && s.countOf(e) == null;
-                  final row = FileRow(
-                    entry: e,
-                    meta: meta,
-                    mono: e.isLink,
-                    locked: locked,
-                    selecting: _selecting,
-                    selected: _selected.contains(e.path),
-                    popIn: _popIn == e.path,
-                    onTap: () => _tapRow(e),
-                    onMenu: () => _actions(e),
-                    onLongPress: () => _toggle(e),
+                  // H5-0d: the lab's probe (a row of the list)
+                  final row = CostProbe(
+                    label: 'files.row',
+                    child: FileRow(
+                      entry: e,
+                      meta: meta,
+                      mono: e.isLink,
+                      locked: locked,
+                      selecting: _selecting,
+                      selected: _selected.contains(e.path),
+                      popIn: _popIn == e.path,
+                      onTap: () => _tapRow(e),
+                      onMenu: () => _actions(e),
+                      onLongPress: () => _toggle(e),
+                    ),
                   );
                   final going = _leavingOf(e.path);
                   if (going == null) return row;

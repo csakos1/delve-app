@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/platform.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/files_ui.dart' show FileIcons;
@@ -144,22 +145,28 @@ class AppShell extends ConsumerWidget {
                   listenable: actions,
                   builder: (context, _) {
                     final index = selected < 0 ? 0 : selected;
-                    return FloatingNavBar(
-                      key: const Key('nav'),
-                      items: [for (final b in branches) item(b)],
-                      index: index,
-                      action: action(branches[index]),
-                      barBottom: barBottom,
-                      onSelect: (i) {
-                        final branch = branches[i];
-                        if (branch == shell.currentIndex) {
-                          ref.read(navReselectProvider.notifier).tapped(branch);
-                        }
-                        shell.goBranch(
-                          branch,
-                          initialLocation: branch == shell.currentIndex,
-                        );
-                      },
+                    // H5-0d: the lab's probe (the bottom bar)
+                    return CostProbe(
+                      label: 'nav',
+                      child: FloatingNavBar(
+                        key: const Key('nav'),
+                        items: [for (final b in branches) item(b)],
+                        index: index,
+                        action: action(branches[index]),
+                        barBottom: barBottom,
+                        onSelect: (i) {
+                          final branch = branches[i];
+                          if (branch == shell.currentIndex) {
+                            ref
+                                .read(navReselectProvider.notifier)
+                                .tapped(branch);
+                          }
+                          shell.goBranch(
+                            branch,
+                            initialLocation: branch == shell.currentIndex,
+                          );
+                        },
+                      ),
                     );
                   },
                 ),
