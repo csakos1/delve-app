@@ -187,7 +187,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     if (DateTime.now().difference(feel.at) > _feelWait) return;
     final life = WidgetsBinding.instance.lifecycleState;
     if (life != null && life != AppLifecycleState.resumed) return;
-    if (!TickerMode.valuesOf(context).enabled) return;
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return;
     context.haptic(feel.recipe, strength: feel.strength);
   }
 
@@ -208,8 +208,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     ]..sort(_byLive);
     final nowIds = {for (final e in now) e.id};
     final byId = {for (final e in shown) e.id: e};
-    // the list in sight (its tab on top, nothing pushed over it)
-    final visible = TickerMode.valuesOf(context).enabled;
+    // the list in sight (its tab on top, nothing pushed over it) – read,
+    // not depended on (H5a-4): a page pushed over the list or popped off it
+    // does not rebuild it
+    final visible = TickerMode.getValuesNotifier(context).value.enabled;
     if (_sectionsShown) {
       var moved = false;
       // out of Now, still in the list: the card shrinks, the row grows in

@@ -9,6 +9,7 @@ import 'package:delve/theme/delve_theme.dart';
 import 'package:delve/ui/widgets/delve_refresh.dart';
 import 'package:delve/ui/widgets/swipe_reveal.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -261,6 +262,53 @@ void main() {
   });
 
   group('SwipeReveal', () {
+    testWidgets('a rebuild of the list lays no row out again (H5a-4: no '
+        'LayoutBuilder)', (t) async {
+      final open = ValueNotifier<String?>(null);
+      final tick = ValueNotifier<int>(0);
+      addTearDown(open.dispose);
+      addTearDown(tick.dispose);
+      var layouts = 0;
+      await t.pumpWidget(
+        app(
+          ValueListenableBuilder<int>(
+            valueListenable: tick,
+            builder: (context, n, _) => _LayoutCount(
+              onLayout: () => layouts++,
+              child: SwipeReveal(
+                id: 'a',
+                open: open,
+                icon: Icons.archive_outlined,
+                label: 'Archive',
+                onAction: () async => n >= 0,
+                child: const SizedBox(
+                  height: 64,
+                  child: Center(child: Text('row')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final before = layouts;
+      expect(before, greaterThan(0));
+      tick.value++;
+      await t.pump();
+      tick.value++;
+      await t.pump();
+      expect(layouts, before);
+
+      // the swipe still knows the row's width: it opens and acts
+      final g = await t.startGesture(t.getCenter(find.text('row')));
+      await g.moveBy(const Offset(-20, 0));
+      await t.pump();
+      await g.moveBy(const Offset(-200, 0));
+      await t.pump();
+      await g.up();
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('swipe.action')), findsOneWidget);
+    });
+
     testWidgets('teeth on the way, the line where the action shows, a snap '
         'as it lands open, a confirm as it slides out', (t) async {
       final open = ValueNotifier<String?>(null);
@@ -314,4 +362,33 @@ void main() {
       expect(fake.names, ['click 0.30 + click 0.60'], reason: 'confirm 0.6');
     });
   });
+}
+
+/// Counts its layouts (H5a-4).
+class _LayoutCount extends SingleChildRenderObjectWidget {
+  const _LayoutCount({required this.onLayout, super.child});
+
+  final VoidCallback onLayout;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLayoutCount(onLayout);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderLayoutCount renderObject,
+  ) => renderObject.onLayout = onLayout;
+}
+
+class _RenderLayoutCount extends RenderProxyBox {
+  _RenderLayoutCount(this.onLayout);
+
+  VoidCallback onLayout;
+
+  @override
+  void performLayout() {
+    onLayout();
+    super.performLayout();
+  }
 }

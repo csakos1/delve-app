@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -153,11 +154,31 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
   bool _shown = false;
   DateTime? _asked;
 
+  /// The tab in front and nothing pushed over it – listened to, not depended
+  /// on (H5a-4): a page pushed over More or popped off it does not rebuild
+  /// the page.
+  ValueListenable<TickerModeData>? _mode;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // the tab in front and nothing pushed over it
-    final shown = TickerMode.valuesOf(context).enabled;
+    final mode = TickerMode.getValuesNotifier(context);
+    if (mode != _mode) {
+      _mode?.removeListener(_shownChanged);
+      _mode = mode..addListener(_shownChanged);
+      _shownChanged();
+    }
+  }
+
+  @override
+  void dispose() {
+    _mode?.removeListener(_shownChanged);
+    super.dispose();
+  }
+
+  void _shownChanged() {
+    if (!mounted) return;
+    final shown = _mode?.value.enabled ?? false;
     if (shown && !_shown) {
       final asked = _asked;
       if (asked == null ||

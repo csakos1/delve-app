@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -134,14 +135,28 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     return KeyEventResult.ignored;
   }
 
+  /// The tab in front and nothing pushed over it – listened to, not depended
+  /// on (H5a-4): a page pushed over the Terminal no longer rebuilds it; it
+  /// rebuilds as it comes back in sight (the lock's prompt).
+  ValueListenable<TickerModeData>? _mode;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible = TickerMode.valuesOf(context).enabled;
-    if (visible != _visible) {
-      _visible = visible;
-      if (visible) _promptLock = true;
+    final mode = TickerMode.getValuesNotifier(context);
+    if (mode != _mode) {
+      _mode?.removeListener(_visibilityChanged);
+      _mode = mode..addListener(_visibilityChanged);
+      _visibilityChanged();
     }
+  }
+
+  void _visibilityChanged() {
+    if (!mounted) return;
+    final visible = _mode?.value.enabled ?? true;
+    if (visible == _visible) return;
+    _visible = visible;
+    if (visible) setState(() => _promptLock = true);
   }
 
   @override
@@ -183,6 +198,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
 
   @override
   void dispose() {
+    _mode?.removeListener(_visibilityChanged);
     _dock?.focusRequests.removeListener(_dockFocus);
     WidgetsBinding.instance.removeObserver(this);
     _chipTimer?.cancel();

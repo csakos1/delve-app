@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,15 +109,29 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     _pageKeys = ref.read(pageCommandSlotProvider);
   }
 
+  /// The tab in front and nothing pushed over it – listened to, not depended
+  /// on (H5a-4): a page pushed over the Files (a preview) no longer rebuilds
+  /// them; they rebuild as they come back in sight (the lock's prompt).
+  ValueListenable<TickerModeData>? _mode;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible = TickerMode.valuesOf(context).enabled;
-    if (visible != _visible) {
-      _visible = visible;
-      if (visible) _promptLock = true;
-      _service.setVisible(visible: visible);
+    final mode = TickerMode.getValuesNotifier(context);
+    if (mode != _mode) {
+      _mode?.removeListener(_visibilityChanged);
+      _mode = mode..addListener(_visibilityChanged);
+      _visibilityChanged();
     }
+  }
+
+  void _visibilityChanged() {
+    if (!mounted) return;
+    final visible = _mode?.value.enabled ?? false;
+    if (visible == _visible) return;
+    _visible = visible;
+    if (visible) setState(() => _promptLock = true);
+    _service.setVisible(visible: visible);
   }
 
   @override
@@ -134,6 +149,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
 
   @override
   void dispose() {
+    _mode?.removeListener(_visibilityChanged);
     _keys.unregister(this);
     _pageKeys.unregister(this);
     _tableFocus.dispose();

@@ -86,6 +86,9 @@ class _SwipeRevealState extends State<SwipeReveal>
   /// deactivated element.
   late final AnimationController _pull;
   late final AnimationController _size;
+
+  /// The row's width, read as a swipe starts (H5a-4: no LayoutBuilder – a
+  /// rebuild of the list no longer lays every row out again).
   double _width = 0;
   bool _startedOpen = false;
   bool _busy = false;
@@ -210,8 +213,11 @@ class _SwipeRevealState extends State<SwipeReveal>
     }
   }
 
+  void _measure() => _width = context.size?.width ?? _width;
+
   void _dragStart(DragStartDetails d) {
     if (_busy) return;
+    _measure();
     _springing = false;
     _pull.stop();
     _startedOpen = _isOpen;
@@ -281,6 +287,7 @@ class _SwipeRevealState extends State<SwipeReveal>
 
   Future<void> _act() async {
     if (_busy) return;
+    _measure();
     _busy = true;
     _springing = false;
     if (widget.open.value == widget.id) widget.open.value = null;
@@ -322,54 +329,52 @@ class _SwipeRevealState extends State<SwipeReveal>
     return SizeTransition(
       sizeFactor: _size,
       axisAlignment: -1,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          _width = constraints.maxWidth;
-          return GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: _dragStart,
-            onHorizontalDragUpdate: _dragUpdate,
-            onHorizontalDragEnd: _dragEnd,
-            child: AnimatedBuilder(
-              animation: _pull,
-              builder: (context, row) {
-                final pull = _pull.value.clamp(0.0, _width);
-                final open = pull > 0;
-                return Stack(
-                  children: [
-                    if (open)
-                      Positioned.fill(
-                        child: Semantics(
-                          button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: _dragStart,
+        onHorizontalDragUpdate: _dragUpdate,
+        onHorizontalDragEnd: _dragEnd,
+        child: AnimatedBuilder(
+          animation: _pull,
+          builder: (context, row) {
+            final pull = _pull.value.clamp(
+              0.0,
+              _width > 0 ? _width : double.infinity,
+            );
+            final open = pull > 0;
+            return Stack(
+              children: [
+                if (open)
+                  Positioned.fill(
+                    child: Semantics(
+                      button: true,
+                      label: widget.label,
+                      child: GestureDetector(
+                        key: const Key('swipe.action'),
+                        onTap: () => unawaited(_act()),
+                        child: SwipeBackground(
+                          icon: widget.icon,
                           label: widget.label,
-                          child: GestureDetector(
-                            key: const Key('swipe.action'),
-                            onTap: () => unawaited(_act()),
-                            child: SwipeBackground(
-                              icon: widget.icon,
-                              label: widget.label,
-                              start: widget.start,
-                              radius: widget.radius,
-                            ),
-                          ),
+                          start: widget.start,
+                          radius: widget.radius,
                         ),
                       ),
-                    Transform.translate(
-                      key: const ValueKey('swipe.row'),
-                      offset: Offset(widget.start ? pull : -pull, 0),
-                      // open: a tap on the row closes it
-                      child: GestureDetector(
-                        onTap: open ? () => _settle(0, 0) : null,
-                        child: AbsorbPointer(absorbing: open, child: row),
-                      ),
                     ),
-                  ],
-                );
-              },
-              child: widget.child,
-            ),
-          );
-        },
+                  ),
+                Transform.translate(
+                  key: const ValueKey('swipe.row'),
+                  offset: Offset(widget.start ? pull : -pull, 0),
+                  // open: a tap on the row closes it
+                  child: GestureDetector(
+                    onTap: open ? () => _settle(0, 0) : null,
+                    child: AbsorbPointer(absorbing: open, child: row),
+                  ),
+                ),
+              ],
+            );
+          },
+          child: widget.child,
+        ),
       ),
     );
   }
