@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../app/layout.dart';
 import '../../haptics/haptics.dart';
 import '../../theme/delve_motion.dart';
+import '../links.dart';
 
 /// H3 (round 16, M2's hold, “450 ms everywhere”): a long press that charges
 /// and fires. 100 ms in, `charge` starts and the child gives, easing out,
@@ -24,10 +27,15 @@ class HoldPress extends StatefulWidget {
     required this.child,
     this.give = 0.045,
     this.maxGive = 12,
+    this.fire = HapticRecipe.fire,
   });
 
   final VoidCallback? onFire;
   final Widget child;
+
+  /// What plays as it fires; null: [onFire] plays its own (H4: a link's
+  /// `copy` – two at once, the 35 ms gap would drop the second).
+  final HapticRecipe? fire;
 
   /// How far it gives by [fireAt] (a share of its size), and at most in dp.
   final double give;
@@ -145,7 +153,7 @@ class _HoldPressState extends State<HoldPress> with TickerProviderStateMixin {
     _done = true;
     _hold.stop();
     _charged = false;
-    context.haptic(HapticRecipe.fire);
+    if (widget.fire case final recipe?) context.haptic(recipe);
     widget.onFire?.call();
     if (_scale.value != 1) _spring(1, DelveMotion.bouncy);
   }
@@ -178,4 +186,25 @@ class _HoldPressState extends State<HoldPress> with TickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// H4: a link's row, held: the charge, and at 450 ms the link is copied
+/// (`copy` in place of `fire`, the snack bar) – the Dashboard's and the
+/// Watches' hits, a story's sources and releases. The row keeps its own
+/// long press (the screen reader's, the desktop's mouse); off the phone it
+/// is the row alone.
+class HoldToCopy extends StatelessWidget {
+  const HoldToCopy({super.key, required this.url, required this.child});
+
+  final String url;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DesktopLayout.of(context)
+      ? child
+      : HoldPress(
+          fire: null,
+          onFire: () => unawaited(copyLink(context, url)),
+          child: child,
+        );
 }

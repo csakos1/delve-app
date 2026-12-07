@@ -28,18 +28,22 @@ class WaterChart extends StatelessWidget {
         : '${values.reduce(math.min).round()}–${values.reduce(math.max).round()} cm';
     return Semantics(
       label: label,
-      child: CustomPaint(
-        size: Size.fromHeight(height),
-        painter: WaterChartPainter(
-          days: days,
-          accent: context.delve.signal,
-          muted: context.colors.onSurfaceVariant,
-          grid: context.colors.outlineVariant,
-          labelStyle: DelveText.monoSmall.copyWith(
-            color: context.delve.textMuted,
-          ),
-          dayStyle: context.text.labelMedium!.copyWith(
-            color: context.delve.textMuted,
+      // H4: the week's lines run in from the left the first time
+      child: ChartReveal(
+        builder: (context, reveal) => CustomPaint(
+          size: Size.fromHeight(height),
+          painter: WaterChartPainter(
+            days: days,
+            reveal: reveal,
+            accent: context.delve.signal,
+            muted: context.colors.onSurfaceVariant,
+            grid: context.colors.outlineVariant,
+            labelStyle: DelveText.monoSmall.copyWith(
+              color: context.delve.textMuted,
+            ),
+            dayStyle: context.text.labelMedium!.copyWith(
+              color: context.delve.textMuted,
+            ),
           ),
         ),
       ),
@@ -72,9 +76,13 @@ class WaterChartPainter extends CustomPainter {
     required this.grid,
     required this.labelStyle,
     required this.dayStyle,
-  });
+    this.reveal,
+  }) : super(repaint: reveal);
 
   final List<WaterDay> days;
+
+  /// The first draw ([ChartReveal]); null: drawn whole.
+  final Animation<double>? reveal;
   final Color accent;
   final Color muted;
   final Color grid;
@@ -125,6 +133,12 @@ class WaterChartPainter extends CustomPainter {
       );
     }
 
+    // H4: the series run in from the left (the grid and labels stand)
+    final shown = reveal?.value ?? 1;
+    canvas.save();
+    if (shown < 1) {
+      canvas.clipRect(ChartReveal.revealClip(size, plot, shown));
+    }
     final station = [
       for (var i = 0; i < days.length; i++)
         if (days[i].levelCm case final v?) Offset(x(i), y(v)),
@@ -175,10 +189,12 @@ class WaterChartPainter extends CustomPainter {
     if (station.isNotEmpty) {
       canvas.drawCircle(station.last, 4, Paint()..color = accent);
     }
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(WaterChartPainter old) =>
+      old.reveal != reveal ||
       old.days != days ||
       old.accent != accent ||
       old.muted != muted ||

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -108,4 +109,67 @@ class ChartLegend extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// H4: a chart's first draw – its series run in from the left ([duration],
+/// ease-out); the grid and the labels are there at once. Later changes of
+/// the data are drawn at once (the state stays with the chart). Reduced
+/// motion: the whole chart at once. The painter clips its series to
+/// [revealClip].
+class ChartReveal extends StatefulWidget {
+  const ChartReveal({super.key, required this.builder});
+
+  /// The chart, with the reveal (0 → 1) to repaint on.
+  final Widget Function(BuildContext context, Animation<double> reveal) builder;
+
+  static const Duration duration = Duration(milliseconds: 300);
+
+  /// The part of [size] a series may draw in at [reveal] (0…1): from the
+  /// left edge to [plot]'s left plus that share of its width.
+  static Rect revealClip(Size size, Rect plot, double reveal) => Rect.fromLTRB(
+    0,
+    0,
+    plot.left + plot.width * reveal.clamp(0.0, 1.0),
+    size.height,
+  );
+
+  @override
+  State<ChartReveal> createState() => _ChartRevealState();
+}
+
+class _ChartRevealState extends State<ChartReveal>
+    with SingleTickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _c;
+  late final CurvedAnimation _reveal;
+  bool _decided = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: ChartReveal.duration);
+    _reveal = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_decided) return;
+    _decided = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.value = 1;
+    } else {
+      unawaited(_c.forward());
+    }
+  }
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _reveal);
 }

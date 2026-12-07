@@ -550,7 +550,8 @@ class _Tile extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
+            // H4: a total that grows (a run under way) rolls its digits
+            child: RollingText(
               tokenCount(value),
               style: DelveText.mono.copyWith(fontSize: 22, height: 1.2),
             ),

@@ -13,6 +13,7 @@ import '../desktop/desktop_row.dart';
 import '../format.dart';
 import '../links.dart';
 import '../watch_text.dart';
+import 'hold_press.dart';
 import 'page_scaffolds.dart';
 import 'status_ui.dart';
 
@@ -233,87 +234,95 @@ class HitRow extends ConsumerWidget {
       ].join('. '),
       onLongPressHint: l.watchCopyLink,
       excludeSemantics: true,
-      child: InkWell(
-        key: Key('watch.item.${i.id}'),
-        onTap: open,
-        onLongPress: () => copyLink(context, i.url),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
-          padding: const EdgeInsets.fromLTRB(
-            DelveTokens.space4,
-            DelveTokens.space3,
-            DelveTokens.space1,
-            DelveTokens.space3,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: context.colors.outlineVariant),
+      child: HoldToCopy(
+        url: i.url,
+        // H4: held, the link is copied (charge, then copy)
+        child: InkWell(
+          key: Key('watch.item.${i.id}'),
+          onTap: open,
+          onLongPress: () => copyLink(context, i.url),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 72),
+            padding: const EdgeInsets.fromLTRB(
+              DelveTokens.space4,
+              DelveTokens.space3,
+              DelveTokens.space1,
+              DelveTokens.space3,
             ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      i.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.titleSmall!.copyWith(
-                        color: rejected ? muted : null,
-                      ),
-                    ),
-                    if (meta != null) ...[
-                      const SizedBox(height: DelveTokens.space1),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: context.colors.outlineVariant),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        meta,
-                        style: context.text.labelMedium!.copyWith(
+                        i.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.titleSmall!.copyWith(
+                          color: rejected ? muted : null,
+                        ),
+                      ),
+                      if (meta != null) ...[
+                        const SizedBox(height: DelveTokens.space1),
+                        Text(
+                          meta,
+                          style: context.text.labelMedium!.copyWith(
+                            color: secondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                      if (line3 != null) ...[
+                        const SizedBox(height: DelveTokens.space1),
+                        line3,
+                      ],
+                      if (marker != null) ...[
+                        const SizedBox(height: DelveTokens.space1),
+                        marker,
+                      ],
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: DelveTokens.touchTarget,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          right: DelveTokens.space3,
+                        ),
+                        child: Text(
+                          listTime(i.seenAt, now),
+                          key: Key('watch.item.time.${i.id}'),
+                          softWrap: false,
+                          style: context.text.labelMedium!.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        key: Key('watch.item.open.${i.id}'),
+                        tooltip: l.watchOpenLink,
+                        onPressed: open,
+                        icon: SymbolIcon(
+                          DelveIcons.openLink,
+                          size: DelveTokens.iconMd,
                           color: secondary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
-                    if (line3 != null) ...[
-                      const SizedBox(height: DelveTokens.space1),
-                      line3,
-                    ],
-                    if (marker != null) ...[
-                      const SizedBox(height: DelveTokens.space1),
-                      marker,
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-              SizedBox(
-                width: DelveTokens.touchTarget,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: DelveTokens.space3),
-                      child: Text(
-                        listTime(i.seenAt, now),
-                        key: Key('watch.item.time.${i.id}'),
-                        softWrap: false,
-                        style: context.text.labelMedium!.copyWith(color: muted),
-                      ),
-                    ),
-                    IconButton(
-                      key: Key('watch.item.open.${i.id}'),
-                      tooltip: l.watchOpenLink,
-                      onPressed: open,
-                      icon: SymbolIcon(
-                        DelveIcons.openLink,
-                        size: DelveTokens.iconMd,
-                        color: secondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

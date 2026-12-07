@@ -9,7 +9,9 @@ import 'package:flutter/widgets.dart';
 ///
 /// At rest it is one plain [Text] (with [textKey]): finders, semantics and
 /// layout see the text as before. A change of length, or reduced motion,
-/// swaps it at once.
+/// swaps it at once. While it rolls, the characters stand where the plain
+/// text stands – [textAlign] end keeps them on the end edge (H4: the GPU
+/// figures, right-aligned in a row).
 class RollingText extends StatefulWidget {
   const RollingText(
     this.text, {
@@ -113,42 +115,53 @@ class _RollingTextState extends State<RollingText>
     if (from == null) return plain;
     final total = _c.duration!.inMicroseconds;
     final to = widget.text;
+    final align = switch (widget.textAlign) {
+      TextAlign.end => AlignmentDirectional.centerEnd,
+      TextAlign.right => Alignment.centerRight,
+      TextAlign.center => Alignment.center,
+      _ => AlignmentDirectional.centerStart,
+    };
     return Stack(
+      alignment: align,
       children: [
         // the size and the semantics: the new text, unseen
         Opacity(opacity: 0, child: plain),
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          child: ExcludeSemantics(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < to.length; i++)
-                  if (!_changed.contains(i))
-                    Text(to[i], style: _style)
-                  else
-                    _Roll(
-                      from: from[i],
-                      to: to[i],
-                      up: _up,
-                      style: _style,
-                      animation: CurvedAnimation(
-                        parent: _c,
-                        curve: Interval(
-                          (RollingText.stagger * _changed.indexOf(i))
-                                  .inMicroseconds /
-                              total,
-                          ((RollingText.stagger * _changed.indexOf(i)) +
-                                      RollingText.roll)
-                                  .inMicroseconds /
-                              total,
-                          curve: Curves.easeOut,
+        // the characters a hair wider than the text in one: their own
+        // width, not the stack's (no overflow), on the text's edge
+        Positioned.fill(
+          child: OverflowBox(
+            alignment: align,
+            minWidth: 0,
+            maxWidth: double.infinity,
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < to.length; i++)
+                    if (!_changed.contains(i))
+                      Text(to[i], style: _style)
+                    else
+                      _Roll(
+                        from: from[i],
+                        to: to[i],
+                        up: _up,
+                        style: _style,
+                        animation: CurvedAnimation(
+                          parent: _c,
+                          curve: Interval(
+                            (RollingText.stagger * _changed.indexOf(i))
+                                    .inMicroseconds /
+                                total,
+                            ((RollingText.stagger * _changed.indexOf(i)) +
+                                        RollingText.roll)
+                                    .inMicroseconds /
+                                total,
+                            curve: Curves.easeOut,
+                          ),
                         ),
                       ),
-                    ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -190,6 +203,120 @@ class _Roll extends AnimatedWidget {
             child: Text(to, style: style),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A line of text that rolls as a whole when it changes (H4, M5 · A: the
+/// model's name): the old one leaves upward, the new one comes from below,
+/// [roll] on the ease-out curve, clipped to the line. A name changes length
+/// and may wrap, so the line moves as one ([RollingText] rolls the digits of
+/// a number of the same length).
+///
+/// At rest it is one plain [Text] (with [textKey]); while it rolls the old
+/// text stands beside it without key or semantics, so finders see one.
+/// Reduced motion: it changes at once.
+class RollingLine extends StatefulWidget {
+  const RollingLine(
+    this.text, {
+    super.key,
+    this.textKey,
+    this.style,
+    this.textAlign,
+  });
+
+  final String text;
+
+  /// The key of the [Text] (the widget keeps its own [key]).
+  final Key? textKey;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  /// The roll (M5 · A: 260 ms).
+  static const Duration roll = Duration(milliseconds: 260);
+
+  @override
+  State<RollingLine> createState() => _RollingLineState();
+}
+
+class _RollingLineState extends State<RollingLine>
+    with SingleTickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _c;
+
+  /// The text it rolls from; null at rest.
+  String? _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: RollingLine.roll)
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed) setState(() => _from = null);
+      });
+  }
+
+  @override
+  void didUpdateWidget(RollingLine old) {
+    super.didUpdateWidget(old);
+    if (old.text == widget.text) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.stop();
+      _from = null;
+      return;
+    }
+    _from = old.text;
+    _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plain = Text(
+      widget.text,
+      key: widget.textKey,
+      style: widget.style,
+      textAlign: widget.textAlign,
+    );
+    final from = _from;
+    if (from == null) return plain;
+    final align = switch (widget.textAlign) {
+      TextAlign.end => AlignmentDirectional.centerEnd,
+      TextAlign.right => Alignment.centerRight,
+      TextAlign.center => Alignment.center,
+      _ => AlignmentDirectional.centerStart,
+    };
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final t = Curves.easeOut.transform(_c.value);
+          return Stack(
+            alignment: align,
+            children: [
+              FractionalTranslation(
+                translation: Offset(0, -t),
+                child: ExcludeSemantics(
+                  child: Text(
+                    from,
+                    style: widget.style,
+                    textAlign: widget.textAlign,
+                  ),
+                ),
+              ),
+              FractionalTranslation(
+                translation: Offset(0, 1 - t),
+                child: plain,
+              ),
+            ],
+          );
+        },
       ),
     );
   }

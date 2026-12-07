@@ -7,6 +7,7 @@ import '../../app/pairing.dart';
 import '../../app/pairing_input.dart';
 import '../../app/platform.dart';
 import '../../app/session.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/page_scaffolds.dart';
@@ -20,22 +21,31 @@ class PairingScreen extends ConsumerStatefulWidget {
   ConsumerState<PairingScreen> createState() => _PairingScreenState();
 }
 
-class _PairingScreenState extends ConsumerState<PairingScreen> {
+class _PairingScreenState extends ConsumerState<PairingScreen>
+    with SingleTickerProviderStateMixin {
   final _url = TextEditingController();
   final _code = TextEditingController();
   final _codeFocus = FocusNode();
   Timer? _ticker;
   int _wait = 0; // seconds left of a rate limit
 
+  /// H4: a code the desktop refused shakes its field (S1).
+  late final AnimationController _shake;
+
   @override
   void initState() {
     super.initState();
     _url.addListener(_changed);
     _code.addListener(_changed);
+    _shake = AnimationController(
+      vsync: this,
+      duration: DelveMotion.shakeDuration,
+    );
   }
 
   @override
   void dispose() {
+    _shake.dispose();
     _ticker?.cancel();
     _url.dispose();
     _code.dispose();
@@ -63,7 +73,20 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
 
   void _submit() {
     FocusScope.of(context).unfocus();
-    unawaited(ref.read(pairingProvider.notifier).submit(_url.text, _code.text));
+    // H4: paired – a confirm (this screen may be gone by then: the session
+    // takes over, so the haptics are read from the scope, not the context)
+    final scope = ProviderScope.containerOf(context, listen: false);
+    unawaited(
+      ref.read(pairingProvider.notifier).submit(_url.text, _code.text).then((
+        _,
+      ) {
+        if (scope.read(sessionProvider) is SessionPaired) {
+          unawaited(
+            scope.read(hapticsProvider.notifier).play(HapticRecipe.confirm),
+          );
+        }
+      }),
+    );
   }
 
   @override
@@ -73,6 +96,13 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
       final p = next.problem;
       if (p is PairingRateLimited && prev?.problem != p) {
         _startCountdown(p.wait);
+      }
+      // H4: a code refused – the field shakes, `reject`
+      if (p is PairingBadCode && prev?.problem is! PairingBadCode) {
+        context.haptic(HapticRecipe.reject);
+        if (!MediaQuery.disableAnimationsOf(context)) {
+          unawaited(_shake.forward(from: 0));
+        }
       }
     });
     final pairing = ref.watch(pairingProvider);
@@ -195,48 +225,58 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                   ),
                 ),
                 const SizedBox(height: DelveTokens.space5),
-                TextField(
-                  key: const Key('pair.code'),
-                  controller: _code,
-                  focusNode: _codeFocus,
-                  enabled: !pairing.busy,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  inputFormatters: const [PairingCodeFormatter()],
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  style: DelveText.mono.copyWith(
-                    fontSize: context.text.bodyLarge!.fontSize,
-                    color: context.colors.onSurface,
+                AnimatedBuilder(
+                  animation: _shake,
+                  builder: (context, child) => Transform.translate(
+                    offset: Offset(
+                      _shake.isAnimating ? DelveMotion.shake(_shake.value) : 0,
+                      0,
+                    ),
+                    child: child,
                   ),
-                  onSubmitted: (_) {
-                    if (canPair) _submit();
-                  },
-                  decoration: InputDecoration(
-                    labelText: l.pairCode,
-                    hintText: '0000-0000',
-                    helperText: codeError == null ? l.pairCodeHelper : null,
-                    error: codeError == null
-                        ? null
-                        : Row(
-                            children: [
-                              SymbolIcon(
-                                DelveIcons.error,
-                                size: DelveTokens.iconSm,
-                                filled: true,
-                                color: context.colors.error,
-                              ),
-                              const SizedBox(width: DelveTokens.space1),
-                              Text(
-                                codeError,
-                                style: context.text.bodySmall!.copyWith(
+                  child: TextField(
+                    key: const Key('pair.code'),
+                    controller: _code,
+                    focusNode: _codeFocus,
+                    enabled: !pairing.busy,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: const [PairingCodeFormatter()],
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    style: DelveText.mono.copyWith(
+                      fontSize: context.text.bodyLarge!.fontSize,
+                      color: context.colors.onSurface,
+                    ),
+                    onSubmitted: (_) {
+                      if (canPair) _submit();
+                    },
+                    decoration: InputDecoration(
+                      labelText: l.pairCode,
+                      hintText: '0000-0000',
+                      helperText: codeError == null ? l.pairCodeHelper : null,
+                      error: codeError == null
+                          ? null
+                          : Row(
+                              children: [
+                                SymbolIcon(
+                                  DelveIcons.error,
+                                  size: DelveTokens.iconSm,
+                                  filled: true,
                                   color: context.colors.error,
                                 ),
-                              ),
-                            ],
-                          ),
-                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                                const SizedBox(width: DelveTokens.space1),
+                                Text(
+                                  codeError,
+                                  style: context.text.bodySmall!.copyWith(
+                                    color: context.colors.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                    ),
                   ),
                 ),
                 const SizedBox(height: DelveTokens.space6),

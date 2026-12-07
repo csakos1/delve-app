@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +19,7 @@ import '../desktop/layers.dart';
 import '../format.dart';
 import 'delve_sheet.dart';
 import 'page_scaffolds.dart';
+import 'rolling_text.dart';
 import 'status_ui.dart';
 
 /// What the failed-switch banners offer to copy.
@@ -65,20 +68,186 @@ String? switchReasonText(AppLocalizations l, LlamaSwitch sw) {
 /// that opens the picker: a filled 48 dp row among plain key-value rows.
 /// Stopped: it names the preset that Start loads. During a switch: outlined,
 /// not tappable, naming the model that loads.
-class ModelRow extends ConsumerWidget {
+///
+/// H4 (M5 · A “Line and roll”, round 16):
+/// - **the name rolls** when it changes ([RollingLine], 260 ms): as a switch
+///   begins (the row names what loads), and back if it fails;
+/// - **while it loads** the row breathes between surface-1 and surface-2
+///   ([breath] a breath) and a 2 dp line on its lower edge runs toward
+///   94 % and slows (1 − e^(−t/τ), from the desktop's start of the switch):
+///   it shows time passing, not progress, and never loops or resets;
+/// - **ready:** the line completes and fades, the row comes back from 0.975
+///   to 1 on the bouncy spring, with `wake`;
+/// - **failed:** the line fades, the row shakes (S1), with `reject`.
+///
+/// The haptics only where it is seen (the covered Dashboard under the System
+/// page is silent). Reduced motion: no breath, no roll, no settle or shake;
+/// the line still runs; the haptics stay.
+class ModelRow extends ConsumerStatefulWidget {
   const ModelRow({super.key, required this.info});
   final SystemInfo info;
 
+  /// One breath while a model loads.
+  static const Duration breath = Duration(milliseconds: 2400);
+
+  /// The line: 1 − e^(−t/τ) of [lineTop] (a switch takes 30 s to 3 min:
+  /// half way at ~28 s, 90 % of the way at ~92 s).
+  static const Duration tau = Duration(seconds: 40);
+  static const double lineTop = 0.94;
+  static const double lineHeight = 2;
+
+  /// Ready: the line runs to its end, then fades, in this each.
+  static const Duration lineEnd = Duration(milliseconds: 250);
+
+  /// Ready: the row comes back from this (bouncy).
+  static const double settleFrom = 0.975;
+
+  /// Where the line stands [elapsed] into a switch (0 → [lineTop]).
+  static double lineAt(Duration elapsed) {
+    final t = elapsed.inMicroseconds / tau.inMicroseconds;
+    return t <= 0 ? 0 : lineTop * (1 - math.exp(-t));
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ModelRow> createState() => _ModelRowState();
+}
+
+class _ModelRowState extends ConsumerState<ModelRow>
+    with TickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _breath;
+  late final AnimationController _line;
+  late final AnimationController _lineShown;
+  late final AnimationController _settle;
+  late final AnimationController _shake;
+  bool _decided = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _breath = AnimationController(vsync: this, duration: ModelRow.breath);
+    _line = AnimationController.unbounded(vsync: this);
+    _lineShown = AnimationController(vsync: this, duration: ModelRow.lineEnd);
+    _settle = AnimationController.unbounded(vsync: this, value: 1);
+    _shake = AnimationController(
+      vsync: this,
+      duration: DelveMotion.shakeDuration,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // opened during a switch: the line from where the switch is now
+    if (_decided) return;
+    _decided = true;
+    if (widget.info.llama.switching) _loading();
+  }
+
+  @override
+  void didUpdateWidget(ModelRow old) {
+    super.didUpdateWidget(old);
+    final was = old.info.llama.switching;
+    final now = widget.info.llama.switching;
+    if (!was && now) {
+      _loading();
+    } else if (was && !now) {
+      final ll = widget.info.llama;
+      final sw = ll.switchState;
+      if (sw != null) {
+        _ended(ok: false); // failed, or down
+      } else if (ll.status == 'running') {
+        _ended(ok: true);
+      } else {
+        _ended(ok: null); // ended some other way: quietly
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    _line.dispose();
+    _lineShown.dispose();
+    _settle.dispose();
+    _shake.dispose();
+    super.dispose();
+  }
+
+  bool get _reduced => MediaQuery.disableAnimationsOf(context);
+
+  /// On screen and the app in front (the covered Dashboard is silent).
+  bool get _inSight {
+    final life = WidgetsBinding.instance.lifecycleState;
+    return TickerMode.valuesOf(context).enabled &&
+        (life == null || life == AppLifecycleState.resumed);
+  }
+
+  /// A model loads: the line from the desktop's start, the breath.
+  void _loading() {
+    final at = widget.info.llama.switchState?.at;
+    final since = at == null ? Duration.zero : DateTime.now().difference(at);
+    _lineShown.value = 1;
+    _line.animateWith(
+      _LineSimulation(since.isNegative ? Duration.zero : since),
+    );
+    if (!_reduced) unawaited(_breath.repeat());
+  }
+
+  /// The switch ended: [ok] ready (`wake`), false failed (`reject`), null
+  /// some other way (nothing to feel).
+  void _ended({required bool? ok}) {
+    _breath
+      ..stop()
+      ..value = 0;
+    final reduced = _reduced;
+    if (ok == true) {
+      // the line completes, then fades
+      _line
+          .animateTo(1, duration: ModelRow.lineEnd, curve: Curves.easeOut)
+          .whenCompleteOrCancel(() {
+            if (mounted) unawaited(_lineShown.reverse());
+          });
+      if (!reduced) {
+        _settle
+          ..value = ModelRow.settleFrom
+          ..animateWith(
+            SpringSimulation(
+              DelveMotion.bouncy,
+              ModelRow.settleFrom,
+              1,
+              0,
+              snapToEnd: true,
+            ),
+          );
+      }
+      if (_inSight) context.haptic(HapticRecipe.wake);
+      return;
+    }
+    _line.stop();
+    unawaited(_lineShown.reverse());
+    if (ok == false) {
+      if (!reduced) unawaited(_shake.forward(from: 0));
+      if (_inSight) context.haptic(HapticRecipe.reject);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
     final off = context.delve.textDisabled;
+    final info = widget.info;
     final ll = info.llama;
     final busy = ref.watch(systemProvider.select((v) => v.busy));
     final enabled = !ll.switching && busy == null && info.helper.ok;
     final onStart = !ll.switching && info.canStart;
     final radius = BorderRadius.circular(DelveTokens.rmd);
+    final signal = context.delve.signal;
+    final track = cs.surfaceContainerHighest;
+    // the breath: from the card's surface-1 to surface-2 and back
+    final rest = cs.surfaceContainerLow;
+    final breathed = cs.surfaceContainer;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: DelveTokens.space1),
       child: LayoutBuilder(
@@ -86,73 +255,132 @@ class ModelRow extends ConsumerWidget {
           fit: OverflowBoxFit.deferToChild,
           minWidth: box.maxWidth + 2 * _rowBleed,
           maxWidth: box.maxWidth + 2 * _rowBleed,
-          child: Semantics(
-            button: true,
-            enabled: enabled,
-            child: Material(
-              key: const Key('system.model'),
-              color: enabled ? cs.surfaceContainerHigh : Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: enabled
-                    ? BorderSide.none
-                    : BorderSide(
-                        color: cs.outlineVariant,
-                        width: DelveTokens.hairline,
-                      ),
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_settle, _shake]),
+            builder: (context, child) => Transform.translate(
+              offset: Offset(
+                _shake.isAnimating ? DelveMotion.shake(_shake.value) : 0,
+                0,
               ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: enabled ? () => changeModel(context, ref) : null,
-                splashFactory: NoSplash.splashFactory,
-                highlightColor: cs.surfaceContainerHighest,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: DelveTokens.touchTarget,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(_rowBleed, 6, 6, 6),
-                    child: Row(
-                      children: [
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l.systemModel,
-                              style: context.text.bodyLarge!.copyWith(
-                                color: enabled ? cs.onSurfaceVariant : off,
-                              ),
+              child: Transform.scale(scale: _settle.value, child: child),
+            ),
+            child: Semantics(
+              button: true,
+              enabled: enabled,
+              child: AnimatedBuilder(
+                animation: _breath,
+                builder: (context, child) {
+                  final b = 0.5 - 0.5 * math.cos(2 * math.pi * _breath.value);
+                  return Material(
+                    key: const Key('system.model'),
+                    color: enabled
+                        ? cs.surfaceContainerHigh
+                        : b == 0
+                        ? Colors.transparent
+                        : Color.lerp(rest, breathed, b),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: radius,
+                      side: enabled
+                          ? BorderSide.none
+                          : BorderSide(
+                              color: cs.outlineVariant,
+                              width: DelveTokens.hairline,
                             ),
-                            if (onStart)
-                              Text(
-                                l.modelLoadsOnStart,
-                                key: const Key('system.model.onStart'),
-                                style: context.text.labelSmall!.copyWith(
-                                  color: context.delve.textMuted,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: child,
+                  );
+                },
+                child: InkWell(
+                  onTap: enabled ? () => changeModel(context, ref) : null,
+                  splashFactory: NoSplash.splashFactory,
+                  highlightColor: cs.surfaceContainerHighest,
+                  child: Stack(
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: DelveTokens.touchTarget,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            _rowBleed,
+                            6,
+                            6,
+                            6,
+                          ),
+                          child: Row(
+                            children: [
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l.systemModel,
+                                    style: context.text.bodyLarge!.copyWith(
+                                      color: enabled
+                                          ? cs.onSurfaceVariant
+                                          : off,
+                                    ),
+                                  ),
+                                  if (onStart)
+                                    Text(
+                                      l.modelLoadsOnStart,
+                                      key: const Key('system.model.onStart'),
+                                      style: context.text.labelSmall!.copyWith(
+                                        color: context.delve.textMuted,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(width: DelveTokens.space3),
+                              Expanded(
+                                // H4: the name rolls when it changes
+                                child: RollingLine(
+                                  ll.modelLine ?? l.settingsUnknown,
+                                  textKey: const Key('system.model.value'),
+                                  textAlign: TextAlign.end,
+                                  style: DelveText.monoSmall.copyWith(
+                                    color: enabled ? cs.onSurface : off,
+                                  ),
                                 ),
                               ),
-                          ],
-                        ),
-                        const SizedBox(width: DelveTokens.space3),
-                        Expanded(
-                          child: Text(
-                            ll.modelLine ?? l.settingsUnknown,
-                            key: const Key('system.model.value'),
-                            textAlign: TextAlign.end,
-                            style: DelveText.monoSmall.copyWith(
-                              color: enabled ? cs.onSurface : off,
-                            ),
+                              const SizedBox(width: DelveTokens.space2),
+                              SymbolIcon(
+                                DelveIcons.unfoldMore,
+                                size: DelveTokens.iconMd,
+                                color: enabled ? cs.onSurfaceVariant : off,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: DelveTokens.space2),
-                        SymbolIcon(
-                          DelveIcons.unfoldMore,
-                          size: DelveTokens.iconMd,
-                          color: enabled ? cs.onSurfaceVariant : off,
+                      ),
+                      // H4: the line on the lower edge while a model loads
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: ModelRow.lineHeight,
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([_line, _lineShown]),
+                          builder: (context, _) {
+                            final shown = _lineShown.value;
+                            if (shown <= 0) return const SizedBox.shrink();
+                            return Opacity(
+                              key: const Key('system.model.line'),
+                              opacity: shown,
+                              child: ColoredBox(
+                                color: track,
+                                child: FractionallySizedBox(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  widthFactor: _line.value.clamp(0.0, 1.0),
+                                  child: ColoredBox(color: signal),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -162,6 +390,31 @@ class ModelRow extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The line of a loading model: [ModelRow.lineAt] from [from] on, never
+/// done (the switch's end takes it over).
+class _LineSimulation extends Simulation {
+  _LineSimulation(this.from);
+
+  final Duration from;
+
+  Duration _at(double t) =>
+      from +
+      Duration(microseconds: (t * Duration.microsecondsPerSecond).round());
+
+  @override
+  double x(double time) => ModelRow.lineAt(_at(time));
+
+  @override
+  double dx(double time) {
+    final tau = ModelRow.tau.inMicroseconds / Duration.microsecondsPerSecond;
+    final t = _at(time).inMicroseconds / Duration.microsecondsPerSecond;
+    return ModelRow.lineTop / tau * math.exp(-t / tau);
+  }
+
+  @override
+  bool isDone(double time) => false;
 }
 
 /// Opens the picker and carries out the choice: with a confirmation while
@@ -204,6 +457,7 @@ Future<void> changeModel(BuildContext context, WidgetRef ref) async {
   }
 
   var force = false;
+  final loads = !info.canStart;
   if (!info.canStart) {
     final stops = info.queue.active > 0;
     if (!context.mounted) return;
@@ -217,6 +471,9 @@ Future<void> changeModel(BuildContext context, WidgetRef ref) async {
     if (!ok) return;
     force = stops;
   }
+  // H4 (M5): the tap that starts a switch (a pick while stopped only
+  // changes what Start loads: nothing to feel)
+  if (loads && context.mounted) context.haptic(HapticRecipe.send);
   for (;;) {
     try {
       await controller.switchModel(target.name, force: force);
@@ -906,8 +1163,10 @@ class _SwitchingWordState extends State<SwitchingWord>
 }
 
 /// 25e: "Loading ‹model›…" with the time since the desktop started the
-/// switch (every device shows the same), the neutral indeterminate bar and,
-/// on the System screen ([showStarter]), who started it. Never a percent.
+/// switch (every device shows the same) and, on the System screen
+/// ([showStarter]), who started it. Never a percent. H4 (M5 · A): the
+/// indeterminate bar that stood here is the line on the Model row's lower
+/// edge now ([ModelRow]).
 class SwitchingBlock extends StatefulWidget {
   const SwitchingBlock({
     super.key,
@@ -980,15 +1239,6 @@ class _SwitchingBlockState extends State<SwitchingBlock> {
                 ),
               ],
             ],
-          ),
-          const SizedBox(height: DelveTokens.space2),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(1),
-            child: LinearProgressIndicator(
-              minHeight: 2,
-              backgroundColor: cs.surfaceContainerHighest,
-              color: cs.onSurfaceVariant,
-            ),
           ),
           if (widget.showStarter && by != null && at != null) ...[
             const SizedBox(height: DelveTokens.space2),

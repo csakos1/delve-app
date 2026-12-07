@@ -890,6 +890,8 @@ class _EditorPageState extends State<_EditorPage> {
     try {
       await work();
       if (!mounted) return;
+      // H4: saved – a soft confirm (a delete says nothing)
+      if (!delete) context.haptic(HapticRecipe.confirm, strength: 0.5);
       final done = widget.onDone;
       if (done == null) {
         unawaited(Navigator.of(context).maybePop());

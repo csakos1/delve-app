@@ -13,6 +13,7 @@ import '../../theme/delve_theme.dart';
 import '../desktop/panes.dart';
 import '../format.dart';
 import '../links.dart';
+import '../widgets/hold_press.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
@@ -658,53 +659,55 @@ class _SourcesState extends ConsumerState<_Sources> {
             child: Column(
               children: [
                 for (final (n, (name, at, url, lead)) in shown.indexed)
-                  InkWell(
-                    onTap: () => openLink(context, ref, url),
-                    onLongPress: () => copyLink(context, url),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.fromLTRB(14, 0, 4, 0),
-                      decoration: BoxDecoration(
-                        border: n == 0 ? null : Border(top: rule),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: name,
-                                    style: context.text.bodyMedium,
-                                  ),
-                                  if (lead)
+                  HoldToCopy(
+                    url: url,
+                    child: InkWell(
+                      onTap: () => openLink(context, ref, url),
+                      onLongPress: () => copyLink(context, url),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        padding: const EdgeInsets.fromLTRB(14, 0, 4, 0),
+                        decoration: BoxDecoration(
+                          border: n == 0 ? null : Border(top: rule),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
                                     TextSpan(
-                                      text: '  ${l.newsTextFromHere}',
-                                      style: context.text.labelSmall!.copyWith(
-                                        color: muted,
-                                      ),
+                                      text: name,
+                                      style: context.text.bodyMedium,
                                     ),
-                                ],
+                                    if (lead)
+                                      TextSpan(
+                                        text: '  ${l.newsTextFromHere}',
+                                        style: context.text.labelSmall!
+                                            .copyWith(color: muted),
+                                      ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          Text(
-                            stamp(at),
-                            style: context.text.labelMedium!.copyWith(
-                              color: muted,
+                            Text(
+                              stamp(at),
+                              style: context.text.labelMedium!.copyWith(
+                                color: muted,
+                              ),
                             ),
-                          ),
-                          SizedBox(
-                            width: 40,
-                            child: SymbolIcon(
-                              NewsIcons.openOriginal,
-                              size: 18,
-                              color: context.colors.onSurfaceVariant,
+                            SizedBox(
+                              width: 40,
+                              child: SymbolIcon(
+                                NewsIcons.openOriginal,
+                                size: 18,
+                                color: context.colors.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -952,35 +955,38 @@ class _Releases extends ConsumerWidget {
             child: Column(
               children: [
                 for (final (n, r) in releases.indexed)
-                  InkWell(
-                    key: Key('news.release.${r.tag}'),
-                    onTap: () => openLink(context, ref, r.url),
-                    onLongPress: () => copyLink(context, r.url),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.fromLTRB(14, 0, 4, 0),
-                      decoration: BoxDecoration(
-                        border: n == 0 ? null : Border(top: rule),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(r.tag, style: DelveText.mono)),
-                          if (r.publishedAt case final at?)
-                            Text(
-                              listTime(at, now),
-                              style: context.text.labelMedium!.copyWith(
-                                color: muted,
+                  HoldToCopy(
+                    url: r.url,
+                    child: InkWell(
+                      key: Key('news.release.${r.tag}'),
+                      onTap: () => openLink(context, ref, r.url),
+                      onLongPress: () => copyLink(context, r.url),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        padding: const EdgeInsets.fromLTRB(14, 0, 4, 0),
+                        decoration: BoxDecoration(
+                          border: n == 0 ? null : Border(top: rule),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(r.tag, style: DelveText.mono)),
+                            if (r.publishedAt case final at?)
+                              Text(
+                                listTime(at, now),
+                                style: context.text.labelMedium!.copyWith(
+                                  color: muted,
+                                ),
+                              ),
+                            SizedBox(
+                              width: 40,
+                              child: SymbolIcon(
+                                NewsIcons.openOriginal,
+                                size: 18,
+                                color: context.colors.onSurfaceVariant,
                               ),
                             ),
-                          SizedBox(
-                            width: 40,
-                            child: SymbolIcon(
-                              NewsIcons.openOriginal,
-                              size: 18,
-                              color: context.colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

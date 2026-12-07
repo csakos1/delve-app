@@ -11,6 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
 import 'page_scaffolds.dart';
+import 'pressable.dart';
 import 'status_ui.dart';
 import 'system_ui.dart';
 
@@ -78,6 +79,8 @@ String machineUnitsText(AppLocalizations l, MachineUnits units) => [
 
 /// A card whose last line is a row of its own under a hairline (as wide as
 /// the content; the row itself is pressed edge to edge): the card ([onTap]) and the [footer] are two places to press.
+/// H4 (N934): a card that opens something gives under the finger as a whole
+/// ([Pressable]), wherever it is pressed.
 class FootedCard extends StatelessWidget {
   const FootedCard({super.key, required this.child, this.onTap, this.footer});
 
@@ -94,33 +97,36 @@ class FootedCard extends StatelessWidget {
       padding: footer == null ? pad : pad.copyWith(bottom: DelveTokens.space2),
       child: child,
     );
-    return Material(
-      color: context.colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(cardRadiusOf(context)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (onTap == null)
-            top
-          else
-            Semantics(
-              button: true,
-              child: InkWell(onTap: onTap, child: top),
-            ),
-          if (footer case final f?) ...[
-            // as wide as the card's content, like the lines of the others
-            Padding(
-              padding: EdgeInsets.only(left: pad.left, right: pad.right),
-              child: Container(
-                height: DelveTokens.hairline,
-                color: context.colors.outlineVariant,
+    return Pressable(
+      enabled: onTap != null,
+      child: Material(
+        color: context.colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(cardRadiusOf(context)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (onTap == null)
+              top
+            else
+              Semantics(
+                button: true,
+                child: InkWell(onTap: onTap, child: top),
               ),
-            ),
-            f,
+            if (footer case final f?) ...[
+              // as wide as the card's content, like the lines of the others
+              Padding(
+                padding: EdgeInsets.only(left: pad.left, right: pad.right),
+                child: Container(
+                  height: DelveTokens.hairline,
+                  color: context.colors.outlineVariant,
+                ),
+              ),
+              f,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

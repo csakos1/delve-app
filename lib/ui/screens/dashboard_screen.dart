@@ -32,6 +32,7 @@ import '../widgets/chart_paint.dart';
 import '../widgets/clipboard_ui.dart';
 import '../widgets/connection_ui.dart';
 import '../widgets/delve_refresh.dart';
+import '../widgets/hold_press.dart';
 import '../widgets/jobs_ui.dart';
 import '../widgets/machine_ui.dart';
 import '../widgets/model_ui.dart';
@@ -681,7 +682,12 @@ class SystemCard extends ConsumerWidget {
                     ),
             ),
             if (ll.switching) SwitchingBlock(info: info),
-            ModelRow(info: info),
+            ModelRow(
+              // H4: its motion outlives the lines that come and go
+              // around it (a switch's block above, its failure below)
+              key: const ValueKey('system.modelRow'),
+              info: info,
+            ),
           ],
           for (final g in gpus ?? const <GpuInfo>[])
             GpuRow(gpu: g, showPower: false),
@@ -1046,63 +1052,69 @@ class _RecentHitLine extends ConsumerWidget {
         : i.availableAgain
         ? (l.watchItemAvailable, context.delve.okFg)
         : (hit.watchName, secondary);
-    return InkWell(
-      key: Key('dashboard.watches.hit.${i.id}'),
-      onTap: () => openHit(context, ref, i),
-      onLongPress: () => copyLink(context, i.url),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: context.colors.outlineVariant)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    i.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.bodyMedium,
-                  ),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        if (i.price case final p? when p.isNotEmpty)
-                          TextSpan(text: '$p · '),
-                        TextSpan(
-                          text: word,
-                          style: TextStyle(color: color),
-                        ),
-                      ],
+    // H4: held, the link is copied (charge, then copy)
+    return HoldToCopy(
+      url: i.url,
+      child: InkWell(
+        key: Key('dashboard.watches.hit.${i.id}'),
+        onTap: () => openHit(context, ref, i),
+        onLongPress: () => copyLink(context, i.url),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: context.colors.outlineVariant),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      i.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodyMedium,
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: meta,
-                  ),
-                ],
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          if (i.price case final p? when p.isNotEmpty)
+                            TextSpan(text: '$p · '),
+                          TextSpan(
+                            text: word,
+                            style: TextStyle(color: color),
+                          ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: meta,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: DelveTokens.space2),
-            Text(
-              listTime(i.seenAt, now),
-              style: context.text.labelMedium!.copyWith(
-                color: context.delve.textMuted,
+              const SizedBox(width: DelveTokens.space2),
+              Text(
+                listTime(i.seenAt, now),
+                style: context.text.labelMedium!.copyWith(
+                  color: context.delve.textMuted,
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: l.watchOpenLink,
-              onPressed: () => openHit(context, ref, i),
-              icon: SymbolIcon(
-                DelveIcons.openLink,
-                size: DelveTokens.iconMd,
-                color: secondary,
+              IconButton(
+                tooltip: l.watchOpenLink,
+                onPressed: () => openHit(context, ref, i),
+                icon: SymbolIcon(
+                  DelveIcons.openLink,
+                  size: DelveTokens.iconMd,
+                  color: secondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

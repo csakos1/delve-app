@@ -9,6 +9,7 @@ import '../../app/news.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
+import 'delve_sheet.dart' show SpringCurve;
 import 'news_ui.dart';
 import 'page_scaffolds.dart';
 
@@ -19,7 +20,9 @@ enum NewsAction { open, more, less, hide, save, copy }
 /// The phone's long press on a story (N4a, the News page and the Dashboard
 /// block): a small window by the row with the Hungarian AI summary - or
 /// where its text and summary are, with Fetch text - and the row's actions
-/// under it. Nothing in it marks the story read; a tap on its head opens
+/// under it. H4 (M2's language): it grows out of the row – from 0.9 at the
+/// row's side on the bouncy spring, fading in; it goes with a short fade.
+/// Reduced motion: the fade alone. Nothing in it marks the story read; a tap on its head opens
 /// the reading view (which does). Returns the chosen action.
 Future<NewsAction?> showNewsPeek(BuildContext context, NewsItem item) {
   // over the bottom bar too: the root navigator's overlay
@@ -65,8 +68,19 @@ class _PeekRoute extends PopupRoute<NewsAction> {
   @override
   bool get barrierDismissible => true;
 
+  /// H4: the grow (the bouncy spring's ~260 ms); it goes in [DelveTokens.short].
+  static const Duration grow = Duration(milliseconds: 260);
+  static const double grownFrom = 0.9;
+  static final Curve _growCurve = SpringCurve(
+    DelveMotion.bouncy,
+    grow.inMicroseconds / 1e6,
+  );
+
   @override
-  Duration get transitionDuration => DelveTokens.short;
+  Duration get transitionDuration => grow;
+
+  @override
+  Duration get reverseTransitionDuration => DelveTokens.short;
 
   @override
   Widget buildPage(
@@ -75,10 +89,27 @@ class _PeekRoute extends PopupRoute<NewsAction> {
     Animation<double> secondaryAnimation,
   ) {
     final padding = MediaQuery.paddingOf(context);
+    Widget card = NewsPeek(item: item);
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      // H4: it grows from its side of the row – under the row when the row
+      // is in the upper half (as the layout mostly puts it), else over it
+      final below = anchor.center.dy < MediaQuery.sizeOf(context).height / 2;
+      card = ScaleTransition(
+        alignment: below ? Alignment.topCenter : Alignment.bottomCenter,
+        scale: Tween<double>(begin: grownFrom, end: 1).animate(
+          CurvedAnimation(
+            parent: animation,
+            curve: _growCurve,
+            reverseCurve: Curves.easeIn,
+          ),
+        ),
+        child: card,
+      );
+    }
     return themes.wrap(
       CustomSingleChildLayout(
         delegate: _PeekLayout(anchor: anchor, padding: padding),
-        child: NewsPeek(item: item),
+        child: card,
       ),
     );
   }
@@ -90,7 +121,13 @@ class _PeekRoute extends PopupRoute<NewsAction> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => FadeTransition(
-    opacity: CurvedAnimation(parent: animation, curve: DelveTokens.shortCurve),
+    // in over the first 40 % of the grow (the card grows in buildPage);
+    // out over all of the short fade
+    opacity: CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0, 0.4, curve: Curves.easeOut),
+      reverseCurve: DelveTokens.shortCurve,
+    ),
     child: child,
   );
 }

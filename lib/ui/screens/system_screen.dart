@@ -315,7 +315,12 @@ class LlamaCard extends StatelessWidget {
               value: ll.model == null ? none : modelText(ll.model!, ll.quant),
             )
           else
-            ModelRow(info: info),
+            ModelRow(
+              // H4: its motion outlives the lines that come and go
+              // around it (a switch's block above, its failure below)
+              key: const ValueKey('system.modelRow'),
+              info: info,
+            ),
           InfoRow(
             label: l.systemContext,
             value: ll.ctx == null || switching
@@ -336,6 +341,8 @@ class LlamaCard extends StatelessWidget {
             InfoRow(
               label: l.systemGeneration,
               value: l.systemTps(ll.genTps!.toStringAsFixed(1)),
+              // H4: a new speed rolls in
+              rolling: true,
             ),
           if (waiting || loading) ...[
             const SizedBox(height: DelveTokens.space2),

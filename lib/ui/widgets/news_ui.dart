@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
 import '../links.dart';
+import 'hold_press.dart';
 import 'news_peek.dart';
 import 'page_scaffolds.dart';
 
@@ -335,7 +336,9 @@ enum NewsRowLayout {
 /// One story: tags, title (2 lines, weight by read state), the why (unread
 /// only, one line), “publisher · N sources · age”. Tap → reading view; long
 /// press → [onLongPress] ([showNewsMenu]: on the phone the summary card,
-/// on the desktop the menu).
+/// on the desktop the menu). H4: on the phone the press is a hold
+/// ([HoldPress]: the charge from 100 ms, the row gives, at 450 ms `fire`
+/// and the card grows out of the row).
 class NewsStoryRow extends ConsumerWidget {
   const NewsStoryRow({
     super.key,
@@ -487,21 +490,27 @@ class NewsStoryRow extends ConsumerWidget {
       borderRadius: selected
           ? BorderRadius.circular(DelveDesktop.rowRadius)
           : null,
-      child: InkWell(
-        key: Key('news.row.${i.id}'),
-        borderRadius: BorderRadius.circular(
-          desktop ? DelveDesktop.rowRadius : 4,
-        ),
-        onTap: () => openNewsStory(context, i.id),
-        onLongPress: onLongPress == null
+      child: HoldPress(
+        // H4: the phone's long press is a hold (the desktop's stays)
+        onFire: onLongPress == null || desktop
             ? null
             : () => onLongPress!(context, i),
-        onSecondaryTap: onLongPress == null || !desktop
-            ? null
-            : () => onLongPress!(context, i),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: gap / 2),
-          child: body,
+        child: InkWell(
+          key: Key('news.row.${i.id}'),
+          borderRadius: BorderRadius.circular(
+            desktop ? DelveDesktop.rowRadius : 4,
+          ),
+          onTap: () => openNewsStory(context, i.id),
+          onLongPress: onLongPress == null
+              ? null
+              : () => onLongPress!(context, i),
+          onSecondaryTap: onLongPress == null || !desktop
+              ? null
+              : () => onLongPress!(context, i),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: gap / 2),
+            child: body,
+          ),
         ),
       ),
     );

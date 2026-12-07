@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
 import 'page_scaffolds.dart';
+import 'rolling_text.dart';
 import 'status_ui.dart';
 
 /// Surface-1 card (radius 16, 16 dp padding), as on the dashboard; in the
@@ -72,12 +73,16 @@ class InfoRow extends StatelessWidget {
     this.value,
     this.trailing,
     this.valueColor,
+    this.rolling = false,
   }) : assert(value != null || trailing != null);
 
   final String label;
   final String? value;
   final Widget? trailing;
   final Color? valueColor;
+
+  /// A live figure (H4: tok/s): its changed digits roll ([RollingText]).
+  final bool rolling;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -105,13 +110,21 @@ class InfoRow extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child:
                     trailing ??
-                    Text(
-                      value!,
-                      textAlign: TextAlign.end,
-                      style: DelveText.mono.copyWith(
-                        color: valueColor ?? context.colors.onSurface,
-                      ),
-                    ),
+                    (rolling
+                        ? RollingText(
+                            value!,
+                            textAlign: TextAlign.end,
+                            style: DelveText.mono.copyWith(
+                              color: valueColor ?? context.colors.onSurface,
+                            ),
+                          )
+                        : Text(
+                            value!,
+                            textAlign: TextAlign.end,
+                            style: DelveText.mono.copyWith(
+                              color: valueColor ?? context.colors.onSurface,
+                            ),
+                          )),
               ),
             ),
           ],
@@ -157,7 +170,9 @@ StatusText hermesStatus(AppLocalizations l, String status) {
   );
 }
 
-/// One GPU: name and figures on a line, the memory bar below.
+/// One GPU: name and figures on a line, the memory bar below. H4: the
+/// figures roll as they change ([RollingText]: the changed digits; a change
+/// of length at once), the bar's fill eases to its new width (250 ms).
 class GpuRow extends StatelessWidget {
   const GpuRow({super.key, required this.gpu, this.showPower = true});
   final GpuInfo gpu;
@@ -196,9 +211,9 @@ class GpuRow extends StatelessWidget {
                 ),
                 const SizedBox(width: DelveTokens.space3),
                 Expanded(
-                  child: Text(
+                  child: RollingText(
                     parts.join(' · '),
-                    key: Key('gpu.${gpu.index}.figures'),
+                    textKey: Key('gpu.${gpu.index}.figures'),
                     textAlign: TextAlign.end,
                     style: DelveText.mono.copyWith(
                       color: context.colors.onSurfaceVariant,
@@ -218,7 +233,11 @@ class GpuRow extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     ColoredBox(color: context.colors.surfaceContainerHighest),
-                    FractionallySizedBox(
+                    AnimatedFractionallySizedBox(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : DelveTokens.medium,
+                      curve: Curves.easeInOutCubic,
                       alignment: Alignment.centerLeft,
                       widthFactor: fill,
                       child: ColoredBox(color: context.colors.onSurfaceVariant),

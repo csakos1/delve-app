@@ -52,6 +52,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(FloatingNavBar), findsOneWidget);
       expect((await env.store.read())?.token, 'dlv_new');
+      // H4: paired – a confirm, though the pairing screen is gone
+      expect(env.haptics.names, contains('click 0.50 + click 1.00'));
     });
 
     testWidgets('invalid code is shown on the field', (t) async {
@@ -64,8 +66,23 @@ void main() {
       );
       await fill(t, 'archlinux.example.ts.net', '48210937');
       await t.tap(submit());
+      // H4: refused – the code field shakes, with a reject
+      final code = find.ancestor(
+        of: find.byKey(const Key('pair.code')),
+        matching: find.byType(Transform),
+      );
+      double shift() =>
+          t.widget<Transform>(code.first).transform.getTranslation().x;
+      var moved = false;
+      for (var i = 0; i < 40 && !moved; i++) {
+        await t.pump(const Duration(milliseconds: 10));
+        moved = shift() != 0;
+      }
+      expect(moved, isTrue, reason: 'the field shakes');
       await t.pumpAndSettle();
       expect(find.text('Invalid or expired code'), findsOneWidget);
+      expect(env.haptics.names, contains('click 1.00 + lowTick 0.50'));
+      expect(shift(), 0);
     });
 
     testWidgets('rate limit counts down and blocks Pair', (t) async {

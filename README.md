@@ -569,10 +569,13 @@ lib/
                              format.dart: list times, previews, error texts; the
                              motion pieces (H1b): delve_sheet.dart (every sheet one
                              does not type in), pressable.dart (cards and tiles give),
-                             rolling_text.dart (a number that rolls); delve_refresh.dart
-                             (H2a: every list's pull to refresh, the context level);
-                             hold_press.dart (H3: a long press that charges and fires
-                             at 450 ms – the Files rows)
+                             rolling_text.dart (a number that rolls; H4: a name that
+                             rolls as a line); delve_refresh.dart (H2a: every list's
+                             pull to refresh, the context level); hold_press.dart (H3:
+                             a long press that charges and fires at 450 ms – the Files
+                             rows; H4: the News rows, a link's row held copies it);
+                             chart_paint.dart (H4: a chart's first draw runs in from
+                             the left)
   l10n/app_en.arb            UI strings (English)
 test/
   contract_test.dart         models and frames against the backend contract

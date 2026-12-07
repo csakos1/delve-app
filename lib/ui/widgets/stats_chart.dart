@@ -116,25 +116,29 @@ class StatsChart extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: semanticLabel,
     excludeSemantics: true,
-    child: CustomPaint(
-      size: Size.fromHeight(height),
-      painter: StatsChartPainter(
-        kind: kind,
-        series: series,
-        scale: scale,
-        yLabel: yLabel,
-        xLabels: xLabels,
-        barLabels: barLabels,
-        emptyText: isEmpty ? emptyText : null,
-        grid: context.colors.outlineVariant,
-        labelStyle: DelveText.monoSmall.copyWith(
-          color: context.delve.textMuted,
-        ),
-        timeStyle: context.text.labelMedium!.copyWith(
-          color: context.delve.textMuted,
-        ),
-        emptyStyle: context.text.bodyMedium!.copyWith(
-          color: context.delve.textMuted,
+    // H4: the series run in from the left the first time
+    child: ChartReveal(
+      builder: (context, reveal) => CustomPaint(
+        size: Size.fromHeight(height),
+        painter: StatsChartPainter(
+          reveal: reveal,
+          kind: kind,
+          series: series,
+          scale: scale,
+          yLabel: yLabel,
+          xLabels: xLabels,
+          barLabels: barLabels,
+          emptyText: isEmpty ? emptyText : null,
+          grid: context.colors.outlineVariant,
+          labelStyle: DelveText.monoSmall.copyWith(
+            color: context.delve.textMuted,
+          ),
+          timeStyle: context.text.labelMedium!.copyWith(
+            color: context.delve.textMuted,
+          ),
+          emptyStyle: context.text.bodyMedium!.copyWith(
+            color: context.delve.textMuted,
+          ),
         ),
       ),
     ),
@@ -154,7 +158,11 @@ class StatsChartPainter extends CustomPainter {
     required this.labelStyle,
     required this.timeStyle,
     required this.emptyStyle,
-  });
+    this.reveal,
+  }) : super(repaint: reveal);
+
+  /// The first draw ([ChartReveal]); null: drawn whole.
+  final Animation<double>? reveal;
 
   final StatsChartKind kind;
   final List<ChartSeries> series;
@@ -253,6 +261,29 @@ class StatsChartPainter extends CustomPainter {
       return;
     }
 
+    // H4: the series run in from the left (the grid and labels stand)
+    final shown = reveal?.value ?? 1;
+    canvas.save();
+    try {
+      if (shown < 1) {
+        canvas.clipRect(ChartReveal.revealClip(size, plot, shown));
+      }
+      _series(canvas, plot, n, slot, bars, x, y);
+    } finally {
+      canvas.restore();
+    }
+  }
+
+  /// The bars, or the lines (the first series last, on top).
+  void _series(
+    Canvas canvas,
+    Rect plot,
+    int n,
+    double slot,
+    bool bars,
+    double Function(int) x,
+    double Function(double) y,
+  ) {
     if (bars) {
       final width = math.max(3.0, math.min(slot * 0.55, 40.0));
       for (final s in series) {
@@ -336,6 +367,7 @@ class StatsChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(StatsChartPainter old) =>
+      old.reveal != reveal ||
       old.series != series ||
       old.scale != scale ||
       old.kind != kind ||

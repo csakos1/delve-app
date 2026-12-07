@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/platform.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../terminal/desktop_clipboard.dart';
 import '../../terminal/terminal_providers.dart';
@@ -25,7 +26,9 @@ String clipboardFailureText(AppLocalizations l, ClipboardFailure f) =>
       ClipboardFailureKind.failed => l.clipFailed(f.detail),
     };
 
-/// One transfer, with its outcome in a snackbar.
+/// One transfer, with its outcome in a snackbar. H4: sent to the desktop
+/// `whoosh`, taken from it `copy` (it is on the phone's clipboard now), a
+/// failure a soft `reject` (0.5) – each as the outcome is said.
 Future<void> runClipboard(
   BuildContext context,
   WidgetRef ref,
@@ -34,15 +37,20 @@ Future<void> runClipboard(
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   String text;
+  void feel(HapticRecipe recipe, {double strength = 1}) {
+    if (context.mounted) context.haptic(recipe, strength: strength);
+  }
+
   try {
     final done = await ref.read(clipboardSyncProvider.notifier).run(direction);
     if (done == null) return;
     final count = done.text.runes.length;
-    text = direction == ClipboardDirection.toDesktop
-        ? l.clipSent(count)
-        : l.clipGot(count);
+    final sent = direction == ClipboardDirection.toDesktop;
+    text = sent ? l.clipSent(count) : l.clipGot(count);
+    feel(sent ? HapticRecipe.whoosh : HapticRecipe.copy);
   } on ClipboardFailure catch (f) {
     text = clipboardFailureText(l, f);
+    feel(HapticRecipe.reject, strength: 0.5);
   }
   messenger
     ..hideCurrentSnackBar()
