@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'delve_colors.dart';
+import 'delve_page_transition.dart';
 import 'delve_text.dart';
 import 'delve_tokens.dart';
 
@@ -48,6 +49,17 @@ ThemeData buildDelveTheme() {
     materialTapTargetSize: MaterialTapTargetSize.padded,
     visualDensity: VisualDensity.standard,
     splashFactory: InkRipple.splashFactory, // no sparkle
+    // H5a-2: Android's pages follow the back gesture in a shape that stays
+    // (N1034); every other platform keeps Flutter's default
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        TargetPlatform.android: DelveBackTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+        TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+      },
+    ),
     extensions: const <ThemeExtension<dynamic>>[dc],
     iconTheme: IconThemeData(color: cs.onSurface, size: DelveTokens.iconLg),
     dividerTheme: DividerThemeData(

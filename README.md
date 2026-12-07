@@ -504,7 +504,10 @@ is held in memory and overlaid on the stored message until the run finishes.
 lib/
   main.dart, app/            app widget, router, providers
   theme/                     design tokens: colours, text styles, spacing, ThemeData;
-                             the shared springs and when one lands (delve_motion.dart)
+                             the shared springs and when one lands (delve_motion.dart);
+                             Android's page transition, which follows the back gesture
+                             and keeps its shape as one starts and ends
+                             (delve_page_transition.dart)
   api/models/                conversation, message, run, approval, tool step, server info
   api/events.dart            WebSocket frames → sealed ServerEvent / ConnectionFrame
   api/protocol.dart          REST routes, client frames, minimum API revision
