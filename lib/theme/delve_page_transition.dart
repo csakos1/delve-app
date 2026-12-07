@@ -61,6 +61,15 @@ class DelveBackTransition extends StatefulWidget {
   State<DelveBackTransition> createState() => _DelveBackTransitionState();
 }
 
+/// Per navigator: how many pages a back gesture let go of are still
+/// leaving (H5a-5). The navigator's own gesture flag is cleared as the
+/// finger lets go – the page under takes touches at once – and the page
+/// under holds still by this until the leaving page is gone.
+final Expando<ValueNotifier<int>> _leavingPages = Expando('delve.leaving');
+
+ValueNotifier<int> _leavingOf(NavigatorState navigator) =>
+    _leavingPages[navigator] ??= ValueNotifier<int>(0);
+
 /// Where this page is in a back gesture it follows.
 enum _Phase {
   /// No gesture on this page (another page's gesture holds it still).
@@ -99,6 +108,13 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   // the navigator's gesture flag (a page's popGestureInProgress)
   ValueNotifier<bool>? _gestures;
 
+  // the navigator's pages still leaving after a gesture let go (H5a-5);
+  // [_counted]: this page is one of them; [_under]: this page was left on
+  // top by one and holds still until it is gone
+  ValueNotifier<int>? _leaving;
+  bool _counted = false;
+  bool _under = false;
+
   _Phase _phase = _Phase.idle;
   SwipeEdge _edge = SwipeEdge.left;
   double? _startY;
@@ -112,6 +128,10 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   double _cancelFrom = 1;
 
   bool get _gesture => _gestures?.value ?? false;
+
+  /// The gesture's motion on this page: while the finger leads, and while
+  /// this page leaves after it let go.
+  bool get _moving => _gesture || _phase == _Phase.commit;
 
   /// Whether this page takes a back gesture now: the page on top, which
   /// would pop. Flutter's builder also waits for the page to finish
@@ -141,7 +161,7 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   void didUpdateWidget(DelveBackTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.route != widget.route) {
-      _gestures?.removeListener(_gestureChanged);
+      _unlisten();
       _listen();
     }
     _sync();
@@ -150,21 +170,58 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _gestures?.removeListener(_gestureChanged);
+    widget.animation.removeStatusListener(_leftStatus);
+    _unlisten();
+    // gone before its animation ended (taken off the navigator): not
+    // leaving any more – after the frame, the tree is locked now
+    final leaving = _leaving;
+    if (_counted && leaving != null) {
+      _counted = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => leaving.value--);
+    }
     super.dispose();
   }
 
   void _listen() {
-    _gestures = widget.route.navigator?.userGestureInProgressNotifier;
+    final navigator = widget.route.navigator;
+    _gestures = navigator?.userGestureInProgressNotifier;
     _gestures?.addListener(_gestureChanged);
+    _leaving = navigator == null ? null : _leavingOf(navigator);
+    _leaving?.addListener(_leavingChanged);
+  }
+
+  void _unlisten() {
+    _gestures?.removeListener(_gestureChanged);
+    _leaving?.removeListener(_leavingChanged);
   }
 
   void _gestureChanged() {
     if (!mounted) return;
     setState(() {
-      if (!_gesture) _rest();
+      if (!_gesture && _phase != _Phase.commit) _rest();
       _sync();
     });
+  }
+
+  /// A page let go of started or ended leaving: the page it left on top
+  /// holds still while it leaves.
+  void _leavingChanged() {
+    if (!mounted) return;
+    setState(() {
+      _under =
+          (_leaving?.value ?? 0) > 0 &&
+          _phase != _Phase.commit &&
+          widget.route.isCurrent;
+      _sync();
+    });
+  }
+
+  /// This leaving page's animation ended: it is gone.
+  void _leftStatus(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed || !_counted) return;
+    _counted = false;
+    widget.animation.removeStatusListener(_leftStatus);
+    _leaving?.value--;
   }
 
   void _rest() {
@@ -174,9 +231,12 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     _drag = Offset.zero;
   }
 
-  /// The fade-forwards part: still (at rest) while a back gesture runs.
+  /// The fade-forwards part: still (at rest) while a back gesture runs, on
+  /// the page that leaves after it, and on the page it left on top – until
+  /// another page opens over that one.
   void _sync() {
-    final still = _gesture;
+    if (_under && !widget.route.isCurrent) _under = false;
+    final still = _moving || _under;
     _primary.parent = still ? kAlwaysCompleteAnimation : widget.animation;
     _secondary.parent = still
         ? kAlwaysDismissedAnimation
@@ -214,11 +274,29 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     if (mounted) setState(() {});
   }
 
+  /// Released past: the page leaves – as Flutter's route does it (pop, the
+  /// animation once more from 1), but the navigator's gesture flag is
+  /// cleared now, not as the page has left (H5a-5): the flag makes every
+  /// page of the navigator ignore touches, so a tap on the page under (a
+  /// More tile) was lost for 450 ms. The page under holds still by
+  /// [_leavingOf] instead.
   @override
   void handleCommitBackGesture() {
+    final route = widget.route;
+    final navigator = route.navigator;
     _phase = _Phase.commit;
-    widget.route.handleCommitBackGesture();
-    if (mounted) setState(() {});
+    if (navigator != null && route.isCurrent) {
+      // the leave runs from the start, 450 ms (Flutter: reverse from 1)
+      route.handleUpdateBackGestureProgress(progress: 1);
+      navigator.pop();
+      if (route.animation?.isAnimating ?? false) {
+        _counted = true;
+        widget.animation.addStatusListener(_leftStatus);
+        _leavingOf(navigator).value++;
+      }
+    }
+    navigator?.didStopUserGesture();
+    if (mounted) setState(_sync);
   }
 
   // End WidgetsBindingObserver.
@@ -245,7 +323,7 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     var bounce = 0.0;
     var shift = Offset.zero;
     var opacity = 1.0;
-    if (_gesture) {
+    if (_moving) {
       final a = widget.animation.value.clamp(0.0, 1.0);
       final xShift = size.width / _division - _margin;
       switch (_phase) {
@@ -269,21 +347,32 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
       }
     }
     final radius = _radius * bounce;
-    return Transform.scale(
-      scale: 1 - (1 - _minScale) * bounce,
-      child: Transform.translate(
-        offset: shift,
-        child: Opacity(
-          opacity: opacity.clamp(0.0, 1.0),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
-            child: const FadeForwardsPageTransitionsBuilder().buildTransitions(
-              widget.route,
-              context,
-              _primary,
-              _secondary,
-              widget.child,
+    // H5a-5: a page that leaves (after a gesture, or by a button) lets
+    // touches through to the page under. Its route makes the page itself
+    // ignore them, but the fade-forwards part's ColoredBox (transparent at
+    // rest) is opaque to hits – it took a tap on a More tile for 450 ms.
+    final leaving =
+        _phase == _Phase.commit ||
+        widget.animation.status == AnimationStatus.reverse;
+    return IgnorePointer(
+      ignoring: leaving,
+      child: Transform.scale(
+        scale: 1 - (1 - _minScale) * bounce,
+        child: Transform.translate(
+          offset: shift,
+          child: Opacity(
+            opacity: opacity.clamp(0.0, 1.0),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
+              child: const FadeForwardsPageTransitionsBuilder()
+                  .buildTransitions(
+                    widget.route,
+                    context,
+                    _primary,
+                    _secondary,
+                    widget.child,
+                  ),
             ),
           ),
         ),

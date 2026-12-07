@@ -5,6 +5,7 @@ import 'package:delve/theme/delve_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'support/harness.dart';
 
@@ -56,6 +57,7 @@ void main() {
     PageTransitionsBuilder? builder,
     bool canPop = true,
     VoidCallback? refused,
+    VoidCallback? belowTap,
   }) async {
     final nav = GlobalKey<NavigatorState>();
     final theme = buildDelveTheme();
@@ -72,7 +74,18 @@ void main() {
         home: _Moves(
           log: moves,
           label: 'below',
-          child: const Scaffold(body: Text('below', key: below)),
+          child: Scaffold(
+            body: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: belowTap,
+              child: const SizedBox.expand(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Text('below', key: below),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -246,6 +259,90 @@ void main() {
     expect(moves, isEmpty);
   });
 
+  testWidgets('released past, the page under holds still and takes a tap '
+      'at once – not after the page has left (H5a-5)', (t) async {
+    final moves = <String>[];
+    var taps = 0;
+    final navigator = await pages(t, moves, belowTap: () => taps++);
+    await start(t);
+    await drag(t, 0.6);
+    await gesture(t, 'commitBackGesture');
+    await t.pump(const Duration(milliseconds: 50));
+    // still leaving; the page under stays where it waited, whole
+    expect(find.byKey(top), findsOneWidget);
+    expect(t.getTopLeft(find.byKey(below)), Offset.zero);
+    // the middle: under the leaving page, through it
+    await t.tapAt(const Offset(400, 300));
+    await t.pump();
+    expect(taps, 1);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(t.getTopLeft(find.byKey(below)), Offset.zero);
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+    expect(t.getTopLeft(find.byKey(below)), Offset.zero);
+    expect(moves, isEmpty);
+
+    // the next gesture starts clean (the flag and the hold are gone)
+    unawaited(
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: SizedBox.expand(key: top)),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await start(t);
+    await drag(t, 0.5);
+    expect(
+      t.getRect(find.byKey(top)),
+      rectMoreOrLessEquals(const Rect.fromLTWH(35.2, 15, 760, 570)),
+    );
+    await gesture(t, 'cancelBackGesture');
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a tap while a page leaves by a button reaches the page under '
+      '(H5a-5: the fade-forwards part lets it through)', (t) async {
+    final moves = <String>[];
+    var taps = 0;
+    final navigator = await pages(t, moves, belowTap: () => taps++);
+    navigator.currentState!.pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 60));
+    expect(find.byKey(top), findsOneWidget);
+    await t.tapAt(const Offset(400, 300));
+    await t.pump();
+    expect(taps, 1);
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+  });
+
+  testWidgets('a page opened while the last one still leaves opens as '
+      'usual (H5a-5)', (t) async {
+    final moves = <String>[];
+    final navigator = await pages(t, moves);
+    await start(t);
+    await drag(t, 0.6);
+    await gesture(t, 'commitBackGesture');
+    await t.pump(const Duration(milliseconds: 50));
+    const next = Key('next');
+    unawaited(
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: SizedBox.expand(key: next)),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    // fade-forwards: it slides in from the right
+    expect(t.getTopLeft(find.byKey(next)).dx, greaterThan(0));
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+    expect(t.getTopLeft(find.byKey(next)), Offset.zero);
+    expect(moves, isEmpty);
+  });
+
   testWidgets('a button or the router opens and closes with fade-forwards, '
       'and moves nothing', (t) async {
     final moves = <String>[];
@@ -321,6 +418,46 @@ void main() {
       for (final f in Probe.frames.values) ...f.notes.keys,
     };
     expect(notes.where((n) => n.endsWith('.activate')), isEmpty);
+  });
+
+  testWidgets('in the app: right after a back gesture over a More page, a '
+      'More tile opens at once (H5a-5)', (t) async {
+    await pumpDelve(t);
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('System'));
+    await t.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
+
+    await start(t);
+    await drag(t, 0.6);
+    await gesture(t, 'commitBackGesture');
+    await t.pump(const Duration(milliseconds: 60));
+    final root = t.state<NavigatorState>(find.byType(Navigator).first);
+    expect(root.userGestureInProgress, isFalse, reason: 'the flag cleared');
+
+    // where the tap lands, while System still leaves
+    final tile = find.text('Settings');
+    expect(tile, findsOneWidget);
+    final hit = t.hitTestOnBinding(t.getCenter(tile));
+    final target = t.renderObject(tile);
+    final front = hit.path.isEmpty ? null : hit.path.first.target;
+    expect(
+      hit.path.any((e) => e.target == target),
+      isTrue,
+      reason:
+          'the tap lands on: '
+          '${front is RenderObject ? front.debugCreator : front}',
+    );
+
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    // Settings opened over More (not lost while System left)
+    final at = GoRouter.of(
+      t.element(find.byType(Navigator).first),
+    ).routerDelegate.currentConfiguration.uri;
+    expect(find.byType(BackButton), findsOneWidget, reason: 'at $at');
+    expect(find.text('Settings'), findsWidgets);
   });
 }
 
