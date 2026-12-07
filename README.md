@@ -542,7 +542,10 @@ lib/
                              store, the channel to Haptics.kt (haptics.dart); the lab's
                              measurements – frame meter, keyboard trace (measure.dart);
                              a list's end felt app-wide (list_edge.dart, H1a); an
-                             engine's first haptic waits for the stored level (H4b)
+                             engine's first haptic waits for the stored level (H4b);
+                             probe.dart (H5-0): CostProbe times a part's build,
+                             layout and paint while the frame meter records, and
+                             the report takes the slowest frames apart by them
   mirror/                    notification mirroring seen from Dart: the method channel to
                              the Android side (mirror_platform.dart), the controller that
                              hands the token over and wipes on unpair

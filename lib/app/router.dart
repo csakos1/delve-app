@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/models/models.dart' show AlertTarget;
+import '../haptics/probe.dart';
 import '../ui/screens/approvals_screen.dart';
 import '../ui/screens/archived_chats_screen.dart';
 import '../ui/screens/assistant_settings_screen.dart';
@@ -231,7 +232,9 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: Routes.chats,
-                builder: (_, _) => const ChatsScreen(),
+                // H5-0: the lab's probes (a tab's first build, a page)
+                builder: (_, _) =>
+                    const CostProbe(label: 'tab.chats', child: ChatsScreen()),
                 routes: [
                   GoRoute(
                     path: 'new',
@@ -239,29 +242,40 @@ GoRouter buildRouter({
                     // `extra`: the first message's outbox id when it was
                     // sent from Share to Delve, or a draft (New watch,
                     // Change in chat)
-                    builder: (_, state) => ChatScreen(
-                      conversationId: null,
-                      firstClientMsgId: switch (state.extra) {
-                        final String id => id,
-                        _ => null,
-                      },
-                      draft: switch (state.extra) {
-                        final NewChatDraft d => d,
-                        _ => null,
-                      },
+                    builder: (_, state) => CostProbe(
+                      label: 'page.chat',
+                      child: ChatScreen(
+                        conversationId: null,
+                        firstClientMsgId: switch (state.extra) {
+                          final String id => id,
+                          _ => null,
+                        },
+                        draft: switch (state.extra) {
+                          final NewChatDraft d => d,
+                          _ => null,
+                        },
+                      ),
                     ),
                   ),
                   GoRoute(
                     path: 'c/:id',
                     parentNavigatorKey: rootKey,
-                    builder: (_, state) =>
-                        ChatScreen(conversationId: state.pathParameters['id']),
+                    builder: (_, state) => CostProbe(
+                      label: 'page.chat',
+                      child: ChatScreen(
+                        conversationId: state.pathParameters['id'],
+                      ),
+                    ),
                   ),
                   GoRoute(
                     path: 'g/:id',
                     parentNavigatorKey: rootKey,
-                    builder: (_, state) =>
-                        GeneralChatScreen(chatId: state.pathParameters['id']),
+                    builder: (_, state) => CostProbe(
+                      label: 'page.general',
+                      child: GeneralChatScreen(
+                        chatId: state.pathParameters['id'],
+                      ),
+                    ),
                   ),
                   GoRoute(
                     path: 'approvals',
@@ -276,7 +290,10 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: Routes.terminal,
-                builder: (_, _) => const TerminalScreen(),
+                builder: (_, _) => const CostProbe(
+                  label: 'tab.terminal',
+                  child: TerminalScreen(),
+                ),
               ),
             ],
           ),
@@ -284,7 +301,8 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: Routes.files,
-                builder: (_, _) => const FilesScreen(),
+                builder: (_, _) =>
+                    const CostProbe(label: 'tab.files', child: FilesScreen()),
                 routes: [
                   GoRoute(
                     path: 'preview',
@@ -292,8 +310,12 @@ GoRouter buildRouter({
                     redirect: (_, state) => previewArgsOf(state.extra) == null
                         ? Routes.files
                         : null,
-                    builder: (_, state) =>
-                        FilePreviewScreen(args: previewArgsOf(state.extra)!),
+                    builder: (_, state) => CostProbe(
+                      label: 'page.preview',
+                      child: FilePreviewScreen(
+                        args: previewArgsOf(state.extra)!,
+                      ),
+                    ),
                   ),
                   GoRoute(
                     path: 'trash',
@@ -308,7 +330,10 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: Routes.dashboard,
-                builder: (_, _) => const DashboardScreen(),
+                builder: (_, _) => const CostProbe(
+                  label: 'tab.dashboard',
+                  child: DashboardScreen(),
+                ),
               ),
             ],
           ),
@@ -316,7 +341,8 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: Routes.more,
-                builder: (_, _) => const MoreScreen(),
+                builder: (_, _) =>
+                    const CostProbe(label: 'tab.more', child: MoreScreen()),
                 routes: [
                   for (final page in MorePage.values)
                     GoRoute(

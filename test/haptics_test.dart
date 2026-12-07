@@ -1,6 +1,7 @@
 import 'package:delve/app/platform.dart';
 import 'package:delve/haptics/haptics.dart';
 import 'package:delve/haptics/measure.dart';
+import 'package:delve/haptics/probe.dart';
 import 'package:delve/terminal/secrets.dart';
 import 'package:delve/terminal/terminal_providers.dart';
 import 'package:delve/ui/screens/haptics_screen.dart';
@@ -210,6 +211,103 @@ void main() {
       expect(r.worstMs, [12.0, 9.5, 3.0]);
       expect(r.buildMs.p50, 2);
       expect(r.text(), contains('over 8.3 ms: 2 (10.0 %)'));
+    });
+
+    test('the slowest frames are taken apart by what the probes saw in '
+        'them, by the engine\'s frame number (H5-0)', () {
+      final probes = ProbeFrame()
+        ..add('page.chat', ProbePhase.build, 6000, top: true)
+        ..add('chat.item', ProbePhase.build, 4000)
+        ..add('chat.item', ProbePhase.build, 1000)
+        ..add('chat.item', ProbePhase.layout, 70000, top: true)
+        ..add('markdown', ProbePhase.layout, 60000);
+      final r = FrameReport.of(
+        [
+          for (var i = 0; i < 10; i++) (build: 2.0, raster: 3.0),
+          (build: 101.0, raster: 4.0),
+        ],
+        refreshRate: 120,
+        seconds: 2,
+        numbers: [for (var i = 0; i < 11; i++) 500 + i],
+        probes: {510: probes, 503: ProbeFrame()},
+      );
+      expect(r.slow, hasLength(1));
+      expect(r.slow.single.probes, same(probes));
+      expect(r.probedOnly, isEmpty);
+      expect(
+        r.text(),
+        contains(
+          '- 101.0 build / 4.0 raster ms · probed 76.0 – '
+          'chat.item ×2 5.0/70.0/– · markdown –/60.0/– · page.chat 6.0/–/–',
+        ),
+      );
+
+      // no frame numbers from the engine: the probes' own costliest frames
+      final blind = FrameReport.of(
+        [(build: 50.0, raster: 3.0)],
+        refreshRate: 60,
+        seconds: 1,
+        probes: {-1: probes},
+      );
+      expect(blind.slow.single.probes, isNull);
+      expect(blind.probedOnly.single, same(probes));
+      expect(blind.text(), contains('no frame numbers'));
+      expect(blind.text(), contains('- 50.0 build / 3.0 raster ms · no probe'));
+    });
+
+    testWidgets('a probe times its part while the meter records – build, '
+        'layout and paint, inclusive and nested – and only passes through '
+        'otherwise', (t) async {
+      addTearDown(() {
+        Probe.active = false;
+        Probe.reset();
+      });
+      // loose constraints: a new width lays the parts out again from above
+      Widget tree(double width) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: CostProbe(
+            label: 'outer',
+            child: CostProbe(
+              label: 'inner',
+              child: SizedBox(width: width, height: 10),
+            ),
+          ),
+        ),
+      );
+      Probe.reset();
+      await t.pumpWidget(tree(10));
+      expect(Probe.frames, isEmpty);
+
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final meter = c.read(frameMeterProvider.notifier)..start();
+      expect(Probe.active, isTrue);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(tree(20));
+      final frame = Probe.frames.values.firstWhere(
+        (f) => f.parts.containsKey('outer'),
+      );
+      expect(frame.parts['outer']!.runs, [1, 1, 1]);
+      expect(frame.parts['inner']!.runs, [1, 1, 1]);
+      // the inner one is inside the outer: the frame counts it once
+      expect(frame.topMicros, frame.parts['outer']!.totalMicros);
+      // a width that changes: the parts update and lay out again
+      int runs(String label, ProbePhase phase) => Probe.frames.values.fold(
+        0,
+        (n, f) => n + (f.parts[label]?.runs[phase.index] ?? 0),
+      );
+      await t.pumpWidget(tree(30));
+      expect(runs('inner', ProbePhase.build), 2);
+      expect(runs('inner', ProbePhase.layout), 2);
+
+      meter.stop();
+      expect(Probe.active, isFalse);
+      expect(Probe.frames, isEmpty); // handed to the report
+      expect(c.read(frameMeterProvider).report, isNotNull);
+      await t.pumpWidget(tree(40));
+      expect(Probe.frames, isEmpty);
     });
 
     test('the keyboard trace tells a moving inset from a jump', () {

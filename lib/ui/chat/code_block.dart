@@ -6,6 +6,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../../haptics/haptics.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/page_scaffolds.dart';
@@ -154,30 +155,34 @@ class _CodeBlockState extends State<CodeBlock> {
         ),
       ),
     );
-    return Column(
-      key: const Key('codeBlock'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        head,
-        Scrollbar(
-          controller: _scroll,
-          child: SingleChildScrollView(
+    // H5-0: the lab's probe (what a code block costs)
+    return CostProbe(
+      label: 'code',
+      child: Column(
+        key: const Key('codeBlock'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          head,
+          Scrollbar(
             controller: _scroll,
-            scrollDirection: Axis.horizontal,
-            padding: widget.padding,
-            // its own region: the chat's area does not reach into a
-            // sideways scroll, so the code was not selectable there
-            child: inArea
-                ? SelectionArea(contextMenuBuilder: null, child: text)
-                : SelectableText(
-                    widget.code,
-                    key: const Key('codeBlock.code'),
-                    style: widget.style,
-                  ),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              padding: widget.padding,
+              // its own region: the chat's area does not reach into a
+              // sideways scroll, so the code was not selectable there
+              child: inArea
+                  ? SelectionArea(contextMenuBuilder: null, child: text)
+                  : SelectableText(
+                      widget.code,
+                      key: const Key('codeBlock.code'),
+                      style: widget.style,
+                    ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

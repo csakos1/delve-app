@@ -7,6 +7,7 @@ import '../../api/models/models.dart';
 import '../../api/protocol.dart';
 import '../../data/db/database.dart';
 import '../../haptics/haptics.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/live_runs.dart';
 import '../../theme/delve_theme.dart';
@@ -460,7 +461,8 @@ class RunBlock extends StatelessWidget {
           key: ValueKey('steprail.${step.id}'),
           rail: railColor,
           node: _stepNode(context, step, nodeColor),
-          child: _step(step),
+          // H5-0: the lab's probe (what a tool step costs)
+          child: CostProbe(label: 'step', child: _step(step)),
         ),
       if (text.trim().isNotEmpty)
         _RailItem(

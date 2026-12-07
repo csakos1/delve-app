@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../haptics/haptics.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import 'code_block.dart';
@@ -84,30 +85,36 @@ class DelveMarkdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sheet = styleSheet(context);
-    return MarkdownBody(
-      data: data,
-      builders: {
-        'pre': CodeBlockBuilder(
-          codeStyle: sheet.code!.copyWith(backgroundColor: Colors.transparent),
-          padding: sheet.codeblockPadding!,
-        ),
-      },
-      // in the desktop's selection area the area selects (one selection
-      // across messages); elsewhere each block its own
-      selectable: SelectionContainer.maybeOf(context) == null,
-      styleSheet: sheet,
-      onTapLink: (text, href, title) {
-        if (href == null) return;
-        context.haptic(HapticRecipe.copy);
-        unawaited(Clipboard.setData(ClipboardData(text: href)));
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(AppLocalizations.of(context).chatLinkCopied),
+    // H5-0: the lab's probe (what a message's Markdown costs)
+    return CostProbe(
+      label: 'markdown',
+      child: MarkdownBody(
+        data: data,
+        builders: {
+          'pre': CodeBlockBuilder(
+            codeStyle: sheet.code!.copyWith(
+              backgroundColor: Colors.transparent,
             ),
-          );
-      },
+            padding: sheet.codeblockPadding!,
+          ),
+        },
+        // in the desktop's selection area the area selects (one selection
+        // across messages); elsewhere each block its own
+        selectable: SelectionContainer.maybeOf(context) == null,
+        styleSheet: sheet,
+        onTapLink: (text, href, title) {
+          if (href == null) return;
+          context.haptic(HapticRecipe.copy);
+          unawaited(Clipboard.setData(ClipboardData(text: href)));
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(AppLocalizations.of(context).chatLinkCopied),
+              ),
+            );
+        },
+      ),
     );
   }
 }

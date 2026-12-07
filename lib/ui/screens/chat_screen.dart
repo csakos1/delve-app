@@ -20,6 +20,7 @@ import '../../attachments/picker.dart';
 import '../../data/db/database.dart';
 import '../../general/general_database.dart' show GeneralMetaKeys;
 import '../../general/general_providers.dart';
+import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
 import '../../sync/connection_status.dart';
 import '../../sync/live_runs.dart';
@@ -481,7 +482,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // 25h: the pill follows what the loaded model can do - a switch, locked
     // on (it always thinks) or gone (it cannot); the chat's choice is kept
     final llama = ref.watch(systemProvider.select((v) => v.info?.llama));
-    return Composer(
+    // H5-0: the lab's probe (what the composer costs)
+    final composer = Composer(
       onSend: _sendComposer,
       onStop: onStop,
       queued: queued,
@@ -505,6 +507,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onPaste: DesktopLayout.of(context) ? _paste : null,
       autofocus: autofocus,
     );
+    return CostProbe(label: 'composer', child: composer);
   }
 
   Future<void> _stop(String runId) async {
@@ -601,7 +604,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final id = widget.conversationId;
-    if (id != null) return _buildChat(context, id);
+    // H5-0: the lab's probe (the screen's own build, without what it builds
+    // below)
+    if (id != null) {
+      return Probe.timed('chat.build', () => _buildChat(context, id));
+    }
     if (_offersKinds) {
       final remembered = ref.watch(
         generalMetaProvider(GeneralMetaKeys.newChatKind),
@@ -891,8 +898,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           // above an item is its own (it opens with it, H2b)
                           itemBuilder: (_, i) {
                             final at = items.length - 1 - i;
-                            final item = items[at];
-                            final key = item.key;
+                            final key = items[at].key;
+                            // H5-0: the lab's probe (what an item costs as
+                            // the list builds and lays it out)
+                            final item = CostProbe(
+                              label: 'chat.item',
+                              child: items[at],
+                            );
                             final gap = at == 0 ? 0.0 : DelveTokens.space3;
                             if (desktop && key != null) {
                               return Padding(
