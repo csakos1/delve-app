@@ -176,6 +176,76 @@ void main() {
     expect(moves, isEmpty);
   });
 
+  testWidgets('from the right edge it leans left and still leaves to the '
+      'right, as a button\'s pop does (H5a-2b)', (t) async {
+    final moves = <String>[];
+    await pages(t, moves);
+    await start(t, edge: 1);
+    await drag(t, 0.5, edge: 1);
+    expect(t.getRect(find.byKey(top)).left, moreOrLessEquals(4.8));
+    await gesture(t, 'commitBackGesture');
+    await t.pump(const Duration(milliseconds: 100));
+    // past where it leaned and past its own place: to the right
+    expect(t.getRect(find.byKey(top)).left, greaterThan(20));
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+    expect(moves, isEmpty);
+  });
+
+  testWidgets('a back right after a tap – the page still opening – is '
+      'followed too, and both ends move nothing (H5a-2b)', (t) async {
+    final moves = <String>[];
+    final nav = await pages(t, moves);
+    nav.currentState!.pop();
+    await t.pumpAndSettle();
+    unawaited(
+      nav.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => _Moves(
+            log: moves,
+            label: 'top',
+            child: const Scaffold(body: SizedBox.expand(key: top)),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    // still opening (450 ms)
+    expect(t.getTopLeft(find.byKey(top)).dx, greaterThan(0));
+    await start(t);
+    await drag(t, 0.5);
+    expect(
+      t.getRect(find.byKey(top)),
+      rectMoreOrLessEquals(const Rect.fromLTWH(35.2, 15, 760, 570)),
+    );
+    // released short it settles open
+    await gesture(t, 'cancelBackGesture');
+    await t.pumpAndSettle();
+    expect(t.getRect(find.byKey(top)), const Rect.fromLTWH(0, 0, 800, 600));
+    expect(moves, isEmpty);
+
+    // and again while opening, released past: it leaves
+    nav.currentState!.pop();
+    await t.pumpAndSettle();
+    unawaited(
+      nav.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: SizedBox.expand(key: top)),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    await start(t);
+    await drag(t, 0.3);
+    expect(t.getRect(find.byKey(top)).width, lessThan(800));
+    await gesture(t, 'commitBackGesture');
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+    expect(moves, isEmpty);
+  });
+
   testWidgets('a button or the router opens and closes with fade-forwards, '
       'and moves nothing', (t) async {
     final moves = <String>[];

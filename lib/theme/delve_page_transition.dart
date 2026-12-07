@@ -3,8 +3,9 @@ import 'package:flutter/services.dart' show PredictiveBackEvent, SwipeEdge;
 
 /// Android's page transition (H5a-2, N1034): what Flutter's
 /// [PredictiveBackPageTransitionsBuilder] shows – the page follows the back
-/// gesture (Android's shared-element motion: it shrinks to 0.9 toward the
-/// finger, its corners round, and on release it slides off and fades), and
+/// gesture (Android's shared-element motion: it shrinks toward 0.9 and leans
+/// toward the finger, its corners round, and on release it fades and slides
+/// off to the right), and
 /// a tap, a button or the router open and close it with
 /// [FadeForwardsPageTransitionsBuilder]'s motion – in one shape that does
 /// not change when a gesture starts or ends.
@@ -112,7 +113,21 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
 
   bool get _gesture => _gestures?.value ?? false;
 
-  bool get _enabled => widget.route.isCurrent && widget.route.popGestureEnabled;
+  /// Whether this page takes a back gesture now: the page on top, which
+  /// would pop. Flutter's builder also waits for the page to finish
+  /// opening (450 ms); a back right after a tap then was not followed and
+  /// left with the button's motion instead (H5a-2b) – here the opening
+  /// stops where it is and the page follows the finger.
+  bool get _enabled {
+    final route = widget.route;
+    if (!route.isCurrent) return false;
+    if (route.popGestureEnabled) return true;
+    return route.animation?.status == AnimationStatus.forward &&
+        !route.isFirst &&
+        !route.fullscreenDialog &&
+        !route.willHandlePopInternally &&
+        route.popDisposition != RoutePopDisposition.doNotPop;
+  }
 
   @override
   void initState() {
@@ -247,11 +262,9 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
           // the route runs 1 → 0 once more from the release
           final out = _commitCurve.transform(1 - a);
           bounce = _bounce * _commitCurve.transform(a);
-          shift = Offset.lerp(
-            _drag,
-            Offset(_side * size.height * _leave, 0),
-            out,
-          )!;
+          // to the right from either edge, as the button's pop leaves
+          // (H5a-2b)
+          shift = Offset.lerp(_drag, Offset(size.height * _leave, 0), out)!;
           opacity = 1 - out;
       }
     }
