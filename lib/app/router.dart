@@ -226,10 +226,14 @@ GoRouter buildRouter({
         ],
       ),
       StatefulShellRoute.indexedStack(
-        // H5-0d: the lab's probes (the shell around the tabs)
+        // H5-0d: the lab's probes (the shell around the tabs); H5-0e: why
+        // it rebuilds from outside
         builder: (context, state, shell) => CostProbe(
           label: 'shell',
-          child: AppShell(shell: shell),
+          child: DepProbe(
+            label: 'app',
+            child: AppShell(shell: shell),
+          ),
         ),
         branches: [
           StatefulShellBranch(
@@ -237,8 +241,10 @@ GoRouter buildRouter({
               GoRoute(
                 path: Routes.chats,
                 // H5-0: the lab's probes (a tab's first build, a page)
-                builder: (_, _) =>
-                    const CostProbe(label: 'tab.chats', child: ChatsScreen()),
+                builder: (_, _) => const CostProbe(
+                  label: 'tab.chats',
+                  child: DepProbe(label: 'chats', child: ChatsScreen()),
+                ),
                 routes: [
                   GoRoute(
                     path: 'new',
@@ -296,7 +302,7 @@ GoRouter buildRouter({
                 path: Routes.terminal,
                 builder: (_, _) => const CostProbe(
                   label: 'tab.terminal',
-                  child: TerminalScreen(),
+                  child: DepProbe(label: 'terminal', child: TerminalScreen()),
                 ),
               ),
             ],
@@ -305,8 +311,10 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: Routes.files,
-                builder: (_, _) =>
-                    const CostProbe(label: 'tab.files', child: FilesScreen()),
+                builder: (_, _) => const CostProbe(
+                  label: 'tab.files',
+                  child: DepProbe(label: 'files', child: FilesScreen()),
+                ),
                 routes: [
                   GoRoute(
                     path: 'preview',
@@ -336,7 +344,7 @@ GoRouter buildRouter({
                 path: Routes.dashboard,
                 builder: (_, _) => const CostProbe(
                   label: 'tab.dashboard',
-                  child: DashboardScreen(),
+                  child: DepProbe(label: 'dash', child: DashboardScreen()),
                 ),
               ),
             ],
@@ -345,8 +353,10 @@ GoRouter buildRouter({
             routes: [
               GoRoute(
                 path: Routes.more,
-                builder: (_, _) =>
-                    const CostProbe(label: 'tab.more', child: MoreScreen()),
+                builder: (_, _) => const CostProbe(
+                  label: 'tab.more',
+                  child: DepProbe(label: 'more', child: MoreScreen()),
+                ),
                 routes: [
                   for (final page in MorePage.values)
                     GoRoute(

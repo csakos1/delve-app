@@ -46,7 +46,11 @@ class AppShell extends ConsumerWidget {
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      // H5-0e: the lab's probe (the shell's own build, without its parts)
+      Probe.timed('shell.build', () => _build(context, ref));
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final pending = ref.watch(answerableApprovalCountProvider).value ?? 0;
     final branches = visibleBranches(
@@ -134,7 +138,11 @@ class AppShell extends ConsumerWidget {
               Positioned.fill(
                 child: NavBarInsets(
                   barBottom: barBottom,
-                  child: MediaQuery(data: pages, child: shell),
+                  // H5-0e: why the tabs rebuild from outside
+                  child: MediaQuery(
+                    data: pages,
+                    child: DepProbe(label: 'shell', child: shell),
+                  ),
                 ),
               ),
               Positioned(

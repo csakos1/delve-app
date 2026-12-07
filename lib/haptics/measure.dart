@@ -45,6 +45,8 @@ class SlowFrame {
         'no probe'
       else
         'probed ${_ms(p.topMicros / 1000)} – ${p.text()}',
+      // H5-0e: why parts were rebuilt from outside
+      ?p.noteText(),
     ].join(' · ');
   }
 }

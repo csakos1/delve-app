@@ -307,6 +307,75 @@ void main() {
       expect(Probe.frames[78]!.phases, [0, 0, 1000, 0, 0, 0]);
     });
 
+    testWidgets('a dependency probe names why a part was rebuilt from '
+        'outside – its MediaQuery, its TickerMode, a move (H5-0e)', (t) async {
+      addTearDown(() {
+        Probe.active = false;
+        Probe.reset();
+      });
+      final key = GlobalKey();
+      Widget tree({double pad = 0, bool ticking = true, bool left = true}) {
+        final probe = DepProbe(key: key, label: 'x', child: const SizedBox());
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(padding: EdgeInsets.only(bottom: pad)),
+            child: TickerMode(
+              enabled: ticking,
+              child: Row(
+                children: [
+                  SizedBox(width: 10, child: left ? probe : null),
+                  SizedBox(width: 10, child: left ? null : probe),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      await t.pumpWidget(tree());
+      Probe.reset();
+      Probe.active = true;
+      await t.pumpWidget(tree(pad: 8));
+      await t.pumpWidget(tree(pad: 8, ticking: false));
+      await t.pumpWidget(tree(pad: 8, ticking: false, left: false));
+      final notes = <String, int>{};
+      for (final f in Probe.frames.values) {
+        f.notes.forEach((k, v) => notes[k] = (notes[k] ?? 0) + v);
+      }
+      expect(notes['x.mq'], 1);
+      expect(notes['x.ticker'], 1);
+      expect(notes['x.activate'], 1);
+      expect(notes['x.deps'], greaterThanOrEqualTo(2));
+      expect(notes.containsKey('x.route'), isFalse);
+
+      // the report names them after the parts
+      final frame = ProbeFrame()
+        ..note('b')
+        ..note('a')
+        ..note('b');
+      expect(frame.noteText(), 'notes: a, b ×2');
+      final r = FrameReport.of(
+        [(build: 30.0, raster: 3.0)],
+        refreshRate: 120,
+        seconds: 1,
+        numbers: [9],
+        probes: {9: frame},
+      );
+      expect(
+        r.text(),
+        contains(
+          '30.0 build / 3.0 raster ms · no probe · '
+          'notes: a, b ×2',
+        ),
+      );
+      // not recording: nothing is named
+      Probe.active = false;
+      Probe.reset();
+      await t.pumpWidget(tree());
+      expect(Probe.frames, isEmpty);
+    });
+
     testWidgets('a probe times its part while the meter records – build, '
         'layout and paint, inclusive and nested – and only passes through '
         'otherwise', (t) async {

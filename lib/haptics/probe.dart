@@ -103,6 +103,12 @@ abstract final class Probe {
     )?.add(label, phase, us, top: _depth <= 0);
   }
 
+  /// [DepProbe]: something worth naming happened in this frame (counted).
+  static void note(String what) {
+    if (!active) return;
+    _frame(ui.PlatformDispatcher.instance.frameData.frameNumber)?.note(what);
+  }
+
   /// [run], measured as [label]'s build (a screen's own build method).
   static T timed<T>(String label, T Function() run) {
     final started = begin();
@@ -155,6 +161,18 @@ class ProbeFrame {
       for (final phase in FramePhase.values)
         '${phase.name} ${(p[phase.index] / 1000).toStringAsFixed(1)}',
     ].join(' · ');
+  }
+
+  /// What [DepProbe]s named in the frame, with how often.
+  final Map<String, int> notes = {};
+
+  void note(String what) => notes[what] = (notes[what] ?? 0) + 1;
+
+  /// `notes: files.ticker, shell.activate ×2`; null when none.
+  String? noteText() {
+    if (notes.isEmpty) return null;
+    final names = notes.keys.toList()..sort();
+    return 'notes: ${[for (final n in names) notes[n]! > 1 ? '$n ×${notes[n]}' : n].join(', ')}';
   }
 
   void add(String label, ProbePhase phase, int micros, {bool top = false}) {
@@ -249,6 +267,67 @@ class _RenderCostProbe extends RenderProxyBox {
       Probe.end(label, ProbePhase.paint, started);
     }
   }
+}
+
+/// H5-0e: why a part of the screen was rebuilt from outside its own state,
+/// named while the frame meter records ([Probe.note], `label.kind`): `mq`
+/// (its [MediaQuery] changed), `ticker` (its [TickerMode] – a tab or a page
+/// went out of sight or came back), `route` (its [ModalRoute] or whether
+/// that is on top), `focus` (its [Focus] gained or lost it), `deps` (an
+/// inherited value it depends on changed, whichever), `activate` (its
+/// element was moved and activated again – a [GlobalKey] taken elsewhere:
+/// everything under it rebuilds and is laid out again). Otherwise it only
+/// passes through.
+class DepProbe extends StatefulWidget {
+  const DepProbe({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  State<DepProbe> createState() => _DepProbeState();
+}
+
+class _DepProbeState extends State<DepProbe> {
+  bool _seen = false;
+  MediaQueryData? _mq;
+  TickerModeData? _ticker;
+  ModalRoute<Object?>? _route;
+  bool? _current;
+  bool? _focus;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final mq = MediaQuery.maybeOf(context);
+    final ticker = TickerMode.valuesOf(context);
+    final route = ModalRoute.of(context);
+    final current = route?.isCurrent;
+    final focus = Focus.maybeOf(context)?.hasFocus;
+    if (_seen) {
+      final l = widget.label;
+      Probe.note('$l.deps');
+      if (mq != _mq) Probe.note('$l.mq');
+      if (ticker != _ticker) Probe.note('$l.ticker');
+      if (route != _route || current != _current) Probe.note('$l.route');
+      if (focus != _focus) Probe.note('$l.focus');
+    }
+    _seen = true;
+    _mq = mq;
+    _ticker = ticker;
+    _route = route;
+    _current = current;
+    _focus = focus;
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    Probe.note('${widget.label}.activate');
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// The app's binding (H5a-1): while the frame meter records ([Probe.active])
