@@ -61,14 +61,24 @@ class DelveBackTransition extends StatefulWidget {
   State<DelveBackTransition> createState() => _DelveBackTransitionState();
 }
 
-/// Per navigator: how many pages a back gesture let go of are still
-/// leaving (H5a-5). The navigator's own gesture flag is cleared as the
-/// finger lets go – the page under takes touches at once – and the page
-/// under holds still by this until the leaving page is gone.
-final Expando<ValueNotifier<int>> _leavingPages = Expando('delve.leaving');
+/// Per navigator: the pages that are leaving.
+class _Navigation {
+  /// How many pages a back gesture let go of are still leaving (H5a-5).
+  /// The navigator's own gesture flag is cleared as the finger lets go –
+  /// the page under takes touches at once – and the page under holds
+  /// still by this until the leaving page is gone.
+  final ValueNotifier<int> leaving = ValueNotifier<int>(0);
 
-ValueNotifier<int> _leavingOf(NavigatorState navigator) =>
-    _leavingPages[navigator] ??= ValueNotifier<int>(0);
+  /// The secondary animation of the page that started leaving last (after
+  /// a gesture or by a button), while it leaves: a page opened over the
+  /// leave makes it its animation (H5a-5d).
+  Animation<double>? left;
+}
+
+final Expando<_Navigation> _navigations = Expando('delve.navigation');
+
+_Navigation _navigationOf(NavigatorState navigator) =>
+    _navigations[navigator] ??= _Navigation();
 
 /// Where this page is in a back gesture it follows.
 enum _Phase {
@@ -108,12 +118,19 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   // the navigator's gesture flag (a page's popGestureInProgress)
   ValueNotifier<bool>? _gestures;
 
-  // the navigator's pages still leaving after a gesture let go (H5a-5);
-  // [_counted]: this page is one of them; [_under]: this page was left on
-  // top by one and holds still until it is gone
-  ValueNotifier<int>? _leaving;
+  // the navigator's leaving pages (H5a-5); [_counted]: this page is one
+  // a gesture let go of; [_seen]: their number as this page last saw it;
+  // [_under]: this page was left on top by one and holds still until it
+  // is gone
+  _Navigation? _navigation;
+  Animation<double>? _animation;
   bool _counted = false;
+  int _seen = 0;
   bool _under = false;
+
+  // H5a-5d: what this page's secondary follows while a page opens over it
+  // as the page above still leaves (see [_coverOf])
+  Animation<double>? _cover;
 
   _Phase _phase = _Phase.idle;
   SwipeEdge _edge = SwipeEdge.left;
@@ -160,7 +177,8 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   @override
   void didUpdateWidget(DelveBackTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.route != widget.route) {
+    if (oldWidget.route != widget.route ||
+        oldWidget.animation != widget.animation) {
       _unlisten();
       _listen();
     }
@@ -170,14 +188,15 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.animation.removeStatusListener(_leftStatus);
+    final navigation = _navigation;
     _unlisten();
     // gone before its animation ended (taken off the navigator): not
     // leaving any more – after the frame, the tree is locked now
-    final leaving = _leaving;
-    if (_counted && leaving != null) {
+    if (_counted && navigation != null) {
       _counted = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) => leaving.value--);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => navigation.leaving.value--,
+      );
     }
     super.dispose();
   }
@@ -186,13 +205,22 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     final navigator = widget.route.navigator;
     _gestures = navigator?.userGestureInProgressNotifier;
     _gestures?.addListener(_gestureChanged);
-    _leaving = navigator == null ? null : _leavingOf(navigator);
-    _leaving?.addListener(_leavingChanged);
+    _navigation = navigator == null ? null : _navigationOf(navigator);
+    _seen = _navigation?.leaving.value ?? 0;
+    _navigation?.leaving.addListener(_leavingChanged);
+    _animation = widget.animation..addStatusListener(_statusChanged);
+    if (_counted) _animation?.addStatusListener(_leftStatus);
   }
 
   void _unlisten() {
     _gestures?.removeListener(_gestureChanged);
-    _leaving?.removeListener(_leavingChanged);
+    _navigation?.leaving.removeListener(_leavingChanged);
+    _animation
+      ?..removeStatusListener(_statusChanged)
+      ..removeStatusListener(_leftStatus);
+    if (_navigation?.left == widget.secondaryAnimation) {
+      _navigation?.left = null;
+    }
   }
 
   void _gestureChanged() {
@@ -204,24 +232,42 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   }
 
   /// A page let go of started or ended leaving: the page it left on top
-  /// holds still while it leaves.
+  /// holds still while it leaves. Only a start makes a page hold – a page
+  /// opened during a leave does not stop when another leave ends.
   void _leavingChanged() {
     if (!mounted) return;
+    final count = _navigation?.leaving.value ?? 0;
+    final grew = count > _seen;
+    _seen = count;
     setState(() {
-      _under =
-          (_leaving?.value ?? 0) > 0 &&
-          _phase != _Phase.commit &&
-          widget.route.isCurrent;
+      if (count == 0) {
+        _under = false;
+      } else if (grew) {
+        _under = _phase != _Phase.commit && widget.route.isCurrent;
+      }
       _sync();
     });
+  }
+
+  /// This page started leaving (popped: after a gesture or by a button), or
+  /// stopped: a page opened over the leave takes this page's secondary
+  /// animation (H5a-5d, [_coverOf]).
+  void _statusChanged(AnimationStatus status) {
+    final navigation = _navigation;
+    if (navigation == null) return;
+    if (status == AnimationStatus.reverse) {
+      navigation.left = widget.secondaryAnimation;
+    } else if (navigation.left == widget.secondaryAnimation) {
+      navigation.left = null;
+    }
   }
 
   /// This leaving page's animation ended: it is gone.
   void _leftStatus(AnimationStatus status) {
     if (status != AnimationStatus.dismissed || !_counted) return;
     _counted = false;
-    widget.animation.removeStatusListener(_leftStatus);
-    _leaving?.value--;
+    _animation?.removeStatusListener(_leftStatus);
+    _navigation?.leaving.value--;
   }
 
   void _rest() {
@@ -238,10 +284,63 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     if (_under && !widget.route.isCurrent) _under = false;
     final still = _moving || _under;
     _primary.parent = still ? kAlwaysCompleteAnimation : widget.animation;
-    _secondary.parent = still
-        ? kAlwaysDismissedAnimation
-        : widget.secondaryAnimation;
+    if (still) _cover = null;
+    final secondary = still ? kAlwaysDismissedAnimation : _coverOf();
+    if (_secondary.parent != secondary) _secondary.parent = secondary;
   }
+
+  /// This page's secondary animation: the route's – except while a page
+  /// opens over this one as the page above still leaves (H5a-5d). The
+  /// route then follows the leaving page down until the two animations
+  /// cross ([TrainHoppingAnimation]), and the fade-forwards part, having
+  /// started that way, kept the direction to the end: this page came back
+  /// and faded out slowly under the opening page, which looked hazy. Here
+  /// it follows the opening page from the start: from rest (after a
+  /// gesture, the page held still) it fades out as under any page that
+  /// opens; coming back (the page above left by a button) it fades out
+  /// from where it is, in the same first quarter.
+  Animation<double> _coverOf() {
+    final own = widget.secondaryAnimation;
+    final cover = _cover;
+    if (cover != null) {
+      if (cover.status == AnimationStatus.forward) return cover;
+      // opened, or the page over it went back: the route's again
+      _cover = null;
+      return own;
+    }
+    final left = _navigation?.left;
+    if (left == null ||
+        left == own ||
+        left.status != AnimationStatus.forward ||
+        _trainOf(own) is! TrainHoppingAnimation) {
+      return own;
+    }
+    // the leaving page's secondary: the opening page's animation
+    final from = _secondary.parent == kAlwaysDismissedAnimation
+        ? 0.0
+        : _secondary.value;
+    return _cover = from <= 0
+        ? left
+        : Tween<double>(
+            begin: from,
+            end: 1,
+          ).chain(CurveTween(curve: _coverFade)).animate(left);
+  }
+
+  /// What [animation] follows under its proxies: a modal route's secondary
+  /// animation is a proxy (for offstage) of the transition route's, which
+  /// holds the [TrainHoppingAnimation].
+  static Animation<double>? _trainOf(Animation<double> animation) {
+    Animation<double>? train = animation;
+    while (train is ProxyAnimation) {
+      train = train.parent;
+    }
+    return train;
+  }
+
+  /// The fade-forwards fade of a page that another opens over (its first
+  /// quarter).
+  static const Curve _coverFade = Interval(0, 0.25);
 
   // Begin WidgetsBindingObserver (as Flutter's
   // `_PredictiveBackGestureDetectorState`, for this page only).
@@ -279,7 +378,7 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   /// cleared now, not as the page has left (H5a-5): the flag makes every
   /// page of the navigator ignore touches, so a tap on the page under (a
   /// More tile) was lost for 450 ms. The page under holds still by
-  /// [_leavingOf] instead.
+  /// [_Navigation.leaving] instead.
   @override
   void handleCommitBackGesture() {
     final route = widget.route;
@@ -291,8 +390,8 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
       navigator.pop();
       if (route.animation?.isAnimating ?? false) {
         _counted = true;
-        widget.animation.addStatusListener(_leftStatus);
-        _leavingOf(navigator).value++;
+        _animation?.addStatusListener(_leftStatus);
+        _navigationOf(navigator).leaving.value++;
       }
     }
     navigator?.didStopUserGesture();
@@ -343,7 +442,10 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
           // to the right from either edge, as the button's pop leaves
           // (H5a-2b)
           shift = Offset.lerp(_drag, Offset(size.height * _leave, 0), out)!;
-          opacity = 1 - out;
+          // a page opened over the leave: this one fades out with the page
+          // under, as under any opening page (H5a-5d)
+          final covered = widget.secondaryAnimation.value.clamp(0.0, 1.0);
+          opacity = (1 - out) * (1 - _coverFade.transform(covered));
       }
     }
     final radius = _radius * bounce;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:delve/haptics/probe.dart';
 import 'package:delve/theme/delve_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -317,29 +318,132 @@ void main() {
     expect(find.byKey(top), findsNothing);
   });
 
-  testWidgets('a page opened while the last one still leaves opens as '
-      'usual (H5a-5)', (t) async {
+  /// How much of [f] shows: its opacities, all the way up.
+  double visibility(WidgetTester t, Finder f) {
+    var shown = 1.0;
+    RenderObject? o = t.renderObject(f);
+    while (o != null) {
+      if (o is RenderOpacity) shown *= o.opacity;
+      if (o is RenderAnimatedOpacity) shown *= o.opacity.value;
+      o = o.parent;
+    }
+    return shown;
+  }
+
+  const next = Key('next');
+  Route<void> nextPage() => MaterialPageRoute<void>(
+    builder: (_) => const Scaffold(body: SizedBox.expand(key: next)),
+  );
+  Route<void> topPage() => MaterialPageRoute<void>(
+    builder: (_) => const Scaffold(body: SizedBox.expand(key: top)),
+  );
+
+  testWidgets('a page opened while the last one still leaves opens as any '
+      'page does – the page under fades out at once, the leaving one with '
+      'it (H5a-5, H5a-5d: it opened hazy)', (t) async {
+    const at = <int>[16, 50, 100, 150, 250, 350];
     final moves = <String>[];
     final navigator = await pages(t, moves);
+
+    // what it should look like: a page opening over the page under at rest
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+    unawaited(navigator.currentState!.push(nextPage()));
+    await t.pump();
+    final usual = <(double, double, double)>[];
+    var last = 0;
+    for (final ms in at) {
+      await t.pump(Duration(milliseconds: ms - last));
+      last = ms;
+      usual.add((
+        visibility(t, find.byKey(below)),
+        t.getTopLeft(find.byKey(below)).dx,
+        t.getTopLeft(find.byKey(next)).dx,
+      ));
+    }
+    await t.pumpAndSettle();
+    // the page under fades out in the first quarter
+    expect(usual[3].$1, lessThan(0.01));
+
+    // the same right after a back gesture let go
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+    unawaited(navigator.currentState!.push(topPage()));
+    await t.pumpAndSettle();
     await start(t);
     await drag(t, 0.6);
     await gesture(t, 'commitBackGesture');
     await t.pump(const Duration(milliseconds: 50));
-    const next = Key('next');
-    unawaited(
-      navigator.currentState!.push(
-        MaterialPageRoute<void>(
-          builder: (_) => const Scaffold(body: SizedBox.expand(key: next)),
-        ),
-      ),
-    );
+    expect(visibility(t, find.byKey(top)), inExclusiveRange(0, 1));
+    unawaited(navigator.currentState!.push(nextPage()));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 100));
-    // fade-forwards: it slides in from the right
-    expect(t.getTopLeft(find.byKey(next)).dx, greaterThan(0));
+    last = 0;
+    for (var i = 0; i < at.length; i++) {
+      await t.pump(Duration(milliseconds: at[i] - last));
+      last = at[i];
+      final why = 'at ${at[i]} ms';
+      expect(
+        visibility(t, find.byKey(below)),
+        moreOrLessEquals(usual[i].$1, epsilon: 0.01),
+        reason: why,
+      );
+      expect(
+        t.getTopLeft(find.byKey(below)).dx,
+        moreOrLessEquals(usual[i].$2, epsilon: 0.5),
+        reason: why,
+      );
+      expect(
+        t.getTopLeft(find.byKey(next)).dx,
+        moreOrLessEquals(usual[i].$3, epsilon: 0.5),
+        reason: why,
+      );
+      // the leaving page goes with the page under
+      if (at[i] >= 150 && find.byKey(top).evaluate().isNotEmpty) {
+        expect(visibility(t, find.byKey(top)), lessThan(0.01), reason: why);
+      }
+    }
     await t.pumpAndSettle();
     expect(find.byKey(top), findsNothing);
     expect(t.getTopLeft(find.byKey(next)), Offset.zero);
+    expect(visibility(t, find.byKey(next)), 1);
+    expect(moves, isEmpty);
+
+    // and the page under comes back as usual when it closes
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+    expect(visibility(t, find.byKey(below)), 1);
+    expect(t.getTopLeft(find.byKey(below)), Offset.zero);
+  });
+
+  testWidgets('a page opened while the last one leaves by a button: the '
+      'page under, coming back, fades out from where it is in the first '
+      'quarter (H5a-5d)', (t) async {
+    final moves = <String>[];
+    final navigator = await pages(t, moves);
+    navigator.currentState!.pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    var last = visibility(t, find.byKey(below));
+    // coming back, part way
+    expect(last, inExclusiveRange(0, 1));
+    unawaited(navigator.currentState!.push(nextPage()));
+    await t.pump();
+    var ms = 0;
+    for (final step in const <int>[16, 50, 100]) {
+      await t.pump(Duration(milliseconds: step - ms));
+      ms = step;
+      final now = visibility(t, find.byKey(below));
+      expect(now, lessThanOrEqualTo(last + 1e-6), reason: 'at $step ms');
+      last = now;
+    }
+    await t.pump(const Duration(milliseconds: 50));
+    expect(visibility(t, find.byKey(below)), lessThan(0.01));
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+    expect(t.getTopLeft(find.byKey(next)), Offset.zero);
+    navigator.currentState!.pop();
+    await t.pumpAndSettle();
+    expect(visibility(t, find.byKey(below)), 1);
     expect(moves, isEmpty);
   });
 
