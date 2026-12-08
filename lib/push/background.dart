@@ -97,6 +97,9 @@ Future<void> handlePush(
     case final ModelSwitchPush p:
       // also in the foreground: the banner is on another screen
       await notifications.show(modelSwitchNotification(l, p));
+    case final BootPush p:
+      // also in the foreground: the computer is back (or not quite)
+      await notifications.show(bootNotification(l, p));
     case final NewsPush p:
       // also in the foreground: a must-read is rare and wanted
       await notifications.show(newsNotification(l, p));

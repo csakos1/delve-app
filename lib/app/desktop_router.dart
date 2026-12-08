@@ -18,6 +18,7 @@ import '../ui/desktop/settings_area.dart';
 import '../ui/desktop/terminal_area.dart';
 import '../ui/desktop/watches_area.dart';
 import '../ui/general/general_widgets.dart' show ChatKind;
+import '../ui/screens/actions_screen.dart';
 import '../ui/screens/approvals_screen.dart';
 import '../ui/screens/archived_chats_screen.dart';
 import '../ui/screens/chat_screen.dart';
@@ -95,6 +96,7 @@ GoRouter buildDesktopRouter({
     MorePage.system => const SystemScreen(),
     MorePage.machine => const MachineScreen(),
     MorePage.timeline => const TimelineScreen(),
+    MorePage.actions => const ActionsScreen(),
     // a shell of its own (SchedulesArea, L2c2b)
     MorePage.schedules => const SchedulesPlaceholder(),
     MorePage.observability => const ObservabilityScreen(),

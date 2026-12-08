@@ -365,6 +365,161 @@
       "resolved_at": "2026-10-19T21:39:00.123456+00:00",
       "duration_s": 36000
     },
+    "timeline_action": {
+      "action": "hermes_restart",
+      "by": "pixel",
+      "result": "ok",
+      "error": null
+    },
+    "timeline_boot_report": {
+      "boot_id": "8ea7721c-4790-4a12-a981-b52a87f45566",
+      "booted_at": "2026-10-19T07:39:40.123456+00:00",
+      "llama_s": 72,
+      "llama_wanted": true,
+      "hermes_s": 102,
+      "failed": [
+        "lcd-screen.service"
+      ],
+      "asked_by": "pixel",
+      "asked_at": "2026-10-19T07:39:00.123456+00:00",
+      "waited_s": 95
+    },
+    "actions": {
+      "data": [
+        {
+          "name": "hermes_restart",
+          "running": false,
+          "last": {
+            "at": "2026-10-17T21:39:00.123456+00:00",
+            "by": "pixel",
+            "result": "failed",
+            "error": "Failed to restart hermes-gateway.service: Transport endpoint is not connected",
+            "detail": {}
+          }
+        },
+        {
+          "name": "smart_refresh",
+          "running": false,
+          "last": {
+            "at": "2026-10-19T18:39:00.123456+00:00",
+            "by": "pixel",
+            "result": "ok",
+            "error": null,
+            "detail": {
+              "smart_at": "2026-10-19T18:39:40.123456+00:00"
+            }
+          }
+        },
+        {
+          "name": "pacman_cache",
+          "running": false,
+          "last": {
+            "at": "2026-10-19T21:27:00.123456+00:00",
+            "by": "pixel",
+            "result": "ok",
+            "error": null,
+            "detail": {
+              "removed": 143,
+              "bytes": 2265595166,
+              "left": 0
+            }
+          }
+        },
+        {
+          "name": "updates_check",
+          "running": false,
+          "last": null
+        },
+        {
+          "name": "water_level",
+          "running": false,
+          "last": {
+            "at": "2026-10-19T16:39:00.123456+00:00",
+            "by": "pixel",
+            "result": "started",
+            "error": null,
+            "detail": {
+              "job": "balaton-water"
+            }
+          }
+        },
+        {
+          "name": "reboot",
+          "running": false,
+          "last": {
+            "at": "2026-10-19T07:39:00.123456+00:00",
+            "by": "pixel",
+            "result": "ok",
+            "error": null,
+            "detail": {
+              "in_s": 10,
+              "already": false,
+              "boot_id": "5d8c1f0a-2b3e-4c7d-9e6f-0a1b2c3d4e5f",
+              "stopped_run": null
+            }
+          }
+        }
+      ],
+      "runs": {
+        "active": 1,
+        "queued": 0
+      },
+      "jobs": 2,
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "action": {
+      "name": "pacman_cache",
+      "running": false,
+      "last": {
+        "at": "2026-10-19T21:27:00.123456+00:00",
+        "by": "pixel",
+        "result": "ok",
+        "error": null,
+        "detail": {
+          "removed": 143,
+          "bytes": 2265595166,
+          "left": 0
+        }
+      }
+    },
+    "action_last": {
+      "at": "2026-10-19T21:27:00.123456+00:00",
+      "by": "pixel",
+      "result": "ok",
+      "error": null,
+      "detail": {
+        "removed": 143,
+        "bytes": 2265595166,
+        "left": 0
+      }
+    },
+    "action_one": {
+      "name": "pacman_cache",
+      "running": false,
+      "last": {
+        "at": "2026-10-19T21:27:00.123456+00:00",
+        "by": "pixel",
+        "result": "ok",
+        "error": null,
+        "detail": {
+          "removed": 143,
+          "bytes": 2265595166,
+          "left": 0
+        }
+      },
+      "preview": {
+        "packages": 143,
+        "bytes": 2265595166,
+        "keep": 2,
+        "busy": false
+      }
+    },
+    "action_preview": {
+      "packages": 143,
+      "bytes": 2265595166,
+      "keep": 2,
+      "busy": false
+    },
     "alerts": {
       "data": [
         {
@@ -1614,6 +1769,7 @@
       "count": 4,
       "week": 14,
       "new": 2,
+      "must": 1,
       "top": [
         {
           "id": 8121,
@@ -2160,7 +2316,10 @@
           "power_w": 14.52,
           "power_limit_w": 130.0
         }
-      ]
+      ],
+      "cpu": {
+        "temp_c": 54.9
+      }
     },
     "gpu": {
       "index": 0,
@@ -7130,7 +7289,10 @@
           "power_w": 14.52,
           "power_limit_w": 130.0
         }
-      ]
+      ],
+      "cpu": {
+        "temp_c": null
+      }
     },
     "schedule.updated": {
       "id": "2b4d6f8a-1c3e-4a5b-8d7f-9e0a1b2c3d4e",
@@ -7238,6 +7400,10 @@
       "severity": "alert",
       "updated_at": "2026-10-19T21:39:00.123456+00:00"
     },
+    "actions.updated": {
+      "name": "pacman_cache",
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "error": {
       "code": "thinking_route_not_applied",
       "ref_id": "run_8e4b1c2d3a4f5e6b",
@@ -7247,7 +7413,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 31,
+      "api_revision": 32,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7262,7 +7428,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 31,
+      "api_revision": 32,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -7272,7 +7438,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 31,
+      "api_revision": 32,
       "revision": null,
       "hermes": null,
       "hermes_version": null,

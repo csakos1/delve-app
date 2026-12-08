@@ -133,6 +133,7 @@ sealed class ServerEvent extends IncomingFrame {
     'machine.updated',
     'timeline.updated',
     'alerts.updated',
+    'actions.updated',
     'error',
   };
 
@@ -264,6 +265,7 @@ sealed class ServerEvent extends IncomingFrame {
       unacked: _int(d, 'unacked'),
       severity: _str(d, 'severity'),
     ),
+    'actions.updated' => ActionsUpdated(seq, name: _str(d, 'name')),
     'error' => ServerError(
       seq,
       code: _str(d, 'code'),
@@ -580,6 +582,13 @@ final class AlertsUpdated extends ServerEvent {
   final int firing;
   final int unacked;
   final String severity;
+}
+
+/// A quick action started, ended or changed its last row (C4, API 32);
+/// [name] is the action. The list is read over REST.
+final class ActionsUpdated extends ServerEvent {
+  const ActionsUpdated(super.seq, {required this.name});
+  final String name;
 }
 
 final class UnknownEvent extends ServerEvent {

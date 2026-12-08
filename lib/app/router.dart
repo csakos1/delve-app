@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../api/models/models.dart' show AlertTarget;
 import '../haptics/probe.dart';
 import '../theme/delve_container.dart';
+import '../ui/screens/actions_screen.dart';
 import '../ui/screens/approvals_screen.dart';
 import '../ui/screens/archived_chats_screen.dart';
 import '../ui/screens/assistant_settings_screen.dart';
@@ -93,6 +94,10 @@ abstract final class Routes {
   /// What happened on the machine (C2): from the Machine screen and from
   /// More; in the desktop layout a page of the Machine area.
   static const timeline = '/more/timeline';
+
+  /// The quick actions (C4): from More; in the desktop layout an area of
+  /// its own.
+  static const actions = '/more/actions';
   static const schedules = '/more/schedules';
   static const newSchedule = '/more/schedules/new';
   static String editSchedule(String id) =>
@@ -397,6 +402,7 @@ GoRouter buildRouter({
                             MorePage.system => const SystemScreen(),
                             MorePage.machine => const MachineScreen(),
                             MorePage.timeline => const TimelineScreen(),
+                            MorePage.actions => const ActionsScreen(),
                             MorePage.schedules => const SchedulesScreen(),
                             MorePage.observability =>
                               const ObservabilityScreen(),

@@ -104,6 +104,7 @@ _NewsSection _$NewsSectionFromJson(Map<String, dynamic> json) => _NewsSection(
   count: (json['count'] as num?)?.toInt() ?? 0,
   week: (json['week'] as num?)?.toInt() ?? 0,
   fresh: (json['new'] as num?)?.toInt() ?? 0,
+  must: (json['must'] as num?)?.toInt() ?? 0,
   top:
       (json['top'] as List<dynamic>?)
           ?.map((e) => NewsItem.fromJson(e as Map<String, dynamic>))
@@ -118,6 +119,7 @@ Map<String, dynamic> _$NewsSectionToJson(_NewsSection instance) =>
       'count': instance.count,
       'week': instance.week,
       'new': instance.fresh,
+      'must': instance.must,
       'top': instance.top.map((e) => e.toJson()).toList(),
     };
 

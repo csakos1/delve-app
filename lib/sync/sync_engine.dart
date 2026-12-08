@@ -186,6 +186,11 @@ class SyncEngine {
   /// `alerts.updated` events (C3): the firing alerts changed.
   Stream<AlertsUpdated> get alertsUpdates => _alertsController.stream;
 
+  final _actionsController = StreamController<ActionsUpdated>.broadcast();
+
+  /// `actions.updated` events (C4): a quick action's row changed.
+  Stream<ActionsUpdated> get actionsUpdates => _actionsController.stream;
+
   final _pushController = StreamController<Map<String, Object?>>.broadcast();
 
   /// `push` frames: a push's data on this socket (the desktop app, L3).
@@ -324,6 +329,7 @@ class SyncEngine {
     await _machineController.close();
     await _timelineController.close();
     await _alertsController.close();
+    await _actionsController.close();
     await _pushController.close();
   }
 
@@ -686,6 +692,9 @@ class SyncEngine {
           }
           for (final alerts in outcome.alerts) {
             _alertsController.add(alerts);
+          }
+          for (final actions in outcome.actions) {
+            _actionsController.add(actions);
           }
         }
         for (final err in outcome.errors) {

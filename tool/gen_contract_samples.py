@@ -32,6 +32,7 @@ from delve.screen import parse_context
 from delve.stt import Transcript, stt_out
 from delve.speech_text import plan_out
 from delve.speech_text import prepare as prepare_speech
+from delve import actions as ac
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -102,7 +103,8 @@ system_running = system_out(Parts(checked_at=t0, hermes_ok=True, hermes_version=
     hermes_detail=detail, hermes_unit={"active_state": "active", "active_since": 1792535518},
     llama_unit={"active_state": "active", "active_since": 1792537434, "inactive_since": 1792535668},
     llama_healthy=True, props=Props("Qwen3.8-27B", "IQ4_XS", 65536, 1, file="Qwen3.8-27B-UD-IQ4_XS.gguf", vision=True),
-    slot_busy=True, gen_tps=21.4, active_runs=1, queued_runs=1, gpus=gpus, presets=presets))
+    slot_busy=True, gen_tps=21.4, active_runs=1, queued_runs=1, gpus=gpus, presets=presets,
+    cpu_temp=54.9))
 system_stopped = system_out(Parts(checked_at=t0, hermes_ok=True, hermes_version="0.22.2",
     hermes_detail=detail, hermes_unit={"active_state": "active", "active_since": 1792535518},
     llama_unit={"active_state": "inactive", "active_since": 1792535325, "inactive_since": 1792535668},
@@ -194,6 +196,33 @@ al_rows = [
 alerts_list = {"data": [al.alert_out(r) for r in al_rows], "firing": 3, "unacked": 2,
                "severity": "alert", "updated_at": t0.isoformat()}
 al_resolved = al.resolved_entry(al_rows[1], t0)
+
+# C4: GET /api/v1/actions - the cache cleaned from the phone, a reboot asked the evening
+# before, Hermes restarted once and failed once; the boot report of the morning
+ac_cache_at = t0 - timedelta(minutes=12)
+ac_cache = ac.last_out(ac_cache_at, "pixel", "ok",
+                       detail={"removed": 143, "bytes": 2265595166, "left": 0})
+ac_cache_entry = ac.action_entry("pacman_cache", ac_cache_at, "pixel", "ok",
+                                 detail={"removed": 143, "bytes": 2265595166, "left": 0})
+ac_lasts = {
+    "hermes_restart": ac.last_out(t0 - timedelta(days=2), "pixel", "failed",
+                                  error="Failed to restart hermes-gateway.service: Transport endpoint is not connected"),
+    "smart_refresh": ac.last_out(t0 - timedelta(hours=3), "pixel", "ok",
+                                 detail={"smart_at": (t0 - timedelta(hours=3) + timedelta(seconds=40)).isoformat()}),
+    "pacman_cache": ac_cache,
+    "water_level": ac.last_out(t0 - timedelta(hours=5), "pixel", "started", detail={"job": "balaton-water"}),
+    "reboot": ac.last_out(t0 - timedelta(hours=14), "pixel", "ok",
+                          detail={"in_s": 10, "already": False, "boot_id": "5d8c1f0a-2b3e-4c7d-9e6f-0a1b2c3d4e5f",
+                                  "stopped_run": None}),
+}
+ac_list = {"data": [ac.action_out(n, ac_lasts.get(n), running=False) for n in ac.NAMES],
+           "runs": {"active": 1, "queued": 0}, "jobs": 2, "updated_at": t0.isoformat()}
+ac_preview = {"packages": 143, "bytes": 2265595166, "keep": 2, "busy": False}
+ac_booted = t0 - timedelta(hours=14) + timedelta(seconds=40)
+ac_boot = ac.boot_report_entry(ac_booted + timedelta(seconds=150), "8ea7721c-4790-4a12-a981-b52a87f45566",
+                               ac_booted, llama_s=72.0, llama_wanted=True, hermes_s=102.0,
+                               failed=["lcd-screen.service"], asked_by="pixel",
+                               asked_at=t0 - timedelta(hours=14), waited_s=95)
 
 # B4: schedules and the morning brief
 brief_sched = Schedule(id=uuid.UUID("7c1e9d2a-4b3f-4e5a-9c8d-1f2e3a4b5c6d"), kind="brief",
@@ -367,6 +396,14 @@ shapes = {
     "timeline_package": timeline_packages_row["detail"]["packages"][0],
     "timeline_incident": tl_by_kind["incident_opened"].detail,
     "timeline_alert": al_resolved.detail,
+    # the base keys only: an action's own fields (removed, bytes, ...) follow them
+    "timeline_action": ac.action_entry("hermes_restart", t0 - timedelta(days=2), "pixel", "ok").detail,
+    "timeline_boot_report": ac_boot.detail,
+    "actions": ac_list,
+    "action": ac_list["data"][2],
+    "action_last": ac_list["data"][2]["last"],
+    "action_one": {**ac_list["data"][2], "preview": ac_preview},
+    "action_preview": ac_preview,
     "alerts": alerts_list,
     "alert": alerts_list["data"][0],
     "machine": machine_view,
@@ -406,7 +443,7 @@ shapes = {
         "text_error": "robots"},
     "news_other": nw.other_out(n_other),
     "news_section": {"topic": "sailing", "name": "Sailing", "count": 4, "week": 14, "new": 2,
-                     "top": [n_item]},
+                     "must": 1, "top": [n_item]},
     "news_digest": {"top": [n_item, n_rel], "new": 12, "updated_at": t0.isoformat(), "state": "ok",
                     "sources": 41, "failing": 3, "weekly": {"count": 8}},
     "news_topic": nw.topic_out(n_topic, {"sources": 7, "items_24h": 5}),
@@ -504,6 +541,7 @@ events = {
     "machine.updated": {"state": "warn", "updated_at": t0.isoformat()},
     "timeline.updated": {"latest_id": 200, "updated_at": t0.isoformat()},
     "alerts.updated": {"firing": 3, "unacked": 2, "severity": "alert", "updated_at": t0.isoformat()},
+    "actions.updated": {"name": "pacman_cache", "updated_at": t0.isoformat()},
     "error": {"code": "thinking_route_not_applied", "ref_id": run.run_id, "message": "The thinking run did not use the thinking provider."},
 }
 for k, v in events.items():

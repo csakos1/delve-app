@@ -784,6 +784,38 @@ class DelveApi {
     Alert.fromJson,
   );
 
+  // --- quick actions (C4, API 32) -----------------------------------------
+
+  /// The quick actions with what each did last, and what a Hermes restart
+  /// or a reboot would end (the runs, the terminal commands running).
+  Future<ActionList> actions() async =>
+      _parse(await _json(ApiRoutes.actions), ActionList.fromJson);
+
+  /// One action; the package cache cleanup with its dry run (`preview`).
+  Future<ActionDetail> action(ActionName name) async => _parse(
+    await _json(
+      ApiRoutes.action,
+      params: {'name': name.wire},
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+    ActionDetail.fromJson,
+  );
+
+  /// Does [name] on the computer; the answer is its row with the new
+  /// `last`. [force]: although a run is active (a Hermes restart, a reboot
+  /// end it). 409 `run_active`, `busy` (pacman runs), `in_progress`,
+  /// `job_missing`, `not_installed`; 501 `not_supported`; 503, 502.
+  Future<ActionRow> runAction(ActionName name, {bool force = false}) async =>
+      _parse(
+        await _json(
+          ApiRoutes.runAction,
+          params: {'name': name.wire},
+          body: {if (force) 'force': true},
+          receiveTimeout: const Duration(seconds: 90),
+        ),
+        ActionRow.fromJson,
+      );
+
   // --- attachments (B6) ---------------------------------------------------
 
   /// Uploads one photo or file (the raw bytes, the type in `Content-Type`);

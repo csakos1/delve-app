@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../app/actions.dart';
 import '../../app/layout.dart';
 import '../../app/machine.dart';
 import '../../app/news.dart';
@@ -34,6 +35,9 @@ enum MorePage {
   system('system', Symbols.dns_rounded, Routes.system),
   machine('machine', Symbols.developer_board_rounded, Routes.machine),
   timeline('timeline', DelveIcons.history, Routes.timeline),
+
+  /// The quick actions (C4): restart, check, clean, reboot.
+  actions('actions', DelveIcons.actions, Routes.actions),
   schedules('schedules', Symbols.event_repeat_rounded, Routes.schedules),
   watches('watches', DelveIcons.watches, Routes.watches),
   news('news', NewsIcons.news, Routes.news),
@@ -58,6 +62,7 @@ enum MorePage {
     MorePage.system => l.moreSystem,
     MorePage.machine => l.moreMachine,
     MorePage.timeline => l.timelineTitle,
+    MorePage.actions => l.moreActions,
     MorePage.schedules => l.moreSchedules,
     MorePage.watches => l.moreWatches,
     MorePage.news => l.newsTitle,
@@ -73,6 +78,7 @@ enum MorePage {
     MorePage.system => l.moreSystemSub,
     MorePage.machine => l.moreMachineSub,
     MorePage.timeline => l.moreTimelineSub,
+    MorePage.actions => l.moreActionsSub,
     MorePage.schedules => l.moreSchedulesSub,
     MorePage.watches => l.moreWatchesSub,
     MorePage.news => l.moreNewsSub,
@@ -87,17 +93,20 @@ enum MorePage {
   /// Whether More lists it: the desktop's clipboard only with the desktop
   /// tools (it goes over SSH), Mirroring only on the phone, Machine only
   /// with a server that has the machine's state (API 26), Timeline only
-  /// with one that has the timeline (API 27).
+  /// with one that has the timeline (API 27), Actions only with one that
+  /// has the quick actions (API 32).
   bool shown({
     required PlatformCaps caps,
     required bool desktopTools,
     bool machine = true,
     bool timeline = true,
+    bool actions = true,
   }) => switch (this) {
     MorePage.clipboard => desktopTools,
     MorePage.mirroring => caps.notificationMirror,
     MorePage.machine => machine,
     MorePage.timeline => timeline,
+    MorePage.actions => actions,
     _ => true,
   };
 }
@@ -117,6 +126,7 @@ List<({String label, List<MorePage> pages})> moreSections(AppLocalizations l) =>
           MorePage.machine,
           MorePage.timeline,
           MorePage.observability,
+          MorePage.actions,
         ],
       ),
       (
@@ -215,6 +225,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
       quiet(ref.read(watchesProvider.notifier).refresh),
       quiet(ref.read(newsProvider.notifier).refresh),
       quiet(ref.read(personaProvider.notifier).refresh),
+      quiet(ref.read(actionsProvider.notifier).refresh),
       if (mirror) quiet(ref.read(mirrorProvider.notifier).refresh),
     ]);
     if (all && mounted) ref.invalidate(deviceInfoProvider);
@@ -239,6 +250,11 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
         MorePage.schedules => schedulesLine(
           l,
           ref.watch(schedulesProvider).items,
+          now,
+        ),
+        MorePage.actions => actionsLine(
+          l,
+          ref.watch(actionsProvider.select((v) => v.list)),
           now,
         ),
         MorePage.watches => watchesLine(l, ref.watch(watchesProvider).items),
@@ -269,6 +285,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     final tools = ref.watch(desktopToolsProvider);
     final machine = ref.watch(machineSupportedProvider);
     final timeline = ref.watch(timelineSupportedProvider);
+    final actions = ref.watch(actionsSupportedProvider);
     final now = DateTime.now();
     final children = <Widget>[];
     for (final section in moreSections(l)) {
@@ -279,6 +296,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
             desktopTools: tools,
             machine: machine,
             timeline: timeline,
+            actions: actions,
           ))
             page,
       ];

@@ -114,8 +114,8 @@ class TimelineEvent {
   /// `boot`, `backend_start`, `unit_down`, `unit_up`, `unit_failed`,
   /// `llama_stop`, `llama_start`, `llama_switch`, `llama_switch_failed`,
   /// `run_failed`, `schedule_missed`, `packages`, `incident_opened`,
-  /// `incident_closed`, `alert_firing`, `alert_resolved` (API 28) – or one
-  /// a newer server added.
+  /// `incident_closed`, `alert_firing`, `alert_resolved` (API 28), `action`,
+  /// `boot_report` (API 32) – or one a newer server added.
   final String kind;
 
   /// `system`, `llama`, `runs`, `packages`, `incidents`, `alerts`.
@@ -137,6 +137,16 @@ class TimelineEvent {
   TimelineAlert? get alert => kind == 'alert_firing' || kind == 'alert_resolved'
       ? TimelineAlert.fromJson(detail)
       : null;
+
+  /// [detail] read as a quick action's (an `action` row, C4); null for any
+  /// other row.
+  TimelineAction? get action =>
+      kind == 'action' ? TimelineAction.fromJson(detail) : null;
+
+  /// [detail] read as how the computer came up (a `boot_report` row, C4);
+  /// null for any other row.
+  TimelineBootReport? get bootReport =>
+      kind == 'boot_report' ? TimelineBootReport.fromJson(detail) : null;
 
   /// [detail] read as a transaction (a `packages` row).
   TimelinePackages get packages => TimelinePackages.fromJson(detail);
@@ -496,5 +506,109 @@ class TimelineIncident {
     'error': error,
     'first_seen': firstSeen,
     'last_seen': lastSeen,
+  };
+}
+
+/// `timeline_action` shape: the detail of an `action` row (C4, API 32) –
+/// which one, who asked, how it went; the action's own fields follow
+/// (pacman_cache: removed, bytes, left; reboot: in_s, …) and stay in
+/// [fields].
+@immutable
+class TimelineAction {
+  const TimelineAction({
+    this.action,
+    this.by,
+    this.result,
+    this.error,
+    this.fields = const {},
+  });
+
+  factory TimelineAction.fromJson(Map<String, Object?> json) => TimelineAction(
+    action: _string(json['action']),
+    by: _string(json['by']),
+    result: _string(json['result']),
+    error: _string(json['error']),
+    fields: {
+      for (final e in json.entries)
+        if (!_actionKeys.contains(e.key)) e.key: e.value,
+    },
+  );
+
+  static const _actionKeys = {'action', 'by', 'result', 'error'};
+
+  final String? action;
+  final String? by;
+
+  /// `ok`, `started`, `failed`.
+  final String? result;
+  final String? error;
+  final Map<String, Object?> fields;
+
+  Map<String, Object?> toJson() => {
+    'action': action,
+    'by': by,
+    'result': result,
+    'error': error,
+    ...fields,
+  };
+}
+
+/// `timeline_boot_report` shape: the detail of a `boot_report` row (C4, API
+/// 32) – in how many seconds after the boot the server saw llama-server and
+/// Hermes answer (null: not within [waitedS]), the units failed by then, and
+/// the device that asked for the reboot.
+@immutable
+class TimelineBootReport {
+  const TimelineBootReport({
+    this.bootId,
+    this.bootedAt,
+    this.llamaS,
+    this.llamaWanted = true,
+    this.hermesS,
+    this.failed = const [],
+    this.askedBy,
+    this.askedAt,
+    this.waitedS,
+  });
+
+  factory TimelineBootReport.fromJson(Map<String, Object?> json) =>
+      TimelineBootReport(
+        bootId: _string(json['boot_id']),
+        bootedAt: _date(json['booted_at']),
+        llamaS: _int(json['llama_s']),
+        llamaWanted: json['llama_wanted'] != false,
+        hermesS: _int(json['hermes_s']),
+        failed: [
+          if (json['failed'] case final List<Object?> units)
+            for (final u in units)
+              if (u is String) u,
+        ],
+        askedBy: _string(json['asked_by']),
+        askedAt: _date(json['asked_at']),
+        waitedS: _int(json['waited_s']),
+      );
+
+  final String? bootId;
+  final DateTime? bootedAt;
+  final int? llamaS;
+
+  /// False when llama-server was stopped on purpose (not waited for).
+  final bool llamaWanted;
+  final int? hermesS;
+  final List<String> failed;
+  final String? askedBy;
+  final DateTime? askedAt;
+  final int? waitedS;
+
+  Map<String, Object?> toJson() => {
+    'boot_id': bootId,
+    'booted_at': bootedAt?.toIso8601String(),
+    'llama_s': llamaS,
+    'llama_wanted': llamaWanted,
+    'hermes_s': hermesS,
+    'failed': failed,
+    'asked_by': askedBy,
+    'asked_at': askedAt?.toIso8601String(),
+    'waited_s': waitedS,
   };
 }

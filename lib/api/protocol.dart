@@ -51,6 +51,12 @@ const double kSttDefaultMaxS = 60;
 /// answer, cut up by the app.
 const int kTtsRevision = 31;
 
+/// The revision that has the quick actions (`GET /actions`, `POST
+/// /actions/{name}`, C4), the `boot` push, the CPU's temperature in `/system`
+/// and `must` in the News sections; with an older server More shows no
+/// Actions.
+const int kActionsRevision = 32;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -172,6 +178,11 @@ abstract final class ApiRoutes {
   static const alert = ('GET', '/api/v1/alerts/{alert_id}');
   static const ackAlert = ('POST', '/api/v1/alerts/{alert_id}/ack');
 
+  /// Quick actions (C4, API 32): the list, one with its preview, doing one.
+  static const actions = ('GET', '/api/v1/actions');
+  static const action = ('GET', '/api/v1/actions/{name}');
+  static const runAction = ('POST', '/api/v1/actions/{name}');
+
   /// Speech to text (V3a, API 30): the recording as the raw body (WAV) →
   /// `stt_result`.
   static const stt = ('POST', '/api/v1/stt');
@@ -255,6 +266,9 @@ abstract final class ApiRoutes {
     alerts,
     alert,
     ackAlert,
+    actions,
+    action,
+    runAction,
     stt,
     ttsPrepare,
     tts,

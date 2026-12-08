@@ -11780,6 +11780,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} new'**
   String chatNewBelow(int count);
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get moreActions;
+
+  /// No description provided for @moreActionsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart, check, clean, reboot'**
+  String get moreActionsSub;
+
+  /// No description provided for @actionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get actionsTitle;
+
+  /// No description provided for @actionsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the actions: {reason}'**
+  String actionsLoadFailed(String reason);
+
+  /// No description provided for @actionsSectionAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get actionsSectionAgent;
+
+  /// No description provided for @actionsSectionMachine.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer'**
+  String get actionsSectionMachine;
+
+  /// No description provided for @actionsSectionPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get actionsSectionPower;
+
+  /// No description provided for @actionHermesRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart Hermes'**
+  String get actionHermesRestart;
+
+  /// No description provided for @actionHermesRestartSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent\'s gateway starts again'**
+  String get actionHermesRestartSub;
+
+  /// No description provided for @actionUpdatesCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get actionUpdatesCheck;
+
+  /// No description provided for @actionUpdatesCheckSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The update check runs now; its card comes as usual'**
+  String get actionUpdatesCheckSub;
+
+  /// No description provided for @actionWaterLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the water level'**
+  String get actionWaterLevel;
+
+  /// No description provided for @actionWaterLevelSub.
+  ///
+  /// In en, this message translates to:
+  /// **'The water level is read now'**
+  String get actionWaterLevelSub;
+
+  /// No description provided for @actionSmartRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the disks'**
+  String get actionSmartRefresh;
+
+  /// No description provided for @actionSmartRefreshSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Every disk\'s SMART is read now, not at the next turn'**
+  String get actionSmartRefreshSub;
+
+  /// No description provided for @actionPacmanCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean the package cache'**
+  String get actionPacmanCache;
+
+  /// No description provided for @actionPacmanCacheSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Old packages leave pacman\'s cache; the newest two of each stay'**
+  String get actionPacmanCacheSub;
+
+  /// No description provided for @actionReboot.
+  ///
+  /// In en, this message translates to:
+  /// **'Reboot the computer'**
+  String get actionReboot;
+
+  /// No description provided for @actionRebootSub.
+  ///
+  /// In en, this message translates to:
+  /// **'It restarts 10 s later; a report comes when it is back'**
+  String get actionRebootSub;
+
+  /// No description provided for @actionRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running…'**
+  String get actionRunning;
+
+  /// No description provided for @actionLastDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · done'**
+  String actionLastDone(String time);
+
+  /// No description provided for @actionLastStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · started'**
+  String actionLastStarted(String time);
+
+  /// No description provided for @actionLastFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · failed'**
+  String actionLastFailed(String time);
+
+  /// No description provided for @actionLastCache.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · {size} freed'**
+  String actionLastCache(String time, String size);
+
+  /// No description provided for @actionRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get actionRun;
+
+  /// No description provided for @actionEndsRun.
+  ///
+  /// In en, this message translates to:
+  /// **'A run is in progress: it ends.'**
+  String get actionEndsRun;
+
+  /// No description provided for @actionQueuedWait.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 queued run waits until it is back.} other{{count} queued runs wait until it is back.}}'**
+  String actionQueuedWait(int count);
+
+  /// No description provided for @actionCacheChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking at the cache…'**
+  String get actionCacheChecking;
+
+  /// No description provided for @actionCachePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 package · {size} to free} other{{count} packages · {size} to free}}'**
+  String actionCachePreview(int count, String size);
+
+  /// No description provided for @actionCacheNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to remove: only the newest two of each package are there.'**
+  String get actionCacheNothing;
+
+  /// No description provided for @actionCacheUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer could not say what would go.'**
+  String get actionCacheUnknown;
+
+  /// No description provided for @actionBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'pacman is running – try again when it is done.'**
+  String get actionBusy;
+
+  /// No description provided for @actionRebootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reboot the computer?'**
+  String get actionRebootTitle;
+
+  /// No description provided for @actionRebootStops.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops:'**
+  String get actionRebootStops;
+
+  /// No description provided for @actionRebootRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{the run in progress} other{{count} runs in progress}}'**
+  String actionRebootRuns(int count);
+
+  /// No description provided for @actionRebootQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 queued run waits} other{{count} queued runs wait}}'**
+  String actionRebootQueued(int count);
+
+  /// No description provided for @actionRebootJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 command running in a terminal} other{{count} commands running in terminals}}'**
+  String actionRebootJobs(int count);
+
+  /// No description provided for @actionRebootTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'the terminal\'s tmux sessions'**
+  String get actionRebootTerminal;
+
+  /// No description provided for @actionRebootNoWake.
+  ///
+  /// In en, this message translates to:
+  /// **'If it does not come back, it cannot be woken from here.'**
+  String get actionRebootNoWake;
+
+  /// No description provided for @actionRebootHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to reboot'**
+  String get actionRebootHold;
+
+  /// No description provided for @actionRebootHolding.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep holding…'**
+  String get actionRebootHolding;
+
+  /// No description provided for @actionDoneHermes.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes restarted'**
+  String get actionDoneHermes;
+
+  /// No description provided for @actionDoneUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Update check started'**
+  String get actionDoneUpdates;
+
+  /// No description provided for @actionDoneWater.
+  ///
+  /// In en, this message translates to:
+  /// **'Water level check started'**
+  String get actionDoneWater;
+
+  /// No description provided for @actionDoneSmart.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk check started'**
+  String get actionDoneSmart;
+
+  /// No description provided for @actionDoneCache.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing to remove} =1{1 package removed · {size} freed} other{{count} packages removed · {size} freed}}'**
+  String actionDoneCache(int count, String size);
+
+  /// No description provided for @actionDoneReboot.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebooting in {seconds} s – a report comes when it is back'**
+  String actionDoneReboot(int seconds);
+
+  /// No description provided for @actionDoneRebootAlready.
+  ///
+  /// In en, this message translates to:
+  /// **'A reboot is already on its way'**
+  String get actionDoneRebootAlready;
+
+  /// No description provided for @actionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} failed: {reason}'**
+  String actionFailed(String name, String reason);
+
+  /// No description provided for @actionRunStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'A run started meanwhile – open it again to decide.'**
+  String get actionRunStarted;
+
+  /// No description provided for @actionInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'It is already running.'**
+  String get actionInProgress;
+
+  /// No description provided for @actionJobMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The agent has no such cron job.'**
+  String get actionJobMissing;
+
+  /// No description provided for @actionNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up on the computer: {reason}'**
+  String actionNotInstalled(String reason);
+
+  /// No description provided for @moreLineAction.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · {what}'**
+  String moreLineAction(String time, String what);
+
+  /// No description provided for @moreLineActionHermes.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes restarted'**
+  String get moreLineActionHermes;
+
+  /// No description provided for @moreLineActionUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'updates checked'**
+  String get moreLineActionUpdates;
+
+  /// No description provided for @moreLineActionWater.
+  ///
+  /// In en, this message translates to:
+  /// **'water level read'**
+  String get moreLineActionWater;
+
+  /// No description provided for @moreLineActionSmart.
+  ///
+  /// In en, this message translates to:
+  /// **'disks checked'**
+  String get moreLineActionSmart;
+
+  /// No description provided for @moreLineActionCache.
+  ///
+  /// In en, this message translates to:
+  /// **'cache cleaned'**
+  String get moreLineActionCache;
+
+  /// No description provided for @moreLineActionReboot.
+  ///
+  /// In en, this message translates to:
+  /// **'rebooted'**
+  String get moreLineActionReboot;
+
+  /// No description provided for @moreLineActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{what} failed'**
+  String moreLineActionFailed(String what);
+
+  /// No description provided for @moreLineMust.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} must-read'**
+  String moreLineMust(int count);
+
+  /// No description provided for @systemCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU'**
+  String get systemCpu;
 }
 
 class _AppLocalizationsDelegate

@@ -7573,4 +7573,271 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatNewBelow(int count) {
     return '$count new';
   }
+
+  @override
+  String get moreActions => 'Actions';
+
+  @override
+  String get moreActionsSub => 'Restart, check, clean, reboot';
+
+  @override
+  String get actionsTitle => 'Actions';
+
+  @override
+  String actionsLoadFailed(String reason) {
+    return 'Couldn\'t load the actions: $reason';
+  }
+
+  @override
+  String get actionsSectionAgent => 'Agent';
+
+  @override
+  String get actionsSectionMachine => 'Computer';
+
+  @override
+  String get actionsSectionPower => 'Power';
+
+  @override
+  String get actionHermesRestart => 'Restart Hermes';
+
+  @override
+  String get actionHermesRestartSub => 'The agent\'s gateway starts again';
+
+  @override
+  String get actionUpdatesCheck => 'Check for updates';
+
+  @override
+  String get actionUpdatesCheckSub =>
+      'The update check runs now; its card comes as usual';
+
+  @override
+  String get actionWaterLevel => 'Read the water level';
+
+  @override
+  String get actionWaterLevelSub => 'The water level is read now';
+
+  @override
+  String get actionSmartRefresh => 'Check the disks';
+
+  @override
+  String get actionSmartRefreshSub =>
+      'Every disk\'s SMART is read now, not at the next turn';
+
+  @override
+  String get actionPacmanCache => 'Clean the package cache';
+
+  @override
+  String get actionPacmanCacheSub =>
+      'Old packages leave pacman\'s cache; the newest two of each stay';
+
+  @override
+  String get actionReboot => 'Reboot the computer';
+
+  @override
+  String get actionRebootSub =>
+      'It restarts 10 s later; a report comes when it is back';
+
+  @override
+  String get actionRunning => 'Running…';
+
+  @override
+  String actionLastDone(String time) {
+    return '$time · done';
+  }
+
+  @override
+  String actionLastStarted(String time) {
+    return '$time · started';
+  }
+
+  @override
+  String actionLastFailed(String time) {
+    return '$time · failed';
+  }
+
+  @override
+  String actionLastCache(String time, String size) {
+    return '$time · $size freed';
+  }
+
+  @override
+  String get actionRun => 'Run';
+
+  @override
+  String get actionEndsRun => 'A run is in progress: it ends.';
+
+  @override
+  String actionQueuedWait(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count queued runs wait until it is back.',
+      one: '1 queued run waits until it is back.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get actionCacheChecking => 'Looking at the cache…';
+
+  @override
+  String actionCachePreview(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packages · $size to free',
+      one: '1 package · $size to free',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get actionCacheNothing =>
+      'Nothing to remove: only the newest two of each package are there.';
+
+  @override
+  String get actionCacheUnknown => 'The computer could not say what would go.';
+
+  @override
+  String get actionBusy => 'pacman is running – try again when it is done.';
+
+  @override
+  String get actionRebootTitle => 'Reboot the computer?';
+
+  @override
+  String get actionRebootStops => 'This stops:';
+
+  @override
+  String actionRebootRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs in progress',
+      one: 'the run in progress',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String actionRebootQueued(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count queued runs wait',
+      one: '1 queued run waits',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String actionRebootJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commands running in terminals',
+      one: '1 command running in a terminal',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get actionRebootTerminal => 'the terminal\'s tmux sessions';
+
+  @override
+  String get actionRebootNoWake =>
+      'If it does not come back, it cannot be woken from here.';
+
+  @override
+  String get actionRebootHold => 'Hold to reboot';
+
+  @override
+  String get actionRebootHolding => 'Keep holding…';
+
+  @override
+  String get actionDoneHermes => 'Hermes restarted';
+
+  @override
+  String get actionDoneUpdates => 'Update check started';
+
+  @override
+  String get actionDoneWater => 'Water level check started';
+
+  @override
+  String get actionDoneSmart => 'Disk check started';
+
+  @override
+  String actionDoneCache(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packages removed · $size freed',
+      one: '1 package removed · $size freed',
+      zero: 'Nothing to remove',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String actionDoneReboot(int seconds) {
+    return 'Rebooting in $seconds s – a report comes when it is back';
+  }
+
+  @override
+  String get actionDoneRebootAlready => 'A reboot is already on its way';
+
+  @override
+  String actionFailed(String name, String reason) {
+    return '$name failed: $reason';
+  }
+
+  @override
+  String get actionRunStarted =>
+      'A run started meanwhile – open it again to decide.';
+
+  @override
+  String get actionInProgress => 'It is already running.';
+
+  @override
+  String get actionJobMissing => 'The agent has no such cron job.';
+
+  @override
+  String actionNotInstalled(String reason) {
+    return 'Not set up on the computer: $reason';
+  }
+
+  @override
+  String moreLineAction(String time, String what) {
+    return '$time · $what';
+  }
+
+  @override
+  String get moreLineActionHermes => 'Hermes restarted';
+
+  @override
+  String get moreLineActionUpdates => 'updates checked';
+
+  @override
+  String get moreLineActionWater => 'water level read';
+
+  @override
+  String get moreLineActionSmart => 'disks checked';
+
+  @override
+  String get moreLineActionCache => 'cache cleaned';
+
+  @override
+  String get moreLineActionReboot => 'rebooted';
+
+  @override
+  String moreLineActionFailed(String what) {
+    return '$what failed';
+  }
+
+  @override
+  String moreLineMust(int count) {
+    return '$count must-read';
+  }
+
+  @override
+  String get systemCpu => 'CPU';
 }

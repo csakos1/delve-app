@@ -354,6 +354,30 @@ reached over Tailscale only.
   button; a row pointing at the Machine screen itself opens nothing. The Timeline has an
   **Alerts** chip (`category=alerts`): `alert_firing` with the warning icon in its
   severity's colour, `alert_resolved` with a tick; a row opens where the alert points.
+- Quick actions (C4, backend API 32 – `kActionsRevision`; nothing of them with an older
+  server): **More → Actions** (`lib/ui/screens/actions_screen.dart`,
+  `lib/app/actions.dart`, `lib/ui/widgets/actions_ui.dart`; on the desktop an area of the
+  rail closing the machine's group, no Ctrl+digit) – what the app may ask the computer to
+  do without the model, in three cards: the agent (Restart Hermes, Check for updates,
+  Read the water level), the computer (Check the disks – SMART now –, Clean the package
+  cache) and power (Reboot the computer). A row says what it did last (“17:05 · 2.3 GB
+  freed”, “· started”, “· failed” in the warning colour), before the first time what it
+  does; a spinner while it runs. A tap opens its sheet (a dialog on the desktop): what
+  it does, what it would end (an active run: the server ends it – `force` –, queued runs
+  wait), Run. The cache cleanup shows its dry run first (`GET /actions/pacman_cache`:
+  “143 packages · 2.3 GB to free”; nothing to remove or pacman running: no Run). The
+  reboot lists what stops (the run in progress, queued runs, the commands running in
+  terminals, the tmux sessions), says that it cannot be woken from here, and is held:
+  **Hold to reboot** fills for 1.5 s (`charge`, then `fire`), let go before and it
+  empties. The answer is a snackbar (`confirm` / `reject`); a run that started after the
+  sheet opened is said, not forced. The list is read again on `actions.updated`; More's
+  tile says the one done last (“17:05 · cache cleaned”; a failed one in the warning
+  colour). After a boot the push `system` / `boot` shows the backend's title and body on
+  the **System** channel (one per computer) and opens the Timeline, where `action` and
+  `boot_report` rows have their own icons. With API 32 More's System line has the CPU's
+  temperature (else the hottest GPU's), the System screen's GPU card a CPU row, and the
+  News line the day's must-reads (`must` of the sections). The Machine screen's log sheet
+  is read again every 10 s while open and has Copy (N666).
   The Machine card's Timeline row keeps its word and colour while the newest row's alert
   fires, any other warning or alert for 24 hours (`timelineRowSpeaks`, N702). The morning
   brief shows the alerts it was written with – “2 active alerts · GPU 1 is at 91 °C,

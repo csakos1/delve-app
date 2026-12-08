@@ -123,6 +123,14 @@ void main() {
           'timeline_package': (j) => TimelinePackage.fromJson(j).toJson(),
           'timeline_incident': (j) => TimelineIncident.fromJson(j).toJson(),
           'timeline_alert': (j) => TimelineAlert.fromJson(j).toJson(),
+          'timeline_action': (j) => TimelineAction.fromJson(j).toJson(),
+          'timeline_boot_report': (j) =>
+              TimelineBootReport.fromJson(j).toJson(),
+          'actions': (j) => ActionList.fromJson(j).toJson(),
+          'action': (j) => ActionRow.fromJson(j).toJson(),
+          'action_last': (j) => ActionLast.fromJson(j).toJson(),
+          'action_one': (j) => ActionDetail.fromJson(j).toJson(),
+          'action_preview': (j) => ActionPreview.fromJson(j).toJson(),
           'alerts': (j) => AlertList.fromJson(j).toJson(),
           'alert': (j) => Alert.fromJson(j).toJson(),
           'brief_alert': (j) => BriefAlert.fromJson(j).toJson(),
@@ -524,6 +532,43 @@ void main() {
       );
       final up = ev as AlertsUpdated;
       expect((up.firing, up.unacked, up.severity), (3, 2, 'alert'));
+    });
+
+    test('quick actions keep their values (C4)', () {
+      final list = ActionList.fromJson(obj(sampleShapes['actions']));
+      expect(list.actions.map((a) => a.action), ActionName.values);
+      expect((list.activeRuns, list.queuedRuns, list.jobs), (1, 0, 2));
+      final cache = list.of(ActionName.pacmanCache)!;
+      expect(
+        (cache.last!.result, cache.last!.removed, cache.last!.bytes),
+        (ActionResult.ok, 143, 2265595166),
+      );
+      expect(list.latest!.action, ActionName.pacmanCache);
+      expect(list.of(ActionName.updatesCheck)!.last, isNull);
+      final failed = list.of(ActionName.hermesRestart)!.last!;
+      expect(failed.result, ActionResult.failed);
+      expect(failed.error, startsWith('Failed to restart'));
+      expect(list.of(ActionName.reboot)!.last!.inS, 10);
+      final one = ActionDetail.fromJson(obj(sampleShapes['action_one']));
+      expect((one.preview!.packages, one.preview!.busy), (143, false));
+      expect(ActionName.reboot.endsARun, isTrue);
+      expect(ActionName.of('rm -rf'), isNull);
+      final boot = TimelineBootReport.fromJson(
+        obj(sampleShapes['timeline_boot_report']),
+      );
+      // a record compares its list by identity: the list on its own
+      expect((boot.llamaS, boot.hermesS, boot.askedBy), (72, 102, 'pixel'));
+      expect(boot.failed, ['lcd-screen.service']);
+      final system = SystemInfo.fromJson(obj(sampleShapes['system']));
+      expect(system.cpu!.tempC, 54.9);
+      final section = NewsSection.fromJson(obj(sampleShapes['news_section']));
+      expect(section.must, 1);
+      final ev = ServerEvent.fromData(
+        'actions.updated',
+        1,
+        obj(sampleEvents['actions.updated']),
+      );
+      expect((ev as ActionsUpdated).name, 'pacman_cache');
     });
 
     test('nested approval of a tool step has the approval keys', () {

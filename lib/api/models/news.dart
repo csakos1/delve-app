@@ -87,8 +87,9 @@ abstract class NewsOther with _$NewsOther {
 
 /// `news_section` (API 17-18): one topic of the News page's All view - of
 /// its stories scored 5 or more [count] of the last 24 hours, [week] of the
-/// last 7 days, [fresh] the unread ones of the last 24 hours, and [top] the
-/// best 3 of the last 24 hours (read ones too).
+/// last 7 days, [fresh] the unread ones of the last 24 hours, [must] the
+/// must-reads (scored 9) of the last 24 hours (API 32; 0 from an older
+/// server), and [top] the best 3 of the last 24 hours (read ones too).
 @freezed
 abstract class NewsSection with _$NewsSection {
   const factory NewsSection({
@@ -97,6 +98,7 @@ abstract class NewsSection with _$NewsSection {
     @Default(0) int count,
     @Default(0) int week,
     @JsonKey(name: 'new') @Default(0) int fresh,
+    @Default(0) int must,
     @Default(<NewsItem>[]) List<NewsItem> top,
   }) = _NewsSection;
 

@@ -243,6 +243,19 @@ NotificationSpec modelSwitchNotification(
   actions: [NotifyAction(NotifyActions.open, l.notifyOpen, opensApp: true)],
 );
 
+/// How the computer came up after a boot (C4): the backend's title and
+/// body; one per computer (a new boot replaces it). Open leads to the
+/// Timeline.
+NotificationSpec bootNotification(AppLocalizations l, BootPush p) =>
+    NotificationSpec(
+      id: notificationId('system:boot'),
+      channel: NotifyChannel.system,
+      title: p.title,
+      body: p.body ?? '',
+      payload: const PushTarget(kind: 'boot').encode(),
+      actions: [NotifyAction(NotifyActions.open, l.notifyOpen, opensApp: true)],
+    );
+
 /// “✓ Finished in 2:14” / “✗ Exit 1 after 2:14”; the command (when the push
 /// carries it), then where it ran – “delve-1 · ~/delve-app” – and its last
 /// progress note. One per command; Open leads to the Terminal.

@@ -668,4 +668,11 @@ abstract final class DelveIcons {
 
   /// The timeline (C2): a package transaction's row.
   static const IconData packages = Symbols.inventory_2_rounded;
+
+  /// The quick actions (C4): More's tile and the desktop's area, and the
+  /// actions that need an icon of their own.
+  static const IconData actions = Symbols.bolt_rounded;
+  static const IconData reboot = Symbols.restart_alt_rounded;
+  static const IconData cleanup = Symbols.cleaning_services_rounded;
+  static const IconData disk = Symbols.hard_drive_rounded;
 }

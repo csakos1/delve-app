@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/actions.dart';
 import '../../app/inbox.dart';
 import '../../app/machine.dart';
 import '../../app/platform.dart';
@@ -44,6 +45,8 @@ class DesktopRail extends ConsumerWidget {
     final machineOn = ref.watch(machineSupportedProvider);
     // Timeline only with a server that has the timeline (API 27)
     final timelineOn = ref.watch(timelineSupportedProvider);
+    // Actions only with a server that has them (API 32)
+    final actionsOn = ref.watch(actionsSupportedProvider);
     final selected = DesktopArea.of(location);
     final groups = [
       for (final g in DesktopArea.groups)
@@ -52,7 +55,8 @@ class DesktopRail extends ConsumerWidget {
             if ((!a.tool || tools) &&
                 (a != DesktopArea.inbox || inboxOn) &&
                 (a != DesktopArea.machine || machineOn) &&
-                (a != DesktopArea.timeline || timelineOn))
+                (a != DesktopArea.timeline || timelineOn) &&
+                (a != DesktopArea.actions || actionsOn))
               a,
         ],
     ].where((g) => g.isNotEmpty).toList();

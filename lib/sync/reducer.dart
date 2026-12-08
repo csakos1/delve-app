@@ -37,6 +37,9 @@ class ReduceOutcome {
 
   /// `alerts.updated` in order (nothing stored).
   final List<AlertsUpdated> alerts = [];
+
+  /// `actions.updated` in order (nothing stored).
+  final List<ActionsUpdated> actions = [];
   final List<ServerError> errors = [];
   final List<UnknownEvent> unknown = [];
 }
@@ -292,6 +295,8 @@ class EventReducer {
         outcome.timeline.add(timeline);
       case final AlertsUpdated alerts:
         outcome.alerts.add(alerts);
+      case final ActionsUpdated actions:
+        outcome.actions.add(actions);
 
       case final ServerError error:
         outcome.errors.add(error);

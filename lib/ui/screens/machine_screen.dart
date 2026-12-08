@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -10,6 +11,7 @@ import '../../app/alerts.dart';
 import '../../app/layout.dart';
 import '../../app/machine.dart';
 import '../../app/timeline.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart';
@@ -742,11 +744,19 @@ class ErrorsCard extends ConsumerWidget {
 /// A sheet's frame: the title (a unit's or a drive's name, mono) with the
 /// close button, then [child].
 class _Sheet extends StatelessWidget {
-  const _Sheet({required this.title, required this.child, this.subtitle});
+  const _Sheet({
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.actions = const [],
+  });
 
   final String title;
   final String? subtitle;
   final Widget child;
+
+  /// Buttons before the close button (the log's Copy).
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -788,6 +798,7 @@ class _Sheet extends StatelessWidget {
                     ],
                   ),
                 ),
+                ...actions,
                 IconButton(
                   key: const Key('machine.sheet.close'),
                   tooltip: l.close,
@@ -843,28 +854,76 @@ Future<void> showMachineLog(
   width: DelveDesktop.detailColumn,
 );
 
+/// How often an open log sheet reads the unit's journal again (C4, N666).
+const Duration kMachineLogRefresh = Duration(seconds: 10);
+
+/// A log as text, one line each: the time, then the message (Copy).
+String machineLogText(MachineLog log) => [
+  for (final line in log.lines)
+    [
+      if (line.at case final at?) DateFormat('HH:mm:ss').format(at.toLocal()),
+      line.message,
+    ].join('  '),
+].join('\n');
+
 /// The last lines of one unit's journal, the newest at the bottom (where
 /// the sheet opens): the time, then the message – mono, wrapped; warnings
-/// and errors in their colour.
-class MachineLogSheet extends ConsumerWidget {
+/// and errors in their colour. Read again every [kMachineLogRefresh] while
+/// open (the lines shown stay until the new ones come); Copy takes them all
+/// (C4, N666).
+class MachineLogSheet extends ConsumerStatefulWidget {
   const MachineLogSheet({super.key, required this.scope, required this.unit});
 
   final String scope;
   final String unit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MachineLogSheet> createState() => _MachineLogSheetState();
+}
+
+class _MachineLogSheetState extends ConsumerState<MachineLogSheet> {
+  Timer? _again;
+
+  ({String scope, String unit}) get _key =>
+      (scope: widget.scope, unit: widget.unit);
+
+  @override
+  void initState() {
+    super.initState();
+    _again = Timer.periodic(kMachineLogRefresh, (_) {
+      if (mounted) ref.invalidate(machineLogProvider(_key));
+    });
+  }
+
+  @override
+  void dispose() {
+    _again?.cancel();
+    super.dispose();
+  }
+
+  void _copy(MachineLog log) {
+    unawaited(Clipboard.setData(ClipboardData(text: machineLogText(log))));
+    context.haptic(HapticRecipe.copy);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final log = ref.watch(machineLogProvider((scope: scope, unit: unit)));
+    final scope = widget.scope;
+    final unit = widget.unit;
+    final log = ref.watch(machineLogProvider(_key));
     final muted = context.text.bodyMedium!.copyWith(
       color: context.delve.textMuted,
     );
-    final Widget body = switch (log) {
-      AsyncData(:final value) when value.lines.isEmpty => Padding(
+    // a reload keeps what was shown (it comes back as loading with it)
+    final shown = log.value;
+    final error = log.error;
+    final Widget body = switch (shown) {
+      final value? when value.lines.isEmpty => Padding(
         padding: const EdgeInsets.symmetric(vertical: DelveTokens.space4),
         child: Text(l.machineLogEmpty, style: muted),
       ),
-      AsyncData(:final value) => ListView.builder(
+      final value? => ListView.builder(
         key: const Key('machine.log.lines'),
         shrinkWrap: true,
         reverse: true,
@@ -872,7 +931,7 @@ class MachineLogSheet extends ConsumerWidget {
         itemBuilder: (context, i) =>
             _LogLine(line: value.lines[value.lines.length - 1 - i]),
       ),
-      AsyncError(:final error) => Padding(
+      null when error != null => Padding(
         padding: const EdgeInsets.symmetric(vertical: DelveTokens.space4),
         child: Text(
           switch (error) {
@@ -892,7 +951,20 @@ class MachineLogSheet extends ConsumerWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.8,
       ),
-      child: _Sheet(title: unit, subtitle: _scopeName(l, scope), child: body),
+      child: _Sheet(
+        title: unit,
+        subtitle: _scopeName(l, scope),
+        actions: [
+          if (shown case final value? when value.lines.isNotEmpty)
+            IconButton(
+              key: const Key('machine.log.copy'),
+              tooltip: l.copy,
+              onPressed: () => _copy(value),
+              icon: const SymbolIcon(DelveIcons.copy),
+            ),
+        ],
+        child: body,
+      ),
     );
   }
 }

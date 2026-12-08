@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../api/models/models.dart';
+import '../../app/actions.dart';
 import '../../app/approvals.dart';
 import '../../app/chat_list.dart';
 import '../../app/inbox.dart';
@@ -506,13 +507,15 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
     final inbox = ref.watch(inboxSupportedProvider);
     final machine = ref.watch(machineSupportedProvider);
     final timeline = ref.watch(timelineSupportedProvider);
+    final actions = ref.watch(actionsSupportedProvider);
     final places = ref.read(desktopPlacesProvider);
     return [
       for (final a in DesktopArea.values)
         if ((!a.tool || tools) &&
             (a != DesktopArea.inbox || inbox) &&
             (a != DesktopArea.machine || machine) &&
-            (a != DesktopArea.timeline || timeline))
+            (a != DesktopArea.timeline || timeline) &&
+            (a != DesktopArea.actions || actions))
           PaletteEntry(
             id: 'area.${a.name}',
             group: group,

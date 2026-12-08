@@ -13,7 +13,9 @@ import '../widgets/page_scaffolds.dart';
 /// server that has the machine's state (API 26, `machineSupportedProvider`);
 /// it has no digit – the rail and the palette lead there. The Timeline (C2)
 /// is an area of its own under it, only with a server that has the timeline
-/// (API 27, `timelineSupportedProvider`), without a digit as well.
+/// (API 27, `timelineSupportedProvider`), without a digit as well. Actions
+/// (C4) closes the machine's group, only with a server that has them (API
+/// 32, `actionsSupportedProvider`), without a digit.
 enum DesktopArea {
   inbox(DelveIcons.inbox, Routes.inbox, digit: '1'),
   chats(DelveIcons.chats, Routes.chats, digit: '2'),
@@ -26,6 +28,7 @@ enum DesktopArea {
   machine(DelveIcons.machine, Routes.machine),
   timeline(DelveIcons.history, Routes.timeline),
   observability(DelveIcons.observability, Routes.observability),
+  actions(DelveIcons.actions, Routes.actions),
   terminal(DelveIcons.terminal, Routes.terminal, digit: '9', tool: true),
   files(DelveIcons.files, Routes.files, digit: '0', tool: true),
   about(DelveIcons.person, Routes.about),
@@ -50,7 +53,7 @@ enum DesktopArea {
   static const List<List<DesktopArea>> groups = [
     [inbox, chats, approvals],
     [dashboard, news, watches, schedules],
-    [system, machine, timeline, observability],
+    [system, machine, timeline, observability, actions],
     [terminal, files],
   ];
   static const List<DesktopArea> foot = [about, settings];
@@ -67,6 +70,7 @@ enum DesktopArea {
     machine => l.moreMachine,
     timeline => l.timelineTitle,
     observability => l.moreObservability,
+    actions => l.moreActions,
     terminal => l.navTerminal,
     files => l.navFiles,
     about => l.moreAbout,

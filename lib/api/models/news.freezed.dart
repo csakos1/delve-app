@@ -903,7 +903,7 @@ as DateTime?,
 /// @nodoc
 mixin _$NewsSection {
 
- String get topic; String get name; int get count; int get week;@JsonKey(name: 'new') int get fresh; List<NewsItem> get top;
+ String get topic; String get name; int get count; int get week;@JsonKey(name: 'new') int get fresh; int get must; List<NewsItem> get top;
 /// Create a copy of NewsSection
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -916,16 +916,16 @@ $NewsSectionCopyWith<NewsSection> get copyWith => _$NewsSectionCopyWithImpl<News
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is NewsSection&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.name, name) || other.name == name)&&(identical(other.count, count) || other.count == count)&&(identical(other.week, week) || other.week == week)&&(identical(other.fresh, fresh) || other.fresh == fresh)&&const DeepCollectionEquality().equals(other.top, top));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NewsSection&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.name, name) || other.name == name)&&(identical(other.count, count) || other.count == count)&&(identical(other.week, week) || other.week == week)&&(identical(other.fresh, fresh) || other.fresh == fresh)&&(identical(other.must, must) || other.must == must)&&const DeepCollectionEquality().equals(other.top, top));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,topic,name,count,week,fresh,const DeepCollectionEquality().hash(top));
+int get hashCode => Object.hash(runtimeType,topic,name,count,week,fresh,must,const DeepCollectionEquality().hash(top));
 
 @override
 String toString() {
-  return 'NewsSection(topic: $topic, name: $name, count: $count, week: $week, fresh: $fresh, top: $top)';
+  return 'NewsSection(topic: $topic, name: $name, count: $count, week: $week, fresh: $fresh, must: $must, top: $top)';
 }
 
 
@@ -936,7 +936,7 @@ abstract mixin class $NewsSectionCopyWith<$Res>  {
   factory $NewsSectionCopyWith(NewsSection value, $Res Function(NewsSection) _then) = _$NewsSectionCopyWithImpl;
 @useResult
 $Res call({
- String topic, String name, int count, int week,@JsonKey(name: 'new') int fresh, List<NewsItem> top
+ String topic, String name, int count, int week,@JsonKey(name: 'new') int fresh, int must, List<NewsItem> top
 });
 
 
@@ -953,13 +953,14 @@ class _$NewsSectionCopyWithImpl<$Res>
 
 /// Create a copy of NewsSection
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? topic = null,Object? name = null,Object? count = null,Object? week = null,Object? fresh = null,Object? top = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? topic = null,Object? name = null,Object? count = null,Object? week = null,Object? fresh = null,Object? must = null,Object? top = null,}) {
   return _then(_self.copyWith(
 topic: null == topic ? _self.topic : topic // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
 as int,week: null == week ? _self.week : week // ignore: cast_nullable_to_non_nullable
 as int,fresh: null == fresh ? _self.fresh : fresh // ignore: cast_nullable_to_non_nullable
+as int,must: null == must ? _self.must : must // ignore: cast_nullable_to_non_nullable
 as int,top: null == top ? _self.top : top // ignore: cast_nullable_to_non_nullable
 as List<NewsItem>,
   ));
@@ -1046,10 +1047,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String topic,  String name,  int count,  int week, @JsonKey(name: 'new')  int fresh,  List<NewsItem> top)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String topic,  String name,  int count,  int week, @JsonKey(name: 'new')  int fresh,  int must,  List<NewsItem> top)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _NewsSection() when $default != null:
-return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.top);case _:
+return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.must,_that.top);case _:
   return orElse();
 
 }
@@ -1067,10 +1068,10 @@ return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String topic,  String name,  int count,  int week, @JsonKey(name: 'new')  int fresh,  List<NewsItem> top)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String topic,  String name,  int count,  int week, @JsonKey(name: 'new')  int fresh,  int must,  List<NewsItem> top)  $default,) {final _that = this;
 switch (_that) {
 case _NewsSection():
-return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.top);case _:
+return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.must,_that.top);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1087,10 +1088,10 @@ return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String topic,  String name,  int count,  int week, @JsonKey(name: 'new')  int fresh,  List<NewsItem> top)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String topic,  String name,  int count,  int week, @JsonKey(name: 'new')  int fresh,  int must,  List<NewsItem> top)?  $default,) {final _that = this;
 switch (_that) {
 case _NewsSection() when $default != null:
-return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.top);case _:
+return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.must,_that.top);case _:
   return null;
 
 }
@@ -1102,7 +1103,7 @@ return $default(_that.topic,_that.name,_that.count,_that.week,_that.fresh,_that.
 @JsonSerializable()
 
 class _NewsSection implements NewsSection {
-  const _NewsSection({required this.topic, required this.name, this.count = 0, this.week = 0, @JsonKey(name: 'new') this.fresh = 0, final  List<NewsItem> top = const <NewsItem>[]}): _top = top;
+  const _NewsSection({required this.topic, required this.name, this.count = 0, this.week = 0, @JsonKey(name: 'new') this.fresh = 0, this.must = 0, final  List<NewsItem> top = const <NewsItem>[]}): _top = top;
   factory _NewsSection.fromJson(Map<String, dynamic> json) => _$NewsSectionFromJson(json);
 
 @override final  String topic;
@@ -1110,6 +1111,7 @@ class _NewsSection implements NewsSection {
 @override@JsonKey() final  int count;
 @override@JsonKey() final  int week;
 @override@JsonKey(name: 'new') final  int fresh;
+@override@JsonKey() final  int must;
  final  List<NewsItem> _top;
 @override@JsonKey() List<NewsItem> get top {
   if (_top is EqualUnmodifiableListView) return _top;
@@ -1131,16 +1133,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _NewsSection&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.name, name) || other.name == name)&&(identical(other.count, count) || other.count == count)&&(identical(other.week, week) || other.week == week)&&(identical(other.fresh, fresh) || other.fresh == fresh)&&const DeepCollectionEquality().equals(other._top, _top));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _NewsSection&&(identical(other.topic, topic) || other.topic == topic)&&(identical(other.name, name) || other.name == name)&&(identical(other.count, count) || other.count == count)&&(identical(other.week, week) || other.week == week)&&(identical(other.fresh, fresh) || other.fresh == fresh)&&(identical(other.must, must) || other.must == must)&&const DeepCollectionEquality().equals(other._top, _top));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,topic,name,count,week,fresh,const DeepCollectionEquality().hash(_top));
+int get hashCode => Object.hash(runtimeType,topic,name,count,week,fresh,must,const DeepCollectionEquality().hash(_top));
 
 @override
 String toString() {
-  return 'NewsSection(topic: $topic, name: $name, count: $count, week: $week, fresh: $fresh, top: $top)';
+  return 'NewsSection(topic: $topic, name: $name, count: $count, week: $week, fresh: $fresh, must: $must, top: $top)';
 }
 
 
@@ -1151,7 +1153,7 @@ abstract mixin class _$NewsSectionCopyWith<$Res> implements $NewsSectionCopyWith
   factory _$NewsSectionCopyWith(_NewsSection value, $Res Function(_NewsSection) _then) = __$NewsSectionCopyWithImpl;
 @override @useResult
 $Res call({
- String topic, String name, int count, int week,@JsonKey(name: 'new') int fresh, List<NewsItem> top
+ String topic, String name, int count, int week,@JsonKey(name: 'new') int fresh, int must, List<NewsItem> top
 });
 
 
@@ -1168,13 +1170,14 @@ class __$NewsSectionCopyWithImpl<$Res>
 
 /// Create a copy of NewsSection
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? topic = null,Object? name = null,Object? count = null,Object? week = null,Object? fresh = null,Object? top = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? topic = null,Object? name = null,Object? count = null,Object? week = null,Object? fresh = null,Object? must = null,Object? top = null,}) {
   return _then(_NewsSection(
 topic: null == topic ? _self.topic : topic // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,count: null == count ? _self.count : count // ignore: cast_nullable_to_non_nullable
 as int,week: null == week ? _self.week : week // ignore: cast_nullable_to_non_nullable
 as int,fresh: null == fresh ? _self.fresh : fresh // ignore: cast_nullable_to_non_nullable
+as int,must: null == must ? _self.must : must // ignore: cast_nullable_to_non_nullable
 as int,top: null == top ? _self._top : top // ignore: cast_nullable_to_non_nullable
 as List<NewsItem>,
   ));

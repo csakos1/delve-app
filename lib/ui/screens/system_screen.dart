@@ -107,7 +107,11 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
             LlamaCard(info: data),
             if (data.gpus case final gpus? when gpus.isNotEmpty) ...[
               const SizedBox(height: DelveTokens.space3),
-              GpuCard(gpus: gpus, checkedAt: data.checkedAt),
+              GpuCard(
+                gpus: gpus,
+                checkedAt: data.checkedAt,
+                cpuTemp: data.cpu?.tempC,
+              ),
             ],
           ],
         ),
@@ -181,7 +185,7 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
     final llama = LlamaCard(info: d);
     final gpu = gpus == null || gpus.isEmpty
         ? null
-        : GpuCard(gpus: gpus, checkedAt: d.checkedAt);
+        : GpuCard(gpus: gpus, checkedAt: d.checkedAt, cpuTemp: d.cpu?.tempC);
     return DesktopPageBody(
       maxWidth: two
           ? DelveDesktop.dashboardMaxWidth
@@ -363,11 +367,18 @@ class LlamaCard extends StatelessWidget {
   }
 }
 
-/// GPUs: name, temperature, power, memory with its bar.
+/// GPUs: name, temperature, power, memory with its bar; above them the
+/// CPU's temperature when the server knows it (C4, API 32).
 class GpuCard extends StatelessWidget {
-  const GpuCard({super.key, required this.gpus, required this.checkedAt});
+  const GpuCard({
+    super.key,
+    required this.gpus,
+    required this.checkedAt,
+    this.cpuTemp,
+  });
   final List<GpuInfo> gpus;
   final DateTime checkedAt;
+  final double? cpuTemp;
 
   @override
   Widget build(BuildContext context) {
@@ -382,6 +393,12 @@ class GpuCard extends StatelessWidget {
               ageText(DateTime.now().difference(checkedAt)),
             ),
           ),
+          if (cpuTemp case final t?)
+            InfoRow(
+              key: const Key('system.cpu'),
+              label: l.systemCpu,
+              value: l.moreLineDegrees(t.round().toString()),
+            ),
           for (final g in gpus) GpuRow(gpu: g),
         ],
       ),

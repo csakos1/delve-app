@@ -15,6 +15,9 @@ _SystemInfo _$SystemInfoFromJson(Map<String, dynamic> json) => _SystemInfo(
   gpus: (json['gpus'] as List<dynamic>?)
       ?.map((e) => GpuInfo.fromJson(e as Map<String, dynamic>))
       .toList(),
+  cpu: json['cpu'] == null
+      ? null
+      : CpuInfo.fromJson(json['cpu'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$SystemInfoToJson(_SystemInfo instance) =>
@@ -25,6 +28,7 @@ Map<String, dynamic> _$SystemInfoToJson(_SystemInfo instance) =>
       'llama': instance.llama.toJson(),
       'queue': instance.queue.toJson(),
       'gpus': instance.gpus?.map((e) => e.toJson()).toList(),
+      'cpu': instance.cpu?.toJson(),
     };
 
 _HelperState _$HelperStateFromJson(Map<String, dynamic> json) =>
@@ -161,6 +165,13 @@ _QueueInfo _$QueueInfoFromJson(Map<String, dynamic> json) => _QueueInfo(
 
 Map<String, dynamic> _$QueueInfoToJson(_QueueInfo instance) =>
     <String, dynamic>{'active': instance.active, 'queued': instance.queued};
+
+_CpuInfo _$CpuInfoFromJson(Map<String, dynamic> json) =>
+    _CpuInfo(tempC: (json['temp_c'] as num?)?.toDouble());
+
+Map<String, dynamic> _$CpuInfoToJson(_CpuInfo instance) => <String, dynamic>{
+  'temp_c': instance.tempC,
+};
 
 _GpuInfo _$GpuInfoFromJson(Map<String, dynamic> json) => _GpuInfo(
   index: (json['index'] as num).toInt(),

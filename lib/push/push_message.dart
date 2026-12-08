@@ -105,6 +105,19 @@ sealed class PushMessage {
           },
           reserved: s('reserved') == 'true',
         );
+      case 'system' when s('event') == 'boot':
+        final title = s('title');
+        if (title == null || title.isEmpty) return null;
+        return BootPush(
+          title: title,
+          body: switch (s('body')) {
+            null || '' => null,
+            final v => v,
+          },
+          warn: s('severity') == 'warn',
+          eventId: int.tryParse(s('event_id') ?? ''),
+          at: s('at') ?? '',
+        );
       case 'system':
         final to = s('to');
         final down = switch (s('event')) {
@@ -358,6 +371,29 @@ final class ModelSwitchPush extends PushMessage {
   final String at;
 }
 
+/// How the computer came up after a boot (C4, API 32): [title] and [body]
+/// as the backend wrote them (the timeline row's); [warn]: something did not
+/// come up. One per boot.
+final class BootPush extends PushMessage {
+  const BootPush({
+    required this.title,
+    required this.at,
+    this.body,
+    this.warn = false,
+    this.eventId,
+  });
+
+  final String title;
+  final String? body;
+  final bool warn;
+
+  /// The `boot_report` row of the timeline (null when unknown).
+  final int? eventId;
+
+  /// When the report was written (ISO).
+  final String at;
+}
+
 /// A must-read story (N1b, the app's side N2c): score 9, at most a few a day.
 final class NewsPush extends PushMessage {
   const NewsPush({
@@ -515,12 +551,13 @@ class PushTarget {
       if (kind is! String) return null;
       // a watch's notification needs its watch, a story's its story, a
       // chat's its chat; a card's opens the dashboard, a system one System,
-      // a command's the Terminal (its tab, when it names one)
+      // a boot report the Timeline (C4), a command's the Terminal (its tab,
+      // when it names one)
       final ok = switch (kind) {
         'watch' => slug is String,
         'news' => item is int,
         'alert' => alert is int,
-        'card' || 'system' || 'terminal' => true,
+        'card' || 'system' || 'boot' || 'terminal' => true,
         _ => conv is String,
       };
       if (!ok) return null;
@@ -540,11 +577,11 @@ class PushTarget {
     }
   }
 
-  /// `approval`, `run_done`, `card`, `watch`, `system`, `news`, `terminal`
-  /// or `alert`.
+  /// `approval`, `run_done`, `card`, `watch`, `system`, `boot`, `news`,
+  /// `terminal` or `alert`.
   final String kind;
 
-  /// null for a card, a watch and a system notification.
+  /// null for a card, a watch, a system and a boot notification.
   final String? conversationId;
   final String? requestId;
 

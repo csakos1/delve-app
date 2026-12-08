@@ -17,6 +17,9 @@ abstract class SystemInfo with _$SystemInfo {
 
     /// null without the helper (no GPU data at all).
     List<GpuInfo>? gpus,
+
+    /// The CPU's temperature (C4, API 32); null from an older server.
+    CpuInfo? cpu,
   }) = _SystemInfo;
 
   factory SystemInfo.fromJson(Map<String, Object?> json) =>
@@ -147,6 +150,16 @@ abstract class QueueInfo with _$QueueInfo {
 
   factory QueueInfo.fromJson(Map<String, Object?> json) =>
       _$QueueInfoFromJson(json);
+}
+
+/// The CPU (C4, API 32): [tempC] from the computer's hwmon; null without a
+/// sensor the helper knows.
+@freezed
+abstract class CpuInfo with _$CpuInfo {
+  const factory CpuInfo({double? tempC}) = _CpuInfo;
+
+  factory CpuInfo.fromJson(Map<String, Object?> json) =>
+      _$CpuInfoFromJson(json);
 }
 
 /// One GPU from `nvidia-smi`; a value the driver does not report is null.

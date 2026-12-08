@@ -55,6 +55,8 @@ class _PushHostState extends ConsumerState<PushHost> {
     // an alert where it says (C3)
     String place(PushTarget t) => switch ((t.slug, t.conversationId)) {
       _ when t.kind == 'system' => Routes.system,
+      // C4: the boot report is a row of the Timeline
+      _ when t.kind == 'boot' => Routes.timeline,
       _ when t.kind == 'alert' => alertRoute(AlertTarget.of(t.place)),
       _ when t.kind == 'terminal' => Routes.terminal,
       _ when t.kind == 'news' => switch (t.item) {

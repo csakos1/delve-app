@@ -5526,5 +5526,202 @@
         "type": "int"
       }
     }
-  }
+  },
+  "moreActions": "Actions",
+  "moreActionsSub": "Restart, check, clean, reboot",
+  "actionsTitle": "Actions",
+  "actionsLoadFailed": "Couldn't load the actions: {reason}",
+  "@actionsLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "actionsSectionAgent": "Agent",
+  "actionsSectionMachine": "Computer",
+  "actionsSectionPower": "Power",
+  "actionHermesRestart": "Restart Hermes",
+  "actionHermesRestartSub": "The agent's gateway starts again",
+  "actionUpdatesCheck": "Check for updates",
+  "actionUpdatesCheckSub": "The update check runs now; its card comes as usual",
+  "actionWaterLevel": "Read the water level",
+  "actionWaterLevelSub": "The water level is read now",
+  "actionSmartRefresh": "Check the disks",
+  "actionSmartRefreshSub": "Every disk's SMART is read now, not at the next turn",
+  "actionPacmanCache": "Clean the package cache",
+  "actionPacmanCacheSub": "Old packages leave pacman's cache; the newest two of each stay",
+  "actionReboot": "Reboot the computer",
+  "actionRebootSub": "It restarts 10 s later; a report comes when it is back",
+  "actionRunning": "Running…",
+  "actionLastDone": "{time} · done",
+  "@actionLastDone": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "actionLastStarted": "{time} · started",
+  "@actionLastStarted": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "actionLastFailed": "{time} · failed",
+  "@actionLastFailed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "actionLastCache": "{time} · {size} freed",
+  "@actionLastCache": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "actionRun": "Run",
+  "actionEndsRun": "A run is in progress: it ends.",
+  "actionQueuedWait": "{count, plural, =1{1 queued run waits until it is back.} other{{count} queued runs wait until it is back.}}",
+  "@actionQueuedWait": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionCacheChecking": "Looking at the cache…",
+  "actionCachePreview": "{count, plural, =1{1 package · {size} to free} other{{count} packages · {size} to free}}",
+  "@actionCachePreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "actionCacheNothing": "Nothing to remove: only the newest two of each package are there.",
+  "actionCacheUnknown": "The computer could not say what would go.",
+  "actionBusy": "pacman is running – try again when it is done.",
+  "actionRebootTitle": "Reboot the computer?",
+  "actionRebootStops": "This stops:",
+  "actionRebootRuns": "{count, plural, =1{the run in progress} other{{count} runs in progress}}",
+  "@actionRebootRuns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionRebootQueued": "{count, plural, =1{1 queued run waits} other{{count} queued runs wait}}",
+  "@actionRebootQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionRebootJobs": "{count, plural, =1{1 command running in a terminal} other{{count} commands running in terminals}}",
+  "@actionRebootJobs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "actionRebootTerminal": "the terminal's tmux sessions",
+  "actionRebootNoWake": "If it does not come back, it cannot be woken from here.",
+  "actionRebootHold": "Hold to reboot",
+  "actionRebootHolding": "Keep holding…",
+  "actionDoneHermes": "Hermes restarted",
+  "actionDoneUpdates": "Update check started",
+  "actionDoneWater": "Water level check started",
+  "actionDoneSmart": "Disk check started",
+  "actionDoneCache": "{count, plural, =0{Nothing to remove} =1{1 package removed · {size} freed} other{{count} packages removed · {size} freed}}",
+  "@actionDoneCache": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDoneReboot": "Rebooting in {seconds} s – a report comes when it is back",
+  "@actionDoneReboot": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "actionDoneRebootAlready": "A reboot is already on its way",
+  "actionFailed": "{name} failed: {reason}",
+  "@actionFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "actionRunStarted": "A run started meanwhile – open it again to decide.",
+  "actionInProgress": "It is already running.",
+  "actionJobMissing": "The agent has no such cron job.",
+  "actionNotInstalled": "Not set up on the computer: {reason}",
+  "@actionNotInstalled": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineAction": "{time} · {what}",
+  "@moreLineAction": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineActionHermes": "Hermes restarted",
+  "moreLineActionUpdates": "updates checked",
+  "moreLineActionWater": "water level read",
+  "moreLineActionSmart": "disks checked",
+  "moreLineActionCache": "cache cleaned",
+  "moreLineActionReboot": "rebooted",
+  "moreLineActionFailed": "{what} failed",
+  "@moreLineActionFailed": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "moreLineMust": "{count} must-read",
+  "@moreLineMust": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemCpu": "CPU"
 }

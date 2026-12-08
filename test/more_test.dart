@@ -57,14 +57,23 @@ void main() {
       );
     });
 
-    test('System: ok and the hottest GPU; Hermes degraded; services down', () {
+    test('System: ok and the CPU (else the hottest GPU); Hermes degraded; '
+        'services down', () {
       final hermes = sample('system')['hermes']! as Map<String, Object?>;
       final ok = SystemInfo.fromJson(
         sample('system', {
           'hermes': {...hermes, 'status': 'ok'},
         }),
       );
-      expect(systemLine(l, ok), const MoreLine('ok · 51 °C', plain));
+      expect(systemLine(l, ok), const MoreLine('ok · 55 °C', plain));
+      // an older server (API < 32) has no CPU: the hottest GPU
+      final noCpu = SystemInfo.fromJson(
+        sample('system', {
+          'hermes': {...hermes, 'status': 'ok'},
+          'cpu': null,
+        }),
+      );
+      expect(systemLine(l, noCpu), const MoreLine('ok · 51 °C', plain));
       expect(
         systemLine(l, SystemInfo.fromJson(sample('system'))),
         const MoreLine('Hermes degraded', MoreLineKind.warn),
@@ -80,14 +89,23 @@ void main() {
         systemLine(l, down),
         const MoreLine('2 services down', MoreLineKind.alert),
       );
-      final stopped = SystemInfo.fromJson(
-        sample('system', {
-          'hermes': {...hermes, 'status': 'ok'},
-          'llama': {...llama, 'status': 'stopped'},
-          'gpus': null,
-        }),
+      // a stopped llama-server: the CPU still says how warm it is; with no
+      // CPU and no GPU, the word alone
+      Map<String, Object?> stopped(Map<String, Object?> more) =>
+          sample('system', {
+            'hermes': {...hermes, 'status': 'ok'},
+            'llama': {...llama, 'status': 'stopped'},
+            'gpus': null,
+            ...more,
+          });
+      expect(
+        systemLine(l, SystemInfo.fromJson(stopped({}))),
+        const MoreLine('stopped · 55 °C', plain),
       );
-      expect(systemLine(l, stopped), const MoreLine('stopped', plain));
+      expect(
+        systemLine(l, SystemInfo.fromJson(stopped({'cpu': null}))),
+        const MoreLine('stopped', plain),
+      );
       expect(systemLine(l, null), isNull);
     });
 
@@ -206,6 +224,14 @@ void main() {
       final section = NewsSection.fromJson(sample('news_section'));
       expect(
         newsLine(l, [section, section]),
+        const MoreLine('2 must-read · 4 unread', plain),
+      );
+      // no must-read today (or an older server): how many came
+      final plainDay = NewsSection.fromJson(
+        sample('news_section', {'must': 0}),
+      );
+      expect(
+        newsLine(l, [plainDay, plainDay]),
         const MoreLine('8 today · 4 unread', plain),
       );
       expect(newsLine(l, null), isNull);

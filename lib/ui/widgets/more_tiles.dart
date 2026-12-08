@@ -9,6 +9,7 @@ import '../../sync/connection_status.dart';
 import '../../terminal/desktop_clipboard.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
+import 'actions_ui.dart';
 import 'machine_ui.dart';
 import 'page_scaffolds.dart';
 import 'pressable.dart';
@@ -55,9 +56,10 @@ String _llamaWord(AppLocalizations l, String status) => switch (status) {
   _ => l.systemStateUnknown,
 };
 
-/// System: `ok · 71 °C` – llama-server's state (ok while it runs) and the
-/// hottest GPU (the phone gets no CPU temperature); a problem: `1 service
-/// down` (the helper, Hermes, llama-server); a warning: `Hermes degraded`.
+/// System: `ok · 54 °C` – llama-server's state (ok while it runs) and the
+/// CPU's temperature (API 32; from an older server the hottest GPU's); a
+/// problem: `1 service down` (the helper, Hermes, llama-server); a warning:
+/// `Hermes degraded`.
 MoreLine? systemLine(AppLocalizations l, SystemInfo? info) {
   if (info == null) return null;
   var down = 0;
@@ -71,9 +73,12 @@ MoreLine? systemLine(AppLocalizations l, SystemInfo? info) {
     return MoreLine(l.moreLineHermesDegraded, MoreLineKind.warn);
   }
   final temps = [for (final g in info.gpus ?? const <GpuInfo>[]) ?g.tempC];
+  final cpu = info.cpu?.tempC;
   return _joined([
     _llamaWord(l, info.llama.status),
-    if (temps.isNotEmpty)
+    if (cpu != null)
+      l.moreLineDegrees(cpu.round().toString())
+    else if (temps.isNotEmpty)
       l.moreLineDegrees(temps.reduce(math.max).round().toString()),
   ]);
 }
@@ -118,6 +123,30 @@ MoreLine? machineLine(AppLocalizations l, Machine? machine) {
 }
 
 /// Timeline: `last 00:14 · reflector` – the newest row's time and title.
+/// Actions: the one done last – `17:05 · cache cleaned`; a warning when it
+/// failed – `17:05 · Restart Hermes failed`.
+MoreLine? actionsLine(AppLocalizations l, ActionList? list, DateTime now) {
+  final row = list?.latest;
+  final last = row?.last;
+  final name = row?.action;
+  if (last == null || name == null) return null;
+  final what = switch (name) {
+    ActionName.hermesRestart => l.moreLineActionHermes,
+    ActionName.updatesCheck => l.moreLineActionUpdates,
+    ActionName.waterLevel => l.moreLineActionWater,
+    ActionName.smartRefresh => l.moreLineActionSmart,
+    ActionName.pacmanCache => l.moreLineActionCache,
+    ActionName.reboot => l.moreLineActionReboot,
+  };
+  final time = clockTime(last.at, now);
+  return last.result == ActionResult.failed
+      ? MoreLine(
+          l.moreLineAction(time, l.moreLineActionFailed(actionTitle(l, name))),
+          MoreLineKind.warn,
+        )
+      : MoreLine(l.moreLineAction(time, what));
+}
+
 MoreLine? timelineLine(AppLocalizations l, TimelineEvent? last, DateTime now) =>
     last == null
     ? null
@@ -173,14 +202,17 @@ MoreLine? watchesLine(AppLocalizations l, List<Watch>? items) {
   return MoreLine(l.moreLineActive(items.where((w) => !w.paused).length));
 }
 
-/// News: `46 today · 12 unread` – the last day's stories of every topic and
-/// how many of them are unread (the phone has no count of the must-reads).
+/// News: `2 must-read · 12 unread` – the last day's must-reads of every
+/// topic (API 32; none, or an older server: `46 today`, how many came) and
+/// how many of them are unread.
 MoreLine? newsLine(AppLocalizations l, List<NewsSection>? sections) {
   if (sections == null) return null;
   final today = sections.fold<int>(0, (n, s) => n + s.count);
   final unread = sections.fold<int>(0, (n, s) => n + s.fresh);
+  final must = sections.fold<int>(0, (n, s) => n + s.must);
   return _joined([
-    l.moreLineToday(today),
+    // the must-reads of the day first (API 32), else how many came
+    if (must > 0) l.moreLineMust(must) else l.moreLineToday(today),
     if (unread > 0) l.moreLineUnread(unread),
   ]);
 }
