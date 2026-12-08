@@ -856,8 +856,16 @@ class _EditorPage extends StatefulWidget {
   State<_EditorPage> createState() => _EditorPageState();
 }
 
-class _EditorPageState extends State<_EditorPage> {
+class _EditorPageState extends State<_EditorPage>
+    with SingleTickerProviderStateMixin {
   bool _busy = false;
+
+  /// H5b-3 (Ákos 12-08): saved on the phone – Save turns into a check (in
+  /// the first [_morph] of it), and the page closes as it ends.
+  bool _saved = false;
+  late final AnimationController _check;
+  static const Duration _hold = Duration(milliseconds: 350);
+  static const double _morph = 180 / 350;
 
   /// The desktop: holds the focus for Ctrl+S while no field has it.
   final _keys = FocusNode(debugLabel: 'persona.editor');
@@ -865,6 +873,12 @@ class _EditorPageState extends State<_EditorPage> {
   @override
   void initState() {
     super.initState();
+    _check = AnimationController(vsync: this, duration: _hold)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          unawaited(Navigator.of(context).maybePop());
+        }
+      });
     // the shell keeps the focus otherwise (autofocus does not reach here)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && DesktopLayout.of(context)) _keys.requestFocus();
@@ -873,6 +887,7 @@ class _EditorPageState extends State<_EditorPage> {
 
   @override
   void dispose() {
+    _check.dispose();
     _keys.dispose();
     super.dispose();
   }
@@ -894,7 +909,13 @@ class _EditorPageState extends State<_EditorPage> {
       if (!delete) context.haptic(HapticRecipe.confirm, strength: 0.5);
       final done = widget.onDone;
       if (done == null) {
-        unawaited(Navigator.of(context).maybePop());
+        if (!delete && !MediaQuery.disableAnimationsOf(context)) {
+          // H5b-3: Save turns into a check; the page closes a moment later
+          setState(() => _saved = true);
+          unawaited(_check.forward(from: 0));
+        } else {
+          unawaited(Navigator.of(context).maybePop());
+        }
       } else {
         if (!delete) _snack(l.desktopPersonaSaved);
         done(deleted: delete);
@@ -947,6 +968,41 @@ class _EditorPageState extends State<_EditorPage> {
     if (ok != true || !mounted) return;
     await _run(work, delete: true);
   }
+
+  /// Save, or once saved a check (H5b-3): the word goes small and out, the
+  /// check comes in from 0.7 (as Copy → check, DS M3).
+  Widget _saveLabel(AppLocalizations l) => AnimatedBuilder(
+    animation: _check,
+    builder: (context, _) {
+      final m = _saved
+          ? Curves.easeOutCubic.transform(
+              (_check.value / _morph).clamp(0.0, 1.0),
+            )
+          : 0.0;
+      final out = (m / 0.5).clamp(0.0, 1.0);
+      final into = ((m - 0.4) / 0.6).clamp(0.0, 1.0);
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          Opacity(
+            opacity: 1 - out,
+            child: Transform.scale(
+              scale: 1 - 0.3 * out,
+              child: Text(l.personaSave),
+            ),
+          ),
+          Opacity(
+            key: const Key('persona.saved'),
+            opacity: into,
+            child: Transform.scale(
+              scale: 0.7 + 0.3 * into,
+              child: const SymbolIcon(DelveIcons.check),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 
   List<Widget> get _deleteButton => [
     if (widget.onDelete != null)
@@ -1028,8 +1084,13 @@ class _EditorPageState extends State<_EditorPage> {
         actions: [
           TextButton(
             key: const Key('persona.save'),
-            onPressed: _busy ? null : () => unawaited(_save()),
-            child: Text(l.personaSave),
+            onPressed: _busy
+                ? null
+                // saved: the check stands until the page closes
+                : _saved
+                ? () {}
+                : () => unawaited(_save()),
+            child: _saveLabel(l),
           ),
         ],
       ),

@@ -399,6 +399,43 @@ void main() {
       expect(find.text('Nothing yet'), findsNothing);
     });
 
+    testWidgets('H5b-3: sent, a copy of the text flies up out of the card; '
+        'taken, the text comes down into it', (t) async {
+      final (_, desktop, phone) = await openApp(t);
+      phone.text = 'ls -la';
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Clipboard'));
+      await t.pumpAndSettle();
+      final flying = find.byKey(const Key('clipboard.last.flying'));
+      final text = find.byKey(const Key('clipboard.last.text'));
+      await t.tap(find.byKey(const Key('clipboard.toDesktop')));
+      for (var i = 0; i < 40 && flying.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(flying, findsOneWidget);
+      final from = t.getTopLeft(text);
+      await t.pump(const Duration(milliseconds: 200));
+      final copy = find.descendant(of: flying, matching: find.text('ls -la'));
+      // the copy rises; the text stays
+      expect(t.getTopLeft(copy).dy, lessThan(from.dy - 5));
+      expect(t.getTopLeft(text), from);
+      await frames(t);
+      expect(flying, findsNothing);
+
+      desktop.text = 'pwd';
+      await t.tap(find.byKey(const Key('clipboard.toPhone')));
+      for (var i = 0; i < 40 && t.widget<Text>(text).data != 'pwd'; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await t.pump(const Duration(milliseconds: 16));
+      // it comes down from above; nothing flies up
+      expect(t.getTopLeft(text).dy, lessThan(from.dy - 5));
+      expect(flying, findsNothing);
+      await frames(t);
+      expect(t.getTopLeft(text), from);
+    });
+
     testWidgets('before the terminal is set up: no buttons on the Dashboard, '
         'the Clipboard page says why', (t) async {
       final (terminal, _, phone) = await openApp(t, setUp: false);

@@ -327,6 +327,15 @@ void main() {
       await t.pump();
       expect(find.text('File: sailing-notes.md'), findsOneWidget);
       await t.tap(find.byKey(const Key('persona.save')));
+      // H5b-3: saved, Save turns into a check, and the page closes a
+      // moment later
+      double saved() =>
+          t.widget<Opacity>(find.byKey(const Key('persona.saved'))).opacity;
+      for (var i = 0; i < 40 && saved() < 1; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(saved(), 1);
+      expect(find.text('New topic file'), findsOneWidget);
       await t.pumpAndSettle();
       await frames(t);
       expect(env.server.calls.last, 'PUT /api/v1/persona/topics/sailing-notes');
