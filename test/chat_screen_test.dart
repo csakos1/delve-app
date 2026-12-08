@@ -1437,6 +1437,29 @@ void main() {
         t.widget<Text>(find.byKey(const Key('contextChip.label'))).data,
         '14%',
       );
+      // 12-08: no pill at rest (the bar's colour), the ring in signal, as
+      // the Chats rows' level
+      expect(
+        t
+            .widget<Material>(
+              find
+                  .ancestor(
+                    of: find.byKey(const Key('chat.contextChip')),
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            )
+            .color,
+        Colors.transparent,
+      );
+      expect(
+        t
+            .widget<CircularProgressIndicator>(
+              find.byKey(const Key('contextChip.ring')),
+            )
+            .color,
+        const Color(0xFF6394F0),
+      );
 
       container.read(liveRunsProvider.notifier).set({
         'c_1': LiveRun(

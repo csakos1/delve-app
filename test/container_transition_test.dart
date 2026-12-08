@@ -667,6 +667,40 @@ void main() {
     expect(t.getTopLeft(find.text('Kernel check')), title);
   });
 
+  testWidgets("in the app: the bar's New chat opens the new chat as a "
+      'container, and back goes into the button (12-08)', (t) async {
+    final fake = FakeChatActions();
+    await pumpDelve(
+      t,
+      actions: fake,
+      before: (env) async {
+        fake.db = env.db;
+        await seedFinished(env);
+      },
+    );
+    final newChat = find.byKey(const Key('nav.newChat'));
+    final button = t.getRect(newChat);
+    await t.tap(newChat);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, find.byType(ChatScreen));
+    expect(frame.debugWindow!.overlaps(button), isTrue);
+    expect(frame.debugWindow!.width, lessThan(150));
+    // no title to fly: the button has none
+    expect(frame.debugTitleAt, isNull);
+    await t.pumpAndSettle();
+    expect(frame.debugWindow, isNull);
+
+    await t.tap(find.byType(BackButton));
+    await t.pump();
+    // near the bottom: at 220 ms the last 1 % is still ~9 dp
+    await t.pump(const Duration(milliseconds: 240));
+    expect(frame.debugWindow!, rectMoreOrLessEquals(button, epsilon: 6));
+    await t.pumpAndSettle();
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(t.getRect(newChat), button);
+  });
+
   testWidgets("in the app: New watch's chat grows out of the button and "
       'goes back into it (H5a-8, 2335)', (t) async {
     final env = await pumpDelve(

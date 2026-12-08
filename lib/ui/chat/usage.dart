@@ -63,9 +63,11 @@ class UsageNumbers {
 }
 
 /// The context chip in the chat top bar (option B): an 18 dp ring and the
-/// percent on surface-3; above 75 % a warning icon on warn colours; a dashed
-/// ring and "—" before anything was measured. Opens the Usage sheet; the
-/// token totals live there.
+/// percent – on the bar's own colour (Ákos 12-08: no pill shape at rest),
+/// the ring filling in `signal`, as the Chats rows' context level; above
+/// 75 % a warning icon on warn colours; a dashed ring and "—" before
+/// anything was measured. Opens the Usage sheet; the token totals live
+/// there.
 class ContextChip extends StatelessWidget {
   const ContextChip({super.key, required this.numbers, required this.onTap});
 
@@ -92,7 +94,7 @@ class ContextChip extends StatelessWidget {
     final Widget lead;
     if (empty) {
       fg = d.textMuted;
-      bg = cs.surfaceContainerHigh;
+      bg = Colors.transparent;
       side = BorderSide.none;
       lead = CustomPaint(
         key: const Key('contextChip.empty'),
@@ -112,7 +114,7 @@ class ContextChip extends StatelessWidget {
       );
     } else {
       fg = cs.onSurfaceVariant;
-      bg = cs.surfaceContainerHigh;
+      bg = Colors.transparent;
       side = BorderSide.none;
       lead = TweenAnimationBuilder<double>(
         tween: Tween(end: (fill / 100).clamp(0.0, 1.0)),
@@ -121,9 +123,11 @@ class ContextChip extends StatelessWidget {
         builder: (context, value, _) => SizedBox.square(
           dimension: ringSize,
           child: CircularProgressIndicator(
+            key: const Key('contextChip.ring'),
             value: value,
             strokeWidth: ringStroke,
-            color: cs.onSurfaceVariant,
+            // as the Chats rows' context level (ContextLevel)
+            color: d.signal,
             backgroundColor: cs.surfaceContainerHighest,
           ),
         ),

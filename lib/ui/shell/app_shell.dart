@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -102,7 +104,12 @@ class AppShell extends ConsumerWidget {
           icon: DelveIcons.edit,
           label: l.newChat,
           key: const Key('nav.newChat'),
-          onPressed: () => context.push(Routes.newChat),
+          source: navNewChatSource,
+          onPressed: () {
+            // 12-08: the new chat grows out of the button (as New watch's)
+            ContainerOrigins.open(Routes.newChat, navNewChatSource);
+            unawaited(context.push<void>(Routes.newChat));
+          },
         ),
         kFilesBranch => NavAction(
           icon: FileIcons.upload,

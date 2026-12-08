@@ -108,6 +108,10 @@ class NavItem {
   final String? semantics;
 }
 
+/// The [ContainerSource] id of the Chats tab's New chat button (Ákos 12-08:
+/// the new chat grows out of it, as New watch's).
+const navNewChatSource = 'nav.newChat';
+
 /// The button's action beside the bar: Chats New chat, Files Upload.
 @immutable
 class NavAction {
@@ -116,6 +120,7 @@ class NavAction {
     required this.label,
     required this.key,
     required this.onPressed,
+    this.source,
   });
 
   final IconData icon;
@@ -124,6 +129,10 @@ class NavAction {
   /// The button's key while it is out (a leaving button has none).
   final Key key;
   final VoidCallback onPressed;
+
+  /// The [ContainerSource] id the button is while it is out – the page a
+  /// press opens grows out of it (New chat, [navNewChatSource]); null: none.
+  final String? source;
 }
 
 /// The bottom navigation N2 · Float (round 13e): a 352 × 60 bar floating
@@ -507,6 +516,17 @@ class _FloatingNavBarState extends State<FloatingNavBar>
         ],
       ),
     );
+    final source = shown.source;
+    if (source != null) {
+      // 12-08: the page a press opens grows out of the button, the window
+      // the page's colour at once (as New watch's, 2335)
+      button = ContainerSource(
+        id: source,
+        radius: DelveNavBar.button / 2,
+        color: cs.surface,
+        child: button,
+      );
+    }
     if (_buttonFocused) {
       // the focus ring: 2 dp, 3 dp off the button
       const off = 3 + DelveTokens.focusRing;
