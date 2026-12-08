@@ -24,8 +24,10 @@ import 'delve_tokens.dart';
 ///
 /// The parts: [ContainerSource] (where a page grows from), [DelvePage] /
 /// [DelvePageRoute] (a page that can open as a container),
-/// [ContainerOrigins] (which source a tap opened a page from) and
-/// [ContainerFrame] (the window, in [DelveBackTransition]'s one chain).
+/// [ContainerOrigins] (which source a tap opened a page from),
+/// [ContainerFrame] (the window, in [DelveBackTransition]'s one chain) and
+/// [ContainerTitle] (the source's and the page's title: it flies between
+/// them, H5a-7).
 class ContainerSource extends SingleChildRenderObjectWidget {
   const ContainerSource({
     super.key,
@@ -52,6 +54,21 @@ class ContainerSource extends SingleChildRenderObjectWidget {
   /// reports itself as it is attached and detached – a page that grows out
   /// of one reads where it is as it paints.
   static final Map<String, _RenderSource> _shown = {};
+
+  /// The sources whose title a page is flying now, with how many pages fly
+  /// it (H5a-7): their own titles hide meanwhile.
+  static final Map<String, int> _flights = {};
+
+  static void _fly(String id, int by) {
+    final was = _flights[id] ?? 0;
+    final now = was + by;
+    if (now > 0) {
+      _flights[id] = now;
+    } else {
+      _flights.remove(id);
+    }
+    if ((was > 0) != (now > 0)) _shown[id]?._title?.markNeedsPaint();
+  }
 
   /// Where the source [id] is on a [screen] of that size, in global
   /// coordinates – null when it is not to be seen there: not laid out, on a
@@ -91,6 +108,9 @@ class _RenderSource extends RenderProxyBox {
   double radius;
   Color color;
   Color? border;
+
+  /// Its title (H5a-7), if it has one.
+  _RenderTitle? _title;
 
   void _enter() => ContainerSource._shown[_id] = this;
 
@@ -334,6 +354,12 @@ class _Gentle extends Curve {
 /// comes in from 40 %, and the screen behind darkens with it ([dimmed] at
 /// most) – by [dim]: 1, or 0 where the page under stays as it is (after a
 /// back gesture, or a page leaving as any page).
+///
+/// While it grows or goes back, the source's title and the page's
+/// ([ContainerTitle]) hide, and it draws the title on its way between them
+/// above everything (H5a-7) – where [title]: not while the page is
+/// offstage (the heroes measure it in the push's first frame: nothing of
+/// it is drawn then, so the source's title must not hide).
 class ContainerFrame extends SingleChildRenderObjectWidget {
   const ContainerFrame({
     super.key,
@@ -341,6 +367,7 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
     required this.source,
     required this.page,
     this.dim = 0,
+    this.title = true,
     super.child,
   });
 
@@ -348,13 +375,20 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
   final String? source;
   final Color page;
   final double dim;
+  final bool title;
 
   /// How dark the screen behind goes at most (DS: brightness 0.7).
   static const double dimmed = 0.3;
 
   @override
   RenderContainerFrame createRenderObject(BuildContext context) =>
-      RenderContainerFrame(grown: grown, source: source, page: page, dim: dim);
+      RenderContainerFrame(
+        grown: grown,
+        source: source,
+        page: page,
+        dim: dim,
+        title: title,
+      );
 
   @override
   void updateRenderObject(
@@ -365,7 +399,8 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
       ..grown = grown
       ..source = source
       ..page = page
-      ..dim = dim;
+      ..dim = dim
+      ..title = title;
   }
 }
 
@@ -377,10 +412,12 @@ class RenderContainerFrame extends RenderProxyBox {
     required String? source,
     required Color page,
     required double dim,
+    bool title = true,
   }) : _grown = grown,
        _source = source,
        _page = page,
-       _dim = dim;
+       _dim = dim,
+       _flight = title;
 
   double _grown;
   set grown(double value) {
@@ -389,6 +426,7 @@ class RenderContainerFrame extends RenderProxyBox {
     _grown = value;
     if (had != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
     markNeedsPaint();
+    _updateFlight();
   }
 
   String? _source;
@@ -398,6 +436,14 @@ class RenderContainerFrame extends RenderProxyBox {
     _source = value;
     if (had != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
     markNeedsPaint();
+    _updateFlight();
+  }
+
+  bool _flight;
+  set title(bool value) {
+    if (value == _flight) return;
+    _flight = value;
+    _updateFlight();
   }
 
   Color _page;
@@ -436,6 +482,68 @@ class RenderContainerFrame extends RenderProxyBox {
   /// How much of the page's content showed in the last frame.
   @visibleForTesting
   double debugContent = 1;
+
+  /// Where the flying title was last drawn (its top-left, local
+  /// coordinates; H5a-7) – null when it did not fly.
+  @visibleForTesting
+  Offset? debugTitleAt;
+
+  /// How much of the flying title showed the page's face (0 the source's).
+  @visibleForTesting
+  double debugTitleFace = 0;
+
+  // H5a-7: the page's title (its bar's), the source it flies the title of
+  // now, and the two faces as text painters
+  _RenderTitle? _title;
+  String? _flown;
+  _Face? _fromFace;
+  _Face? _toFace;
+
+  /// Whether the title flies now: the page grows or goes back, it is not
+  /// offstage, and both it and its source have a title.
+  bool get _flies => _flown != null;
+
+  void _updateFlight() {
+    final source = _source;
+    final flies =
+        attached &&
+        _flight &&
+        _growing &&
+        _title != null &&
+        source != null &&
+        ContainerSource._shown[source]?._title != null;
+    if (flies == _flies && (!flies || source == _flown)) return;
+    final flown = _flown;
+    if (flown != null) ContainerSource._fly(flown, -1);
+    _flown = flies ? source : null;
+    if (flies) {
+      ContainerSource._fly(source, 1);
+    } else {
+      _forgetFaces();
+    }
+    _title?.markNeedsPaint();
+    if (attached) markNeedsPaint();
+  }
+
+  void _forgetFaces() {
+    _fromFace?.painter.dispose();
+    _toFace?.painter.dispose();
+    _fromFace = _toFace = null;
+    debugTitleAt = null;
+    debugTitleFace = 0;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _updateFlight();
+  }
+
+  @override
+  void detach() {
+    super.detach();
+    _updateFlight();
+  }
 
   /// The source's rectangle in this page's coordinates (with whatever
   /// moves this page now: a gesture's shrink), as it is now – or as it was
@@ -540,12 +648,186 @@ class RenderContainerFrame extends RenderProxyBox {
       },
       oldLayer: _clip.layer,
     );
+    if (_flies) _paintTitle(context, offset);
+  }
+
+  /// The title on its way (H5a-7, DS M6 · A): from the source's title to
+  /// the page's, with the spring; it grows from the one's size to the
+  /// other's, and the source's face gives way to the page's between 20 and
+  /// 60 % – above the window and the screen behind.
+  void _paintTitle(PaintingContext context, Offset offset) {
+    final from = ContainerSource._shown[_flown]?._title?.paragraph;
+    final to = _title?.paragraph;
+    final into = Matrix4.tryInvert(getTransformTo(null));
+    if (from == null || to == null || into == null) return;
+    if (!from.attached || !from.hasSize || !to.hasSize) return;
+    final a = MatrixUtils.transformRect(
+      into,
+      MatrixUtils.transformRect(
+        from.getTransformTo(null),
+        Offset.zero & from.size,
+      ),
+    );
+    final z = MatrixUtils.transformRect(
+      to.getTransformTo(this),
+      Offset.zero & to.size,
+    );
+    if (a.height <= 0 || z.height <= 0) return;
+    final t = _grown;
+    final c = t.clamp(0.0, 1.0);
+    final at = Offset.lerp(a.topLeft, z.topLeft, t)!;
+    final grow = lerpDouble(1, z.height / a.height, c)!;
+    final face = (c * 2.5 - 0.5).clamp(0.0, 1.0);
+    final canvas = context.canvas;
+    final fromFace = _fromFace = _Face.of(from, _fromFace);
+    final toFace = _toFace = _Face.of(to, _toFace);
+    fromFace.paint(canvas, offset + at, grow, 1 - face);
+    toFace.paint(canvas, offset + at, grow * a.height / z.height, face);
+    debugTitleAt = at;
+    debugTitleFace = face;
   }
 
   @override
   void dispose() {
     _clip.layer = null;
     _fade.layer = null;
+    _forgetFaces();
     super.dispose();
+  }
+}
+
+/// One face of a flying title: its paragraph's text, laid out as there.
+class _Face {
+  _Face(this.span, this.width, this.painter);
+
+  final InlineSpan span;
+  final double width;
+  final TextPainter painter;
+
+  /// [paragraph]'s face – [had] again while the text and its width are the
+  /// same.
+  static _Face of(RenderParagraph paragraph, _Face? had) {
+    final width = paragraph.size.width;
+    if (had != null &&
+        identical(had.span, paragraph.text) &&
+        had.width == width) {
+      return had;
+    }
+    had?.painter.dispose();
+    final painter = TextPainter(
+      text: paragraph.text,
+      textAlign: paragraph.textAlign,
+      textDirection: paragraph.textDirection,
+      textScaler: paragraph.textScaler,
+      maxLines: paragraph.maxLines,
+      ellipsis: paragraph.overflow == TextOverflow.ellipsis ? '\u2026' : null,
+      locale: paragraph.locale,
+      strutStyle: paragraph.strutStyle,
+      textWidthBasis: paragraph.textWidthBasis,
+      textHeightBehavior: paragraph.textHeightBehavior,
+    )..layout(maxWidth: width);
+    return _Face(paragraph.text, width, painter);
+  }
+
+  /// Draws it with its top-left at [at], [scale]d about there, [alpha] of
+  /// it showing.
+  void paint(Canvas canvas, Offset at, double scale, double alpha) {
+    if (alpha <= 0) return;
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..scale(scale);
+    if (alpha < 1) {
+      canvas.saveLayer(
+        (Offset.zero & painter.size).inflate(4),
+        Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
+      );
+    }
+    painter.paint(canvas, Offset.zero);
+    if (alpha < 1) canvas.restore();
+    canvas.restore();
+  }
+}
+
+/// A title that flies with a container (H5a-7, DS M6 · A): a source's (in
+/// a [ContainerSource]: a More tile's) or a page's (its bar's, under the
+/// page's [ContainerFrame]). While a page grows out of its source or goes
+/// back into it, both hide, and the page's frame draws the title on its way
+/// between them – from the source's face to the page's (Inter 600 → Jost
+/// 500, cross-faded at 20–60 %). Its child is the title's text.
+class ContainerTitle extends SingleChildRenderObjectWidget {
+  const ContainerTitle({super.key, super.child});
+
+  /// Whether the title [renderObject] (a [ContainerTitle]'s) is hidden now:
+  /// its title is flying.
+  @visibleForTesting
+  static bool hidden(RenderObject renderObject) =>
+      (renderObject as _RenderTitle)._hidden;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderTitle();
+}
+
+class _RenderTitle extends RenderProxyBox {
+  // whose title it is: the nearest source above it, or else the nearest
+  // frame (its page's)
+  _RenderSource? _source;
+  RenderContainerFrame? _frame;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    for (RenderObject? o = parent; o != null; o = o.parent) {
+      if (o is _RenderSource) {
+        _source = o.._title = this;
+        break;
+      }
+      if (o is RenderContainerFrame) {
+        _frame = o.._title = this;
+        o._updateFlight();
+        break;
+      }
+    }
+  }
+
+  @override
+  void detach() {
+    final source = _source;
+    if (source != null && source._title == this) source._title = null;
+    final frame = _frame;
+    _source = null;
+    _frame = null;
+    if (frame != null && frame._title == this) {
+      frame._title = null;
+      frame._updateFlight();
+    }
+    super.detach();
+  }
+
+  bool get _hidden {
+    final source = _source;
+    if (source != null) return ContainerSource._flights.containsKey(source._id);
+    return _frame?._flies ?? false;
+  }
+
+  /// Its text, as laid out.
+  RenderParagraph? get paragraph {
+    RenderParagraph? found;
+    void visit(RenderObject o) {
+      if (found != null) return;
+      if (o is RenderParagraph) {
+        found = o;
+      } else {
+        o.visitChildren(visit);
+      }
+    }
+
+    visitChildren(visit);
+    return found;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!_hidden) super.paint(context, offset);
   }
 }

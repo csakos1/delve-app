@@ -404,10 +404,9 @@ class _SubPageBarState extends State<SubPageBar> {
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
-    final title = Text(
-      widget.title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    // H5a-7: a page grown out of a More tile flies the tile's title here
+    final title = ContainerTitle(
+      child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
     if (DesktopLayout.of(context)) {
       return AppBar(

@@ -591,6 +591,9 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
                 source: container?.origin,
                 page: Theme.of(context).colorScheme.surface,
                 dim: container != null && container.covers ? 1 : 0,
+                // H5a-7: not in the push's first frame (the heroes measure
+                // the page offstage; nothing of it is drawn)
+                title: !widget.route.offstage,
                 child: const FadeForwardsPageTransitionsBuilder()
                     .buildTransitions(
                       widget.route,

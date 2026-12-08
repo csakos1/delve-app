@@ -509,8 +509,8 @@ lib/
                              Android's page transition, which follows the back gesture
                              and keeps its shape as one starts and ends
                              (delve_page_transition.dart); a page opened from a More
-                             tile grows out of it and goes back into it
-                             (delve_container.dart)
+                             tile grows out of it and goes back into it, its
+                             title flying to the page's bar (delve_container.dart)
   api/models/                conversation, message, run, approval, tool step, server info
   api/events.dart            WebSocket frames → sealed ServerEvent / ConnectionFrame
   api/protocol.dart          REST routes, client frames, minimum API revision

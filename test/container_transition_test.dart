@@ -45,6 +45,11 @@ void main() {
   const tile = Key('tile');
   const top = Key('top');
   const tileRect = Rect.fromLTWH(40, 320, 200, 80);
+  // H5a-7: a source with a title, and a page with one in its bar
+  const titled = Key('titled');
+  const titledBody = Key('titledBody');
+  const tileTitle = Key('tileTitle');
+  const barTitle = Key('barTitle');
 
   /// A screen with one source (shown while [shown]) and a page that opens
   /// from it; both log a move (an activate).
@@ -74,6 +79,25 @@ void main() {
                   log: moves,
                   label: 'top',
                   child: const Scaffold(body: SizedBox.expand(key: top)),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: 'titled',
+              pageBuilder: (_, state) => DelvePage<void>(
+                key: state.pageKey,
+                origin: ContainerOrigins.claim(state.pageKey, state.uri),
+                child: _Moves(
+                  log: moves,
+                  label: 'titled',
+                  child: Scaffold(
+                    appBar: AppBar(
+                      title: const ContainerTitle(
+                        child: Text('Weather', key: barTitle),
+                      ),
+                    ),
+                    body: const SizedBox.expand(key: titledBody),
+                  ),
                 ),
               ),
             ),
@@ -287,6 +311,78 @@ void main() {
     expect(moves, isEmpty);
   });
 
+  testWidgets('the title flies from the tile into the bar and back – by a '
+      'button and after a gesture (H5a-7)', (t) async {
+    final moves = <String>[];
+    await app(t, moves);
+    final source = t.getTopLeft(find.byKey(tileTitle));
+    RenderObject titleOf(Key text) => t.renderObject(
+      find
+          .ancestor(
+            of: find.byKey(text, skipOffstage: false),
+            matching: find.byType(ContainerTitle, skipOffstage: false),
+          )
+          .first,
+    );
+
+    await t.tap(find.byKey(titled));
+    await t.pump();
+    // the push's first frame (the page offstage for the heroes): nothing
+    // flies, the tile's title shows
+    expect(ContainerTitle.hidden(titleOf(tileTitle)), isFalse);
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, find.byKey(titledBody));
+    // it starts on the tile's title, in the tile's face; both hide (the
+    // spring is ~15 ms in: a ticker started in a frame counts from it)
+    expect(frame.debugTitleAt!, offsetMoreOrLessEquals(source, epsilon: 5));
+    expect(frame.debugTitleFace, 0);
+    expect(ContainerTitle.hidden(titleOf(tileTitle)), isTrue);
+    expect(ContainerTitle.hidden(titleOf(barTitle)), isTrue);
+
+    await t.pump(const Duration(milliseconds: 84));
+    final bar = t.getTopLeft(find.byKey(barTitle));
+    final mid = frame.debugTitleAt!;
+    expect(mid.dy, inExclusiveRange(bar.dy, source.dy));
+    expect(frame.debugTitleFace, inExclusiveRange(0, 1));
+
+    await t.pumpAndSettle();
+    expect(frame.debugTitleAt, isNull);
+    expect(ContainerTitle.hidden(titleOf(barTitle)), isFalse);
+
+    // a button: back into the tile's title
+    navigator(t).pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(ContainerTitle.hidden(titleOf(barTitle)), isTrue);
+    await t.pump(const Duration(milliseconds: 200));
+    expect(frame.debugTitleAt!, offsetMoreOrLessEquals(source, epsilon: 4));
+    await t.pumpAndSettle();
+    expect(ContainerTitle.hidden(titleOf(tileTitle)), isFalse);
+
+    // a gesture: nothing flies while the finger leads; let go, from the bar's
+    // title where the page was let go, into the tile's
+    await t.tap(find.byKey(titled));
+    await t.pumpAndSettle();
+    final again = frameOf(t, find.byKey(titledBody));
+    await start(t);
+    await drag(t, 0.5);
+    expect(again.debugTitleAt, isNull);
+    expect(ContainerTitle.hidden(titleOf(barTitle)), isFalse);
+    final barThen = t.getTopLeft(find.byKey(barTitle));
+    await gesture(t, 'commitBackGesture');
+    await t.pump(const Duration(milliseconds: 16));
+    Offset onScreen() => MatrixUtils.transformPoint(
+      again.getTransformTo(null),
+      again.debugTitleAt!,
+    );
+    expect(onScreen(), offsetMoreOrLessEquals(barThen, epsilon: 6));
+    await t.pump(const Duration(milliseconds: 284));
+    expect(onScreen(), offsetMoreOrLessEquals(source, epsilon: 4));
+    await t.pumpAndSettle();
+    expect(ContainerTitle.hidden(titleOf(tileTitle)), isFalse);
+    expect(moves, isEmpty);
+  });
+
   testWidgets('in the app: a More tile opens its page as a container, and '
       'the back arrow takes it back', (t) async {
     await pumpDelve(t);
@@ -297,6 +393,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 16));
     final frame = frameOf(t, find.byType(SystemScreen));
     expect(frame.debugWindow, isNotNull);
+    // H5a-7: the tile's title flies to the page's bar
+    expect(frame.debugTitleAt, isNotNull);
     await t.pumpAndSettle();
     expect(frame.debugWindow, isNull);
 
@@ -323,6 +421,40 @@ class _Home extends StatelessWidget {
       valueListenable: shown,
       builder: (context, shown, _) => Stack(
         children: [
+          // H5a-7: a source with a title
+          Positioned(
+            left: 40,
+            top: 100,
+            width: 200,
+            height: 80,
+            child: ContainerSource(
+              id: 'titled',
+              radius: 16,
+              color: const Color(0xFF18191B),
+              child: GestureDetector(
+                key: const Key('titled'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.open('/titled', from: 'titled'),
+                child: const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ContainerTitle(
+                      child: Text(
+                        'Weather',
+                        key: Key('tileTitle'),
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 20 / 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           if (shown)
             Positioned(
               left: 40,

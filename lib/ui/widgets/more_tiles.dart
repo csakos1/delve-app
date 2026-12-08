@@ -281,11 +281,14 @@ class _MoreTileState extends State<MoreTile> {
     final line = widget.line ?? MoreLine(widget.description);
     final lineText = _MoreLineText(key: widget.lineKey, line: line);
     final icon = SymbolIcon(widget.icon, size: 22, color: cs.onSurfaceVariant);
-    final title = Text(
-      widget.title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: context.text.titleSmall,
+    // H5a-7: the title flies to the bar of the page the tile opens
+    final title = ContainerTitle(
+      child: Text(
+        widget.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.text.titleSmall,
+      ),
     );
     final Widget content = widget.wide
         ? Row(
