@@ -520,6 +520,10 @@
       "keep": 2,
       "busy": false
     },
+    "wake": {
+      "url": "https://delve-wake.tail4f2a9c.ts.net",
+      "token": "wake-test-key-000000000000000000000000000000"
+    },
     "alerts": {
       "data": [
         {
@@ -7413,7 +7417,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 32,
+      "api_revision": 33,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7428,7 +7432,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 32,
+      "api_revision": 33,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -7438,7 +7442,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 32,
+      "api_revision": 33,
       "revision": null,
       "hermes": null,
       "hermes_version": null,

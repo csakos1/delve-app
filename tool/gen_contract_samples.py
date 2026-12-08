@@ -33,6 +33,7 @@ from delve.stt import Transcript, stt_out
 from delve.speech_text import plan_out
 from delve.speech_text import prepare as prepare_speech
 from delve import actions as ac
+from delve.api.wake import wake_out
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -404,6 +405,8 @@ shapes = {
     "action_last": ac_list["data"][2]["last"],
     "action_one": {**ac_list["data"][2], "preview": ac_preview},
     "action_preview": ac_preview,
+    # W1 (API 33): the device that wakes the computer
+    "wake": wake_out("https://delve-wake.tail4f2a9c.ts.net", "wake-test-key-000000000000000000000000000000"),
     "alerts": alerts_list,
     "alert": alerts_list["data"][0],
     "machine": machine_view,

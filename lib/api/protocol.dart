@@ -57,6 +57,11 @@ const int kTtsRevision = 31;
 /// Actions.
 const int kActionsRevision = 32;
 
+/// The revision that hands the app the device that wakes the computer (`GET
+/// /wake`, W1): the app keeps its address and key, and offers Wake when the
+/// computer no longer answers; with an older server there is no Wake.
+const int kWakeRevision = 33;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -191,6 +196,10 @@ abstract final class ApiRoutes {
   /// `tts_plan`), and one of its segments as WAV.
   static const ttsPrepare = ('POST', '/api/v1/tts/prepare');
   static const tts = ('POST', '/api/v1/tts');
+
+  /// Waking the computer (W1, API 33): the waking device's address and key,
+  /// for when the computer – and the server with it – is off.
+  static const wake = ('GET', '/api/v1/wake');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -272,6 +281,7 @@ abstract final class ApiRoutes {
     stt,
     ttsPrepare,
     tts,
+    wake,
     ws,
   ];
 

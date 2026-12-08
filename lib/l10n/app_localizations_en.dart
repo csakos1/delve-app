@@ -7840,4 +7840,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get systemCpu => 'CPU';
+
+  @override
+  String get wakeDown => 'The computer doesn\'t answer.';
+
+  @override
+  String get wakeAction => 'Wake';
+
+  @override
+  String get wakeSending => 'Waking the computer…';
+
+  @override
+  String wakeSent(String time) {
+    return 'Wake-up sent at $time – the computer is starting, give it a minute or two.';
+  }
+
+  @override
+  String get wakeAgain => 'Again';
+
+  @override
+  String get wakeUnreachable =>
+      'The waking device doesn\'t answer either – check Tailscale on the phone.';
+
+  @override
+  String get wakeRefused =>
+      'The waking device refused the key – it was set up again; connect to the computer once to refresh it.';
+
+  @override
+  String get wakeFailed => 'The waking device could not send the wake-up.';
+
+  @override
+  String get wakeRetry => 'Retry';
 }

@@ -136,6 +136,7 @@ void main() {
           'brief_alert': (j) => BriefAlert.fromJson(j).toJson(),
           'stt_result': (j) => SttResult.fromJson(j).toJson(),
           'tts_plan': (j) => TtsPlan.fromJson(j).toJson(),
+          'wake': (j) => WakeTarget.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {

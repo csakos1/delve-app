@@ -11,6 +11,7 @@ import 'package:delve/attachments/image_prep.dart';
 import 'package:delve/attachments/picker.dart';
 import 'package:delve/data/credentials.dart';
 import 'package:delve/data/db/database.dart';
+import 'package:delve/data/wake_store.dart';
 import 'package:delve/files/files_providers.dart';
 import 'package:delve/general/general_database.dart';
 import 'package:delve/general/general_providers.dart';
@@ -110,6 +111,9 @@ class TestEnv {
   /// The desktop's settings file (no path_provider in tests).
   final MemoryDesktopPrefsStore desktopPrefs = MemoryDesktopPrefsStore();
 
+  /// The waking device the phone keeps (W1; no Keystore in tests).
+  final MemoryWakeStore wakeStore = MemoryWakeStore();
+
   /// Connection state the screens see (the socket itself is off in tests).
   final ConnectionStatus? status;
 
@@ -180,6 +184,7 @@ class TestEnv {
       desktopPasteboardProvider.overrideWithValue(pasteboard),
       regionCaptureProvider.overrideWithValue(region),
       desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
+      wakeStoreProvider.overrideWithValue(wakeStore),
       if (caps case final c?) platformCapsProvider.overrideWithValue(c),
       if (push case final p?)
         pushStateProvider.overrideWith((ref) => Stream.value(p)),
@@ -228,6 +233,7 @@ class TestEnv {
         desktopPasteboardProvider.overrideWithValue(pasteboard),
         regionCaptureProvider.overrideWithValue(region),
         desktopPrefsStoreProvider.overrideWithValue(desktopPrefs),
+        wakeStoreProvider.overrideWithValue(wakeStore),
         if (caps case final c?) platformCapsProvider.overrideWithValue(c),
         if (push case final p?)
           pushStateProvider.overrideWith((ref) => Stream.value(p)),

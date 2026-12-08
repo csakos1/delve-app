@@ -19,6 +19,7 @@ import 'launch.dart';
 import 'layout.dart';
 import 'router.dart';
 import 'session.dart';
+import 'wake.dart';
 
 /// The app: the phone layout, or on a computer with a window of 720 dp and
 /// more the desktop layout (L2) with its own router and denser theme. A
@@ -67,6 +68,9 @@ class _DelveAppState extends ConsumerState<DelveApp>
     // notification mirroring follows the session (an unpair wipes the Android
     // side's copy of the token) whether or not its page is ever opened
     ref.listen(mirrorProvider, (_, _) {});
+    // W1: the waking device is learnt whenever the socket goes live, whether
+    // or not a page that shows Wake is ever opened
+    ref.listen(wakeProvider, (_, _) {});
     ref.listen<bool>(desktopLayoutProvider, (was, now) {
       if (was != null && was != now) _swap(now);
     });

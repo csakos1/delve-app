@@ -17,6 +17,7 @@ import '../../app/schedules.dart';
 import '../../app/session.dart';
 import '../../app/system.dart';
 import '../../app/timeline.dart';
+import '../../app/wake.dart';
 import '../../app/watches.dart';
 import '../../l10n/app_localizations.dart';
 import '../../mirror/mirror_controller.dart';
@@ -28,6 +29,7 @@ import '../widgets/delve_refresh.dart';
 import '../widgets/more_tiles.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
+import '../widgets/wake_ui.dart';
 
 /// The sub-pages reachable from More, with the tiles' icons (B2a, round
 /// 13e).
@@ -287,7 +289,14 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     final timeline = ref.watch(timelineSupportedProvider);
     final actions = ref.watch(actionsSupportedProvider);
     final now = DateTime.now();
-    final children = <Widget>[];
+    final children = <Widget>[
+      // W1: the computer does not answer – Wake, above the sections
+      if (ref.watch(wakeBannerProvider) != null)
+        const WakeBanner(
+          key: Key('more.wake'),
+          padding: EdgeInsets.only(top: 2),
+        ),
+    ];
     for (final section in moreSections(l)) {
       final pages = [
         for (final page in section.pages)

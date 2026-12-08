@@ -859,6 +859,11 @@ class DelveApi {
         SttResult.fromJson,
       );
 
+  /// The device that wakes the computer (W1, API 33), for the app to keep;
+  /// 404 `not_configured` when the server has none.
+  Future<WakeTarget> wake() async =>
+      _parse(await _json(ApiRoutes.wake), WakeTarget.fromJson);
+
   /// An answer as the computer's voice reads it (V3c, API 31): [text] is
   /// the answer as written (Markdown); the plan's segments go to [tts] one
   /// by one. 422 `empty`, 413 `too_long` (64 KiB).

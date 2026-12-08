@@ -22,4 +22,5 @@ export 'system_info.dart';
 export 'timeline.dart';
 export 'tool_step.dart';
 export 'tts_plan.dart';
+export 'wake.dart';
 export 'watch.dart';

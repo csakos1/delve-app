@@ -11,6 +11,7 @@ import '../../theme/delve_theme.dart';
 import '../widgets/connection_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
+import '../widgets/wake_ui.dart';
 
 /// Settings → Connection log: the current state, and what the WebSocket did
 /// (newest first, the last 500 entries, kept across restarts).
@@ -53,6 +54,15 @@ class ConnectionLogScreen extends ConsumerWidget {
               onAction: canRetry
                   ? () => ref.read(syncEngineProvider)?.reconnectNow()
                   : null,
+            ),
+          ),
+          // W1: the computer does not answer – the waking device can start it
+          const WakeBanner(
+            padding: EdgeInsets.fromLTRB(
+              DelveTokens.space4,
+              0,
+              DelveTokens.space4,
+              DelveTokens.space3,
             ),
           ),
           Expanded(

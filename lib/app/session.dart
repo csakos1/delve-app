@@ -9,6 +9,7 @@ import '../api/models/models.dart';
 import '../api/protocol.dart';
 import '../api/rest_client.dart';
 import '../data/credentials.dart';
+import '../data/wake_store.dart';
 import 'providers.dart';
 
 // ---------------------------------------------------------------------------
@@ -171,6 +172,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> _forget(UnpairReason reason) async {
     state = SessionUnpaired(reason); // first: stop using the token at once
     await _store.clear();
+    await ref.read(wakeStoreProvider).clear(); // W1: its key wakes the computer
     await ref.read(databaseProvider).wipe();
   }
 }

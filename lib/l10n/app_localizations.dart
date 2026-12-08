@@ -12158,6 +12158,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CPU'**
   String get systemCpu;
+
+  /// No description provided for @wakeDown.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer doesn\'t answer.'**
+  String get wakeDown;
+
+  /// No description provided for @wakeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake'**
+  String get wakeAction;
+
+  /// No description provided for @wakeSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waking the computer…'**
+  String get wakeSending;
+
+  /// No description provided for @wakeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake-up sent at {time} – the computer is starting, give it a minute or two.'**
+  String wakeSent(String time);
+
+  /// No description provided for @wakeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Again'**
+  String get wakeAgain;
+
+  /// No description provided for @wakeUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The waking device doesn\'t answer either – check Tailscale on the phone.'**
+  String get wakeUnreachable;
+
+  /// No description provided for @wakeRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The waking device refused the key – it was set up again; connect to the computer once to refresh it.'**
+  String get wakeRefused;
+
+  /// No description provided for @wakeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The waking device could not send the wake-up.'**
+  String get wakeFailed;
+
+  /// No description provided for @wakeRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get wakeRetry;
 }
 
 class _AppLocalizationsDelegate

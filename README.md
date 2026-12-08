@@ -378,6 +378,19 @@ reached over Tailscale only.
   temperature (else the hottest GPU's), the System screen's GPU card a CPU row, and the
   News line the day's must-reads (`must` of the sections). The Machine screen's log sheet
   is read again every 10 s while open and has Copy (N666).
+- Waking the computer (W1, backend API 33 – `kWakeRevision`; phone only): while the
+  socket is live the app asks the server which device wakes the computer (`GET /wake`:
+  a Raspberry Pi on the same network, delve-infra D-69 – its tailnet address and its own
+  key) and keeps it in secure storage (`lib/data/wake_store.dart`, `delve.wake.v1`,
+  forgotten on unpair and when the server has none), because when the computer is off the
+  server is too (`lib/app/wake.dart`, learnt from the app's root whether or not a page
+  is opened). When the connection keeps failing, the **Connection log** and the top of
+  **More** show “The computer doesn't answer.” · **Wake** (`lib/ui/widgets/wake_ui.dart`):
+  the app asks the device itself (`POST <device>/api/v1/wake` with the device's key,
+  never the server's token – a 401 there leaves the app paired), then says when it sent
+  the wake-up (“Wake-up sent at 18:52 – the computer is starting …”, Again) until the
+  computer answers; the device away too, a refused key or a failed send are said, with
+  Retry. The boot report's push follows as after a reboot.
   The Machine card's Timeline row keeps its word and colour while the newest row's alert
   fires, any other warning or alert for 24 hours (`timelineRowSpeaks`, N702). The morning
   brief shows the alerts it was written with – “2 active alerts · GPU 1 is at 91 °C,
@@ -594,6 +607,7 @@ lib/
   push/                      notifications: FCM transport, controller (token, taps),
                              background handlers, notification texts (design 18)
   data/credentials.dart      token and server URL in Android secure storage
+  data/wake_store.dart       the waking device (W1) in Android secure storage
   data/db/                   drift tables and queries; store.dart: server objects → rows
   ui/chat/                   chat pieces: run rail, tool step card, composer, Markdown,
                              attachments (chips, tiles, viewer); the chat's motion

@@ -5723,5 +5723,21 @@
       }
     }
   },
-  "systemCpu": "CPU"
+  "systemCpu": "CPU",
+  "wakeDown": "The computer doesn't answer.",
+  "wakeAction": "Wake",
+  "wakeSending": "Waking the computer…",
+  "wakeSent": "Wake-up sent at {time} – the computer is starting, give it a minute or two.",
+  "@wakeSent": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeAgain": "Again",
+  "wakeUnreachable": "The waking device doesn't answer either – check Tailscale on the phone.",
+  "wakeRefused": "The waking device refused the key – it was set up again; connect to the computer once to refresh it.",
+  "wakeFailed": "The waking device could not send the wake-up.",
+  "wakeRetry": "Retry"
 }
