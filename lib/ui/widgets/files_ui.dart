@@ -1205,3 +1205,166 @@ class FilesMessage extends StatelessWidget {
     );
   }
 }
+
+/// H5b-2 (DS 36 M6 · B, Ákos 12-08): a folder's list changes on a shared x
+/// axis – into a folder the list shown goes [shift] to the left and is gone
+/// by 45 %, the new one comes in from [shift] to the right from 40 %; back
+/// (Android back, up, the path bar) the other way; on the gentle spring
+/// over 260 ms, as a page's container ([DelvePageRoute.curve]). The path
+/// bar, the places and the list's header stay put.
+///
+/// The leaving list keeps its scroll and takes no taps. Each list has its
+/// own primary scroll controller (its scrollbar's), so the two can be on
+/// screen together. A change while one runs starts again from the list
+/// shown; with animations off the list changes at once.
+class FolderSwitch extends StatefulWidget {
+  const FolderSwitch({
+    super.key,
+    required this.folder,
+    required this.back,
+    required this.child,
+  });
+
+  /// The folder [child] shows: a change of it switches.
+  final String? folder;
+
+  /// The change went back ([FilesService.wentBack]).
+  final bool back;
+  final Widget child;
+
+  /// How far a list moves (DS: 30 dp).
+  static const double shift = 30;
+
+  @override
+  State<FolderSwitch> createState() => _FolderSwitchState();
+}
+
+class _FolderSwitchState extends State<FolderSwitch>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _run;
+
+  /// Each list's scroll controller, by its folder.
+  final Map<String?, ScrollController> _scrolls = {};
+
+  // the list leaving: its folder and its widget as last built; the way
+  // it went
+  String? _leaving;
+  Widget? _left;
+  bool _back = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _run =
+        AnimationController(
+          vsync: this,
+          duration: DelvePageRoute.duration,
+          value: 1,
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && _left != null) {
+            setState(_drop);
+          }
+        });
+  }
+
+  @override
+  void didUpdateWidget(FolderSwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.folder == oldWidget.folder) return;
+    _drop();
+    // the first folder, or animations off: at once
+    if (oldWidget.folder == null || MediaQuery.disableAnimationsOf(context)) {
+      _forget(oldWidget.folder);
+      _run.value = 1;
+      return;
+    }
+    _leaving = oldWidget.folder;
+    _left = oldWidget.child;
+    _back = widget.back;
+    _run.forward(from: 0);
+  }
+
+  /// The leaving list goes (its controller after the frame: its list
+  /// detaches as the frame ends).
+  void _drop() {
+    final gone = _leaving;
+    _leaving = null;
+    _left = null;
+    if (gone != widget.folder) _forget(gone);
+  }
+
+  void _forget(String? folder) {
+    if (folder == widget.folder) return;
+    final scroll = _scrolls.remove(folder);
+    if (scroll == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => scroll.dispose());
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    for (final scroll in _scrolls.values) {
+      scroll.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _entry(
+    String? folder,
+    Widget child, {
+    required double shown,
+    required double dx,
+    required bool leaving,
+  }) => KeyedSubtree(
+    key: ValueKey<String?>(folder),
+    child: IgnorePointer(
+      ignoring: leaving,
+      child: ExcludeSemantics(
+        excluding: leaving,
+        child: Opacity(
+          opacity: shown,
+          child: Transform.translate(
+            offset: Offset(dx, 0),
+            child: PrimaryScrollController(
+              controller: _scrolls[folder] ??= ScrollController(),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _run,
+    builder: (context, _) {
+      final left = _left;
+      // DS M6 · B (the prototype's values): the old list gone by 45 %, the
+      // new one in from 40 %, both moving 30 dp
+      final c = left == null ? 1.0 : DelvePageRoute.curve.transform(_run.value);
+      // into a folder: the new list from the right, the old to the left
+      final side = _back ? -1.0 : 1.0;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (left != null)
+            _entry(
+              _leaving,
+              left,
+              shown: 1 - (c * 2.2).clamp(0.0, 1.0),
+              dx: -side * FolderSwitch.shift * c,
+              leaving: true,
+            ),
+          _entry(
+            widget.folder,
+            widget.child,
+            shown: left == null ? 1 : (c * 2.2 - 0.9).clamp(0.0, 1.0),
+            dx: left == null ? 0 : side * FolderSwitch.shift * (1 - c),
+            leaving: false,
+          ),
+        ],
+      );
+    },
+  );
+}

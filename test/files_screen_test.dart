@@ -1238,4 +1238,123 @@ void main() {
       expect(find.byKey(const Key('files.trashed')), findsOneWidget);
     });
   });
+
+  group('H5b-2: folders on a shared x axis', () {
+    Widget list(String name) => ListView.builder(
+      key: Key('list.$name'),
+      itemCount: 40,
+      itemExtent: 50,
+      itemBuilder: (_, i) => Text('$name $i', key: Key('$name.$i')),
+    );
+
+    Future<ValueNotifier<(String, bool)>> host(
+      WidgetTester t, {
+      bool reduced = false,
+    }) async {
+      final folder = ValueNotifier<(String, bool)>(('/a', false));
+      addTearDown(folder.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: ValueListenableBuilder<(String, bool)>(
+              valueListenable: folder,
+              builder: (_, f, _) => FolderSwitch(
+                folder: f.$1,
+                back: f.$2,
+                child: Scrollbar(child: list(f.$1)),
+              ),
+            ),
+          ),
+        ),
+      );
+      return folder;
+    }
+
+    Offset at(WidgetTester t, String key) =>
+        t.getTopLeft(find.byKey(Key(key), skipOffstage: false));
+
+    testWidgets('into a folder the list goes left and the new one comes from '
+        'the right; back the other way; the leaving one keeps its scroll '
+        'and takes no taps', (t) async {
+      final folder = await host(t);
+      await t.drag(find.byKey(const Key('list./a')), const Offset(0, -300));
+      await t.pumpAndSettle();
+      final a = at(t, '/a.10');
+
+      folder.value = ('/a/b', false);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      final a60 = at(t, '/a.10');
+      // the old list moved left, at its scroll
+      expect(a60.dy, a.dy);
+      expect(a60.dx, lessThan(a.dx - 5));
+      // the new one from the right
+      expect(at(t, '/a/b.0').dx, greaterThan(5));
+      expect(
+        t
+            .widget<IgnorePointer>(
+              find
+                  .ancestor(
+                    of: find.byKey(const Key('list./a')),
+                    matching: find.byType(IgnorePointer),
+                  )
+                  .first,
+            )
+            .ignoring,
+        isTrue,
+      );
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('list./a')), findsNothing);
+      expect(at(t, '/a/b.0'), Offset.zero);
+
+      // back: the folder's list leaves to the right, the one above comes
+      // from the left
+      folder.value = ('/a', true);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(at(t, '/a/b.0').dx, greaterThan(5));
+      expect(at(t, '/a.0').dx, lessThan(-5));
+      // a scroll on the new list while the old one still leaves (each has
+      // its own scroll controller)
+      await t.drag(find.byKey(const Key('list./a')), const Offset(0, -100));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('list./a/b')), findsNothing);
+      expect(at(t, '/a.0').dy, lessThan(-20));
+    });
+
+    testWidgets('with animations off it changes at once', (t) async {
+      final folder = await host(t, reduced: true);
+      folder.value = ('/a/b', false);
+      await t.pump();
+      expect(find.byKey(const Key('list./a')), findsNothing);
+      expect(at(t, '/a/b.0'), Offset.zero);
+    });
+
+    testWidgets('in the app: into a folder the list slides left; Android '
+        'back the other way', (t) async {
+      await openFiles(t);
+      final docs = find.byKey(const Key('files.row.Documents'));
+      final x = t.getTopLeft(docs).dx;
+      await t.tap(docs);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      expect(t.getTopLeft(docs).dx, lessThan(x - 5));
+      await frames(t);
+      expect(docs, findsNothing);
+      final hajos = find.byKey(const Key('files.row.hajos'));
+      final h = t.getTopLeft(hajos).dx;
+      await t.binding.handlePopRoute();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 60));
+      // back: the folder's list leaves to the right
+      expect(t.getTopLeft(hajos).dx, greaterThan(h + 5));
+      await frames(t);
+      expect(hajos, findsNothing);
+      expect(docs, findsOneWidget);
+    });
+  });
 }

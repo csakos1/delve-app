@@ -1342,7 +1342,14 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
                       ignoring: s.phase == FilesPhase.offline,
                       child: UnderBarFade(
                         whenScrolled: true,
-                        child: _list(context, l),
+                        // H5b-2: a folder's list changes on a shared x
+                        // axis (into a folder to the left, back to the
+                        // right)
+                        child: FolderSwitch(
+                          folder: s.path,
+                          back: s.wentBack,
+                          child: _list(context, l),
+                        ),
                       ),
                     ),
                   ),

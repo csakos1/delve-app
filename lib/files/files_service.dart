@@ -309,6 +309,12 @@ class FilesService extends ChangeNotifier {
   /// Folders to go back to (Android back).
   bool get canGoBack => _back.isNotEmpty;
 
+  /// Whether the last change of folder went back (H5b-2: the list leaves
+  /// the other way): Android back, or up to a folder that holds the one
+  /// left (up, the path bar, a place above it).
+  bool get wentBack => _wentBack;
+  bool _wentBack = false;
+
   bool _showHidden = false;
   bool get showHidden => _showHidden;
   SortKey _sort = SortKey.name;
@@ -627,6 +633,10 @@ class FilesService extends ChangeNotifier {
   Future<void> open(String path, {bool push = true, RemoteEntry? from}) async {
     terminal.lock.keepAlive();
     final target = normalizePath(path);
+    final left = _path;
+    if (left != null && left != target) {
+      _wentBack = !push || _holds(target, left);
+    }
     if (push && _path != null && _path != target) _back.add(_path!);
     _path = target;
     _all = null;
@@ -669,6 +679,10 @@ class FilesService extends ChangeNotifier {
     _loading = false;
     _notify();
   }
+
+  /// Whether the folder [folder] holds [path] (at any depth).
+  static bool _holds(String folder, String path) =>
+      folder == '/' ? path != '/' : path.startsWith('$folder/');
 
   /// A row: a folder (or a link to one) opens, at its real path.
   Future<void> enter(RemoteEntry e) async {
