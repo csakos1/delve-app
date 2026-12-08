@@ -51,11 +51,16 @@ FilePreviewArgs? previewArgsOf(Object? extra) => switch (extra) {
 /// Opens [e] in the preview page (over the folder; a text file in the
 /// viewer, or with [edit] in the editor). An image opens with the folder's
 /// other images to page through, in the list's order.
+///
+/// [from]: the [ContainerSource] tapped (H5a-8: the row's icon tile,
+/// [fileSource]) – on the phone the preview grows out of it and goes back
+/// into it.
 void openFilePreview(
   BuildContext context,
   FilesService service,
   RemoteEntry e, {
   bool edit = false,
+  String? from,
 }) {
   service.terminal.lock.keepAlive();
   final images = previewKindOf(e) == PreviewKind.image
@@ -65,6 +70,9 @@ void openFilePreview(
         ]
       : const <RemoteEntry>[];
   final at = images.indexWhere((x) => x.path == e.path);
+  if (from != null && !DesktopLayout.of(context)) {
+    ContainerOrigins.open(Routes.filePreview, from);
+  }
   unawaited(
     context.push<void>(
       Routes.filePreview,
@@ -248,10 +256,14 @@ class _FilePreviewScreenState extends ConsumerState<FilePreviewScreen> {
             ? const NeverScrollableScrollPhysics()
             : null,
         itemCount: _entries.length,
-        onPageChanged: (i) => setState(() {
-          _index = i;
-          _zoomed = false;
-        }),
+        onPageChanged: (i) {
+          setState(() {
+            _index = i;
+            _zoomed = false;
+          });
+          // H5a-8 (2333): back goes into the row of the image shown
+          DelvePageRoute.retarget(context, fileSource(_entries[i].path));
+        },
         itemBuilder: (context, i) => _ImagePage(
           key: ValueKey(_entries[i].path),
           entry: _entries[i],

@@ -983,10 +983,17 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         item: item,
         archived: archive,
         card: card,
+        // H5a-8: a Now card opens its chat as a container; a quiet row is
+        // where it goes back if it moved to Recent meanwhile (2334) – not a
+        // card leaving Now (the row it became is the source)
+        source: !archive && !ghost,
         selected: widget.selected == 'c:$id',
         onArchive: desktop && !archive ? () => unawaited(_archive(id)) : null,
         onUnarchive: archive ? () => unawaited(_unarchive(id)) : null,
-        onTap: () => context.open(Routes.chat(id)),
+        onTap: () => context.open(
+          Routes.chat(id),
+          from: card && !archive ? chatSource(id) : null,
+        ),
       ),
     );
     if (!card) return row;

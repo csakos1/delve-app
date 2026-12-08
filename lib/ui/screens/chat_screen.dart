@@ -1076,8 +1076,8 @@ const _listPadding = EdgeInsets.fromLTRB(
 );
 
 /// Top bar: the page colour (it does not change when the chat scrolls under
-/// it), back, title (titleMedium, one line) and the context chip on the
-/// right (an existing chat).
+/// it), back, title (titleMedium, one line; a Now card's title flies to it,
+/// H5a-8) and the context chip on the right (an existing chat).
 class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _ChatAppBar({
     required this.title,
@@ -1104,14 +1104,19 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     toolbarHeight: desktop ? DelveDesktop.paneHeader : null,
     leading: pageBackButton(context),
     titleSpacing: desktop ? DelveTokens.space4 : null,
-    title: Text(
-      title,
-      key: const Key('chat.title'),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: desktop
-          ? DelveDesktopText.paneTitle.copyWith(color: context.colors.onSurface)
-          : context.text.titleMedium,
+    // H5a-8: opened from a Now card, the card's title flies here
+    title: ContainerTitle(
+      child: Text(
+        title,
+        key: const Key('chat.title'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: desktop
+            ? DelveDesktopText.paneTitle.copyWith(
+                color: context.colors.onSurface,
+              )
+            : context.text.titleMedium,
+      ),
     ),
     actions: [
       ...actions,

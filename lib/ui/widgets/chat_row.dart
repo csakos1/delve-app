@@ -11,6 +11,11 @@ import '../format.dart';
 import 'page_scaffolds.dart';
 import 'pressable.dart';
 
+/// The [ContainerSource] id of the chat [id] in the phone's Chats list
+/// (H5a-8): a chat opened from its Now card grows out of it, and goes back
+/// into it – or into its row, if it moved to Recent meanwhile (2334).
+String chatSource(String id) => 'chat:$id';
+
 /// One conversation: on the phone a [ChatTile] (R6, round 14) – a quiet
 /// row, or a card under Now ([card]); on the desktop the list column's
 /// row (design 27). No message preview.
@@ -25,12 +30,17 @@ class ChatRow extends StatelessWidget {
     this.onUnarchive,
     this.archived = false,
     this.card = false,
+    this.source = false,
   });
 
   final ChatListItem item;
 
   /// The phone: a card under Now (it runs, waits or needs an approval).
   final bool card;
+
+  /// The phone's Chats list (H5a-8): the card or row is the chat's
+  /// [ContainerSource] ([chatSource]).
+  final bool source;
 
   /// In the archive: no running and no approval marker (H2).
   final bool archived;
@@ -79,6 +89,7 @@ class ChatRow extends StatelessWidget {
       warn: c.contextWarn,
       meta: marker,
       card: card,
+      source: source ? chatSource(c.id) : null,
       onTap: onTap,
     );
   }
@@ -247,6 +258,10 @@ class ChatRow extends StatelessWidget {
 /// marker, or the General label). The quiet row and the card both start
 /// their content 16 from the screen's edges, as the rows before R6 (Ákos,
 /// 12-05; the design had 28).
+///
+/// With a [source] (H5a-8): the card – or the quiet row – is the
+/// [ContainerSource] its chat grows out of and goes back into, its title
+/// the one that flies to the chat's bar.
 class ChatTile extends StatelessWidget {
   const ChatTile({
     super.key,
@@ -258,6 +273,7 @@ class ChatTile extends StatelessWidget {
     this.warn = false,
     this.meta,
     this.card = false,
+    this.source,
   });
 
   final String title;
@@ -270,6 +286,9 @@ class ChatTile extends StatelessWidget {
   final bool warn;
   final Widget? meta;
   final bool card;
+
+  /// The [ContainerSource] id it is (H5a-8); null: none.
+  final String? source;
 
   /// The card: 8 from the screen's edges, 8 between, min 68, radius 16,
   /// `surface-1` and the 1 dp `outline`, padding 12 / 8.
@@ -326,14 +345,16 @@ class ChatTile extends StatelessWidget {
                     child: Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            title,
-                            key: const Key('chats.title'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.titleSmall!.copyWith(
-                              fontSize: 16,
-                              height: 22 / 16,
+                          child: _titled(
+                            Text(
+                              title,
+                              key: const Key('chats.title'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.titleSmall!.copyWith(
+                                fontSize: 16,
+                                height: 22 / 16,
+                              ),
                             ),
                           ),
                         ),
@@ -380,28 +401,33 @@ class ChatTile extends StatelessWidget {
       );
       // H1b: the card gives under the finger
       return Pressable(
-        child: Material(
-          key: const Key('chats.card'),
+        child: _source(
+          radius: cardRadius,
           color: cs.surfaceContainerLow,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: shape,
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.pressed)
-                  ? cs.surfaceContainer
-                  : Colors.transparent,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: cardMinHeight),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: rowInset - cardMargin,
-                  vertical: DelveTokens.space3,
+          border: cs.outline,
+          child: Material(
+            key: const Key('chats.card'),
+            color: cs.surfaceContainerLow,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              customBorder: shape,
+              splashFactory: NoSplash.splashFactory,
+              overlayColor: WidgetStateProperty.resolveWith(
+                (s) => s.contains(WidgetState.pressed)
+                    ? cs.surfaceContainer
+                    : Colors.transparent,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: cardMinHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: rowInset - cardMargin,
+                    vertical: DelveTokens.space3,
+                  ),
+                  child: Center(widthFactor: 1, child: content),
                 ),
-                child: Center(widthFactor: 1, child: content),
               ),
             ),
           ),
@@ -413,36 +439,66 @@ class ChatTile extends StatelessWidget {
       vertical: 2,
     );
     final radius = BorderRadius.circular(cardRadius);
-    return Material(
-      key: const Key('chats.quiet'),
+    // H5a-8: a chat that moved here from Now while open goes back into its
+    // row (2334) – a strip of the page's colour, no corners
+    return _source(
+      radius: 0,
       color: cs.surface,
-      child: Padding(
-        padding: pressInset,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.pressed)
-                ? cs.surfaceContainerLow
-                : Colors.transparent,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: rowMinHeight - pressInset.vertical,
+      child: Material(
+        key: const Key('chats.quiet'),
+        color: cs.surface,
+        child: Padding(
+          padding: pressInset,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.pressed)
+                  ? cs.surfaceContainerLow
+                  : Colors.transparent,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: rowInset - rowPressInset,
-                vertical: 11 - 2,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: rowMinHeight - pressInset.vertical,
               ),
-              child: Center(widthFactor: 1, child: content),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: rowInset - rowPressInset,
+                  vertical: 11 - 2,
+                ),
+                child: Center(widthFactor: 1, child: content),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  /// [child] as the [ContainerSource] [source] (H5a-8), if it is one.
+  Widget _source({
+    required double radius,
+    required Color color,
+    Color? border,
+    required Widget child,
+  }) {
+    final id = source;
+    if (id == null) return child;
+    return ContainerSource(
+      id: id,
+      radius: radius,
+      color: color,
+      border: border,
+      child: child,
+    );
+  }
+
+  /// The title as the one that flies to the chat's bar (H5a-8), when it is
+  /// a source – only there: a title outside a source would take its page's
+  /// frame for its own.
+  Widget _titled(Widget title) =>
+      source == null ? title : ContainerTitle(child: title);
 }
 
 /// A context percentage: `64%`, one decimal below 1 % (`0.4%`).

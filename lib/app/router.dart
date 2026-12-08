@@ -252,29 +252,39 @@ GoRouter buildRouter({
                     parentNavigatorKey: rootKey,
                     // `extra`: the first message's outbox id when it was
                     // sent from Share to Delve, or a draft (New watch,
-                    // Change in chat)
-                    builder: (_, state) => CostProbe(
-                      label: 'page.chat',
-                      child: ChatScreen(
-                        conversationId: null,
-                        firstClientMsgId: switch (state.extra) {
-                          final String id => id,
-                          _ => null,
-                        },
-                        draft: switch (state.extra) {
-                          final NewChatDraft d => d,
-                          _ => null,
-                        },
+                    // Change in chat). H5a-8: a [DelvePage] – opened from
+                    // New watch it grows out of it; as a new chat moves to
+                    // its conversation (`replace`: the same page key) it
+                    // stays the same page
+                    pageBuilder: (_, state) => _page(
+                      state,
+                      CostProbe(
+                        label: 'page.chat',
+                        child: ChatScreen(
+                          conversationId: null,
+                          firstClientMsgId: switch (state.extra) {
+                            final String id => id,
+                            _ => null,
+                          },
+                          draft: switch (state.extra) {
+                            final NewChatDraft d => d,
+                            _ => null,
+                          },
+                        ),
                       ),
                     ),
                   ),
                   GoRoute(
                     path: 'c/:id',
                     parentNavigatorKey: rootKey,
-                    builder: (_, state) => CostProbe(
-                      label: 'page.chat',
-                      child: ChatScreen(
-                        conversationId: state.pathParameters['id'],
+                    // H5a-8: opened from a Now card it grows out of it
+                    pageBuilder: (_, state) => _page(
+                      state,
+                      CostProbe(
+                        label: 'page.chat',
+                        child: ChatScreen(
+                          conversationId: state.pathParameters['id'],
+                        ),
                       ),
                     ),
                   ),
@@ -323,10 +333,15 @@ GoRouter buildRouter({
                     redirect: (_, state) => previewArgsOf(state.extra) == null
                         ? Routes.files
                         : null,
-                    builder: (_, state) => CostProbe(
-                      label: 'page.preview',
-                      child: FilePreviewScreen(
-                        args: previewArgsOf(state.extra)!,
+                    // H5a-8: opened from a file's row it grows out of its
+                    // icon tile
+                    pageBuilder: (_, state) => _page(
+                      state,
+                      CostProbe(
+                        label: 'page.preview',
+                        child: FilePreviewScreen(
+                          args: previewArgsOf(state.extra)!,
+                        ),
                       ),
                     ),
                   ),
@@ -475,7 +490,8 @@ GoRouter buildRouter({
 
 /// A page as go_router makes one for a `builder` (name, arguments,
 /// restoration id), as a [DelvePage]: opened from a [ContainerSource] (the
-/// tap claimed for its location), it grows out of it (H5a-6).
+/// tap claimed for its location), it grows out of it (H5a-6; H5a-8: a
+/// file's preview, a chat, a new chat).
 Page<void> _page(GoRouterState state, Widget child) => DelvePage<void>(
   key: state.pageKey,
   name: state.name ?? state.path,

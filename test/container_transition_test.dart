@@ -2,20 +2,28 @@ import 'dart:async';
 
 import 'package:delve/app/layout.dart';
 import 'package:delve/theme/delve_theme.dart';
+import 'package:delve/ui/screens/chat_screen.dart';
+import 'package:delve/ui/screens/file_preview_screen.dart';
 import 'package:delve/ui/screens/system_screen.dart';
+import 'package:delve/ui/widgets/files_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'chat_screen_test.dart' show FakeChatActions, seedRunning;
+import 'files_screen_test.dart' show frames, openFiles;
 import 'support/harness.dart';
+import 'watches_test.dart' show fourWatches;
 
 /// H5a-6 (DS 36 M6 · A; Ákos 12-08, 2311–2314): a page opened from a
 /// [ContainerSource] grows out of it and goes back into it – by a button
 /// the same spring played back from where it is; after a back gesture,
 /// which is followed as on any page, from where the finger let go; when the
 /// source is not on screen, it leaves as any page. All by values: nothing
-/// is moved (activated again) at either end.
+/// is moved (activated again) at either end. H5a-8: a source's icon grows
+/// with the window; a page can move to another source; a file's preview, a
+/// Now card's chat and New watch's chat in the app.
 void main() {
   Future<void> gesture(WidgetTester t, String method, [double? p]) async {
     final message = const StandardMethodCodec().encodeMethodCall(
@@ -50,16 +58,24 @@ void main() {
   const titledBody = Key('titledBody');
   const tileTitle = Key('tileTitle');
   const barTitle = Key('barTitle');
+  // H5a-8: a 40 dp source with an icon; the tile moved (a new one)
+  const iconTile = Key('iconTile');
+  const glyph = Key('glyph');
+  const movedRect = Rect.fromLTWH(40, 440, 200, 80);
 
-  /// A screen with one source (shown while [shown]) and a page that opens
-  /// from it; both log a move (an activate).
+  /// A screen with one source (shown while [shown]; with [moved], a new
+  /// one at [movedRect]) and a page that opens from it; both log a move
+  /// (an activate).
   Future<GoRouter> app(
     WidgetTester t,
     List<String> moves, {
     ValueNotifier<bool>? shown,
+    ValueNotifier<bool>? moved,
   }) async {
     final visible = shown ?? ValueNotifier(true);
     if (shown == null) addTearDown(visible.dispose);
+    final elsewhere = moved ?? ValueNotifier(false);
+    if (moved == null) addTearDown(elsewhere.dispose);
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -67,7 +83,7 @@ void main() {
           builder: (_, _) => _Moves(
             log: moves,
             label: 'home',
-            child: _Home(shown: visible),
+            child: _Home(shown: visible, moved: elsewhere),
           ),
           routes: [
             GoRoute(
@@ -384,6 +400,264 @@ void main() {
     expect(moves, isEmpty);
   });
 
+  testWidgets("a source's icon grows with the window and gives way to the "
+      'page; going back it comes back into the source (H5a-8)', (t) async {
+    final moves = <String>[];
+    await app(t, moves);
+    final home = t.getCenter(find.byKey(glyph));
+    RenderObject glyphOf() => t.renderObject(
+      find
+          .ancestor(
+            of: find.byKey(glyph, skipOffstage: false),
+            matching: find.byType(ContainerGlyph, skipOffstage: false),
+          )
+          .first,
+    );
+
+    await t.tap(find.byKey(iconTile));
+    await t.pump();
+    // the push's first frame (the page offstage): the icon shows in place
+    expect(ContainerGlyph.hidden(glyphOf()), isFalse);
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, find.byKey(top));
+    // drawn by the page where it was, its own hidden; whole, a bit larger
+    expect(ContainerGlyph.hidden(glyphOf()), isTrue);
+    expect(frame.debugGlyphAt!, offsetMoreOrLessEquals(home, epsilon: 10));
+    expect(frame.debugGlyphSize, inInclusiveRange(24, 36));
+    expect(frame.debugGlyphAlpha, 1);
+    // no title: nothing flies
+    expect(frame.debugTitleAt, isNull);
+
+    await t.pump(const Duration(milliseconds: 44));
+    // on its way: in the window's middle, larger
+    final window = frame.debugWindow!;
+    expect(
+      frame.debugGlyphAt!,
+      offsetMoreOrLessEquals(window.center, epsilon: 1),
+    );
+    expect(frame.debugGlyphSize, inExclusiveRange(36, 72));
+    await t.pump(const Duration(milliseconds: 40));
+    // the content comes in (~77 % at 100 ms): the icon gives way
+    expect(frame.debugGlyphAlpha, inExclusiveRange(0, 1));
+    expect(frame.debugContent, inExclusiveRange(0, 1));
+
+    await t.pumpAndSettle();
+    expect(frame.debugGlyphAt, isNull);
+    expect(ContainerGlyph.hidden(glyphOf()), isFalse);
+
+    // a button: back into the source, the icon with it
+    navigator(t).pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(ContainerGlyph.hidden(glyphOf()), isTrue);
+    await t.pump(const Duration(milliseconds: 120));
+    expect(frame.debugGlyphAt!, offsetMoreOrLessEquals(home, epsilon: 4));
+    expect(frame.debugGlyphSize, moreOrLessEquals(24, epsilon: 2));
+    await t.pumpAndSettle();
+    expect(ContainerGlyph.hidden(glyphOf()), isFalse);
+    expect(t.getCenter(find.byKey(glyph)), home);
+    expect(moves, isEmpty);
+  });
+
+  testWidgets('moved to another source, a page goes back into that one; '
+      'one not on screen, as any page (H5a-8, 2313)', (t) async {
+    final moves = <String>[];
+    await app(t, moves);
+    await open(t);
+    await t.pumpAndSettle();
+    DelvePageRoute.retarget(t.element(find.byKey(top)), 'titled');
+    navigator(t).pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 220));
+    expect(
+      windowOf(t)!,
+      rectMoreOrLessEquals(const Rect.fromLTWH(40, 100, 200, 80), epsilon: 8),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+
+    await open(t);
+    await t.pumpAndSettle();
+    DelvePageRoute.retarget(t.element(find.byKey(top)), 'nowhere');
+    navigator(t).pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 150));
+    expect(windowOf(t), isNull);
+    // fade-forwards: it slides toward the right as it fades
+    expect(t.getTopLeft(find.byKey(top)).dx, greaterThan(0));
+    await t.pumpAndSettle();
+    expect(find.byKey(top), findsNothing);
+    expect(moves, isEmpty);
+  });
+
+  testWidgets('a source built while the page covered it (not laid out yet) '
+      'still takes the page back – laid out as the way back starts '
+      '(H5a-8, 2334)', (t) async {
+    final moves = <String>[];
+    final moved = ValueNotifier(false);
+    addTearDown(moved.dispose);
+    await app(t, moves, moved: moved);
+    await open(t);
+    await t.pumpAndSettle();
+    // the screen behind is covered (offstage): the new tile is built there,
+    // not laid out
+    moved.value = true;
+    await t.pump();
+    expect(find.byKey(tile, skipOffstage: false), findsOneWidget);
+    expect(find.byKey(tile), findsNothing);
+
+    navigator(t).pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 220));
+    expect(windowOf(t)!, rectMoreOrLessEquals(movedRect, epsilon: 8));
+    await t.pumpAndSettle();
+    expect(t.getRect(find.byKey(tile)), movedRect);
+    expect(moves, isEmpty);
+  });
+
+  testWidgets("in the app: a file's preview grows out of its icon tile, and "
+      "after paging goes back into the shown image's row (H5a-8, 2332–2333)", (
+    t,
+  ) async {
+    await openFiles(t);
+    for (final row in ['Documents', 'hajos', 'evkonyv']) {
+      await t.tap(find.byKey(Key('files.row.$row')));
+      await frames(t);
+    }
+    Finder tileOf(String name) => find.descendant(
+      of: find.byKey(Key('files.row.$name')),
+      matching: find.byType(FileTile),
+    );
+    final cover = t.getRect(tileOf('borito.png'));
+    // the next image's row (the list is covered once the preview is open)
+    final back = t.getRect(tileOf('hatlap.png'));
+    await t.tap(find.byKey(const Key('files.row.borito.png')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, find.byType(FilePreviewScreen));
+    // the window opens from the 40 dp tile, the icon grows in its middle
+    final window = frame.debugWindow!;
+    expect(window.width, inExclusiveRange(40, 120));
+    expect(window.overlaps(cover), isTrue);
+    expect(
+      frame.debugGlyphAt!,
+      offsetMoreOrLessEquals(window.center, epsilon: 2),
+    );
+    expect(frame.debugGlyphSize, inInclusiveRange(24, 36));
+    // the name does not fly (2332)
+    expect(frame.debugTitleAt, isNull);
+    await frames(t, 20);
+    expect(frame.debugWindow, isNull);
+
+    // paged to the next image: back goes into its row
+    await t.fling(
+      find.byKey(const Key('preview.pages')),
+      const Offset(-400, 0),
+      1500,
+    );
+    await frames(t, 20);
+    await t.tap(find.byType(BackButton));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 220));
+    expect(frame.debugWindow!, rectMoreOrLessEquals(back, epsilon: 8));
+    await frames(t, 20);
+    expect(find.byType(FilePreviewScreen), findsNothing);
+  });
+
+  testWidgets('in the app: a Now card opens its chat as a container, its '
+      'title flying to the bar; the run ends meanwhile – back goes into '
+      'its row under Recent (H5a-8, 2334)', (t) async {
+    final fake = FakeChatActions();
+    final env = await pumpDelve(
+      t,
+      actions: fake,
+      before: (env) async {
+        fake.db = env.db;
+        await seedRunning(env);
+      },
+    );
+    final card = find.byKey(const Key('chats.card'));
+    expect(card, findsOneWidget);
+    await t.tap(card);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, find.byType(ChatScreen));
+    expect(frame.debugWindow, isNotNull);
+    expect(frame.debugTitleAt, isNotNull);
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(frame.debugWindow, isNull);
+
+    // the run ends while the chat is open: it moves to Recent
+    await (env.db.delete(
+      env.db.runs,
+    )..where((r) => r.conversationId.equals('c_1'))).go();
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.tap(find.byType(BackButton));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 220));
+    final row = find.ancestor(
+      of: find.text('Kernel check'),
+      matching: find.byKey(const Key('chats.quiet')),
+    );
+    expect(row, findsOneWidget);
+    expect(
+      frame.debugWindow!,
+      rectMoreOrLessEquals(t.getRect(row), epsilon: 8),
+    );
+    // the title lands on the row's
+    final title = find.descendant(of: row, matching: find.text('Kernel check'));
+    expect(
+      frame.debugTitleAt!,
+      offsetMoreOrLessEquals(t.getTopLeft(title), epsilon: 6),
+    );
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(ChatScreen), findsNothing);
+  });
+
+  testWidgets("in the app: New watch's chat grows out of the button and "
+      'goes back into it (H5a-8, 2335)', (t) async {
+    final env = await pumpDelve(
+      t,
+      before: (env) async =>
+          env.server.json('GET', '/api/v1/watches', {'data': fourWatches()}),
+    );
+    env.server.json('GET', '/api/v1/watches/rtx-4070-super-180k/items', {
+      'data': <Object?>[],
+      'next_before': null,
+    });
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Watches'));
+    await t.pumpAndSettle();
+    final fab = find.byKey(const Key('watches.new'));
+    final button = t.getRect(fab);
+    await t.tap(fab);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, find.byType(ChatScreen));
+    expect(frame.debugWindow!.overlaps(button), isTrue);
+    // no title to fly: the button's label is not the bar's
+    expect(frame.debugTitleAt, isNull);
+    await t.pumpAndSettle();
+    expect(frame.debugWindow, isNull);
+    expect(find.byKey(const Key('chat.watchHint')), findsOneWidget);
+
+    await t.tap(find.byType(BackButton));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 240));
+    // near the bottom: at 220 ms the last 1 % is still ~9 dp
+    expect(frame.debugWindow!, rectMoreOrLessEquals(button, epsilon: 8));
+    await t.pumpAndSettle();
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(t.getRect(fab), button);
+  });
+
   testWidgets('in the app: a More tile opens its page as a container, and '
       'the back arrow takes it back', (t) async {
     await pumpDelve(t);
@@ -409,19 +683,43 @@ void main() {
   });
 }
 
-/// One source (40, 320, 200 × 80) while [shown]; a tap opens `/page` from
-/// it.
+/// One source (40, 320, 200 × 80) while [shown] – with [moved], a new one
+/// at (40, 440); a tap opens `/page` from it. H5a-7: a source with a title;
+/// H5a-8: a 40 dp source with an icon (400, 340).
 class _Home extends StatelessWidget {
-  const _Home({required this.shown});
+  const _Home({required this.shown, required this.moved});
 
   final ValueNotifier<bool> shown;
+  final ValueNotifier<bool> moved;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: ValueListenableBuilder<bool>(
-      valueListenable: shown,
-      builder: (context, shown, _) => Stack(
+    body: ListenableBuilder(
+      listenable: Listenable.merge([shown, moved]),
+      builder: (context, _) => Stack(
         children: [
+          // H5a-8: a source with an icon
+          Positioned(
+            left: 400,
+            top: 340,
+            width: 40,
+            height: 40,
+            child: ContainerSource(
+              id: 'icons',
+              radius: 10,
+              color: const Color(0xFF28292D),
+              child: GestureDetector(
+                key: const Key('iconTile'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.open('/page', from: 'icons'),
+                child: const Center(
+                  child: ContainerGlyph(
+                    child: Icon(Icons.image, key: Key('glyph'), size: 24),
+                  ),
+                ),
+              ),
+            ),
+          ),
           // H5a-7: a source with a title
           Positioned(
             left: 40,
@@ -456,10 +754,12 @@ class _Home extends StatelessWidget {
               ),
             ),
           ),
-          if (shown)
+          if (shown.value)
             Positioned(
+              // a new tile where it moved (another element: built anew)
+              key: ValueKey(moved.value),
               left: 40,
-              top: 320,
+              top: moved.value ? 440 : 320,
               width: 200,
               height: 80,
               child: ContainerSource(

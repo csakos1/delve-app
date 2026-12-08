@@ -9,25 +9,28 @@ import 'delve_page_transition.dart';
 import 'delve_tokens.dart';
 
 /// The container transform (H5a-6, DS 36 M6 · A; Ákos 12-08): a page opened
-/// from a [ContainerSource] (a More tile) grows out of it – a rounded window
-/// opens from the source's rectangle to the whole screen on the gentle
-/// spring, over a surface that turns from the source's colour to the
-/// page's; the page's content comes in from 40 %; the screen behind goes
-/// back (0.97 and darker) – and goes back into it:
+/// from a [ContainerSource] (a More tile; H5a-8: a file's icon tile, a Now
+/// card, New watch) grows out of it – a rounded window opens from the
+/// source's rectangle to the whole screen on the gentle spring, over a
+/// surface that turns from the source's colour to the page's; the page's
+/// content comes in from 40 %; the screen behind goes back (0.97 and
+/// darker) – and goes back into it:
 ///
 /// - by the back button (or the router), the same spring played back from
 ///   where it is (2312);
 /// - after a back gesture, which is followed as Android's own as on every
 ///   page, from where the finger let go (2311);
 /// - the source is found again by its id where it is then – when it is not
-///   on screen any more, the page leaves as any page does (2313).
+///   on screen any more, the page leaves as any page does (2313); a page
+///   can move to another source meanwhile ([DelvePageRoute.retarget]).
 ///
 /// The parts: [ContainerSource] (where a page grows from), [DelvePage] /
 /// [DelvePageRoute] (a page that can open as a container),
 /// [ContainerOrigins] (which source a tap opened a page from),
-/// [ContainerFrame] (the window, in [DelveBackTransition]'s one chain) and
+/// [ContainerFrame] (the window, in [DelveBackTransition]'s one chain),
 /// [ContainerTitle] (the source's and the page's title: it flies between
-/// them, H5a-7).
+/// them, H5a-7) and [ContainerGlyph] (a source's icon: it grows with the
+/// window, H5a-8).
 class ContainerSource extends SingleChildRenderObjectWidget {
   const ContainerSource({
     super.key,
@@ -59,21 +62,50 @@ class ContainerSource extends SingleChildRenderObjectWidget {
   /// it (H5a-7): their own titles hide meanwhile.
   static final Map<String, int> _flights = {};
 
-  static void _fly(String id, int by) {
-    final was = _flights[id] ?? 0;
+  /// The sources whose icon a page draws now as it grows (H5a-8): their own
+  /// icons hide meanwhile.
+  static final Map<String, int> _glides = {};
+
+  static void _fly(String id, int by) =>
+      _count(_flights, id, by, (source) => source._title);
+
+  static void _glide(String id, int by) =>
+      _count(_glides, id, by, (source) => source._glyph);
+
+  static void _count(
+    Map<String, int> counts,
+    String id,
+    int by,
+    _RenderTitle? Function(_RenderSource source) part,
+  ) {
+    final was = counts[id] ?? 0;
     final now = was + by;
     if (now > 0) {
-      _flights[id] = now;
+      counts[id] = now;
     } else {
-      _flights.remove(id);
+      counts.remove(id);
     }
-    if ((was > 0) != (now > 0)) _shown[id]?._title?.markNeedsPaint();
+    if ((was > 0) == (now > 0)) return;
+    final source = _shown[id];
+    if (source != null) part(source)?.markNeedsPaint();
   }
 
   /// Where the source [id] is on a [screen] of that size, in global
   /// coordinates – null when it is not to be seen there: not laid out, on a
   /// hidden tab, or less than half of it on the screen.
   static Rect? onScreen(String id, Size screen) => _shown[id]?.onScreen(screen);
+
+  /// Whether a page going back now can go into the source [id] (2313): it
+  /// is [onScreen] – null when that cannot be told yet (H5a-8): it is not
+  /// laid out, or not there at all, while the page under it has been
+  /// covered. That page lays out again (a list builds its rows as it lays
+  /// them out) in the first frame of the way back: a chat that moved from
+  /// Now to Recent while it was open has its row only then (2334).
+  static bool? seen(String id, Size screen) {
+    final source = _shown[id];
+    if (source == null) return null;
+    return source.seen(screen);
+  }
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
@@ -112,6 +144,9 @@ class _RenderSource extends RenderProxyBox {
   /// Its title (H5a-7), if it has one.
   _RenderTitle? _title;
 
+  /// Its icon (H5a-8, a file's tile), if it has one.
+  _RenderTitle? _glyph;
+
   void _enter() => ContainerSource._shown[_id] = this;
 
   void _leave() {
@@ -140,16 +175,26 @@ class _RenderSource extends RenderProxyBox {
 
   Rect? onScreen(Size screen) {
     final rect = global;
-    if (rect == null) return null;
-    // not on a hidden tab (go_router's branches) or a hidden page
-    for (RenderObject? o = parent; o != null; o = o.parent) {
-      if (o is RenderOffstage && o.offstage) return null;
-    }
-    final seen = rect.intersect(Offset.zero & screen);
-    if (seen.isEmpty) return null;
+    if (rect == null || _offstage) return null;
+    final visible = rect.intersect(Offset.zero & screen);
+    if (visible.isEmpty) return null;
     final whole = rect.width * rect.height;
-    if (whole <= 0 || seen.width * seen.height < whole / 2) return null;
+    if (whole <= 0 || visible.width * visible.height < whole / 2) return null;
     return rect;
+  }
+
+  bool? seen(Size screen) {
+    if (!attached || _offstage) return false;
+    if (!hasSize) return null;
+    return onScreen(screen) != null;
+  }
+
+  /// On a hidden tab (go_router's branches) or a hidden page.
+  bool get _offstage {
+    for (RenderObject? o = parent; o != null; o = o.parent) {
+      if (o is RenderOffstage && o.offstage) return true;
+    }
+    return false;
   }
 }
 
@@ -224,10 +269,25 @@ class DelvePageRoute<T> extends PageRoute<T>
     with MaterialRouteTransitionMixin<T> {
   DelvePageRoute({required DelvePage<T> page})
     : origin = page.origin,
+      target = page.origin,
       super(settings: page, allowSnapshotting: page.allowSnapshotting);
 
   /// The [ContainerSource] it was opened from.
   final String? origin;
+
+  /// The source it goes back into (H5a-8): [origin], or the one the page
+  /// moved it to since ([retarget]) – found where it is then (2313).
+  String? target;
+
+  /// The page of [context], opened as a container, now belongs to the
+  /// source [id] (H5a-8, 2333: a preview paged to another image goes back
+  /// into that image's row): it goes back into that one if it is on screen
+  /// then, else as any page (2313). A page not opened from a source stays
+  /// as it is.
+  static void retarget(BuildContext context, String id) {
+    final route = ModalRoute.of(context);
+    if (route is DelvePageRoute && route.origin != null) route.target = id;
+  }
 
   DelvePage<T> get _page => settings as DelvePage<T>;
 
@@ -363,7 +423,10 @@ class _Gentle extends Curve {
 /// ([ContainerTitle]) hide, and it draws the title on its way between them
 /// above everything (H5a-7) – where [title]: not while the page is
 /// offstage (the heroes measure it in the push's first frame: nothing of
-/// it is drawn then, so the source's title must not hide).
+/// it is drawn then, so the source's title must not hide). A source's icon
+/// ([ContainerGlyph], H5a-8) hides the same way, and it draws the icon in
+/// the window: it moves with the window's middle and grows to [glyphSize],
+/// giving way to the page's content as it comes in.
 class ContainerFrame extends SingleChildRenderObjectWidget {
   const ContainerFrame({
     super.key,
@@ -383,6 +446,9 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
 
   /// How dark the screen behind goes at most (DS: brightness 0.7).
   static const double dimmed = 0.3;
+
+  /// How large a source's icon grows (DS M6 · A, file → preview: 22 → 72).
+  static const double glyphSize = 72;
 
   @override
   RenderContainerFrame createRenderObject(BuildContext context) =>
@@ -496,6 +562,17 @@ class RenderContainerFrame extends RenderProxyBox {
   @visibleForTesting
   double debugTitleFace = 0;
 
+  /// Where the source's icon was last drawn (its middle, local
+  /// coordinates; H5a-8) – null when it was not drawn in the last frame.
+  @visibleForTesting
+  Offset? debugGlyphAt;
+
+  /// How high the icon was drawn, and how much of it showed.
+  @visibleForTesting
+  double debugGlyphSize = 0;
+  @visibleForTesting
+  double debugGlyphAlpha = 0;
+
   // H5a-7: the page's title (its bar's), the source it flies the title of
   // now, and the two faces as text painters
   _RenderTitle? _title;
@@ -503,29 +580,52 @@ class RenderContainerFrame extends RenderProxyBox {
   _Face? _fromFace;
   _Face? _toFace;
 
+  // H5a-8: the source whose icon it draws now, and the icon's face
+  String? _glided;
+  _Face? _glyphFace;
+
   /// Whether the title flies now: the page grows or goes back, it is not
   /// offstage, and both it and its source have a title.
   bool get _flies => _flown != null;
 
+  /// Whether it draws the source's icon now: it grows or goes back, it is
+  /// not offstage, and the source has an icon.
+  bool get _glides => _glided != null;
+
   void _updateFlight() {
     final source = _source;
-    final flies =
-        attached &&
-        _flight &&
-        _growing &&
-        _title != null &&
-        source != null &&
-        ContainerSource._shown[source]?._title != null;
-    if (flies == _flies && (!flies || source == _flown)) return;
+    final shown = source == null ? null : ContainerSource._shown[source];
+    final moving = attached && _flight && _growing;
+    final flies = moving && _title != null && shown?._title != null;
+    final glides = moving && shown?._glyph != null;
+    _setFlight(flies ? source : null);
+    _setGlide(glides ? source : null);
+  }
+
+  void _setFlight(String? to) {
     final flown = _flown;
+    if (to == flown) return;
     if (flown != null) ContainerSource._fly(flown, -1);
-    _flown = flies ? source : null;
-    if (flies) {
-      ContainerSource._fly(source, 1);
+    _flown = to;
+    if (to != null) {
+      ContainerSource._fly(to, 1);
     } else {
       _forgetFaces();
     }
     _title?.markNeedsPaint();
+    if (attached) markNeedsPaint();
+  }
+
+  void _setGlide(String? to) {
+    final glided = _glided;
+    if (to == glided) return;
+    if (glided != null) ContainerSource._glide(glided, -1);
+    _glided = to;
+    if (to != null) {
+      ContainerSource._glide(to, 1);
+    } else {
+      _forgetGlyph();
+    }
     if (attached) markNeedsPaint();
   }
 
@@ -535,6 +635,14 @@ class RenderContainerFrame extends RenderProxyBox {
     _fromFace = _toFace = null;
     debugTitleAt = null;
     debugTitleFace = 0;
+  }
+
+  void _forgetGlyph() {
+    _glyphFace?.painter.dispose();
+    _glyphFace = null;
+    debugGlyphAt = null;
+    debugGlyphSize = 0;
+    debugGlyphAlpha = 0;
   }
 
   @override
@@ -577,6 +685,7 @@ class RenderContainerFrame extends RenderProxyBox {
   void paint(PaintingContext context, Offset offset) {
     final child = this.child;
     if (child == null) return;
+    debugGlyphAt = null;
     final from = _growing ? _sourceRect() : null;
     if (from == null) {
       _rest();
@@ -636,6 +745,9 @@ class RenderContainerFrame extends RenderProxyBox {
               ..color = border.withValues(alpha: border.a * edge),
           );
         }
+        if (_glides) {
+          _paintGlyph(canvas, offset, from, window, c, 1 - content);
+        }
         if (content >= 1) {
           _fade.layer = null;
           context.paintChild(child, offset);
@@ -653,6 +765,49 @@ class RenderContainerFrame extends RenderProxyBox {
       oldLayer: _clip.layer,
     );
     if (_flies) _paintTitle(context, offset);
+  }
+
+  /// The source's icon in the window (H5a-8, DS M6 · A, file → preview: the
+  /// icon tile becomes the preview area): it starts where it is in the
+  /// source ([from]), moves with the [window]'s middle and grows to
+  /// [ContainerFrame.glyphSize] with the spring, [alpha] of it showing – it
+  /// gives way to the page's content as that comes in.
+  void _paintGlyph(
+    Canvas canvas,
+    Offset offset,
+    Rect from,
+    Rect window,
+    double c,
+    double alpha,
+  ) {
+    final glyph = ContainerSource._shown[_glided]?._glyph?.paragraph;
+    final into = Matrix4.tryInvert(getTransformTo(null));
+    if (glyph == null || into == null || !glyph.attached || !glyph.hasSize) {
+      return;
+    }
+    // where it is in the source, in this page's coordinates
+    final a = MatrixUtils.transformRect(
+      into,
+      MatrixUtils.transformRect(
+        glyph.getTransformTo(null),
+        Offset.zero & glyph.size,
+      ),
+    );
+    final face = _glyphFace = _Face.of(glyph, _glyphFace);
+    final own = face.painter.size;
+    if (a.height <= 0 || own.height <= 0) return;
+    final height = lerpDouble(a.height, ContainerFrame.glyphSize, c)!;
+    final scale = height / own.height;
+    final at = window.center + (a.center - from.center) * (1 - c);
+    face.paint(
+      canvas,
+      offset + at - Offset(own.width, own.height) * (scale / 2),
+      scale,
+      alpha,
+    );
+    debugGlyphAt = at;
+    debugGlyphSize = height;
+    debugGlyphAlpha = alpha;
   }
 
   /// The title on its way (H5a-7, DS M6 · A): from the source's title to
@@ -696,6 +851,7 @@ class RenderContainerFrame extends RenderProxyBox {
     _clip.layer = null;
     _fade.layer = null;
     _forgetFaces();
+    _forgetGlyph();
     super.dispose();
   }
 }
@@ -772,9 +928,33 @@ class ContainerTitle extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderTitle();
 }
 
+/// A source's icon (H5a-8, DS M6 · A: a file's 40 dp icon tile – "the icon
+/// tile becomes the preview area"): in a [ContainerSource], its child is
+/// the icon. While a page grows out of the source or goes back into it,
+/// it hides, and the page's frame draws it in the window – growing to
+/// [ContainerFrame.glyphSize] and giving way to the page's content.
+class ContainerGlyph extends SingleChildRenderObjectWidget {
+  const ContainerGlyph({super.key, super.child});
+
+  /// Whether the icon [renderObject] (a [ContainerGlyph]'s) is hidden now:
+  /// a page draws it.
+  @visibleForTesting
+  static bool hidden(RenderObject renderObject) =>
+      (renderObject as _RenderTitle)._hidden;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderTitle(glyph: true);
+}
+
 class _RenderTitle extends RenderProxyBox {
+  _RenderTitle({this.glyph = false});
+
+  /// A source's icon ([ContainerGlyph]), not a title.
+  final bool glyph;
+
   // whose title it is: the nearest source above it, or else the nearest
-  // frame (its page's)
+  // frame (its page's); an icon is a source's only
   _RenderSource? _source;
   RenderContainerFrame? _frame;
 
@@ -783,12 +963,19 @@ class _RenderTitle extends RenderProxyBox {
     super.attach(owner);
     for (RenderObject? o = parent; o != null; o = o.parent) {
       if (o is _RenderSource) {
-        _source = o.._title = this;
+        _source = o;
+        if (glyph) {
+          o._glyph = this;
+        } else {
+          o._title = this;
+        }
         break;
       }
       if (o is RenderContainerFrame) {
-        _frame = o.._title = this;
-        o._updateFlight();
+        if (!glyph) {
+          _frame = o.._title = this;
+          o._updateFlight();
+        }
         break;
       }
     }
@@ -797,7 +984,13 @@ class _RenderTitle extends RenderProxyBox {
   @override
   void detach() {
     final source = _source;
-    if (source != null && source._title == this) source._title = null;
+    if (source != null) {
+      if (glyph) {
+        if (source._glyph == this) source._glyph = null;
+      } else if (source._title == this) {
+        source._title = null;
+      }
+    }
     final frame = _frame;
     _source = null;
     _frame = null;
@@ -810,11 +1003,14 @@ class _RenderTitle extends RenderProxyBox {
 
   bool get _hidden {
     final source = _source;
-    if (source != null) return ContainerSource._flights.containsKey(source._id);
+    if (source != null) {
+      final drawn = glyph ? ContainerSource._glides : ContainerSource._flights;
+      return drawn.containsKey(source._id);
+    }
     return _frame?._flies ?? false;
   }
 
-  /// Its text, as laid out.
+  /// Its text (an icon's glyph), as laid out.
   RenderParagraph? get paragraph {
     RenderParagraph? found;
     void visit(RenderObject o) {

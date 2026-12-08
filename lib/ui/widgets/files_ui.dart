@@ -152,12 +152,26 @@ String fileTime(DateTime at, DateTime now) {
 /// `4,703 items`.
 String itemsText(AppLocalizations l, int n) => l.filesItems(n, tokenCount(n));
 
+/// The [ContainerSource] id of [path]'s icon tile in the Files list
+/// (H5a-8): its preview grows out of it.
+String fileSource(String path) => 'file:$path';
+
 /// 40 dp tile with the type icon and a link / lock badge.
 class FileTile extends StatelessWidget {
-  const FileTile({super.key, required this.entry, this.locked = false});
+  const FileTile({
+    super.key,
+    required this.entry,
+    this.locked = false,
+    this.source = false,
+  });
 
   final RemoteEntry entry;
   final bool locked;
+
+  /// The Files list's row (H5a-8, DS M6 · A): the tile is the
+  /// [ContainerSource] its preview grows out of ([fileSource]), its icon
+  /// grows with the window ([ContainerGlyph]).
+  final bool source;
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +182,18 @@ class FileTile extends StatelessWidget {
         : entry.isLink
         ? FileIcons.link
         : null;
+    final icon = SymbolIcon(
+      fileIcon(type),
+      filled: type == FileType.folder,
+      color: entry.hidden ? context.delve.textMuted : cs.onSurfaceVariant,
+    );
+    final tile = DecoratedBox(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(FilesTokens.tileRadius),
+      ),
+      child: Center(child: source ? ContainerGlyph(child: icon) : icon),
+    );
     return SizedBox(
       width: FilesTokens.tile,
       height: FilesTokens.tile,
@@ -175,21 +201,14 @@ class FileTile extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: cs.surfaceContainer,
-                borderRadius: BorderRadius.circular(FilesTokens.tileRadius),
-              ),
-              child: Center(
-                child: SymbolIcon(
-                  fileIcon(type),
-                  filled: type == FileType.folder,
-                  color: entry.hidden
-                      ? context.delve.textMuted
-                      : cs.onSurfaceVariant,
-                ),
-              ),
-            ),
+            child: source
+                ? ContainerSource(
+                    id: fileSource(entry.path),
+                    radius: FilesTokens.tileRadius,
+                    color: cs.surfaceContainer,
+                    child: tile,
+                  )
+                : tile,
           ),
           if (badge != null)
             Positioned(
@@ -285,7 +304,7 @@ class FileRow extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                 ],
-                FileTile(entry: entry, locked: locked),
+                FileTile(entry: entry, locked: locked, source: true),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

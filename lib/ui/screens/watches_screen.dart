@@ -21,13 +21,43 @@ import '../widgets/watch_ui.dart';
 import 'chat_screen.dart' show NewChatDraft;
 
 /// Opens a new chat for a watch: [draft] fills the composer; without it the
-/// watch hint and its examples show (design 21g).
-void startWatchChat(BuildContext context, {String? draft}) => context.open(
-  Routes.newChat,
-  extra: draft == null
-      ? const NewChatDraft(watchHint: true)
-      : NewChatDraft(text: draft),
-);
+/// watch hint and its examples show (design 21g). [from]: the
+/// [ContainerSource] tapped (H5a-8: New watch, [watchesNewSource]) – on the
+/// phone the chat grows out of it.
+void startWatchChat(BuildContext context, {String? draft, String? from}) =>
+    context.open(
+      Routes.newChat,
+      extra: draft == null
+          ? const NewChatDraft(watchHint: true)
+          : NewChatDraft(text: draft),
+      from: from,
+    );
+
+/// The [ContainerSource] id of the Watches page's New watch button (H5a-8).
+const watchesNewSource = 'watches.new';
+
+/// New watch (H5a-8): the sub-page's extended button as the
+/// [ContainerSource] its chat grows out of and goes back into. The window
+/// turns the page's colour at once (2335: no large white shape). Still a
+/// [FloatingActionButton] to the Scaffold, so it comes and goes as an
+/// extended one (scale and fade) – a wrapper around it would turn in as a
+/// round one.
+class _NewWatchButton extends FloatingActionButton {
+  const _NewWatchButton({
+    super.key,
+    required super.onPressed,
+    super.icon,
+    required super.label,
+  }) : super.extended();
+
+  @override
+  Widget build(BuildContext context) => ContainerSource(
+    id: watchesNewSource,
+    radius: DelveTokens.rlg,
+    color: context.colors.surface,
+    child: super.build(context),
+  );
+}
 
 /// 21a Watches: what the agent watches, each with its state and new hits;
 /// New watch opens a chat (watches are made and changed in a chat). On the
@@ -102,9 +132,11 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
       appBar: SubPageBar(title: l.moreWatches),
       floatingActionButton: items == null || items.isEmpty
           ? null
-          : FloatingActionButton.extended(
+          // H5a-8: the new chat grows out of the button and goes back into
+          // it
+          : _NewWatchButton(
               key: const Key('watches.new'),
-              onPressed: () => startWatchChat(context),
+              onPressed: () => startWatchChat(context, from: watchesNewSource),
               // the sub-page FAB's icon is add (round 13e)
               icon: const SymbolIcon(DelveIcons.add),
               label: Text(l.watchesNew),

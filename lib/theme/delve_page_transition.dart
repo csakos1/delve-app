@@ -20,9 +20,10 @@ import 'delve_container.dart';
 /// widgets stay; during a gesture the fade-forwards part is held still and
 /// the gesture part moves, otherwise the other way round.
 ///
-/// A page opened from a More tile ([DelvePageRoute.container], H5a-6) opens
-/// and closes as a container instead of fading forwards – by values in the
-/// same chain ([ContainerFrame]).
+/// A page opened from a More tile ([DelvePageRoute.container], H5a-6; H5a-8:
+/// a file's icon tile, a Now card, New watch) opens and closes as a
+/// container instead of fading forwards – by values in the same chain
+/// ([ContainerFrame]).
 class DelveBackTransitionsBuilder extends PageTransitionsBuilder {
   const DelveBackTransitionsBuilder();
 
@@ -170,10 +171,35 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     return route is DelvePageRoute && route.container ? route : null;
   }
 
-  /// Whether [container]'s source is no longer on screen: it then leaves as
-  /// any page (2313).
-  bool _gone(DelvePageRoute<dynamic> container) =>
-      ContainerSource.onScreen(container.origin!, _screen) == null;
+  /// Whether [container]'s source (H5a-8: the one it goes back into now) is
+  /// no longer on screen: it then leaves as any page (2313). Null when that
+  /// cannot be told yet: the page under has been covered, and lays out
+  /// again in the first frame of the way back ([ContainerSource.seen]).
+  bool? _gone(DelvePageRoute<dynamic> container) {
+    final seen = ContainerSource.seen(container.target!, _screen);
+    return seen == null ? null : !seen;
+  }
+
+  /// H5a-8: whether [container]'s source is on screen is told after the
+  /// first frame of its way back, the page under laid out by then (2313,
+  /// 2334). Meanwhile it goes back as a container – in that frame the
+  /// spring is still at its start, the page whole, so nothing jumps when
+  /// it then leaves as any page instead.
+  void _tellWayBack(DelvePageRoute<dynamic> container) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          container.followed ||
+          widget.animation.status != AnimationStatus.reverse) {
+        return;
+      }
+      final gone = _gone(container) ?? true;
+      if (gone == container.fades) return;
+      setState(() {
+        container.fades = gone;
+        _sync();
+      });
+    });
+  }
 
   /// The gesture's motion on this page: while the finger leads, and while
   /// this page leaves after it let go.
@@ -289,7 +315,9 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     final container = _container;
     if (container != null) {
       if (status == AnimationStatus.reverse && !container.followed) {
-        container.fades = _gone(container);
+        final gone = _gone(container);
+        container.fades = gone ?? false;
+        if (gone == null) _tellWayBack(container);
       } else if (status == AnimationStatus.completed &&
           _phase != _Phase.follow) {
         container
@@ -485,7 +513,9 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
       if (container != null) {
         container
           ..followed = true
-          ..fades = _gone(container);
+          // the page under is laid out (it showed under the finger): a
+          // source not to be told is gone
+          ..fades = _gone(container) ?? true;
       }
       navigator.pop();
       if (route.animation?.isAnimating ?? false) {
@@ -588,7 +618,7 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
               clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
               child: ContainerFrame(
                 grown: grown,
-                source: container?.origin,
+                source: container?.target,
                 page: Theme.of(context).colorScheme.surface,
                 dim: container != null && container.covers ? 1 : 0,
                 // H5a-7: not in the push's first frame (the heroes measure

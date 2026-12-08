@@ -313,7 +313,8 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
       return;
     }
     if (previewKindOf(e) != PreviewKind.none) {
-      _preview(e);
+      // H5a-8: the preview grows out of the row's icon tile
+      _preview(e, from: fileSource(e.path));
       return;
     }
     _actions(e);
@@ -322,9 +323,10 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
   /// An image opens with the folder's other images to swipe through (in the
   /// list's order); a text file opens alone. Pushed over the folder (on the
   /// desktop too: its back and an editor's unsaved changes work as on the
-  /// phone).
-  void _preview(RemoteEntry e, {bool edit = false}) =>
-      openFilePreview(context, _service, e, edit: edit);
+  /// phone). [from]: the row's icon tile, when the row was tapped (H5a-8);
+  /// from the actions sheet it opens as any page.
+  void _preview(RemoteEntry e, {bool edit = false, String? from}) =>
+      openFilePreview(context, _service, e, edit: edit, from: from);
 
   void _download(RemoteEntry e) => _service.download(e);
 
