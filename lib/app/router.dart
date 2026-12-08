@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api/models/models.dart' show AlertTarget;
 import '../haptics/probe.dart';
+import '../theme/delve_container.dart';
 import '../ui/screens/approvals_screen.dart';
 import '../ui/screens/archived_chats_screen.dart';
 import '../ui/screens/assistant_settings_screen.dart';
@@ -362,26 +363,33 @@ GoRouter buildRouter({
                     GoRoute(
                       path: page.segment,
                       parentNavigatorKey: rootKey,
-                      // H5-0d: the lab's probes (a More page)
-                      builder: (_, state) => CostProbe(
-                        label: 'more.${page.segment}',
-                        child: switch (page) {
-                          MorePage.settings => const SettingsScreen(),
-                          MorePage.archived => const ArchivedChatsScreen(),
-                          MorePage.system => const SystemScreen(),
-                          MorePage.machine => const MachineScreen(),
-                          MorePage.timeline => const TimelineScreen(),
-                          MorePage.schedules => const SchedulesScreen(),
-                          MorePage.observability => const ObservabilityScreen(),
-                          MorePage.watches => const WatchesScreen(),
-                          MorePage.news => NewsScreen(
-                            weekly:
-                                state.uri.queryParameters['view'] == 'weekly',
-                          ),
-                          MorePage.clipboard => const ClipboardScreen(),
-                          MorePage.mirroring => const MirrorScreen(),
-                          MorePage.about => const PersonaScreen(),
-                        },
+                      // H5a-6: opened from its More tile, the page grows
+                      // out of it (a [DelvePage]); from anywhere else it
+                      // opens as any page
+                      pageBuilder: (_, state) => _page(
+                        state,
+                        // H5-0d: the lab's probes (a More page)
+                        CostProbe(
+                          label: 'more.${page.segment}',
+                          child: switch (page) {
+                            MorePage.settings => const SettingsScreen(),
+                            MorePage.archived => const ArchivedChatsScreen(),
+                            MorePage.system => const SystemScreen(),
+                            MorePage.machine => const MachineScreen(),
+                            MorePage.timeline => const TimelineScreen(),
+                            MorePage.schedules => const SchedulesScreen(),
+                            MorePage.observability =>
+                              const ObservabilityScreen(),
+                            MorePage.watches => const WatchesScreen(),
+                            MorePage.news => NewsScreen(
+                              weekly:
+                                  state.uri.queryParameters['view'] == 'weekly',
+                            ),
+                            MorePage.clipboard => const ClipboardScreen(),
+                            MorePage.mirroring => const MirrorScreen(),
+                            MorePage.about => const PersonaScreen(),
+                          },
+                        ),
                       ),
                       routes: [
                         if (page == MorePage.settings) ...[
@@ -464,6 +472,21 @@ GoRouter buildRouter({
     ],
   );
 }
+
+/// A page as go_router makes one for a `builder` (name, arguments,
+/// restoration id), as a [DelvePage]: opened from a [ContainerSource] (the
+/// tap claimed for its location), it grows out of it (H5a-6).
+Page<void> _page(GoRouterState state, Widget child) => DelvePage<void>(
+  key: state.pageKey,
+  name: state.name ?? state.path,
+  arguments: <String, String>{
+    ...state.pathParameters,
+    ...state.uri.queryParameters,
+  },
+  restorationId: state.pageKey.value,
+  origin: ContainerOrigins.claim(state.pageKey, state.uri),
+  child: child,
+);
 
 /// The phone layout's router (the bottom navigation), driven by the session
 /// state.

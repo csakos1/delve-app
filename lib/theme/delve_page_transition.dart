@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PredictiveBackEvent, SwipeEdge;
 
+import 'delve_container.dart';
+
 /// Android's page transition (H5a-2, N1034): what Flutter's
 /// [PredictiveBackPageTransitionsBuilder] shows – the page follows the back
 /// gesture (Android's shared-element motion: it shrinks toward 0.9 and leans
@@ -17,6 +19,10 @@ import 'package:flutter/services.dart' show PredictiveBackEvent, SwipeEdge;
 /// both ends of every back gesture: 17–39 ms frames (H5-0e). Here the same
 /// widgets stay; during a gesture the fade-forwards part is held still and
 /// the gesture part moves, otherwise the other way round.
+///
+/// A page opened from a More tile ([DelvePageRoute.container], H5a-6) opens
+/// and closes as a container instead of fading forwards – by values in the
+/// same chain ([ContainerFrame]).
 class DelveBackTransitionsBuilder extends PageTransitionsBuilder {
   const DelveBackTransitionsBuilder();
 
@@ -104,6 +110,9 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   static const double _margin = 8;
   static const double _leave = 0.1;
   static const double _radius = 32;
+
+  // H5a-6: how far a page goes back under a container (DS M6 A: 0.97)
+  static const double _backScale = 0.03;
   static const Curve _commitCurve = Interval(
     0,
     400 / FadeForwardsPageTransitionsBuilder.kTransitionMilliseconds,
@@ -132,6 +141,15 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   // as the page above still leaves (see [_coverOf])
   Animation<double>? _cover;
 
+  // H5a-6: the container this page last went back under ([_goneBack]),
+  // where it was when another took over, and how far it was
+  DelvePageRoute<dynamic>? _coverer;
+  double _coverFrom = 0;
+  double _covered = 0;
+
+  // the screen, as last built (where a container's source must be seen)
+  Size _screen = Size.zero;
+
   _Phase _phase = _Phase.idle;
   SwipeEdge _edge = SwipeEdge.left;
   double? _startY;
@@ -145,6 +163,17 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   double _cancelFrom = 1;
 
   bool get _gesture => _gestures?.value ?? false;
+
+  /// This page's route when it opens and closes as a container (H5a-6).
+  DelvePageRoute<dynamic>? get _container {
+    final route = widget.route;
+    return route is DelvePageRoute && route.container ? route : null;
+  }
+
+  /// Whether [container]'s source is no longer on screen: it then leaves as
+  /// any page (2313).
+  bool _gone(DelvePageRoute<dynamic> container) =>
+      ContainerSource.onScreen(container.origin!, _screen) == null;
 
   /// The gesture's motion on this page: while the finger leads, and while
   /// this page leaves after it let go.
@@ -253,6 +282,21 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   /// stopped: a page opened over the leave takes this page's secondary
   /// animation (H5a-5d, [_coverOf]).
   void _statusChanged(AnimationStatus status) {
+    // H5a-6: a container going back by a button or the router goes into its
+    // source if that is on screen; opened again (a gesture let go short),
+    // it is a container as before – not while the finger leads (dragged
+    // back to the start, the route completes for a moment)
+    final container = _container;
+    if (container != null) {
+      if (status == AnimationStatus.reverse && !container.followed) {
+        container.fades = _gone(container);
+      } else if (status == AnimationStatus.completed &&
+          _phase != _Phase.follow) {
+        container
+          ..followed = false
+          ..fades = false;
+      }
+    }
     final navigation = _navigation;
     if (navigation == null) return;
     if (status == AnimationStatus.reverse) {
@@ -280,13 +324,58 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   /// The fade-forwards part: still (at rest) while a back gesture runs, on
   /// the page that leaves after it, and on the page it left on top – until
   /// another page opens over that one.
+  ///
+  /// A container (H5a-6) opens and closes by its own part, so its
+  /// fade-forwards part rests then too – unless it leaves as any page; and
+  /// a container growing over this page moves this page by its own (0.97,
+  /// [_goneBack]), not by the fade-forwards part.
   void _sync() {
     if (_under && !widget.route.isCurrent) _under = false;
     final still = _moving || _under;
-    _primary.parent = still ? kAlwaysCompleteAnimation : widget.animation;
+    final container = _container;
+    final grows = container != null && !container.fades;
+    _primary.parent = still || grows
+        ? kAlwaysCompleteAnimation
+        : widget.animation;
     if (still) _cover = null;
-    final secondary = still ? kAlwaysDismissedAnimation : _coverOf();
+    final over = _containerOver();
+    final secondary = still || (over != null && over.covers)
+        ? kAlwaysDismissedAnimation
+        : _coverOf();
     if (_secondary.parent != secondary) _secondary.parent = secondary;
+  }
+
+  /// The container opening over this page (or going back off it), H5a-6:
+  /// at the bottom of this page's secondary animation – or, while it opens
+  /// as the page above still leaves (a [TrainHoppingAnimation] there,
+  /// H5a-5d), the leaving page's secondary.
+  DelvePageRoute<dynamic>? _containerOver() {
+    final own = _trainOf(widget.secondaryAnimation);
+    final over = DelvePageRoute.ofTrain(own);
+    if (over != null || own is! TrainHoppingAnimation) return over;
+    return DelvePageRoute.ofTrain(_trainOf(_navigation?.left));
+  }
+
+  /// How far this page has gone back under a container (H5a-6; 1: 0.97 –
+  /// the container darkens it): the one over it, as it grows or goes back.
+  /// When one opens as another still goes back off this page, from where
+  /// this page is (as 2306); when another page opens as a container goes
+  /// back, the container's way back.
+  double _goneBack() {
+    final over = _containerOver();
+    if (over != _coverer) {
+      _coverFrom = over == null ? 0 : _covered;
+      _coverer = over;
+    }
+    var gone = 0.0;
+    final own = _trainOf(widget.secondaryAnimation);
+    if (over != null) {
+      if (over.grown.status == AnimationStatus.completed) _coverFrom = 0;
+      if (over.covers) gone = _coverFrom + (1 - _coverFrom) * over.cover;
+    } else if (own is TrainHoppingAnimation) {
+      gone = DelvePageRoute.ofTrain(own.currentTrain)?.cover ?? 0;
+    }
+    return _covered = gone.clamp(0.0, 1.0);
   }
 
   /// This page's secondary animation: the route's – except while a page
@@ -330,7 +419,7 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   /// What [animation] follows under its proxies: a modal route's secondary
   /// animation is a proxy (for offstage) of the transition route's, which
   /// holds the [TrainHoppingAnimation].
-  static Animation<double>? _trainOf(Animation<double> animation) {
+  static Animation<double>? _trainOf(Animation<double>? animation) {
     Animation<double>? train = animation;
     while (train is ProxyAnimation) {
       train = train.parent;
@@ -348,6 +437,8 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
     if (backEvent.isButtonEvent || !_enabled) return false;
+    // a container's page under it waits whole, as under any page (2311)
+    _container?.followed = true;
     _phase = _Phase.follow;
     _edge = backEvent.swipeEdge;
     _startY = _touchY = backEvent.touchOffset?.dy;
@@ -387,6 +478,15 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     if (navigator != null && route.isCurrent) {
       // the leave runs from the start, 450 ms (Flutter: reverse from 1)
       route.handleUpdateBackGestureProgress(progress: 1);
+      // H5a-6: a container goes into its source from where the finger let
+      // go, if that is on screen (2311, 2313) – set after the line above,
+      // which completes the route (and so clears these)
+      final container = _container;
+      if (container != null) {
+        container
+          ..followed = true
+          ..fades = _gone(container);
+      }
       navigator.pop();
       if (route.animation?.isAnimating ?? false) {
         _counted = true;
@@ -418,10 +518,14 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
+    final size = _screen = MediaQuery.sizeOf(context);
+    final container = _container;
     var bounce = 0.0;
     var shift = Offset.zero;
     var opacity = 1.0;
+    // H5a-6: this page's container part – whole, unless it grows out of its
+    // source or goes back into it
+    var grown = 1.0;
     if (_moving) {
       final a = widget.animation.value.clamp(0.0, 1.0);
       final xShift = size.width / _division - _margin;
@@ -436,18 +540,33 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
           final left = _cancelFrom < 1 ? bounce / (1 - _cancelFrom) : 0.0;
           shift = Offset(_side * xShift * bounce, _drag.dy * left);
         case _Phase.commit:
+          // a page opened over the leave: this one fades out with the page
+          // under, as under any opening page (H5a-5d)
+          final covered = widget.secondaryAnimation.value.clamp(0.0, 1.0);
+          final shown = 1 - _coverFade.transform(covered);
+          if (container != null && !container.fades) {
+            // H5a-6: into its source (2311) – the page stays as it was let
+            // go, and the window closes onto the source on the gentle
+            // spring (the route runs 1 → 0 once more)
+            bounce = _bounce;
+            shift = _drag;
+            grown = 1 - DelvePageRoute.curve.transform(1 - a);
+            opacity = shown;
+            break;
+          }
           // the route runs 1 → 0 once more from the release
           final out = _commitCurve.transform(1 - a);
           bounce = _bounce * _commitCurve.transform(a);
           // to the right from either edge, as the button's pop leaves
           // (H5a-2b)
           shift = Offset.lerp(_drag, Offset(size.height * _leave, 0), out)!;
-          // a page opened over the leave: this one fades out with the page
-          // under, as under any opening page (H5a-5d)
-          final covered = widget.secondaryAnimation.value.clamp(0.0, 1.0);
-          opacity = (1 - out) * (1 - _coverFade.transform(covered));
+          opacity = (1 - out) * shown;
       }
+    } else if (container != null && !container.fades) {
+      grown = container.grown.value;
     }
+    // H5a-6: a container over this page: it goes back (0.97)
+    final back = _goneBack();
     final radius = _radius * bounce;
     // H5a-5: a page that leaves (after a gesture, or by a button) lets
     // touches through to the page under. Its route makes the page itself
@@ -459,7 +578,7 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
     return IgnorePointer(
       ignoring: leaving,
       child: Transform.scale(
-        scale: 1 - (1 - _minScale) * bounce,
+        scale: (1 - (1 - _minScale) * bounce) * (1 - _backScale * back),
         child: Transform.translate(
           offset: shift,
           child: Opacity(
@@ -467,14 +586,20 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
               clipBehavior: radius > 0 ? Clip.antiAlias : Clip.none,
-              child: const FadeForwardsPageTransitionsBuilder()
-                  .buildTransitions(
-                    widget.route,
-                    context,
-                    _primary,
-                    _secondary,
-                    widget.child,
-                  ),
+              child: ContainerFrame(
+                grown: grown,
+                source: container?.origin,
+                page: Theme.of(context).colorScheme.surface,
+                dim: container != null && container.covers ? 1 : 0,
+                child: const FadeForwardsPageTransitionsBuilder()
+                    .buildTransitions(
+                      widget.route,
+                      context,
+                      _primary,
+                      _secondary,
+                      widget.child,
+                    ),
+              ),
             ),
           ),
         ),

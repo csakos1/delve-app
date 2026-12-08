@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../theme/delve_container.dart';
 import '../theme/delve_desktop.dart';
 import 'platform.dart';
 import 'router.dart';
@@ -69,10 +70,15 @@ extension DelveNav on BuildContext {
   /// Opens [location]: on the phone it is pushed (back returns here, as
   /// before); in the desktop layout the router goes there – an area's own
   /// pages stack under it, so its back arrow stays inside the area.
-  void open(String location, {Object? extra}) {
+  ///
+  /// [from]: the [ContainerSource] tapped – on the phone the page grows out
+  /// of it and goes back into it (H5a-6), where its route takes one
+  /// ([DelvePage]).
+  void open(String location, {Object? extra, String? from}) {
     if (DesktopLayout.of(this)) {
       go(location, extra: extra);
     } else {
+      if (from != null) ContainerOrigins.open(location, from);
       unawaited(push<void>(location, extra: extra));
     }
   }

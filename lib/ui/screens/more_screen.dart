@@ -302,15 +302,22 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           ),
         ),
       );
-      Widget tile(MorePage page, {bool wide = false}) => MoreTile(
-        key: Key('more.tile.${page.segment}'),
-        lineKey: Key('more.line.${page.segment}'),
-        icon: page.icon,
-        title: page.title(l),
-        description: page.subtitle(l),
-        line: _line(l, page, now),
-        wide: wide,
-        onTap: () => context.open(page.route),
+      // H5a-6: a tile is where its page grows from and goes back into
+      Widget tile(MorePage page, {bool wide = false}) => ContainerSource(
+        id: moreSource(page),
+        radius: MoreTile.radius,
+        color: context.colors.surfaceContainerLow,
+        border: context.colors.outline,
+        child: MoreTile(
+          key: Key('more.tile.${page.segment}'),
+          lineKey: Key('more.line.${page.segment}'),
+          icon: page.icon,
+          title: page.title(l),
+          description: page.subtitle(l),
+          line: _line(l, page, now),
+          wide: wide,
+          onTap: () => context.open(page.route, from: moreSource(page)),
+        ),
       );
       for (var i = 0; i < pages.length; i += 2) {
         if (i > 0) children.add(const SizedBox(height: kMoreGap));
@@ -351,6 +358,9 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     );
   }
 }
+
+/// The [ContainerSource] id of [page]'s More tile (H5a-6).
+String moreSource(MorePage page) => 'more.${page.segment}';
 
 /// More's page margin and the gap between its tiles (B2a).
 const double kMorePageMargin = 14;
