@@ -661,16 +661,19 @@ class _GeneralChatScreenState extends ConsumerState<GeneralChatScreen> {
         toolbarHeight: desktop ? DelveDesktop.paneHeader : null,
         leading: pageBackButton(context),
         titleSpacing: desktop ? DelveTokens.space4 : null,
-        title: Text(
-          shownTitle,
-          key: const Key('general.title'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: desktop
-              ? DelveDesktopText.paneTitle.copyWith(
-                  color: context.colors.onSurface,
-                )
-              : context.text.titleMedium,
+        // H5b-1: opened from its row, the row's title flies here
+        title: ContainerTitle(
+          child: Text(
+            shownTitle,
+            key: const Key('general.title'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: desktop
+                ? DelveDesktopText.paneTitle.copyWith(
+                    color: context.colors.onSurface,
+                  )
+                : context.text.titleMedium,
+          ),
         ),
         actions: [
           ModelChip(

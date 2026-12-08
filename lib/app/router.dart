@@ -277,7 +277,8 @@ GoRouter buildRouter({
                   GoRoute(
                     path: 'c/:id',
                     parentNavigatorKey: rootKey,
-                    // H5a-8: opened from a Now card it grows out of it
+                    // H5a-8, H5b-1: opened from a Now card or a row it grows
+                    // out of it
                     pageBuilder: (_, state) => _page(
                       state,
                       CostProbe(
@@ -291,10 +292,14 @@ GoRouter buildRouter({
                   GoRoute(
                     path: 'g/:id',
                     parentNavigatorKey: rootKey,
-                    builder: (_, state) => CostProbe(
-                      label: 'page.general',
-                      child: GeneralChatScreen(
-                        chatId: state.pathParameters['id'],
+                    // H5b-1: opened from its row it grows out of it
+                    pageBuilder: (_, state) => _page(
+                      state,
+                      CostProbe(
+                        label: 'page.general',
+                        child: GeneralChatScreen(
+                          chatId: state.pathParameters['id'],
+                        ),
                       ),
                     ),
                   ),
@@ -491,7 +496,7 @@ GoRouter buildRouter({
 /// A page as go_router makes one for a `builder` (name, arguments,
 /// restoration id), as a [DelvePage]: opened from a [ContainerSource] (the
 /// tap claimed for its location), it grows out of it (H5a-6; H5a-8: a
-/// file's preview, a chat, a new chat).
+/// file's preview, a chat, a new chat; H5b-1: a General chat).
 Page<void> _page(GoRouterState state, Widget child) => DelvePage<void>(
   key: state.pageKey,
   name: state.name ?? state.path,

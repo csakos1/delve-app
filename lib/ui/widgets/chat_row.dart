@@ -11,10 +11,14 @@ import '../format.dart';
 import 'page_scaffolds.dart';
 import 'pressable.dart';
 
-/// The [ContainerSource] id of the chat [id] in the phone's Chats list
-/// (H5a-8): a chat opened from its Now card grows out of it, and goes back
-/// into it – or into its row, if it moved to Recent meanwhile (2334).
+/// The [ContainerSource] id of the chat [id] in the phone's lists (H5a-8,
+/// H5b-1): a chat opened from its Now card or its row grows out of it, and
+/// goes back into it – or into where it is then, if it moved between Now
+/// and Recent meanwhile (2313, 2334).
 String chatSource(String id) => 'chat:$id';
+
+/// The [ContainerSource] id of the General chat [id] (H5b-1).
+String generalSource(String id) => 'general:$id';
 
 /// One conversation: on the phone a [ChatTile] (R6, round 14) – a quiet
 /// row, or a card under Now ([card]); on the desktop the list column's
@@ -38,7 +42,7 @@ class ChatRow extends StatelessWidget {
   /// The phone: a card under Now (it runs, waits or needs an approval).
   final bool card;
 
-  /// The phone's Chats list (H5a-8): the card or row is the chat's
+  /// The phone's lists (H5a-8, H5b-1): the card or row is the chat's
   /// [ContainerSource] ([chatSource]).
   final bool source;
 
@@ -259,9 +263,9 @@ class ChatRow extends StatelessWidget {
 /// their content 16 from the screen's edges, as the rows before R6 (Ákos,
 /// 12-05; the design had 28).
 ///
-/// With a [source] (H5a-8): the card – or the quiet row – is the
-/// [ContainerSource] its chat grows out of and goes back into, its title
-/// the one that flies to the chat's bar.
+/// With a [source] (H5a-8, H5b-1): the card – or the quiet row's pressed
+/// shape – is the [ContainerSource] its chat grows out of and goes back
+/// into, its title the one that flies to the chat's bar.
 class ChatTile extends StatelessWidget {
   const ChatTile({
     super.key,
@@ -439,16 +443,18 @@ class ChatTile extends StatelessWidget {
       vertical: 2,
     );
     final radius = BorderRadius.circular(cardRadius);
-    // H5a-8: a chat that moved here from Now while open goes back into its
-    // row (2334) – a strip of the page's colour, no corners
-    return _source(
-      radius: 0,
+    return Material(
+      key: const Key('chats.quiet'),
       color: cs.surface,
-      child: Material(
-        key: const Key('chats.quiet'),
-        color: cs.surface,
-        child: Padding(
-          padding: pressInset,
+      child: Padding(
+        padding: pressInset,
+        // H5b-1 (Ákos 12-08: as the Now card): the chat grows out of the
+        // row's pressed shape – the one under the finger, radius 16 on
+        // `surface-1` – and goes back into it (H5a-8, 2334: a chat that
+        // moved here from Now while open too)
+        child: _source(
+          radius: cardRadius,
+          color: cs.surfaceContainerLow,
           child: InkWell(
             onTap: onTap,
             borderRadius: radius,

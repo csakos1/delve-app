@@ -221,7 +221,12 @@ class _ArchivedChatsScreenState extends ConsumerState<ArchivedChatsScreen> {
                 child: GeneralListRow(
                   chat: g,
                   modelName: modelShortName(g.modelId, models[g.modelId]),
-                  onTap: () => context.open(Routes.generalChat(g.id)),
+                  // H5b-1: the chat grows out of its row
+                  source: true,
+                  onTap: () => context.open(
+                    Routes.generalChat(g.id),
+                    from: generalSource(g.id),
+                  ),
                 ),
               );
             }
@@ -236,7 +241,10 @@ class _ArchivedChatsScreenState extends ConsumerState<ArchivedChatsScreen> {
               ),
               child: ChatRow(
                 item: item,
-                onTap: () => context.open(Routes.chat(id)),
+                // H5b-1: the chat grows out of its row
+                source: true,
+                onTap: () =>
+                    context.open(Routes.chat(id), from: chatSource(id)),
               ),
             );
           },

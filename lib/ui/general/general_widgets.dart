@@ -19,7 +19,7 @@ import '../chat/usage.dart' show DashedRing, contextWarnPct;
 import '../desktop/desktop_row.dart';
 import '../desktop/layers.dart' show showDesktopPopover;
 import '../format.dart';
-import '../widgets/chat_row.dart' show ChatTile;
+import '../widgets/chat_row.dart' show ChatTile, generalSource;
 import '../widgets/delve_sheet.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
@@ -1099,11 +1099,16 @@ class GeneralListRow extends StatelessWidget {
     this.onArchive,
     this.onUnarchive,
     this.onDelete,
+    this.source = false,
   });
 
   final GeneralChatRow chat;
   final String modelName;
   final VoidCallback onTap;
+
+  /// The phone's lists (H5b-1): the row is the chat's [ContainerSource]
+  /// ([generalSource]).
+  final bool source;
 
   /// The desktop list column (L2b): the open chat's row.
   final bool selected;
@@ -1158,6 +1163,7 @@ class GeneralListRow extends StatelessWidget {
             ),
         ],
       ),
+      source: source ? generalSource(chat.id) : null,
       onTap: onTap,
     );
   }

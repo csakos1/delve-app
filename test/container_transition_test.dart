@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'chat_screen_test.dart' show FakeChatActions, seedRunning;
+import 'chat_screen_test.dart' show FakeChatActions, seedFinished, seedRunning;
 import 'files_screen_test.dart' show frames, openFiles;
 import 'support/harness.dart';
 import 'watches_test.dart' show fourWatches;
@@ -23,7 +23,8 @@ import 'watches_test.dart' show fourWatches;
 /// source is not on screen, it leaves as any page. All by values: nothing
 /// is moved (activated again) at either end. H5a-8: a source's icon grows
 /// with the window; a page can move to another source; a file's preview, a
-/// Now card's chat and New watch's chat in the app.
+/// Now card's chat and New watch's chat in the app. H5b-1: a quiet row's
+/// chat.
 void main() {
   Future<void> gesture(WidgetTester t, String method, [double? p]) async {
     final message = const StandardMethodCodec().encodeMethodCall(
@@ -62,6 +63,11 @@ void main() {
   const iconTile = Key('iconTile');
   const glyph = Key('glyph');
   const movedRect = Rect.fromLTWH(40, 440, 200, 80);
+
+  /// A quiet row's pressed shape (H5b-1: its chat grows out of it): the row
+  /// less 4 on the sides, 2 above and below.
+  Rect pressed(Rect row) =>
+      Rect.fromLTRB(row.left + 4, row.top + 2, row.right - 4, row.bottom - 2);
 
   /// A screen with one source (shown while [shown]; with [moved], a new
   /// one at [movedRect]) and a page that opens from it; both log a move
@@ -598,15 +604,16 @@ void main() {
     }
     await t.tap(find.byType(BackButton));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 220));
+    await t.pump(const Duration(milliseconds: 240));
     final row = find.ancestor(
       of: find.text('Kernel check'),
       matching: find.byKey(const Key('chats.quiet')),
     );
     expect(row, findsOneWidget);
+    // H5b-1: into the row's pressed shape
     expect(
       frame.debugWindow!,
-      rectMoreOrLessEquals(t.getRect(row), epsilon: 8),
+      rectMoreOrLessEquals(pressed(t.getRect(row)), epsilon: 6),
     );
     // the title lands on the row's
     final title = find.descendant(of: row, matching: find.text('Kernel check'));
@@ -618,6 +625,46 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(ChatScreen), findsNothing);
+  });
+
+  testWidgets('in the app: a quiet row opens its chat as a container from '
+      'its pressed shape, its title flying to the bar, and back into it '
+      '(H5b-1)', (t) async {
+    final fake = FakeChatActions();
+    await pumpDelve(
+      t,
+      actions: fake,
+      before: (env) async {
+        fake.db = env.db;
+        await seedFinished(env);
+      },
+    );
+    expect(find.byKey(const Key('chats.card')), findsNothing);
+    final row = find.ancestor(
+      of: find.text('Kernel check'),
+      matching: find.byKey(const Key('chats.quiet')),
+    );
+    final shape = pressed(t.getRect(row));
+    final title = t.getTopLeft(find.text('Kernel check'));
+    await t.tap(row);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, find.byType(ChatScreen));
+    // it starts as the pressed shape, the title on the row's
+    expect(frame.debugWindow!.overlaps(shape), isTrue);
+    expect(frame.debugWindow!.height, lessThan(200));
+    expect(frame.debugTitleAt!, offsetMoreOrLessEquals(title, epsilon: 16));
+    await t.pumpAndSettle();
+    expect(frame.debugWindow, isNull);
+
+    await t.tap(find.byType(BackButton));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 240));
+    expect(frame.debugWindow!, rectMoreOrLessEquals(shape, epsilon: 6));
+    expect(frame.debugTitleAt!, offsetMoreOrLessEquals(title, epsilon: 6));
+    await t.pumpAndSettle();
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(t.getTopLeft(find.text('Kernel check')), title);
   });
 
   testWidgets("in the app: New watch's chat grows out of the button and "
