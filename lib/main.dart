@@ -41,6 +41,8 @@ void main(List<String> args) {
       statusBarColor: Colors.transparent,
       systemNavigationBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
+      // iOS: light status bar text on the dark app (I0)
+      statusBarBrightness: Brightness.dark,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );

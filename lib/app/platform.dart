@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:ui' show PlatformDispatcher, Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,15 +8,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../terminal/terminal_providers.dart';
 import 'session.dart';
 
+/// What kind of device the app runs on: a phone (the phone layout, texts
+/// say "this phone"), a tablet (the iPad, I0: the desktop layout from
+/// 720 dp, as the computer) or a computer.
+enum DeviceKind { phone, tablet, computer }
+
+/// Where the Files tab's downloads and its scratch folder are: Android's
+/// MediaStore (`Downloads/Delve`, the activity's channel), a plain folder
+/// (the Linux app) or the iOS app's own folders (I0).
+enum DeviceFilesKind { mediaStore, folder, appDocuments }
+
 /// What this build of Delve can do where it runs (L1). The Android phone has
 /// everything; the Linux desktop app has no push (yet – L3), no Android
 /// services and no phone-only pages, and shows the SSH tools (Terminal,
 /// Files, the desktop's clipboard) only when they are switched on: on the
-/// desktop itself they would only reach the same machine.
+/// desktop itself they would only reach the same machine. The iPhone and
+/// the iPad (I0) have the phone's pages without its Android services:
+/// no push yet (I3), no share target (I4), no haptics (I2) or PDF pages
+/// (I2), no assistant, mirroring or keep-alive (iOS has none of them).
 @immutable
 class PlatformCaps {
   const PlatformCaps({
-    required this.phone,
+    required this.kind,
     required this.push,
     required this.desktopNotifications,
     required this.notificationMirror,
@@ -27,12 +41,16 @@ class PlatformCaps {
     required this.nativeImages,
     required this.pdfPreview,
     required this.camera,
+    required this.assistant,
+    required this.haptics,
+    required this.wake,
+    required this.deviceFiles,
     required this.deviceName,
   });
 
   /// The Android phone.
   static const android = PlatformCaps(
-    phone: true,
+    kind: DeviceKind.phone,
     push: true,
     desktopNotifications: false,
     notificationMirror: true,
@@ -44,12 +62,16 @@ class PlatformCaps {
     nativeImages: true,
     pdfPreview: true,
     camera: true,
+    assistant: true,
+    haptics: true,
+    wake: true,
+    deviceFiles: DeviceFilesKind.mediaStore,
     deviceName: kDeviceName,
   );
 
   /// The Linux desktop app.
   static PlatformCaps linux({String? host}) => PlatformCaps(
-    phone: false,
+    kind: DeviceKind.computer,
     push: false,
     desktopNotifications: true,
     notificationMirror: false,
@@ -61,18 +83,68 @@ class PlatformCaps {
     nativeImages: false,
     pdfPreview: false,
     camera: false,
+    assistant: false,
+    haptics: false,
+    wake: false,
+    deviceFiles: DeviceFilesKind.folder,
     deviceName: linuxDeviceName(host ?? _hostname()),
+  );
+
+  /// The iPhone, or with [tablet] the iPad (I0). Terminal, Files and the
+  /// clipboard show as on the phone; the terminal's lock is Face ID.
+  static PlatformCaps ios({required bool tablet}) => PlatformCaps(
+    kind: tablet ? DeviceKind.tablet : DeviceKind.phone,
+    push: false,
+    desktopNotifications: false,
+    notificationMirror: false,
+    shareTarget: false,
+    shareSheet: false,
+    backgroundService: false,
+    terminalLock: true,
+    desktopToolsByDefault: true,
+    nativeImages: true,
+    pdfPreview: false,
+    camera: true,
+    assistant: false,
+    haptics: false,
+    wake: true,
+    deviceFiles: DeviceFilesKind.appDocuments,
+    deviceName: tablet ? 'ipad' : 'iphone',
   );
 
   /// The platform this runs on. Widget tests see Android (the framework's
   /// default target platform there) unless they say otherwise.
   static PlatformCaps current() => switch (defaultTargetPlatform) {
     TargetPlatform.linux when !kIsWeb => linux(),
+    TargetPlatform.iOS when !kIsWeb => ios(tablet: _tablet()),
     _ => android,
   };
 
-  /// A phone (texts say "this phone"); false: a computer.
-  final bool phone;
+  /// The iPad: the screen's shorter side is 600 dp or more (the largest
+  /// iPhone has 440, the smallest iPad 744). Measured once, at the start.
+  @visibleForTesting
+  static bool tabletScreen(Size logical) => logical.shortestSide >= 600;
+
+  static bool _tablet() {
+    try {
+      final dispatcher = PlatformDispatcher.instance;
+      final view =
+          dispatcher.implicitView ??
+          (dispatcher.views.isEmpty ? null : dispatcher.views.first);
+      final screen = view?.display;
+      if (screen == null || screen.devicePixelRatio == 0) return false;
+      return tabletScreen(screen.size / screen.devicePixelRatio);
+    } on Object {
+      return false; // no screen to measure (a test): the phone
+    }
+  }
+
+  /// What kind of device this is.
+  final DeviceKind kind;
+
+  /// A phone (texts say "this phone", the phone layout); false: a tablet or
+  /// a computer.
+  bool get phone => kind == DeviceKind.phone;
 
   /// Firebase push (the background handler, the FCM token).
   final bool push;
@@ -111,6 +183,19 @@ class PlatformCaps {
 
   /// "+" → Camera.
   final bool camera;
+
+  /// Settings → Assistant (the Android assistant role, V1b).
+  final bool assistant;
+
+  /// The haptic recipes and Settings → Haptics (Android's composition
+  /// primitives, H0; the iPhone's Core Haptics come with I2).
+  final bool haptics;
+
+  /// Wake the computer (W1): every device that is not the computer itself.
+  final bool wake;
+
+  /// Where the Files tab's downloads and scratch folder are.
+  final DeviceFilesKind deviceFiles;
 
   /// Sent once, when pairing.
   final String deviceName;

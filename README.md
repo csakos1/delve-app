@@ -676,6 +676,8 @@ tool/
                              one instance)
   linux-install.py           installs the Linux release build for the user: the bundle, a
                              launcher entry and the icon; an update; --uninstall
+  ios-install.sh             builds the iOS release, installs it on a connected iPhone /
+                             iPad and starts it (devicectl); all; --no-build
   ws-record.py               records WebSocket conversations with a backend
   format.sh                  dart format for hand-written files
 ```
@@ -968,6 +970,47 @@ back. The inspector's image previews are cleared when the area is left.
 Widget tests run as the phone; a test passes `caps: PlatformCaps.linux(host: …)` to
 `pumpDelve` for the desktop, and `window: Size(1440, 900)` for its desktop layout.
 
+### iPhone and iPad (I0)
+
+The same app runs on the iPhone and the iPad, built on a Mac. `PlatformCaps.ios(tablet:)`:
+the iPhone is a phone (the phone layout), the iPad a tablet (`DeviceKind.tablet`) – the
+desktop layout from 720 dp, as the computer, the phone layout in a narrow Split View;
+the tablet is a screen whose shorter side is 600 dp or more. Both have Terminal, Files and
+the clipboard without a switch, Face ID as the terminal's lock, the camera and Wake the
+computer; they have no Android services (assistant, mirroring, share target, keep-alive,
+transfers notification) and, for now, no push (I3: APNs needs the paid Apple Developer
+Program), no haptics (I2: Core Haptics; the iPad has none), no PDF pages (I2) and no Open /
+Share for a download (I2). Downloads go to `Delve` in the app's Documents, the scratch
+folder is in its tmp (`lib/files/ios_device_files.dart`); the Files app does not show them
+yet (I2). The databases stay where `drift_flutter` puts them.
+
+The Mac: macOS 15 (Sequoia), **Xcode 26.2** with the iOS platform
+(`xcodebuild -downloadPlatform iOS -architectureVariant arm64` – without it Xcode says
+"iOS 26.2 is not installed" even for a device build), CocoaPods, Flutter 3.41.9. An app
+built with the iOS 26 SDK runs on iOS 27; Xcode 26.2 installs and starts it there with
+`devicectl`, but `flutter run` does not list an iOS 27 device – so there is no hot
+reload, the release build is installed:
+
+```sh
+# ios/ was made once with: flutter create --org hu.csakos --platforms ios .
+#   (then rm -f test/widget_test.dart; Podfile and IPHONEOS_DEPLOYMENT_TARGET 15.0 –
+#   firebase_messaging needs 15)
+tool/ios-install.sh                  # build, install on the one available device, start
+tool/ios-install.sh all              # every available device (the iPhone and the iPad)
+tool/ios-install.sh --no-build all   # the last build again
+```
+
+Signing is automatic with the team in `ios/Runner.xcodeproj` (`DEVELOPMENT_TEAM`): a free
+Apple ID (a Personal Team) – an install runs for 7 days, then install again (the app's data
+stays), at most 3 such apps on a device. The first build of a new bundle ID or on a new
+device goes through Xcode once (Runner → Signing & Capabilities → the team, the device as
+the destination, ⌘B), which registers the device and makes the profile. If `codesign` asks
+for the keychain at every file, allow it once for good:
+`security set-key-partition-list -S apple-tool:,apple:,codesign: -s ~/Library/Keychains/login.keychain-db`.
+A device needs Developer Mode (Settings → Privacy & Security; it shows after the device was
+connected to Xcode once) and, after the first install, the developer trusted (Settings →
+General → VPN & Device Management).
+
 ### Push (Firebase)
 
 `android/app/google-services.json` (Firebase console → the project's Android app,
@@ -1053,6 +1096,9 @@ entry goes through `desktop-file-validate`), kept as the `delve-linux-x64` artif
 
 `.githooks/pre-commit` is the same guard as in `delve-infra` and `delve-backend`
 (`git config core.hooksPath .githooks`).
+`.gitleaks.toml` (read by the hook and the CI scan) keeps the default rules and exempts
+only `ios/Podfile.lock`'s SPEC CHECKSUMS lines – public podspec SHA-1s that look like a
+key when a pod's name has "auth" in it.
 
 ## License
 

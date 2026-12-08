@@ -74,6 +74,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairTitleComputer => 'Pair this computer';
 
   @override
+  String get pairTitleTablet => 'Pair this iPad';
+
+  @override
   String get pairIntro =>
       'Connect to your Delve server over Tailscale. Get an 8-digit code on the desktop with: sudo delve pair';
 

@@ -187,12 +187,11 @@ class _PairingScreenState extends ConsumerState<PairingScreen>
                 const SizedBox(height: 40),
                 Semantics(
                   header: true,
-                  child: Text(
-                    ref.watch(platformCapsProvider).phone
-                        ? l.pairTitle
-                        : l.pairTitleComputer,
-                    style: context.text.headlineSmall,
-                  ),
+                  child: Text(switch (ref.watch(platformCapsProvider).kind) {
+                    DeviceKind.phone => l.pairTitle,
+                    DeviceKind.tablet => l.pairTitleTablet,
+                    DeviceKind.computer => l.pairTitleComputer,
+                  }, style: context.text.headlineSmall),
                 ),
                 const SizedBox(height: DelveTokens.space3),
                 Text(

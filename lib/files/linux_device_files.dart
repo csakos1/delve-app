@@ -108,8 +108,8 @@ class LinuxDeviceFiles implements DeviceFiles {
   }
 }
 
-/// `report.pdf`, then `report (2).pdf`, `report (3).pdf`…
-@visibleForTesting
+/// `report.pdf`, then `report (2).pdf`, `report (3).pdf`… (the Linux and
+/// the iOS downloads, I0).
 String numberedName(String name, int n) {
   if (n <= 1) return name;
   final dot = name.lastIndexOf('.');

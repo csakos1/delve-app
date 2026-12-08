@@ -59,6 +59,13 @@ class LocalNotifications implements PhoneNotifications {
         android: AndroidInitializationSettings('@drawable/ic_stat_delve'),
         // the desktop app (L3): freedesktop notifications (swaync)
         linux: LinuxInitializationSettings(defaultActionName: 'Open'),
+        // the iPhone and the iPad (I0): the plugin needs these to start; no
+        // permission asked yet – they get notifications with I3
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
       onDidReceiveNotificationResponse: (r) =>
           _taps.add(NotificationTap(actionId: r.actionId, payload: r.payload)),

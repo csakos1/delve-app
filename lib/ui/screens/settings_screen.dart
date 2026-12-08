@@ -85,7 +85,7 @@ enum SettingsSection {
 }
 
 /// The sections this app shows: Notifications where it gets them, the
-/// Assistant and Haptics on the phone (V1b, H0), Desktop tools where Terminal and Files are
+/// Assistant and Haptics where the device has them (V1b, H0), Desktop tools where Terminal and Files are
 /// a choice (and in the desktop layout, which has its own settings there),
 /// Terminal once the tools are on.
 List<SettingsSection> settingsSections({
@@ -96,8 +96,8 @@ List<SettingsSection> settingsSections({
   for (final s in SettingsSection.values)
     if (switch (s) {
       SettingsSection.notifications => caps.notifications,
-      SettingsSection.assistant => caps.phone,
-      SettingsSection.haptics => caps.phone,
+      SettingsSection.assistant => caps.assistant,
+      SettingsSection.haptics => caps.haptics,
       SettingsSection.desktopTools => !caps.desktopToolsByDefault || desktop,
       SettingsSection.terminal => tools,
       _ => true,

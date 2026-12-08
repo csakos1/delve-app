@@ -208,6 +208,12 @@ abstract class AppLocalizations {
   /// **'Pair this computer'**
   String get pairTitleComputer;
 
+  /// No description provided for @pairTitleTablet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair this iPad'**
+  String get pairTitleTablet;
+
   /// No description provided for @pairIntro.
   ///
   /// In en, this message translates to:

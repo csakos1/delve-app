@@ -381,7 +381,7 @@ class Haptics extends Notifier<HapticsSettings> {
     double strength = 1,
     bool lab = false,
   }) async {
-    if (!ref.read(platformCapsProvider).phone) return null;
+    if (!ref.read(platformCapsProvider).haptics) return null;
     if (_loading case final loading?) await loading;
     if (!ref.mounted) return null;
     final s = state;
@@ -404,7 +404,7 @@ class Haptics extends Notifier<HapticsSettings> {
 
   /// Stops what is playing: a `charge` let go before its `fire`.
   Future<void> cancel() async {
-    if (!ref.read(platformCapsProvider).phone) return;
+    if (!ref.read(platformCapsProvider).haptics) return;
     // after a play still waiting for the stored level (it goes first)
     if (_loading case final loading?) await loading;
     if (!ref.mounted) return;

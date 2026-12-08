@@ -6,6 +6,7 @@ import '../terminal/terminal_providers.dart';
 import '../ui/links.dart';
 import 'device_files.dart';
 import 'files_service.dart';
+import 'ios_device_files.dart';
 import 'linux_device_files.dart';
 import 'pdf_pages.dart';
 import 'sftp_fs.dart';
@@ -17,11 +18,16 @@ final filesDialerProvider = Provider<FilesDialer>(
 );
 
 /// Downloads/Delve and other apps (tests: a fake). The phone: MediaStore;
-/// the Linux app: the folder itself.
+/// the Linux app: the folder itself; the iPhone and the iPad: the app's own
+/// folders (I0).
 final deviceFilesProvider = Provider<DeviceFiles>(
-  (ref) => ref.watch(platformCapsProvider).phone
-      ? const ChannelDeviceFiles()
-      : LinuxDeviceFiles(open: ref.watch(linkOpenerProvider)),
+  (ref) => switch (ref.watch(platformCapsProvider).deviceFiles) {
+    DeviceFilesKind.mediaStore => const ChannelDeviceFiles(),
+    DeviceFilesKind.folder => LinuxDeviceFiles(
+      open: ref.watch(linkOpenerProvider),
+    ),
+    DeviceFilesKind.appDocuments => IosDeviceFiles(),
+  },
 );
 
 /// The PDF preview's pages (tests: a fake).

@@ -63,12 +63,12 @@ class WakeView {
 /// D-69 – each time the socket goes live; the app keeps its address and key
 /// (secure storage), because when the computer is off the server is too.
 /// The app's root listens to this provider, so the device is learnt even
-/// when no page that shows Wake was opened. Only on the phone: the Linux
-/// app runs on the computer itself.
+/// when no page that shows Wake was opened. On the phone, the iPhone and
+/// the iPad (`PlatformCaps.wake`): the Linux app runs on the computer itself.
 class WakeController extends Notifier<WakeView> {
   @override
   WakeView build() {
-    if (!ref.watch(platformCapsProvider).phone) return const WakeView();
+    if (!ref.watch(platformCapsProvider).wake) return const WakeView();
     final paired = ref.watch(
       sessionProvider.select((s) => s.credentials != null),
     );

@@ -26,6 +26,7 @@
   "back": "Back",
   "pairTitle": "Pair this phone",
   "pairTitleComputer": "Pair this computer",
+  "pairTitleTablet": "Pair this iPad",
   "pairIntro": "Connect to your Delve server over Tailscale. Get an 8-digit code on the desktop with: sudo delve pair",
   "pairServerUrl": "Server URL",
   "pairServerUrlHint": "https://archlinux.<tailnet>.ts.net",
