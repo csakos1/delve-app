@@ -115,7 +115,15 @@ void main() {
     final moves = <String>[];
     await app(t, moves);
     await open(t);
+    // the push's first frame (the page offstage for the heroes, its
+    // animation's proxy held at 1): the screen behind stays whole (H5a-6b:
+    // it went to 0.97 for that one frame)
+    expect(t.getRect(find.byKey(tile)), tileRect);
     await t.pump(const Duration(milliseconds: 16));
+    expect(
+      t.getRect(find.byKey(tile)).width,
+      greaterThan(200 * (1 - 0.03 * 0.1)),
+    );
     final first = windowOf(t)!;
     // it starts in the source: much smaller than the screen, on the tile
     expect(first.width, lessThan(300));

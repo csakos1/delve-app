@@ -257,8 +257,13 @@ class DelvePageRoute<T> extends PageRoute<T>
   /// How far it has grown out of its source: opening on the gentle spring;
   /// going back (a button, the router) the same spring played back from
   /// where it is – turned round mid-way, it keeps the curve it started on.
+  ///
+  /// On the route's own animation (the controller, as the page under it
+  /// has it), not [animation]: that is a proxy the heroes hold at 1 for the
+  /// push's first frame (the page offstage, measured) – the page under went
+  /// back to 0.97 for that one frame (H5a-6b).
   Animation<double> get grown => _grown ??= CurvedAnimation(
-    parent: animation!,
+    parent: controller!,
     curve: curve,
     reverseCurve: curve.flipped,
   );
