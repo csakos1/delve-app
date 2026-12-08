@@ -243,8 +243,10 @@ class DelvePageRoute<T> extends PageRoute<T>
   @override
   String get debugLabel => '${super.debugLabel}(${_page.name})';
 
-  /// The spring's run, both ways: the gentle spring settles in ~300 ms.
-  static const Duration duration = Duration(milliseconds: 350);
+  /// The spring's run, both ways: the gentle spring played ~1.35× faster
+  /// than its own pace (Ákos 12-08, H5a-7b: a bit quicker than its ~300 ms)
+  /// – within 1 % by ~217 ms.
+  static const Duration duration = Duration(milliseconds: 260);
 
   /// The gentle spring over [duration], from rest to rest.
   static const Curve curve = _Gentle();
@@ -327,8 +329,9 @@ class DelvePageRoute<T> extends PageRoute<T>
   }
 }
 
-/// [DelveMotion.gentle] from rest to rest over [DelvePageRoute.duration],
-/// ending exactly at 1.
+/// [DelveMotion.gentle] from rest to rest – the first [_seconds] of its own
+/// time, played over [DelvePageRoute.duration] (H5a-7b: faster than its
+/// own pace, same shape) – ending exactly at 1.
 class _Gentle extends Curve {
   const _Gentle();
 
@@ -338,8 +341,9 @@ class _Gentle extends Curve {
     1,
     0,
   );
-  static final double _seconds =
-      DelvePageRoute.duration.inMicroseconds / Duration.microsecondsPerSecond;
+
+  /// The spring's own time the curve covers (it is at 99.8 % by then).
+  static const double _seconds = 0.35;
   static final double _end = _spring.x(_seconds);
 
   @override

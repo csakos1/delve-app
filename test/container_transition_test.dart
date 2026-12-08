@@ -172,9 +172,9 @@ void main() {
     final back = windowOf(t)!;
     expect(back.width, inExclusiveRange(200, 800));
     // played back on the spring, fast at first: more than half way by now
-    // (~458 dp wide; linear it would be ~630, the opening's curve ~780)
+    // (~358 dp wide; linear it would be ~570, the opening's curve ~760)
     expect(back.width, lessThan(520));
-    await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 120));
     expect(windowOf(t)!, rectMoreOrLessEquals(tileRect, epsilon: 8));
 
     await t.pumpAndSettle();
@@ -225,7 +225,7 @@ void main() {
     final start16 = windowOf(t)!;
     // it starts where it was let go
     expect(start16.width, greaterThan(600));
-    await t.pump(const Duration(milliseconds: 284));
+    await t.pump(const Duration(milliseconds: 204));
     expect(windowOf(t)!, rectMoreOrLessEquals(tileRect, epsilon: 8));
     // the screen behind stays whole all the way
     expect(t.getRect(find.byKey(tile)), tileRect);
@@ -250,7 +250,7 @@ void main() {
 
     navigator(t).pop();
     await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
+    await t.pump(const Duration(milliseconds: 220));
     expect(windowOf(t)!, rectMoreOrLessEquals(tileRect, epsilon: 8));
     await t.pumpAndSettle();
     expect(find.byKey(top), findsNothing);
@@ -333,13 +333,14 @@ void main() {
     await t.pump(const Duration(milliseconds: 16));
     final frame = frameOf(t, find.byKey(titledBody));
     // it starts on the tile's title, in the tile's face; both hide (the
-    // spring is ~15 ms in: a ticker started in a frame counts from it)
-    expect(frame.debugTitleAt!, offsetMoreOrLessEquals(source, epsilon: 5));
+    // spring is ~16 ms in, ~6 dp on its way: a ticker started in a frame
+    // counts from it)
+    expect(frame.debugTitleAt!, offsetMoreOrLessEquals(source, epsilon: 10));
     expect(frame.debugTitleFace, 0);
     expect(ContainerTitle.hidden(titleOf(tileTitle)), isTrue);
     expect(ContainerTitle.hidden(titleOf(barTitle)), isTrue);
 
-    await t.pump(const Duration(milliseconds: 84));
+    await t.pump(const Duration(milliseconds: 44));
     final bar = t.getTopLeft(find.byKey(barTitle));
     final mid = frame.debugTitleAt!;
     expect(mid.dy, inExclusiveRange(bar.dy, source.dy));
@@ -354,7 +355,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(ContainerTitle.hidden(titleOf(barTitle)), isTrue);
-    await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 120));
     expect(frame.debugTitleAt!, offsetMoreOrLessEquals(source, epsilon: 4));
     await t.pumpAndSettle();
     expect(ContainerTitle.hidden(titleOf(tileTitle)), isFalse);
@@ -375,8 +376,8 @@ void main() {
       again.getTransformTo(null),
       again.debugTitleAt!,
     );
-    expect(onScreen(), offsetMoreOrLessEquals(barThen, epsilon: 6));
-    await t.pump(const Duration(milliseconds: 284));
+    expect(onScreen(), offsetMoreOrLessEquals(barThen, epsilon: 10));
+    await t.pump(const Duration(milliseconds: 204));
     expect(onScreen(), offsetMoreOrLessEquals(source, epsilon: 4));
     await t.pumpAndSettle();
     expect(ContainerTitle.hidden(titleOf(tileTitle)), isFalse);
