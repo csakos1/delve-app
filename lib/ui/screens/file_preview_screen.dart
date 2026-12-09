@@ -10,7 +10,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/layout.dart';
 import '../../app/router.dart';
-import '../../files/device_files.dart';
 import '../../files/files_providers.dart';
 import '../../files/files_service.dart';
 import '../../files/pdf_pages.dart';
@@ -140,7 +139,7 @@ class _FilePreviewScreenState extends ConsumerState<FilePreviewScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(l.filesDownloadQueued(kDownloadFolder))),
+        SnackBar(content: Text(l.filesDownloadQueued(_service.downloadFolder))),
       );
   }
 

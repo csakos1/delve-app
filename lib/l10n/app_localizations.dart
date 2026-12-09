@@ -4702,11 +4702,11 @@ abstract class AppLocalizations {
   /// **'{done} of {total}'**
   String filesTransferOf(String done, String total);
 
-  /// No description provided for @filesTransferInDownloads.
+  /// No description provided for @filesTransferIn.
   ///
   /// In en, this message translates to:
-  /// **'in Downloads/Delve'**
-  String get filesTransferInDownloads;
+  /// **'in {folder}'**
+  String filesTransferIn(String folder);
 
   /// No description provided for @filesTransferCancel.
   ///
@@ -11636,6 +11636,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subtle plays every buzz at 60 % and leaves out the teeth of a drag. The phone\'s Touch feedback setting applies too.'**
   String get hapticsLevelHint;
+
+  /// No description provided for @hapticsLevelHintIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle plays every buzz at 60 % and leaves out the teeth of a drag.'**
+  String get hapticsLevelHintIos;
 
   /// No description provided for @hapticsSectionLevel.
   ///

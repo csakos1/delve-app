@@ -239,6 +239,7 @@ class FilesService extends ChangeNotifier {
     required this.device,
     this.timing = const FilesTiming(),
     this.notice = const NoTransferNotice(),
+    this.downloadFolder = kDownloadFolder,
     DateTime Function()? now,
   }) : _dialer = dialer,
        _now = now ?? DateTime.now {
@@ -255,6 +256,10 @@ class FilesService extends ChangeNotifier {
   /// The transfers in the background: the foreground service and its
   /// notification (F3b).
   final TransferNotice notice;
+
+  /// Where the downloads land, as the texts name it (I2: the iOS app's
+  /// folder in the Files app).
+  final String downloadFolder;
   final FilesDialer _dialer;
   final DateTime Function() _now;
 

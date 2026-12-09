@@ -979,10 +979,7 @@ the tablet is a screen whose shorter side is 600 dp or more. Both have Terminal,
 the clipboard without a switch, Face ID as the terminal's lock, the camera and Wake the
 computer; they have no Android services (assistant, mirroring, share target, keep-alive,
 transfers notification) and, for now, no push (I3: APNs needs the paid Apple Developer
-Program), no haptics (I2: Core Haptics; the iPad has none), no PDF pages (I2) and no Open /
-Share for a download (I2). Downloads go to `Delve` in the app's Documents, the scratch
-folder is in its tmp (`lib/files/ios_device_files.dart`); the Files app does not show them
-yet (I2). The databases stay where `drift_flutter` puts them.
+Program). Haptics, the PDF pages, the Files app and Open / Share came with I2 (below).
 
 The Mac: macOS 15 (Sequoia), **Xcode 26.2** with the iOS platform
 (`xcodebuild -downloadPlatform iOS -architectureVariant arm64` – without it Xcode says
@@ -1029,6 +1026,27 @@ whole 34-dp area. The iPad (touch only): the shell gives its pages the on-screen
 less the status bar row it covers first; the Terminal is the phone's there (the extra keys
 over the keyboard, a drag scrolls); the Chats search is 40 high. `tool/ios-install.sh` goes
 on past a device it cannot reach and lists it at the end (exit 1).
+
+I2: the app's own channels have an iOS side, registered in `AppDelegate`
+(`didInitializeImplicitFlutterEngine`):
+- `hu.csakos.delve/haptics` (`ios/Runner/DelveHaptics.swift`, the iPhone): the same
+  recipes as on Android, each primitive drawn with Core Haptics – a tap (`click`, `tick`,
+  `lowTick`) or a short buzz shaped by an intensity curve (`quickRise`, `slowRise`,
+  `quickFall`, `spin`; `thud` is a dull tap and its dying rumble) – with the Pixel's
+  primitive lengths between the steps, so a recipe keeps its rhythm. A new recipe cuts the
+  one playing; the engine is started at launch and on every activation. Settings → Haptics
+  and the lab are there as on Android (the iPhone keeps its own tuning). The iPad has no
+  Taptic Engine (`PlatformCaps.haptics` false).
+- `hu.csakos.delve/files` (`ios/Runner/DelveFiles.swift`): the PDF preview's pages with Core
+  Graphics (the answers of `PdfPages.kt`: the page sizes as shown, JPEG pages), a
+  download's Open – Quick Look, or the Open in… menu for what it cannot show – and the
+  share sheet (General → Export's Share; on the iPad a popover in the middle).
+
+The app's Documents show in the Files app as On My iPhone › Delve (On My iPad › Delve;
+`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`): the downloads go straight
+there (`IosDeviceFiles`), and the texts name that folder (`downloadFolderProvider`). The
+databases live in Application Support on iOS (`lib/data/db/db_location.dart`); one that an
+older build left in Documents moves there, with its journals, when it first opens.
 
 ### Push (Firebase)
 

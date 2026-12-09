@@ -11,7 +11,6 @@ import 'package:go_router/go_router.dart';
 import '../../app/layout.dart';
 import '../../app/router.dart';
 import '../../attachments/picker.dart';
-import '../../files/device_files.dart';
 import '../../files/files_providers.dart';
 import '../../files/files_service.dart';
 import '../../files/remote_fs.dart';
@@ -235,7 +234,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
         SnackBar(
           key: const Key('files.saved'),
           content: Text(
-            l.filesSaved('$kDownloadFolder/${t.phoneFolder ?? t.name}'),
+            l.filesSaved(
+              '${_service.downloadFolder}/${t.phoneFolder ?? t.name}',
+            ),
           ),
         ),
       );
@@ -254,7 +255,7 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
                 color: context.delve.okFg,
               ),
               const SizedBox(width: DelveTokens.space2),
-              Expanded(child: Text(l.filesSaved(kDownloadFolder))),
+              Expanded(child: Text(l.filesSaved(_service.downloadFolder))),
             ],
           ),
           action: SnackBarAction(
@@ -381,7 +382,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
     final l = AppLocalizations.of(context);
     final queued = _service.downloadAll(items);
     _endSelection();
-    if (queued.isNotEmpty) _snack(l.filesDownloadQueued(kDownloadFolder));
+    if (queued.isNotEmpty) {
+      _snack(l.filesDownloadQueued(_service.downloadFolder));
+    }
   }
 
   Future<void> _copyPaths(List<RemoteEntry> items) async {
@@ -879,9 +882,9 @@ class _FilesScreenState extends ConsumerState<FilesScreen>
                       () => _download(e),
                       hint: e.isDir
                           ? l.filesActDownloadFolderHint(
-                              '$kDownloadFolder/${phoneName(e.name)}',
+                              '${_service.downloadFolder}/${phoneName(e.name)}',
                             )
-                          : l.filesActDownloadHint(kDownloadFolder),
+                          : l.filesActDownloadHint(_service.downloadFolder),
                     ),
                   if (previewKindOf(e) != PreviewKind.none)
                     row(
@@ -2548,6 +2551,7 @@ class _TransfersSheet extends StatelessWidget {
                           onOpen: () => onOpen(t),
                           onRetry: () => service.retryTransfer(t),
                           home: service.home,
+                          downloads: service.downloadFolder,
                         ),
                     ],
                   ),

@@ -9,7 +9,6 @@ import 'package:intl/intl.dart';
 import '../../app/layout.dart';
 import '../../app/platform.dart';
 import '../../attachments/picker.dart';
-import '../../files/device_files.dart';
 import '../../files/files_providers.dart';
 import '../../general/general_database.dart';
 import '../../general/general_export.dart';
@@ -155,6 +154,7 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final device = ref.read(deviceFilesProvider);
+    final folder = ref.read(downloadFolderProvider);
     _flushPrompt();
     setState(() => _transfer = _Transfer.exporting);
     try {
@@ -167,7 +167,7 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
         ..showSnackBar(
           SnackBar(
             key: const Key('generalSettings.exported'),
-            content: Text(l.generalExportDone(file.chats, kDownloadFolder)),
+            content: Text(l.generalExportDone(file.chats, folder)),
             persist: false,
             duration: const Duration(seconds: 10),
             action: SnackBarAction(

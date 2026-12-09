@@ -30,6 +30,20 @@ final deviceFilesProvider = Provider<DeviceFiles>(
   },
 );
 
+/// Where the downloads land, as the texts name it: `Downloads/Delve` on
+/// Android and Linux; on the iPhone and the iPad the app's folder in the
+/// Files app (I2).
+final downloadFolderProvider = Provider<String>((ref) {
+  final caps = ref.watch(platformCapsProvider);
+  return switch (caps.deviceFiles) {
+    DeviceFilesKind.appDocuments =>
+      caps.kind == DeviceKind.tablet
+          ? kIpadDownloadFolder
+          : kIphoneDownloadFolder,
+    DeviceFilesKind.mediaStore || DeviceFilesKind.folder => kDownloadFolder,
+  };
+});
+
 /// The PDF preview's pages (tests: a fake).
 final pdfPagesProvider = Provider<PdfPages>(
   (ref) => ref.watch(platformCapsProvider).pdfPreview
@@ -62,6 +76,7 @@ final filesServiceProvider = Provider<FilesService>((ref) {
     device: ref.watch(deviceFilesProvider),
     timing: ref.watch(filesTimingProvider),
     notice: ref.watch(transferNoticeProvider),
+    downloadFolder: ref.watch(downloadFolderProvider),
   );
   ref.onDispose(service.dispose);
   return service;

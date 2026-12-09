@@ -1,26 +1,30 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'device_files.dart';
 import 'linux_device_files.dart' show numberedName;
 
-/// The iPhone's and the iPad's side of downloads (I0): the app's own
+/// The iPhone's and the iPad's side of downloads (I0, I2): the app's own
 /// folders. The scratch folder is in the app's temporary directory, the
-/// downloads go to `Delve` in its Documents. Opening a file in another app
-/// and the share sheet come with I2 (Quick Look, `UIActivityViewController`),
-/// as does showing the folder in the Files app; until then [open] says no
-/// app can and [share] does nothing (`PlatformCaps.shareSheet` is off, so
-/// nothing offers it).
+/// downloads go straight into its Documents – which the Files app shows as
+/// On My iPhone › Delve (`UIFileSharingEnabled`, I2; the databases live in
+/// Application Support, `db_location.dart`). Open is Quick Look (else the
+/// Open in… menu) and Share the share sheet, both on the native side of the
+/// `hu.csakos.delve/files` channel (`DelveFiles.swift`).
 class IosDeviceFiles implements DeviceFiles {
   IosDeviceFiles({
     Future<Directory> Function()? documents,
     Future<Directory> Function()? temporary,
+    MethodChannel? channel,
   }) : _documents = documents ?? getApplicationDocumentsDirectory,
-       _temporary = temporary ?? getTemporaryDirectory;
+       _temporary = temporary ?? getTemporaryDirectory,
+       _channel = channel ?? const MethodChannel('hu.csakos.delve/files');
 
   final Future<Directory> Function() _documents;
   final Future<Directory> Function() _temporary;
+  final MethodChannel _channel;
 
   /// `<tmp>/delve/scratch`.
   @override
@@ -30,9 +34,10 @@ class IosDeviceFiles implements DeviceFiles {
     return dir.path;
   }
 
-  /// `<Documents>/Delve`.
-  Future<Directory> _root() async =>
-      Directory('${(await _documents()).path}/Delve');
+  /// `<Documents>`: the app's folder in the Files app. (The I0 and I1 builds
+  /// put the downloads in `<Documents>/Delve`; that folder stays where it
+  /// is, as a folder of the app's.)
+  Future<Directory> _root() => _documents();
 
   @override
   Future<String> publish(
@@ -68,13 +73,34 @@ class IosDeviceFiles implements DeviceFiles {
     }
   }
 
-  /// No other app yet (I2).
+  /// Quick Look, or the Open in… menu for what it cannot show; false when
+  /// neither can (or the file is gone).
   @override
-  Future<bool> open(String uri, String mime) async => false;
+  Future<bool> open(String uri, String mime) async {
+    try {
+      return await _channel.invokeMethod<bool>('open', {
+            'uri': uri,
+            'mime': mime,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false; // an engine without the channel
+    }
+  }
 
-  /// No share sheet yet (I2).
+  /// The share sheet (on the iPad a popover in the middle of the screen).
   @override
-  Future<void> share(String uri, String mime) async {}
+  Future<void> share(String uri, String mime) async {
+    try {
+      await _channel.invokeMethod<void>('share', {'uri': uri, 'mime': mime});
+    } on PlatformException {
+      // nothing to share
+    } on MissingPluginException {
+      // an engine without the channel
+    }
+  }
 
   static Future<String> _freeFile(Directory dir, String name) async {
     for (var i = 1; ; i++) {

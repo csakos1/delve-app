@@ -9,7 +9,9 @@ import '../app/platform.dart';
 import '../terminal/terminal_providers.dart';
 
 /// The phone's vibration primitives (Android's composition primitives), by
-/// the names the Android side takes (`Haptics.kt`).
+/// the names the Android side takes (`Haptics.kt`). The iPhone draws each
+/// with Core Haptics – a tap or a short shaped buzz – and keeps the Pixel's
+/// lengths between the steps (`DelveHaptics.swift`, I2).
 enum HapticPrimitive {
   click,
   tick,
@@ -246,9 +248,10 @@ class HapticsSettings {
   }
 }
 
-/// What plays the recipes: the Android side (tests: a fake).
+/// What plays the recipes: the Android side, or the iPhone's (I2; tests: a
+/// fake).
 abstract interface class HapticsPlatform {
-  /// Plays [steps] (already scaled). The Android side's time in µs; null
+  /// Plays [steps] (already scaled). The native side's time in µs; null
   /// when nothing played.
   Future<int?> play(List<Map<String, Object>> steps);
 

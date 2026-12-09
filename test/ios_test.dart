@@ -25,10 +25,10 @@ void main() {
       expect(_iphone.phone, isTrue);
       expect(desktopLayoutFor(_iphone, 1000), isFalse);
       expect(_iphone.push || _iphone.notifications, isFalse);
-      expect(_iphone.assistant || _iphone.haptics, isFalse);
+      // the haptics, the PDF pages and the share sheet: I2 (ios_i2_test)
+      expect(_iphone.assistant, isFalse);
       expect(_iphone.notificationMirror || _iphone.shareTarget, isFalse);
-      expect(_iphone.shareSheet || _iphone.backgroundService, isFalse);
-      expect(_iphone.pdfPreview, isFalse);
+      expect(_iphone.backgroundService, isFalse);
       expect(_iphone.wake && _iphone.terminalLock, isTrue);
       expect(_iphone.desktopToolsByDefault && _iphone.camera, isTrue);
       expect(_iphone.nativeImages, isTrue);
@@ -76,26 +76,25 @@ void main() {
       expect(linux.deviceFiles, DeviceFilesKind.folder);
     });
 
-    test('Settings: no Assistant, Haptics or Notifications yet', () {
+    test('Settings: no Assistant or Notifications yet', () {
       final sections = settingsSections(
         caps: _iphone,
         tools: true,
         desktop: false,
       );
       expect(sections, isNot(contains(SettingsSection.assistant)));
-      expect(sections, isNot(contains(SettingsSection.haptics)));
       expect(sections, isNot(contains(SettingsSection.notifications)));
       expect(sections, isNot(contains(SettingsSection.desktopTools)));
       expect(sections, contains(SettingsSection.terminal));
     });
 
-    test('nothing plays: the haptics come with I2', () async {
+    test('the iPad plays nothing: no Taptic Engine', () async {
       final fake = FakeHaptics();
       final c = ProviderContainer(
         overrides: [
           hapticsPlatformProvider.overrideWithValue(fake),
           terminalStoreProvider.overrideWithValue(MemorySecretStore()),
-          platformCapsProvider.overrideWithValue(_iphone),
+          platformCapsProvider.overrideWithValue(_ipad),
         ],
       );
       addTearDown(c.dispose);
@@ -139,44 +138,37 @@ void main() {
       return f.path;
     }
 
-    test(
-      'the scratch folder is in tmp, downloads go to Documents/Delve',
-      () async {
-        expect(await files.scratchDir(), '${base.path}/tmp/delve/scratch');
-        final a = await files.publish(
-          await scratch('a.txt', 'one'),
-          'notes.txt',
-          'text/plain',
-        );
-        final b = await files.publish(
-          await scratch('b.txt', 'two'),
-          'notes.txt',
-          'text/plain',
-        );
-        final root = '${base.path}/Documents/Delve';
-        expect(Uri.parse(a).toFilePath(), '$root/notes.txt');
-        expect(Uri.parse(b).toFilePath(), '$root/notes (2).txt');
-        expect(File('$root/notes (2).txt').readAsStringSync(), 'two');
-        expect(
-          File('${base.path}/tmp/delve/scratch/a.txt').existsSync(),
-          isFalse,
-        );
+    test('the scratch folder is in tmp, downloads go to Documents (I2: the '
+        'Files app\'s On My iPhone › Delve)', () async {
+      expect(await files.scratchDir(), '${base.path}/tmp/delve/scratch');
+      final a = await files.publish(
+        await scratch('a.txt', 'one'),
+        'notes.txt',
+        'text/plain',
+      );
+      final b = await files.publish(
+        await scratch('b.txt', 'two'),
+        'notes.txt',
+        'text/plain',
+      );
+      final root = '${base.path}/Documents';
+      expect(Uri.parse(a).toFilePath(), '$root/notes.txt');
+      expect(Uri.parse(b).toFilePath(), '$root/notes (2).txt');
+      expect(File('$root/notes (2).txt').readAsStringSync(), 'two');
+      expect(
+        File('${base.path}/tmp/delve/scratch/a.txt').existsSync(),
+        isFalse,
+      );
 
-        final c = await files.publish(
-          await scratch('c.log', 'three'),
-          'c.log',
-          'text/plain',
-          folder: 'proj/sub',
-        );
-        expect(Uri.parse(c).toFilePath(), '$root/proj/sub/c.log');
-        expect(await files.freeFolder('proj'), 'proj (2)');
-        expect(await files.freeFolder('other'), 'other');
-      },
-    );
-
-    test('no other app opens a file yet (I2)', () async {
-      expect(await files.open('file:///x.pdf', 'application/pdf'), isFalse);
-      await files.share('file:///x.pdf', 'application/pdf');
+      final c = await files.publish(
+        await scratch('c.log', 'three'),
+        'c.log',
+        'text/plain',
+        folder: 'proj/sub',
+      );
+      expect(Uri.parse(c).toFilePath(), '$root/proj/sub/c.log');
+      expect(await files.freeFolder('proj'), 'proj (2)');
+      expect(await files.freeFolder('other'), 'other');
     });
   });
 }

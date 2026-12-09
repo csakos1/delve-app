@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
-import '../../files/device_files.dart';
 import '../../files/files_providers.dart';
 import '../../files/files_service.dart';
 import '../../files/remote_fs.dart';
@@ -224,7 +223,7 @@ class _TextFileScreenState extends ConsumerState<TextFileScreen> {
   void _download() {
     final l = AppLocalizations.of(context);
     _service.download(widget.entry);
-    _snack(l.filesDownloadQueued(kDownloadFolder));
+    _snack(l.filesDownloadQueued(_service.downloadFolder));
   }
 
   // --------------------------------------------------------------- save

@@ -2161,7 +2161,14 @@
       }
     }
   },
-  "filesTransferInDownloads": "in Downloads/Delve",
+  "filesTransferIn": "in {folder}",
+  "@filesTransferIn": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
   "filesTransferCancel": "Cancel",
   "filesTransferRetry": "Retry",
   "filesOpen": "Open",
@@ -5466,6 +5473,7 @@
   "hapticsLevelSubtle": "Subtle",
   "hapticsLevelOff": "Off",
   "hapticsLevelHint": "Subtle plays every buzz at 60 % and leaves out the teeth of a drag. The phone's Touch feedback setting applies too.",
+  "hapticsLevelHintIos": "Subtle plays every buzz at 60 % and leaves out the teeth of a drag.",
   "hapticsSectionLevel": "Strength",
   "hapticsSectionDevice": "This phone",
   "hapticsSectionRecipes": "Recipes",

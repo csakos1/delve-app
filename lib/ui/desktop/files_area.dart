@@ -361,6 +361,7 @@ class _TransfersFoot extends StatelessWidget {
                       : unawaited(service.openDownload(t)),
                   onRetry: () => service.retryTransfer(t),
                   home: service.home,
+                  downloads: service.downloadFolder,
                 ),
             ],
           ),

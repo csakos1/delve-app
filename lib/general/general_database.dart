@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../data/db/converters.dart';
+import '../data/db/db_location.dart';
 import 'general_tables.dart';
 
 export 'general_tables.dart';
@@ -23,7 +24,10 @@ part 'general_database.g.dart';
 )
 class GeneralDatabase extends _$GeneralDatabase {
   GeneralDatabase([QueryExecutor? executor])
-    : super(executor ?? driftDatabase(name: fileName));
+    : super(
+        executor ??
+            driftDatabase(name: fileName, native: databaseOptions(fileName)),
+      );
 
   static const fileName = 'delve_general';
 

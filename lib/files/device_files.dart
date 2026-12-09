@@ -68,3 +68,8 @@ class ChannelDeviceFiles implements DeviceFiles {
 
 /// Where the downloads land, as the user sees it.
 const kDownloadFolder = 'Downloads/Delve';
+
+/// The same on the iPhone and the iPad (I2): the app's Documents, as the
+/// Files app shows them.
+const kIphoneDownloadFolder = 'On My iPhone/Delve';
+const kIpadDownloadFolder = 'On My iPad/Delve';

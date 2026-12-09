@@ -2907,7 +2907,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get filesTransferInDownloads => 'in Downloads/Delve';
+  String filesTransferIn(String folder) {
+    return 'in $folder';
+  }
 
   @override
   String get filesTransferCancel => 'Cancel';
@@ -7489,6 +7491,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hapticsLevelHint =>
       'Subtle plays every buzz at 60 % and leaves out the teeth of a drag. The phone\'s Touch feedback setting applies too.';
+
+  @override
+  String get hapticsLevelHintIos =>
+      'Subtle plays every buzz at 60 % and leaves out the teeth of a drag.';
 
   @override
   String get hapticsSectionLevel => 'Strength';

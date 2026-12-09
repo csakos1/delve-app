@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -151,13 +152,21 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
     if (c == null) return '—';
     final prims = c['primitives'];
     final durations = c['durations'];
+    final ios = c['os'] == 'iOS';
     final lines = <String>[
-      '${c['model']} · Android API ${c['sdk']}',
-      'vibrator ${c['hasVibrator']} · amplitude ${c['amplitudeControl']} · '
-          'touch feedback ${c['touchFeedback'] ?? '?'}',
-      'envelope effects ${c['envelope'] ?? '?'}'
-          '${c['resonantHz'] == null ? '' : ' · resonance ${(c['resonantHz']! as num).round()} Hz'}'
-          '${c['qFactor'] == null ? '' : ' · Q ${(c['qFactor']! as num).toStringAsFixed(1)}'}',
+      if (ios) ...[
+        // DelveHaptics.swift (I2): each primitive drawn with Core Haptics;
+        // the lengths are the Pixel's, the rhythm of the recipes
+        '${c['model']} · iOS ${c['version']}',
+        'Core Haptics ${c['hasVibrator']} · engine running ${c['running']}',
+      ] else ...[
+        '${c['model']} · Android API ${c['sdk']}',
+        'vibrator ${c['hasVibrator']} · amplitude ${c['amplitudeControl']} · '
+            'touch feedback ${c['touchFeedback'] ?? '?'}',
+        'envelope effects ${c['envelope'] ?? '?'}'
+            '${c['resonantHz'] == null ? '' : ' · resonance ${(c['resonantHz']! as num).round()} Hz'}'
+            '${c['qFactor'] == null ? '' : ' · Q ${(c['qFactor']! as num).toStringAsFixed(1)}'}',
+      ],
       if (prims is Map)
         for (final p in HapticPrimitive.values)
           '${p.name}: ${prims[p.name] == true ? 'yes' : 'no'}'
@@ -172,7 +181,8 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
     final nat = spread(_native);
     return '${_latency.length} taps · round trip p50 '
         '${rt.p50.toStringAsFixed(1)} · max ${rt.max.toStringAsFixed(1)} ms · '
-        'Android side p50 ${nat.p50.round()} µs';
+        '${_caps?['os'] == 'iOS' ? 'iOS' : 'Android'} side p50 '
+        '${nat.p50.round()} µs';
   }
 
   String _report(HapticsSettings s, FrameMeterState meter) => [
@@ -249,7 +259,15 @@ class _HapticsScreenState extends ConsumerState<HapticsScreen>
               ),
             ),
           ),
-          pad(Text(l.hapticsLevelHint, style: muted)),
+          pad(
+            Text(
+              // iOS: no "Touch feedback" setting of the phone's to name
+              defaultTargetPlatform == TargetPlatform.iOS
+                  ? l.hapticsLevelHintIos
+                  : l.hapticsLevelHint,
+              style: muted,
+            ),
+          ),
           _Section(l.hapticsSectionDevice),
           pad(
             Text(

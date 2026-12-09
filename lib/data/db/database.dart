@@ -6,6 +6,7 @@ import '../../api/models/attachment.dart';
 import '../../api/models/message_context.dart';
 import '../../api/models/run.dart' show openRunStatuses;
 import 'converters.dart';
+import 'db_location.dart';
 import 'tables.dart';
 
 export 'tables.dart';
@@ -27,7 +28,10 @@ part 'database.g.dart';
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-    : super(executor ?? driftDatabase(name: 'delve'));
+    : super(
+        executor ??
+            driftDatabase(name: 'delve', native: databaseOptions('delve')),
+      );
 
   /// 1: A1 tables. 2: connection log (A3). 3: list preview. 4: cards.
   /// 5: attachments of messages and outbox rows (B6). 6: the phone screen

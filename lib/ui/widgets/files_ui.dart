@@ -962,6 +962,7 @@ class TransferRow extends StatelessWidget {
     required this.onOpen,
     required this.onRetry,
     this.home,
+    this.downloads = kDownloadFolder,
   });
 
   final Transfer transfer;
@@ -974,6 +975,10 @@ class TransferRow extends StatelessWidget {
 
   /// The desktop's home (an upload's folder as `~/…`).
   final String? home;
+
+  /// Where the downloads land, as the texts name it (I2: the iOS app's
+  /// folder in the Files app).
+  final String downloads;
 
   @override
   Widget build(BuildContext context) {
@@ -1035,9 +1040,9 @@ class TransferRow extends StatelessWidget {
         if (t.toDesktop)
           tildePath(parentPath(t.remotePath), home)
         else if (t.phoneFolder case final f?)
-          '$kDownloadFolder/$f'
+          '$downloads/$f'
         else
-          l.filesTransferInDownloads,
+          l.filesTransferIn(downloads),
       ].join(' · '),
       TransferState.failed => t.error ?? '',
       TransferState.cancelled => '',

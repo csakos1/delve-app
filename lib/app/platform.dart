@@ -15,7 +15,8 @@ enum DeviceKind { phone, tablet, computer }
 
 /// Where the Files tab's downloads and its scratch folder are: Android's
 /// MediaStore (`Downloads/Delve`, the activity's channel), a plain folder
-/// (the Linux app) or the iOS app's own folders (I0).
+/// (the Linux app) or the iOS app's own folders (I0; its Documents show in
+/// the Files app as On My iPhone › Delve since I2).
 enum DeviceFilesKind { mediaStore, folder, appDocuments }
 
 /// What this build of Delve can do where it runs (L1). The Android phone has
@@ -24,8 +25,9 @@ enum DeviceFilesKind { mediaStore, folder, appDocuments }
 /// Files, the desktop's clipboard) only when they are switched on: on the
 /// desktop itself they would only reach the same machine. The iPhone and
 /// the iPad (I0) have the phone's pages without its Android services:
-/// no push yet (I3), no share target (I4), no haptics (I2) or PDF pages
-/// (I2), no assistant, mirroring or keep-alive (iOS has none of them).
+/// no push yet (I3), no share target (I4), no assistant, mirroring or
+/// keep-alive (iOS has none of them); since I2 the PDF pages, the share
+/// sheet and, on the iPhone, the haptics (Core Haptics).
 @immutable
 class PlatformCaps {
   const PlatformCaps({
@@ -94,22 +96,23 @@ class PlatformCaps {
   );
 
   /// The iPhone, or with [tablet] the iPad (I0). Terminal, Files and the
-  /// clipboard show as on the phone; the terminal's lock is Face ID.
+  /// clipboard show as on the phone; the terminal's lock is Face ID. The
+  /// iPad has no Taptic Engine: no haptics there (I2).
   static PlatformCaps ios({required bool tablet}) => PlatformCaps(
     kind: tablet ? DeviceKind.tablet : DeviceKind.phone,
     push: false,
     desktopNotifications: false,
     notificationMirror: false,
     shareTarget: false,
-    shareSheet: false,
+    shareSheet: true,
     backgroundService: false,
     terminalLock: true,
     desktopToolsByDefault: true,
     nativeImages: true,
-    pdfPreview: false,
+    pdfPreview: true,
     camera: true,
     assistant: false,
-    haptics: false,
+    haptics: !tablet,
     wake: true,
     deviceFiles: DeviceFilesKind.appDocuments,
     deviceName: tablet ? 'ipad' : 'iphone',
@@ -184,7 +187,8 @@ class PlatformCaps {
   /// flutter_image_compress (else the pure Dart encoder).
   final bool nativeImages;
 
-  /// The Files preview's PDF pages (Android's PdfRenderer).
+  /// The Files preview's PDF pages (Android's PdfRenderer; iOS: Core
+  /// Graphics, I2).
   final bool pdfPreview;
 
   /// "+" → Camera.
@@ -194,7 +198,7 @@ class PlatformCaps {
   final bool assistant;
 
   /// The haptic recipes and Settings → Haptics (Android's composition
-  /// primitives, H0; the iPhone's Core Haptics come with I2).
+  /// primitives, H0; the iPhone plays them with Core Haptics, I2).
   final bool haptics;
 
   /// Wake the computer (W1): every device that is not the computer itself.
