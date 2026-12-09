@@ -17,6 +17,7 @@ import '../ui/desktop/desktop_prefs.dart';
 import 'desktop_router.dart';
 import 'launch.dart';
 import 'layout.dart';
+import 'platform.dart';
 import 'router.dart';
 import 'session.dart';
 import 'wake.dart';
@@ -76,6 +77,7 @@ class _DelveAppState extends ConsumerState<DelveApp>
     });
     final desktop = ref.watch(desktopLayoutProvider);
     final theme = desktop ? _desktopTheme : _theme;
+    final tapAway = ref.watch(platformCapsProvider).keyboardTapAway;
     // a chat asked for from outside (Ú2: Quick ask's Continue in Delve),
     // opened once the app is paired
     final launch = ref.watch(launchChatProvider);
@@ -113,11 +115,32 @@ class _DelveAppState extends ConsumerState<DelveApp>
             ),
           ),
         );
+        // I1c (iOS): a touch outside a text field puts the keyboard away –
+        // Flutter's default keeps a touched field focused on a phone
+        final touched = tapAway
+            ? Actions(
+                actions: <Type, Action<Intent>>{
+                  EditableTextTapOutsideIntent: _UnfocusOnTapOutside(),
+                },
+                child: app,
+              )
+            : app;
         // the desktop's text size (Settings → Desktop tools); the phone
         // follows the system
-        return desktop ? DesktopTextScaleScope(child: app) : app;
+        return desktop ? DesktopTextScaleScope(child: touched) : touched;
       },
     );
+  }
+}
+
+/// I1c (iOS): the field loses its focus – and the keyboard goes – on a touch
+/// outside it, as on the desktop. A field's own controls stay inside it
+/// ([TextFieldTapRegion]: the composer, the Chats search).
+class _UnfocusOnTapOutside extends Action<EditableTextTapOutsideIntent> {
+  @override
+  Object? invoke(EditableTextTapOutsideIntent intent) {
+    intent.focusNode.unfocus();
+    return null;
   }
 }
 

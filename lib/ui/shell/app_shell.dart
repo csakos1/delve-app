@@ -63,7 +63,10 @@ class AppShell extends ConsumerWidget {
     final selected = branches.indexOf(shell.currentIndex);
 
     final mq = MediaQuery.of(context);
-    final barBottom = DelveNavBar.bottomFor(mq.viewPadding.bottom);
+    final barBottom = DelveNavBar.bottomFor(
+      mq.viewPadding.bottom,
+      homeIndicator: ref.watch(platformCapsProvider).homeIndicator,
+    );
     final aboveBar = barBottom + DelveNavBar.barHeight + DelveNavBar.gap;
     final ime = mq.viewInsets.bottom > 0;
     // the pages' bottom padding: the bar's room, nothing while the keyboard

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/chat_list.dart';
 import '../../app/layout.dart';
+import '../../app/platform.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../data/db/database.dart';
@@ -870,6 +871,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 controller: _search,
                 onChanged: () => setState(() {}),
                 onClose: _toggleSearch,
+                touch:
+                    ref.watch(platformCapsProvider).kind == DeviceKind.tablet,
               ),
             if (desktop && hasKey)
               ChatsFilterChips(value: filter, onChanged: _setFilter),
@@ -1209,11 +1212,16 @@ class _DesktopSearchField extends StatefulWidget {
     required this.controller,
     required this.onChanged,
     required this.onClose,
+    this.touch = false,
   });
 
   final TextEditingController controller;
   final VoidCallback onChanged;
   final VoidCallback onClose;
+
+  /// The iPad (I1c): a finger's field – 40 high, the text and the icon the
+  /// phone's size; the mouse's stays as it was.
+  final bool touch;
 
   @override
   State<_DesktopSearchField> createState() => _DesktopSearchFieldState();
@@ -1248,20 +1256,34 @@ class _DesktopSearchFieldState extends State<_DesktopSearchField> {
           const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
         },
         child: SizedBox(
-          height: 36,
+          height: widget.touch ? 40 : 36,
           child: TextField(
             key: const Key('chats.searchField'),
             controller: widget.controller,
             focusNode: _focus,
             textInputAction: TextInputAction.search,
-            style: context.text.bodyMedium,
+            style: widget.touch
+                ? context.text.bodyLarge
+                : context.text.bodyMedium,
             onChanged: (_) => widget.onChanged(),
+            // the iPad: the field fills its 40, the text in the middle (the
+            // mouse's is its line high, whatever the density)
+            expands: widget.touch,
+            minLines: null,
+            maxLines: widget.touch ? null : 1,
+            keyboardType: TextInputType.text,
+            textAlignVertical: widget.touch ? TextAlignVertical.center : null,
             decoration: InputDecoration(
               isDense: true,
               hintText: l.chatsSearchHint,
               contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-              prefixIcon: const SymbolIcon(DelveIcons.search, size: 16),
-              prefixIconConstraints: const BoxConstraints(minWidth: 32),
+              prefixIcon: SymbolIcon(
+                DelveIcons.search,
+                size: widget.touch ? 20 : 16,
+              ),
+              prefixIconConstraints: BoxConstraints(
+                minWidth: widget.touch ? 40 : 32,
+              ),
               filled: true,
               fillColor: cs.surfaceContainer,
               border: OutlineInputBorder(

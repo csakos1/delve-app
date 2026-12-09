@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -566,12 +567,7 @@ class DesktopShell extends ConsumerWidget {
                   color: context.colors.surfaceContainer,
                   child: Padding(
                     padding: inset.copyWith(bottom: 0),
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeLeft: true,
-                      removeTop: true,
-                      removeRight: true,
-                      removeBottom: true,
+                    child: _ShellMedia(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -658,4 +654,37 @@ class _CloseOverlayAction extends Action<_CloseOverlayIntent> {
 
   @override
   Object? invoke(_CloseOverlayIntent intent) => _close();
+}
+
+/// What the shell leaves its pages of the iPad's system bars and keyboard
+/// (I1): no padding – the shell keeps clear of the status bar itself – and,
+/// under the on-screen keyboard (I1c), its height less the status bar row it
+/// covers first: a page's Scaffold then lifts the composer to the
+/// keyboard's edge, not a row above it. Linux: no keyboard, no change. Its
+/// own widget, so the keyboard's frames rebuild this, not the shell.
+class _ShellMedia extends StatelessWidget {
+  const _ShellMedia({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final keyboard = mq.viewInsets.bottom;
+    return MediaQuery(
+      data: mq
+          .removePadding(
+            removeLeft: true,
+            removeTop: true,
+            removeRight: true,
+            removeBottom: true,
+          )
+          .copyWith(
+            viewInsets: mq.viewInsets.copyWith(
+              bottom: math.max(0.0, keyboard - DelveDesktop.statusBarHeight),
+            ),
+          ),
+      child: child,
+    );
+  }
 }

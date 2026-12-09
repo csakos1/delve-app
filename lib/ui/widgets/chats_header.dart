@@ -363,56 +363,60 @@ class ChatsSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
-    return Container(
-      height: ChatsHeaderTokens.search,
-      decoration: BoxDecoration(
-        color: cs.surfaceContainer,
-        borderRadius: BorderRadius.circular(ChatsHeaderTokens.search / 2),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            key: const Key('chats.search'),
-            tooltip: l.chatsSearchClose,
-            onPressed: onClose,
-            icon: const SymbolIcon(DelveIcons.arrowBack),
-          ),
-          Expanded(
-            child: TextField(
-              key: const Key('chats.searchField'),
-              controller: controller,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              style: context.text.bodyLarge,
-              decoration: InputDecoration(
-                hintText: l.chatsSearchHint,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-              onChanged: (_) => onChanged(),
+    // I1c (iOS): back and clear are the field's – a touch on them keeps the
+    // keyboard (Android: no change, a touch never unfocuses there)
+    return TextFieldTapRegion(
+      child: Container(
+        height: ChatsHeaderTokens.search,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(ChatsHeaderTokens.search / 2),
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              key: const Key('chats.search'),
+              tooltip: l.chatsSearchClose,
+              onPressed: onClose,
+              icon: const SymbolIcon(DelveIcons.arrowBack),
             ),
-          ),
-          ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => controller.text.isEmpty
-                ? const SizedBox(width: DelveTokens.space3)
-                : IconButton(
-                    key: const Key('chats.searchClear'),
-                    tooltip: l.chatsSearchClear,
-                    onPressed: () {
-                      controller.clear();
-                      onChanged();
-                    },
-                    icon: const SymbolIcon(
-                      DelveIcons.close,
-                      size: DelveTokens.iconMd,
+            Expanded(
+              child: TextField(
+                key: const Key('chats.searchField'),
+                controller: controller,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                style: context.text.bodyLarge,
+                decoration: InputDecoration(
+                  hintText: l.chatsSearchHint,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                onChanged: (_) => onChanged(),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) => controller.text.isEmpty
+                  ? const SizedBox(width: DelveTokens.space3)
+                  : IconButton(
+                      key: const Key('chats.searchClear'),
+                      tooltip: l.chatsSearchClear,
+                      onPressed: () {
+                        controller.clear();
+                        onChanged();
+                      },
+                      icon: const SymbolIcon(
+                        DelveIcons.close,
+                        size: DelveTokens.iconMd,
+                      ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

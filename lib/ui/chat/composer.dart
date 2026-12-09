@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/layout.dart';
+import '../../app/platform.dart';
 import '../../attachments/composer_attachments.dart';
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
@@ -285,182 +287,200 @@ class _ComposerState extends State<Composer> with TickerProviderStateMixin {
         ? math.max(0.0, DelveTokens.space4 - ReadingColumn.room(context))
         : 0.0;
     // edge-to-edge (main.dart): keep clear of the system navigation bar; with
-    // the keyboard open the inset is 0 (the keyboard already pushes us up)
-    return Padding(
-      padding: desktop
-          ? EdgeInsets.fromLTRB(gutter, 0, gutter, DelveDesktop.composerBottom)
-          : EdgeInsets.fromLTRB(
-              DelveTokens.space3,
-              0,
-              DelveTokens.space3,
-              DelveTokens.space2 + MediaQuery.paddingOf(context).bottom,
-            ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.queued > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
+    // the keyboard open the inset is 0 (the keyboard already pushes us up).
+    // I1c (iOS): the box is the field's – `+`, Thinking and send keep the
+    // keyboard up, a touch anywhere else puts it away
+    return TextFieldTapRegion(
+      enabled: ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(platformCapsProvider).keyboardTapAway,
+      child: Padding(
+        padding: desktop
+            ? EdgeInsets.fromLTRB(
+                gutter,
+                0,
+                gutter,
+                DelveDesktop.composerBottom,
+              )
+            : EdgeInsets.fromLTRB(
                 DelveTokens.space3,
                 0,
                 DelveTokens.space3,
-                DelveTokens.space2,
+                DelveTokens.space2 + MediaQuery.paddingOf(context).bottom,
               ),
-              child: Row(
-                children: [
-                  SymbolIcon(
-                    DelveIcons.scheduleSend,
-                    size: DelveTokens.iconSm,
-                    color: d.textMuted,
-                  ),
-                  const SizedBox(width: DelveTokens.space2),
-                  Expanded(
-                    child: Text(
-                      l.composerQueued(widget.queued),
-                      key: const Key('composer.queued'),
-                      style: context.text.labelMedium!.copyWith(
-                        color: d.textMuted,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.queued > 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DelveTokens.space3,
+                  0,
+                  DelveTokens.space3,
+                  DelveTokens.space2,
+                ),
+                child: Row(
+                  children: [
+                    SymbolIcon(
+                      DelveIcons.scheduleSend,
+                      size: DelveTokens.iconSm,
+                      color: d.textMuted,
+                    ),
+                    const SizedBox(width: DelveTokens.space2),
+                    Expanded(
+                      child: Text(
+                        l.composerQueued(widget.queued),
+                        key: const Key('composer.queued'),
+                        style: context.text.labelMedium!.copyWith(
+                          color: d.textMuted,
+                        ),
                       ),
                     ),
+                  ],
+                ),
+              ),
+            Container(
+              key: const Key('composer.box'),
+              // the desktop (L2b2): as high as its content – no empty half
+              constraints: BoxConstraints(
+                minHeight: desktop ? 0 : DelveTokens.composerMin,
+              ),
+              // the phone: 4 at the sides and the bottom, so the 36 dp circles
+              // in their 48 dp targets keep 10 dp from the inner edge
+              padding: desktop
+                  ? const EdgeInsets.fromLTRB(6, 4, 6, 6)
+                  : const EdgeInsets.fromLTRB(
+                      _phoneInset,
+                      DelveTokens.space2,
+                      _phoneInset,
+                      _phoneInset,
+                    ),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                // the phone: the outline of the More tiles, the bottom bar and
+                // the assistant's pill; the desktop keeps its quieter one
+                border: Border.all(
+                  color: desktop ? cs.outlineVariant : cs.outline,
+                  width: DelveTokens.hairline,
+                ),
+                borderRadius: BorderRadius.circular(
+                  desktop ? DelveDesktop.composerRadius : DelveTokens.rxl,
+                ),
+                boxShadow: DelveTokens.elevation1,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (attachments != null)
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: desktop
+                            ? 0
+                            : DelveTokens.space2 - _phoneInset,
+                      ),
+                      child: DraftAttachmentStrip(controller: attachments),
+                    ),
+                  _desktopKeys(
+                    context,
+                    KeyedSubtree(
+                      key: _field,
+                      child: TextField(
+                        key: const Key('composer.field'),
+                        controller: _controller,
+                        focusNode: _focus,
+                        minLines: 1,
+                        maxLines: 6,
+                        keyboardType: TextInputType.multiline,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: fieldText,
+                        decoration: InputDecoration(
+                          hintText: widget.hintText ?? l.composerHint,
+                          hintStyle: fieldText.copyWith(color: d.textMuted),
+                          filled: false,
+                          isDense: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          // the desktop (Ákos, 12-05): 6 more above and below
+                          // the text – the box grows, the row stays at its bottom
+                          contentPadding: desktop
+                              ? const EdgeInsets.fromLTRB(10, 14, 10, 12)
+                              : const EdgeInsets.fromLTRB(
+                                  10 + DelveTokens.space2 - _phoneInset,
+                                  6,
+                                  10 + DelveTokens.space2 - _phoneInset,
+                                  8,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    // “+”, the pill and send on one centre line (the desktop
+                    // too, Ákos 12-05: the General pill sat 8 dp high)
+                    children: [
+                      _RoundButton(
+                        key: const Key('composer.add'),
+                        semantics: l.composerAttach,
+                        icon: DelveIcons.add,
+                        tonal: true,
+                        onPressed: widget.onAdd,
+                        size: desktop ? DelveDesktop.composerAdd : null,
+                        tooltip: desktop ? l.desktopComposerAttach : null,
+                      ),
+                      // the phone: 8 dp from the circle to the pill (the
+                      // circle stands 6 inside its target)
+                      for (final w in widget.leading) ...[
+                        SizedBox(
+                          width: desktop
+                              ? DelveTokens.space2
+                              : DelveTokens.space2 -
+                                    (DelveTokens.touchTarget -
+                                            DelveTokens.composerButton) /
+                                        2,
+                        ),
+                        w,
+                      ],
+                      const Spacer(),
+                      AnimatedSwitcher(
+                        duration: DelveTokens.fast,
+                        child: action,
+                      ),
+                    ],
+                  ),
+                  AnimatedSize(
+                    duration: DelveTokens.short,
+                    alignment: Alignment.topLeft,
+                    child: caption == null
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            // where it was (68 from the box's edge) on the
+                            // phone
+                            padding: EdgeInsets.only(
+                              left: desktop
+                                  ? DelveDesktop.composerAdd +
+                                        DelveTokens.space3
+                                  : DelveTokens.touchTarget +
+                                        DelveTokens.space4,
+                              bottom: DelveTokens.space1,
+                            ),
+                            child: Text(
+                              caption,
+                              key: const Key('composer.caption'),
+                              style: context.text.labelSmall!.copyWith(
+                                color: d.textMuted,
+                              ),
+                            ),
+                          ),
                   ),
                 ],
               ),
             ),
-          Container(
-            key: const Key('composer.box'),
-            // the desktop (L2b2): as high as its content – no empty half
-            constraints: BoxConstraints(
-              minHeight: desktop ? 0 : DelveTokens.composerMin,
-            ),
-            // the phone: 4 at the sides and the bottom, so the 36 dp circles
-            // in their 48 dp targets keep 10 dp from the inner edge
-            padding: desktop
-                ? const EdgeInsets.fromLTRB(6, 4, 6, 6)
-                : const EdgeInsets.fromLTRB(
-                    _phoneInset,
-                    DelveTokens.space2,
-                    _phoneInset,
-                    _phoneInset,
-                  ),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerLow,
-              // the phone: the outline of the More tiles, the bottom bar and
-              // the assistant's pill; the desktop keeps its quieter one
-              border: Border.all(
-                color: desktop ? cs.outlineVariant : cs.outline,
-                width: DelveTokens.hairline,
-              ),
-              borderRadius: BorderRadius.circular(
-                desktop ? DelveDesktop.composerRadius : DelveTokens.rxl,
-              ),
-              boxShadow: DelveTokens.elevation1,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (attachments != null)
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: desktop
-                          ? 0
-                          : DelveTokens.space2 - _phoneInset,
-                    ),
-                    child: DraftAttachmentStrip(controller: attachments),
-                  ),
-                _desktopKeys(
-                  context,
-                  KeyedSubtree(
-                    key: _field,
-                    child: TextField(
-                      key: const Key('composer.field'),
-                      controller: _controller,
-                      focusNode: _focus,
-                      minLines: 1,
-                      maxLines: 6,
-                      keyboardType: TextInputType.multiline,
-                      textCapitalization: TextCapitalization.sentences,
-                      style: fieldText,
-                      decoration: InputDecoration(
-                        hintText: widget.hintText ?? l.composerHint,
-                        hintStyle: fieldText.copyWith(color: d.textMuted),
-                        filled: false,
-                        isDense: true,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        // the desktop (Ákos, 12-05): 6 more above and below
-                        // the text – the box grows, the row stays at its bottom
-                        contentPadding: desktop
-                            ? const EdgeInsets.fromLTRB(10, 14, 10, 12)
-                            : const EdgeInsets.fromLTRB(
-                                10 + DelveTokens.space2 - _phoneInset,
-                                6,
-                                10 + DelveTokens.space2 - _phoneInset,
-                                8,
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
-                Row(
-                  // “+”, the pill and send on one centre line (the desktop
-                  // too, Ákos 12-05: the General pill sat 8 dp high)
-                  children: [
-                    _RoundButton(
-                      key: const Key('composer.add'),
-                      semantics: l.composerAttach,
-                      icon: DelveIcons.add,
-                      tonal: true,
-                      onPressed: widget.onAdd,
-                      size: desktop ? DelveDesktop.composerAdd : null,
-                      tooltip: desktop ? l.desktopComposerAttach : null,
-                    ),
-                    // the phone: 8 dp from the circle to the pill (the
-                    // circle stands 6 inside its target)
-                    for (final w in widget.leading) ...[
-                      SizedBox(
-                        width: desktop
-                            ? DelveTokens.space2
-                            : DelveTokens.space2 -
-                                  (DelveTokens.touchTarget -
-                                          DelveTokens.composerButton) /
-                                      2,
-                      ),
-                      w,
-                    ],
-                    const Spacer(),
-                    AnimatedSwitcher(duration: DelveTokens.fast, child: action),
-                  ],
-                ),
-                AnimatedSize(
-                  duration: DelveTokens.short,
-                  alignment: Alignment.topLeft,
-                  child: caption == null
-                      ? const SizedBox(width: double.infinity)
-                      : Padding(
-                          // where it was (68 from the box's edge) on the
-                          // phone
-                          padding: EdgeInsets.only(
-                            left: desktop
-                                ? DelveDesktop.composerAdd + DelveTokens.space3
-                                : DelveTokens.touchTarget + DelveTokens.space4,
-                            bottom: DelveTokens.space1,
-                          ),
-                          child: Text(
-                            caption,
-                            key: const Key('composer.caption'),
-                            style: context.text.labelSmall!.copyWith(
-                              color: d.textMuted,
-                            ),
-                          ),
-                        ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

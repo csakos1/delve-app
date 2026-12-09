@@ -25,6 +25,10 @@ abstract final class DelveNavBar {
 
   /// The gesture handle: 4 dp high, centred in the gesture area.
   static const double handle = 4;
+
+  /// iOS's home indicator: its top edge above the screen's bottom (5 high,
+  /// 8 above the edge) – the bar's bottom is [handleGap] above it.
+  static const double homeIndicatorTop = 13;
   static const double barPaddingH = 4;
   static const double border = 1;
   static const double capsuleHeight = 50;
@@ -51,8 +55,13 @@ abstract final class DelveNavBar {
   /// [systemInset] (`MediaQuery.viewPadding.bottom`). Gesture navigation
   /// (an inset up to 32): 7 above the handle - 21 on a 24 dp gesture area,
   /// never less than 14 (no inset: the desktop, tests). Three-button
-  /// navigation: 8 above the system bar.
-  static double bottomFor(double systemInset) {
+  /// navigation: 8 above the system bar. iOS ([homeIndicator], I1c): 7
+  /// above the home indicator, whose top is [homeIndicatorTop] up whatever
+  /// the inset (34 on the iPhone).
+  static double bottomFor(double systemInset, {bool homeIndicator = false}) {
+    if (homeIndicator && systemInset > 0) {
+      return math.max(bottom, homeIndicatorTop + handleGap);
+    }
     if (systemInset > 32) return systemInset + gap;
     final aboveHandle = systemInset / 2 + handle / 2 + handleGap;
     return math.max(bottom, aboveHandle);

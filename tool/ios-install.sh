@@ -59,10 +59,21 @@ if [ ! -d "$APP" ]; then
 fi
 
 # a device that cannot start the app now (locked, the developer not trusted
-# yet) still gets it, and so do the devices after it
+# yet) still gets it; one that cannot be reached at all (CoreDevice error
+# 4000: asleep, or over Wi-Fi with a VPN - a cable helps) does not stop the
+# devices after it. The end lists what did not go, and the exit code is 1.
+failed=""
 for dev in "$@"; do
-  xcrun devicectl device install app --device "$dev" "$APP"
+  if ! xcrun devicectl device install app --device "$dev" "$APP"; then
+    echo "ios-install: not installed on $dev (unreachable? unlock it, use a cable)" >&2
+    failed="$failed $dev"
+    continue
+  fi
   if ! xcrun devicectl device process launch --device "$dev" "$BUNDLE_ID" >/dev/null 2>&1; then
     echo "ios-install: installed on $dev, not started (locked? Settings > General > VPN & Device Management > trust the developer) - open Delve there" >&2
   fi
 done
+if [ -n "$failed" ]; then
+  echo "ios-install: not installed on:$failed - again with --no-build and that device" >&2
+  exit 1
+fi

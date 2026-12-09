@@ -47,6 +47,8 @@ class PlatformCaps {
     required this.deviceFiles,
     required this.deviceName,
     this.hideKeyboardKey = false,
+    this.keyboardTapAway = false,
+    this.homeIndicator = false,
   });
 
   /// The Android phone.
@@ -112,6 +114,8 @@ class PlatformCaps {
     deviceFiles: DeviceFilesKind.appDocuments,
     deviceName: tablet ? 'ipad' : 'iphone',
     hideKeyboardKey: true,
+    keyboardTapAway: true,
+    homeIndicator: true,
   );
 
   /// The platform this runs on. Widget tests see Android (the framework's
@@ -206,6 +210,16 @@ class PlatformCaps {
   /// keyboard away (I1, iOS): Android's back gesture does it there, iOS has
   /// none, and the keyboard covers the nav bar.
   final bool hideKeyboardKey;
+
+  /// A touch outside a text field puts the keyboard away, and so does a drag
+  /// on the chat (I1c, iOS: the native way; Android keeps its back gesture
+  /// and the field's focus).
+  final bool keyboardTapAway;
+
+  /// The bottom inset is iOS's: the home indicator, 5 high and 8 above the
+  /// screen's edge, in a 34-dp area – the nav bar floats over the indicator,
+  /// not over the whole area (I1c).
+  final bool homeIndicator;
 
   static String _hostname() {
     try {

@@ -1021,6 +1021,15 @@ phone's touch sizes;
 on iOS the terminal's extra keys end with a keyboard-down key (`PlatformCaps.hideKeyboardKey`
 – iOS has no back gesture to put the keyboard away).
 
+I1c: on iOS a touch outside a text field puts the keyboard away (`keyboardTapAway`: an
+`EditableTextTapOutsideIntent` action over the app; the composer and the Chats search keep
+their own controls inside the field's `TextFieldTapRegion`), and so does a drag on the chat;
+the nav bar floats 7 above the iPhone's home indicator (`homeIndicator`), not 8 above its
+whole 34-dp area. The iPad (touch only): the shell gives its pages the on-screen keyboard
+less the status bar row it covers first; the Terminal is the phone's there (the extra keys
+over the keyboard, a drag scrolls); the Chats search is 40 high. `tool/ios-install.sh` goes
+on past a device it cannot reach and lists it at the end (exit 1).
+
 ### Push (Firebase)
 
 `android/app/google-services.json` (Firebase console → the project's Android app,

@@ -9,6 +9,7 @@ import '../../api/protocol.dart';
 import '../../app/chat.dart';
 import '../../app/chat_list.dart';
 import '../../app/layout.dart';
+import '../../app/platform.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/session.dart';
@@ -762,6 +763,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget _buildChat(BuildContext context, String id) {
     final l = AppLocalizations.of(context);
     final desktop = DesktopLayout.of(context);
+    final tapAway = ref.watch(platformCapsProvider).keyboardTapAway;
     _takeKeys(context);
     final data = ref.watch(chatProvider(id)).value;
     final live = ref.watch(liveRunsProvider.select((m) => m[id]));
@@ -888,6 +890,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           key: const Key('chat.list'),
                           controller: _list,
                           reverse: true,
+                          // I1c (iOS): a drag on the chat puts the keyboard
+                          // away
+                          keyboardDismissBehavior: tapAway
+                              ? ScrollViewKeyboardDismissBehavior.onDrag
+                              : ScrollViewKeyboardDismissBehavior.manual,
                           padding: _listPadding,
                           // while searching every item is built, so a match far up
                           // can be scrolled to

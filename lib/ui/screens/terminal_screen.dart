@@ -212,6 +212,10 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     super.dispose();
   }
 
+  /// The iPad: touched, with the on-screen keyboard (I1c, 2457).
+  bool get _touchPad =>
+      ref.read(platformCapsProvider).kind == DeviceKind.tablet;
+
   void _showKeyboard() {
     if (!mounted) return;
     _focus.requestFocus();
@@ -677,13 +681,19 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
       );
     }
     final c = tab.connection;
-    if (DesktopLayout.of(context)) return _desktop(service, tab);
-    final live = math
-        .max(0, MediaQuery.viewInsetsOf(context).bottom - _gap)
-        .toDouble();
+    // I1c: the iPad (touch only, 2457) has the phone's Terminal in the
+    // desktop shell – the extra keys over the on-screen keyboard
+    final touchPad = DesktopLayout.of(context) && _touchPad && !widget.dock;
+    if (DesktopLayout.of(context) && !touchPad) return _desktop(service, tab);
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    // the iPad: the shell already took the status bar row off the keyboard,
+    // and the Terminal ends at the area's bottom edge – nothing to measure
+    final live = math.max(0, touchPad ? inset : inset - _gap).toDouble();
     _trackInset(live, _slot(context));
     _imeUp = live > 0 && _focus.hasFocus;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measureGap());
+    if (!touchPad) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measureGap());
+    }
     return SafeArea(
       bottom: false,
       child: Column(
@@ -804,7 +814,9 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                 // the dock keeps its own size (Settings → Terminal is the
                 // Terminal area's)
                 onFontSize: dock ? null : _pinchFont,
-                mouse: desktop,
+                // a finger scrolls on the iPad too: a drag selects only
+                // with a mouse
+                mouse: desktop && !_touchPad,
                 onDragSelectStart: _dragStart,
                 onDragSelectMove: _dragMove,
                 // every touch is the layer's: xterm's own long press opened
