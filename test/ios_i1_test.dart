@@ -76,8 +76,10 @@ void main() {
   });
 
   group('the iPad (I1)', () {
-    testWidgets('the shell keeps clear of the status bar and the home '
-        'indicator; the pages below see no padding', (t) async {
+    testWidgets('the shell keeps clear of the status bar; the status bar '
+        'row stays at the bottom edge (I1b); the pages below see no padding', (
+      t,
+    ) async {
       t.view.padding = const FakeViewPadding(top: 24, bottom: 20);
       addTearDown(t.view.resetPadding);
       await pumpDelve(t, caps: _ipad, window: _ipadWide);
@@ -85,7 +87,7 @@ void main() {
       expect(t.getTopLeft(find.byKey(const Key('desktop.rail'))).dy, 24);
       expect(
         t.getBottomLeft(find.byKey(const Key('desktop.statusBar'))).dy,
-        _ipadWide.height - 20,
+        _ipadWide.height,
       );
       expect(
         t

@@ -557,14 +557,15 @@ class DesktopShell extends ConsumerWidget {
               autofocus: true,
               child: Material(
                 color: context.colors.surface,
-                // I1: the iPad's status bar and home indicator (none on
-                // Linux) – the rail's colour under them, the shell inside;
+                // I1: the iPad's status bar (none on Linux) – the rail's
+                // colour under it, the shell below; the status bar row stays
+                // at the bottom edge, over the home indicator (I1b);
                 // the pages below see no padding left
                 child: ColoredBox(
                   key: const Key('desktop.frame'),
                   color: context.colors.surfaceContainer,
                   child: Padding(
-                    padding: inset,
+                    padding: inset.copyWith(bottom: 0),
                     child: MediaQuery.removePadding(
                       context: context,
                       removeLeft: true,

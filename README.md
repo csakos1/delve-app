@@ -1012,10 +1012,12 @@ connected to Xcode once) and, after the first install, the developer trusted (Se
 General → VPN & Device Management). A device that is locked (or not trusting yet) gets the
 install but not the start; the script goes on to the next one.
 
-I1: the icon is the F1a of `linux/packaging` rendered full-bleed (iOS rounds the corners)
+I1: the icon is the F1a of `linux/packaging` rendered full-bleed (iOS rounds the corners),
+the glyph 1.5 of 72 right of the box centre (iOS only – Android and Linux keep theirs),
 into `ios/Runner/Assets.xcassets/AppIcon.appiconset`; the launch screen is the app's dark
-background. On the iPad the desktop shell keeps clear of the status bar and the home
-indicator (the rail's colour under them) and the pairing page has the phone's touch sizes;
+background. On the iPad the desktop shell keeps clear of the status bar (the rail's colour
+under it; the status bar row stays at the bottom edge) and the pairing page has the
+phone's touch sizes;
 on iOS the terminal's extra keys end with a keyboard-down key (`PlatformCaps.hideKeyboardKey`
 – iOS has no back gesture to put the keyboard away).
 
