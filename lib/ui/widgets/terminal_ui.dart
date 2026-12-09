@@ -387,13 +387,15 @@ class _FingerprintText extends StatelessWidget {
 /// Esc Ctrl Alt, the arrows and `| ~ / -`; page 2 Home End PgUp PgDn F1 F2
 /// F3 F5 F10 Ins Del ⌫. Two dots show the page while swiping; the row
 /// remembers its page ([page], [onPage]). Ctrl/Alt are sticky; the keys
-/// never take the focus, so the keyboard stays open.
+/// never take the focus, so the keyboard stays open. With [onHideKeyboard]
+/// (I1, iOS) a key after the pages puts the keyboard away.
 class ExtraKeys extends StatefulWidget {
   const ExtraKeys({
     super.key,
     required this.connection,
     this.page = 0,
     this.onPage,
+    this.onHideKeyboard,
   });
 
   final TerminalConnection connection;
@@ -403,6 +405,9 @@ class ExtraKeys extends StatefulWidget {
 
   /// The page swiped to.
   final ValueChanged<int>? onPage;
+
+  /// The keyboard-down key, on both pages (iOS has no back gesture for it).
+  final VoidCallback? onHideKeyboard;
 
   @override
   State<ExtraKeys> createState() => _ExtraKeysState();
@@ -477,110 +482,141 @@ class _ExtraKeysState extends State<ExtraKeys> {
             ),
           ),
         ),
-        child: Stack(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            NotificationListener<ScrollNotification>(
-              onNotification: _onScroll,
-              child: PageView(
-                key: const Key('terminal.extraKeys.pages'),
-                controller: _pages,
-                onPageChanged: (p) {
-                  setState(() => _shown = p);
-                  widget.onPage?.call(p);
-                },
-                children: [
-                  Row(
-                    children: [
-                      // Tab first, at the thumb (T2b phone test)
-                      _Key('Tab', () => key(TerminalKey.tab)),
-                      _Key('Esc', () => key(TerminalKey.escape)),
-                      _Key(
-                        'Ctrl',
-                        () => sticky(keys.tapCtrl, () => keys.ctrl),
-                        sticky: keys.ctrl,
-                        semantics: l.termKeyCtrl,
-                      ),
-                      _Key(
-                        'Alt',
-                        () => sticky(keys.tapAlt, () => keys.alt),
-                        sticky: keys.alt,
-                        semantics: l.termKeyAlt,
-                      ),
-                      _Key.icon(
-                        DelveIcons.arrowBack,
-                        () => key(TerminalKey.arrowLeft),
-                      ),
-                      _Key.icon(
-                        DelveIcons.arrowDown,
-                        () => key(TerminalKey.arrowDown),
-                      ),
-                      _Key.icon(
-                        DelveIcons.arrowUp,
-                        () => key(TerminalKey.arrowUp),
-                      ),
-                      _Key.icon(
-                        DelveIcons.arrowForward,
-                        () => key(TerminalKey.arrowRight),
-                      ),
-                      _Key('|', () => char('|'), big: true),
-                      _Key('~', () => char('~'), big: true),
-                      _Key('/', () => char('/'), big: true),
-                      _Key('-', () => char('-'), big: true),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      _Key('Home', () => key(TerminalKey.home)),
-                      _Key('End', () => key(TerminalKey.end)),
-                      _Key('PgUp', () => key(TerminalKey.pageUp)),
-                      _Key('PgDn', () => key(TerminalKey.pageDown)),
-                      _Key('F1', () => key(TerminalKey.f1)),
-                      _Key('F2', () => key(TerminalKey.f2)),
-                      _Key('F3', () => key(TerminalKey.f3)),
-                      _Key('F5', () => key(TerminalKey.f5)),
-                      _Key('F10', () => key(TerminalKey.f10)),
-                      _Key('Ins', () => key(TerminalKey.insert)),
-                      _Key('Del', () => key(TerminalKey.delete)),
-                      _Key.icon(
-                        DelveIcons.backspace,
-                        () => key(TerminalKey.backspace),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            // the page, while swiping (design 22-0: page dots)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: DelveTokens.space1,
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  key: const Key('terminal.extraKeys.dots'),
-                  opacity: _swiping ? 1 : 0,
-                  duration: DelveTokens.short,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 2; i++)
-                        Container(
-                          width: DelveTokens.space1,
-                          height: DelveTokens.space1,
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i == _shown ? cs.onSurface : cs.outline,
-                          ),
-                        ),
-                    ],
-                  ),
+            Expanded(child: _pagesWithDots(context, key, char, sticky)),
+            if (widget.onHideKeyboard case final hide?)
+              SizedBox(
+                key: const Key('terminal.extraKeys.hide'),
+                width: _hideWidth,
+                child: Row(
+                  children: [
+                    _Key.icon(
+                      DelveIcons.keyboardHide,
+                      hide,
+                      semantics: l.termKeyHideKeyboard,
+                    ),
+                  ],
                 ),
               ),
-            ),
           ],
         ),
       ),
+    );
+  }
+
+  /// The keyboard-down key's slot: a touch target's width.
+  static const double _hideWidth = 44;
+
+  Widget _pagesWithDots(
+    BuildContext context,
+    void Function(TerminalKey) key,
+    void Function(String) char,
+    void Function(VoidCallback, StickyState Function()) sticky,
+  ) {
+    final l = AppLocalizations.of(context);
+    final keys = widget.connection.keys;
+    final cs = context.colors;
+    return Stack(
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: PageView(
+            key: const Key('terminal.extraKeys.pages'),
+            controller: _pages,
+            onPageChanged: (p) {
+              setState(() => _shown = p);
+              widget.onPage?.call(p);
+            },
+            children: [
+              Row(
+                children: [
+                  // Tab first, at the thumb (T2b phone test)
+                  _Key('Tab', () => key(TerminalKey.tab)),
+                  _Key('Esc', () => key(TerminalKey.escape)),
+                  _Key(
+                    'Ctrl',
+                    () => sticky(keys.tapCtrl, () => keys.ctrl),
+                    sticky: keys.ctrl,
+                    semantics: l.termKeyCtrl,
+                  ),
+                  _Key(
+                    'Alt',
+                    () => sticky(keys.tapAlt, () => keys.alt),
+                    sticky: keys.alt,
+                    semantics: l.termKeyAlt,
+                  ),
+                  _Key.icon(
+                    DelveIcons.arrowBack,
+                    () => key(TerminalKey.arrowLeft),
+                  ),
+                  _Key.icon(
+                    DelveIcons.arrowDown,
+                    () => key(TerminalKey.arrowDown),
+                  ),
+                  _Key.icon(DelveIcons.arrowUp, () => key(TerminalKey.arrowUp)),
+                  _Key.icon(
+                    DelveIcons.arrowForward,
+                    () => key(TerminalKey.arrowRight),
+                  ),
+                  _Key('|', () => char('|'), big: true),
+                  _Key('~', () => char('~'), big: true),
+                  _Key('/', () => char('/'), big: true),
+                  _Key('-', () => char('-'), big: true),
+                ],
+              ),
+              Row(
+                children: [
+                  _Key('Home', () => key(TerminalKey.home)),
+                  _Key('End', () => key(TerminalKey.end)),
+                  _Key('PgUp', () => key(TerminalKey.pageUp)),
+                  _Key('PgDn', () => key(TerminalKey.pageDown)),
+                  _Key('F1', () => key(TerminalKey.f1)),
+                  _Key('F2', () => key(TerminalKey.f2)),
+                  _Key('F3', () => key(TerminalKey.f3)),
+                  _Key('F5', () => key(TerminalKey.f5)),
+                  _Key('F10', () => key(TerminalKey.f10)),
+                  _Key('Ins', () => key(TerminalKey.insert)),
+                  _Key('Del', () => key(TerminalKey.delete)),
+                  _Key.icon(
+                    DelveIcons.backspace,
+                    () => key(TerminalKey.backspace),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        // the page, while swiping (design 22-0: page dots)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: DelveTokens.space1,
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              key: const Key('terminal.extraKeys.dots'),
+              opacity: _swiping ? 1 : 0,
+              duration: DelveTokens.short,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < 2; i++)
+                    Container(
+                      width: DelveTokens.space1,
+                      height: DelveTokens.space1,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == _shown ? cs.onSurface : cs.outline,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -594,11 +630,10 @@ class _Key extends StatelessWidget {
     this.semantics,
   }) : icon = null;
 
-  const _Key.icon(this.icon, this.onTap)
+  const _Key.icon(this.icon, this.onTap, {this.semantics})
     : label = null,
       sticky = null,
-      big = false,
-      semantics = null;
+      big = false;
 
   final String? label;
   final IconData? icon;

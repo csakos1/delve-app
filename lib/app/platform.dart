@@ -46,6 +46,7 @@ class PlatformCaps {
     required this.wake,
     required this.deviceFiles,
     required this.deviceName,
+    this.hideKeyboardKey = false,
   });
 
   /// The Android phone.
@@ -110,6 +111,7 @@ class PlatformCaps {
     wake: true,
     deviceFiles: DeviceFilesKind.appDocuments,
     deviceName: tablet ? 'ipad' : 'iphone',
+    hideKeyboardKey: true,
   );
 
   /// The platform this runs on. Widget tests see Android (the framework's
@@ -199,6 +201,11 @@ class PlatformCaps {
 
   /// Sent once, when pairing.
   final String deviceName;
+
+  /// The terminal's extra keys end with a key that puts the on-screen
+  /// keyboard away (I1, iOS): Android's back gesture does it there, iOS has
+  /// none, and the keyboard covers the nav bar.
+  final bool hideKeyboardKey;
 
   static String _hostname() {
     try {

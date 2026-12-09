@@ -4,7 +4,9 @@
      box. The paths are those of android/app/src/main/res/drawable/ic_launcher_foreground.xml,
      moved 4.68 left and 1.04 up (the Android file is placed for a circle): change both together.
      Below 24 px hu.csakos.delve-small.svg is used. tool/linux-install.py copies both into the
-     user's icon theme. -->
+     user's icon theme. The iOS icons (ios/Runner/Assets.xcassets/AppIcon.appiconset, I1) are
+     this file and the small one rendered without the plate's corner radius (iOS masks the
+     corners) and without alpha - render them again when this changes. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 72 72">
   <defs>
     <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="37.93" y1="13.85" x2="37.93" y2="62">

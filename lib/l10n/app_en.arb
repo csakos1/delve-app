@@ -1705,6 +1705,7 @@
   },
   "termKeyCtrl": "Control",
   "termKeyAlt": "Alt",
+  "termKeyHideKeyboard": "Hide keyboard",
   "termLockTitle": "Unlock the terminal",
   "termLockBody": "Locked after 15 min of inactivity. Your session keeps running on the desktop.",
   "termUnlock": "Unlock",

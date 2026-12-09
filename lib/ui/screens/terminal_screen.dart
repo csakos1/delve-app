@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:xterm/xterm.dart';
 
 import '../../app/layout.dart';
+import '../../app/platform.dart';
 import '../../app/router.dart';
 import '../../haptics/haptics.dart';
 import '../../haptics/probe.dart';
@@ -215,6 +216,13 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
     if (!mounted) return;
     _focus.requestFocus();
     _front?.viewKey.currentState?.requestKeyboard();
+  }
+
+  /// I1 (iOS): the extra keys' keyboard-down key – the input closes, the
+  /// focus stays; a tap on the terminal opens the keyboard again.
+  void _hideKeyboard() {
+    context.haptic(HapticRecipe.keypress);
+    _front?.viewKey.currentState?.closeKeyboard();
   }
 
   /// Another tab to the front; the keyboard stays as it was.
@@ -726,6 +734,10 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen>
                         connection: c,
                         page: service.extraKeysPage,
                         onPage: (p) => service.extraKeysPage = p,
+                        onHideKeyboard:
+                            ref.watch(platformCapsProvider).hideKeyboardKey
+                            ? _hideKeyboard
+                            : null,
                       ),
                     ),
                   ],

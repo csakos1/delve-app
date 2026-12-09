@@ -558,6 +558,9 @@ abstract final class DelveIcons {
   static const IconData history = Symbols.history_rounded;
   static const IconData search = Symbols.search_rounded;
   static const IconData keyboard = Symbols.keyboard_rounded;
+
+  /// The terminal's extra key that puts the keyboard away (I1, iOS).
+  static const IconData keyboardHide = Symbols.keyboard_hide_rounded;
   static const IconData close = Symbols.close_rounded;
   static const IconData archive = Symbols.archive_rounded;
 

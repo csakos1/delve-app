@@ -170,7 +170,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen>
       },
     };
 
-    return Scaffold(
+    final page = Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -317,5 +317,13 @@ class _PairingScreenState extends ConsumerState<PairingScreen>
         ),
       ),
     );
+    // I1: the iPad has the desktop layout but is touched – the phone's
+    // fields and button here, not the desktop's 24 dp controls
+    return ref.watch(platformCapsProvider).kind == DeviceKind.tablet
+        ? Theme(data: _touchTheme, child: page)
+        : page;
   }
 }
+
+/// The phone's theme (touch sizes), for the iPad's pairing page.
+final ThemeData _touchTheme = buildDelveTheme();

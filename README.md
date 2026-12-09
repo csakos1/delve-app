@@ -1009,7 +1009,15 @@ for the keychain at every file, allow it once for good:
 `security set-key-partition-list -S apple-tool:,apple:,codesign: -s ~/Library/Keychains/login.keychain-db`.
 A device needs Developer Mode (Settings → Privacy & Security; it shows after the device was
 connected to Xcode once) and, after the first install, the developer trusted (Settings →
-General → VPN & Device Management).
+General → VPN & Device Management). A device that is locked (or not trusting yet) gets the
+install but not the start; the script goes on to the next one.
+
+I1: the icon is the F1a of `linux/packaging` rendered full-bleed (iOS rounds the corners)
+into `ios/Runner/Assets.xcassets/AppIcon.appiconset`; the launch screen is the app's dark
+background. On the iPad the desktop shell keeps clear of the status bar and the home
+indicator (the rail's colour under them) and the pairing page has the phone's touch sizes;
+on iOS the terminal's extra keys end with a keyboard-down key (`PlatformCaps.hideKeyboardKey`
+– iOS has no back gesture to put the keyboard away).
 
 ### Push (Firebase)
 

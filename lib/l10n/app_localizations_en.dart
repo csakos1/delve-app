@@ -2364,6 +2364,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get termKeyAlt => 'Alt';
 
   @override
+  String get termKeyHideKeyboard => 'Hide keyboard';
+
+  @override
   String get termLockTitle => 'Unlock the terminal';
 
   @override

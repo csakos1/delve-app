@@ -58,7 +58,11 @@ if [ ! -d "$APP" ]; then
   exit 1
 fi
 
+# a device that cannot start the app now (locked, the developer not trusted
+# yet) still gets it, and so do the devices after it
 for dev in "$@"; do
   xcrun devicectl device install app --device "$dev" "$APP"
-  xcrun devicectl device process launch --device "$dev" "$BUNDLE_ID"
+  if ! xcrun devicectl device process launch --device "$dev" "$BUNDLE_ID" >/dev/null 2>&1; then
+    echo "ios-install: installed on $dev, not started (locked? Settings > General > VPN & Device Management > trust the developer) - open Delve there" >&2
+  fi
 done

@@ -408,6 +408,7 @@ class DesktopShell extends ConsumerWidget {
     // every place shown is remembered: an area opens again where it was left
     final places = ref.read(desktopPlacesProvider)..remember(location);
     double width() => MediaQuery.sizeOf(context).width;
+    final inset = MediaQuery.paddingOf(context);
     return DesktopLayout(
       child: Shortcuts(
         shortcuts: _keys,
@@ -556,51 +557,75 @@ class DesktopShell extends ConsumerWidget {
               autofocus: true,
               child: Material(
                 color: context.colors.surface,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Row(
+                // I1: the iPad's status bar and home indicator (none on
+                // Linux) – the rail's colour under them, the shell inside;
+                // the pages below see no padding left
+                child: ColoredBox(
+                  key: const Key('desktop.frame'),
+                  color: context.colors.surfaceContainer,
+                  child: Padding(
+                    padding: inset,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: true,
+                      removeTop: true,
+                      removeRight: true,
+                      removeBottom: true,
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          DesktopRail(location: location),
-                          // the in-app approval notice over the area, at
-                          // its bottom right (L2d4); the area's bottom-left
-                          // corner is rounded where the rail meets the
-                          // status bar (12-05)
                           Expanded(
-                            child: ColoredBox(
-                              color: context.colors.surfaceContainer,
-                              child: ClipRRect(
-                                key: const Key('desktop.content'),
-                                borderRadius: const BorderRadius.only(
-                                  bottomLeft: Radius.circular(
-                                    DelveDesktop.contentCorner,
-                                  ),
-                                ),
-                                child: ColoredBox(
-                                  color: context.colors.surface,
-                                  child: Stack(
-                                    children: [
-                                      Positioned.fill(child: child),
-                                      Positioned(
-                                        right: DelveDesktop.noticeInset,
-                                        bottom: DelveDesktop.noticeInset,
-                                        child: ApprovalNotice(
-                                          location: location,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                DesktopRail(location: location),
+                                // the in-app approval notice over the area, at
+                                // its bottom right (L2d4); the area's bottom-left
+                                // corner is rounded where the rail meets the
+                                // status bar (12-05)
+                                Expanded(
+                                  child: ColoredBox(
+                                    color: context.colors.surfaceContainer,
+                                    child: ClipRRect(
+                                      key: const Key('desktop.content'),
+                                      // under a status bar (the iPad) the top-left
+                                      // corner too
+                                      borderRadius: BorderRadius.only(
+                                        topLeft: Radius.circular(
+                                          inset.top > 0
+                                              ? DelveDesktop.contentCorner
+                                              : 0,
+                                        ),
+                                        bottomLeft: const Radius.circular(
+                                          DelveDesktop.contentCorner,
                                         ),
                                       ),
-                                    ],
+                                      child: ColoredBox(
+                                        color: context.colors.surface,
+                                        child: Stack(
+                                          children: [
+                                            Positioned.fill(child: child),
+                                            Positioned(
+                                              right: DelveDesktop.noticeInset,
+                                              bottom: DelveDesktop.noticeInset,
+                                              child: ApprovalNotice(
+                                                location: location,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
+                          const DesktopStatusBar(),
                         ],
                       ),
                     ),
-                    const DesktopStatusBar(),
-                  ],
+                  ),
                 ),
               ),
             ),

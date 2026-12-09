@@ -3868,6 +3868,12 @@ abstract class AppLocalizations {
   /// **'Alt'**
   String get termKeyAlt;
 
+  /// No description provided for @termKeyHideKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide keyboard'**
+  String get termKeyHideKeyboard;
+
   /// No description provided for @termLockTitle.
   ///
   /// In en, this message translates to:
