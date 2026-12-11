@@ -12,24 +12,25 @@ import '../../app/machine.dart';
 import '../../app/news.dart';
 import '../../app/observability.dart';
 import '../../app/platform.dart';
+import '../../app/power.dart';
 import '../../app/router.dart';
 import '../../app/schedules.dart';
 import '../../app/session.dart';
 import '../../app/system.dart';
 import '../../app/timeline.dart';
-import '../../app/wake.dart';
 import '../../app/watches.dart';
 import '../../l10n/app_localizations.dart';
 import '../../mirror/mirror_controller.dart';
 import '../../persona/persona_controller.dart';
 import '../../sync/sync_providers.dart';
 import '../../terminal/desktop_clipboard.dart';
+import '../../theme/delve_power.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/delve_refresh.dart';
 import '../widgets/more_tiles.dart';
 import '../widgets/news_ui.dart';
 import '../widgets/page_scaffolds.dart';
-import '../widgets/wake_ui.dart';
+import '../widgets/power_strip.dart';
 
 /// The sub-pages reachable from More, with the tiles' icons (B2a, round
 /// 13e).
@@ -228,6 +229,8 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
       quiet(ref.read(newsProvider.notifier).refresh),
       quiet(ref.read(personaProvider.notifier).refresh),
       quiet(ref.read(actionsProvider.notifier).refresh),
+      if (ref.read(powerProvider).shown)
+        quiet(ref.read(powerProvider.notifier).check),
       if (mirror) quiet(ref.read(mirrorProvider.notifier).refresh),
     ]);
     if (all && mounted) ref.invalidate(deviceInfoProvider);
@@ -290,11 +293,12 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     final actions = ref.watch(actionsSupportedProvider);
     final now = DateTime.now();
     final children = <Widget>[
-      // W1: the computer does not answer – Wake, above the sections
-      if (ref.watch(wakeBannerProvider) != null)
-        const WakeBanner(
-          key: Key('more.wake'),
-          padding: EdgeInsets.only(top: 2),
+      // W2: the computer's state and its On / Off, above the sections (it
+      // took the W1 Wake banner's place here; the Connection log keeps it)
+      if (ref.watch(powerProvider.select((v) => v.shown)))
+        const Padding(
+          padding: EdgeInsets.only(top: DelvePower.stripTop),
+          child: PowerStrip(key: Key('more.power')),
         ),
     ];
     for (final section in moreSections(l)) {

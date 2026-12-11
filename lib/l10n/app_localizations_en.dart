@@ -7883,4 +7883,133 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeRetry => 'Retry';
+
+  @override
+  String get actionPowerOff => 'Power off the computer';
+
+  @override
+  String get actionPowerOffSub => 'It powers off 10 s later';
+
+  @override
+  String get actionPowerOffTitle => 'Power off the computer?';
+
+  @override
+  String get actionPowerOffWake => 'It can be turned on again from More.';
+
+  @override
+  String get actionPowerOffNoWake => 'It cannot be turned on again from here.';
+
+  @override
+  String get actionPowerOffHold => 'Hold to power off';
+
+  @override
+  String actionDonePowerOff(int seconds) {
+    return 'Powering off in $seconds s';
+  }
+
+  @override
+  String get actionDonePowerOffAlready => 'A power-off is already on its way';
+
+  @override
+  String actionDonePowerOffWarn(int seconds) {
+    return 'Powering off in $seconds s – if Wake was pressed in the last 2 minutes, it may start again';
+  }
+
+  @override
+  String get actionGoingDown =>
+      'A reboot or a power-off is already on its way.';
+
+  @override
+  String get actionRebootWake => 'If it does not come back, Wake can start it.';
+
+  @override
+  String get moreLineActionPowerOff => 'powered off';
+
+  @override
+  String get powerTitle => 'Computer';
+
+  @override
+  String get powerOn => 'On';
+
+  @override
+  String get powerOnJustNow => 'On · just now';
+
+  @override
+  String powerStarting(String time) {
+    return 'Starting… $time';
+  }
+
+  @override
+  String get powerNotAnswering => 'On · Delve isn\'t answering ›';
+
+  @override
+  String get powerShuttingDown => 'Shutting down…';
+
+  @override
+  String powerShuttingDownIn(int seconds) {
+    return 'Shutting down… $seconds s';
+  }
+
+  @override
+  String powerOffSince(String time) {
+    return 'Off since $time';
+  }
+
+  @override
+  String get powerOff => 'Off';
+
+  @override
+  String get powerNoAnswer => 'Doesn\'t answer';
+
+  @override
+  String get powerCantReach => 'Can\'t reach home ↻';
+
+  @override
+  String get powerChecking => 'Checking…';
+
+  @override
+  String get powerHolding => 'Keep holding…';
+
+  @override
+  String get powerOnButton => 'On';
+
+  @override
+  String get powerOffButton => 'Off';
+
+  @override
+  String get powerOnHint => 'Turn the computer on';
+
+  @override
+  String get powerOffHint => 'Hold to turn the computer off';
+
+  @override
+  String powerEnds(String what) {
+    return 'Ends $what';
+  }
+
+  @override
+  String powerEndsRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs',
+      one: '1 run',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String powerEndsJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count terminal commands',
+      one: '1 terminal command',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get powerPiWarning =>
+      'If Wake was pressed in the last 2 minutes, the computer may start again.';
 }

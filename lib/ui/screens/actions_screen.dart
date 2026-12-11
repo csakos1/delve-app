@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../api/api_error.dart';
 import '../../api/models/models.dart';
 import '../../app/actions.dart';
 import '../../app/layout.dart';
+import '../../app/wake.dart';
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_theme.dart';
@@ -25,7 +25,7 @@ const Duration kRebootHold = Duration(milliseconds: 1500);
 /// More → Actions (C4): what the app may ask the computer to do without the
 /// model – in three cards (the agent, the computer, power), each row with
 /// what it did last. A tap opens its sheet: what it does, what it would
-/// end, and Run – the reboot is held instead.
+/// end, and Run – the reboot and the power-off (W2) are held instead.
 class ActionsScreen extends ConsumerStatefulWidget {
   const ActionsScreen({super.key});
 
@@ -212,7 +212,7 @@ class ActionTile extends StatelessWidget {
             child: SymbolIcon(
               actionIcon(name),
               size: DelveTokens.iconMd,
-              color: name == ActionName.reboot
+              color: name.goesDown
                   ? context.delve.alertFg
                   : cs.onSurfaceVariant,
             ),
@@ -332,13 +332,16 @@ class _ActionSheetState extends ConsumerState<ActionSheet> {
       Text(actionSubtitle(l, name), style: muted),
       const SizedBox(height: DelveTokens.space3),
     ];
-    if (name == ActionName.reboot) {
+    if (name.goesDown) {
       final stops = [
         if (active > 0) l.actionRebootRuns(active),
         if (queued > 0) l.actionRebootQueued(queued),
         if (jobs > 0) l.actionRebootJobs(jobs),
         l.actionRebootTerminal,
       ];
+      // W2: with a waking device the computer can be started from here
+      final wake = ref.watch(wakeProvider.select((v) => v.target != null));
+      final reboot = name == ActionName.reboot;
       children.addAll([
         Text(l.actionRebootStops, style: context.text.labelLarge),
         const SizedBox(height: DelveTokens.space1),
@@ -349,12 +352,21 @@ class _ActionSheetState extends ConsumerState<ActionSheet> {
           ),
         const SizedBox(height: DelveTokens.space2),
         Text(
-          l.actionRebootNoWake,
-          key: const Key('actions.nowake'),
-          style: warnStyle,
+          switch ((reboot, wake)) {
+            (true, true) => l.actionRebootWake,
+            (true, false) => l.actionRebootNoWake,
+            (false, true) => l.actionPowerOffWake,
+            (false, false) => l.actionPowerOffNoWake,
+          },
+          key: Key(wake ? 'actions.wake' : 'actions.nowake'),
+          style: wake ? muted : warnStyle,
         ),
         const SizedBox(height: DelveTokens.space4),
-        HoldToReboot(onConfirmed: () => done(true)),
+        HoldToReboot(
+          key: Key('actions.${name.wire}.hold'),
+          label: reboot ? l.actionRebootHold : l.actionPowerOffHold,
+          onConfirmed: () => done(true),
+        ),
       ]);
     } else {
       if (name.endsARun && active > 0) {
@@ -428,18 +440,17 @@ class _ActionSheetState extends ConsumerState<ActionSheet> {
                 children: [
                   SymbolIcon(
                     actionIcon(name),
-                    color: name == ActionName.reboot
+                    color: name.goesDown
                         ? context.delve.alertFg
                         : context.colors.onSurface,
                   ),
                   const SizedBox(width: DelveTokens.space3),
                   Expanded(
-                    child: Text(
-                      name == ActionName.reboot
-                          ? l.actionRebootTitle
-                          : actionTitle(l, name),
-                      style: context.text.titleLarge,
-                    ),
+                    child: Text(switch (name) {
+                      ActionName.reboot => l.actionRebootTitle,
+                      ActionName.poweroff => l.actionPowerOffTitle,
+                      _ => actionTitle(l, name),
+                    }, style: context.text.titleLarge),
                   ),
                 ],
               ),
@@ -453,13 +464,21 @@ class _ActionSheetState extends ConsumerState<ActionSheet> {
   }
 }
 
-/// The reboot's button: held for [kRebootHold] it reboots – it fills while
-/// held (the `charge` rising), fires with `fire`; let go before, it empties
-/// and nothing happens.
+/// The reboot's button – and the power-off's (W2, with its own [label]):
+/// held for [kRebootHold] it confirms – it fills while held (the `charge`
+/// rising), fires with `fire`; let go before, it empties and nothing
+/// happens.
 class HoldToReboot extends StatefulWidget {
-  const HoldToReboot({super.key, required this.onConfirmed});
+  const HoldToReboot({
+    super.key = const Key('actions.reboot.hold'),
+    required this.onConfirmed,
+    this.label,
+  });
 
   final VoidCallback onConfirmed;
+
+  /// "Hold to reboot" when null.
+  final String? label;
 
   @override
   State<HoldToReboot> createState() => _HoldToRebootState();
@@ -516,14 +535,14 @@ class _HoldToRebootState extends State<HoldToReboot>
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final alert = context.delve.alertFg;
+    final label = widget.label ?? l.actionRebootHold;
     return Listener(
-      key: const Key('actions.reboot.hold'),
       onPointerDown: _down,
       onPointerUp: _up,
       onPointerCancel: _up,
       child: Semantics(
         button: true,
-        label: l.actionRebootHold,
+        label: label,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(DelveTokens.rmd),
           child: SizedBox(
@@ -541,7 +560,7 @@ class _HoldToRebootState extends State<HoldToReboot>
                   ),
                   Center(
                     child: Text(
-                      _holding ? l.actionRebootHolding : l.actionRebootHold,
+                      _holding ? l.actionRebootHolding : label,
                       style: context.text.labelLarge!.copyWith(
                         color: _fill.value > 0.5
                             ? context.colors.onError
@@ -577,17 +596,8 @@ Future<void> runQuickAction(
     if (row == null) return;
     text = actionDoneText(l, name, row.last);
     ok = true;
-  } on ApiRequestError catch (e) {
-    text = switch ((e.status, e.code)) {
-      (409, 'run_active') => l.actionRunStarted,
-      (409, 'busy') => l.actionBusy,
-      (409, 'in_progress') => l.actionInProgress,
-      (409, 'job_missing') => l.actionJobMissing,
-      (409, 'not_installed') => l.actionNotInstalled(e.message ?? e.code ?? ''),
-      _ => l.actionFailed(actionTitle(l, name), apiErrorText(l, e)),
-    };
   } on Object catch (e) {
-    text = l.actionFailed(actionTitle(l, name), apiErrorText(l, e));
+    text = actionErrorText(l, name, e);
   }
   if (context.mounted) {
     context.haptic(ok ? HapticRecipe.confirm : HapticRecipe.reject);

@@ -217,6 +217,10 @@ class _Roll extends AnimatedWidget {
 /// At rest it is one plain [Text] (with [textKey]); while it rolls the old
 /// text stands beside it without key or semantics, so finders see one.
 /// Reduced motion: it changes at once.
+///
+/// With a [rollKey] it rolls only when the key changes; a new text under the
+/// same key takes the old one's place at once (W2: the power strip's
+/// running time ticks in place, the line rolls on a change of state).
 class RollingLine extends StatefulWidget {
   const RollingLine(
     this.text, {
@@ -224,9 +228,13 @@ class RollingLine extends StatefulWidget {
     this.textKey,
     this.style,
     this.textAlign,
+    this.rollKey,
   });
 
   final String text;
+
+  /// What a roll follows; null: the text itself.
+  final Object? rollKey;
 
   /// The key of the [Text] (the widget keeps its own [key]).
   final Key? textKey;
@@ -261,6 +269,7 @@ class _RollingLineState extends State<RollingLine>
   void didUpdateWidget(RollingLine old) {
     super.didUpdateWidget(old);
     if (old.text == widget.text) return;
+    if (widget.rollKey != null && widget.rollKey == old.rollKey) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _c.stop();
       _from = null;

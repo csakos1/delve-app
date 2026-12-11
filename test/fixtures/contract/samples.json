@@ -382,6 +382,8 @@
       ],
       "asked_by": "pixel",
       "asked_at": "2026-10-19T07:39:00.123456+00:00",
+      "woken_at": null,
+      "woken_by": null,
       "waited_s": 95
     },
     "actions": {
@@ -458,6 +460,11 @@
               "stopped_run": null
             }
           }
+        },
+        {
+          "name": "poweroff",
+          "running": false,
+          "last": null
         }
       ],
       "runs": {
@@ -7417,7 +7424,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 33,
+      "api_revision": 34,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7432,7 +7439,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 33,
+      "api_revision": 34,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -7442,7 +7449,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 33,
+      "api_revision": 34,
       "revision": null,
       "hermes": null,
       "hermes_version": null,

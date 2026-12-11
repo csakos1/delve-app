@@ -12230,6 +12230,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get wakeRetry;
+
+  /// No description provided for @actionPowerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Power off the computer'**
+  String get actionPowerOff;
+
+  /// No description provided for @actionPowerOffSub.
+  ///
+  /// In en, this message translates to:
+  /// **'It powers off 10 s later'**
+  String get actionPowerOffSub;
+
+  /// No description provided for @actionPowerOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Power off the computer?'**
+  String get actionPowerOffTitle;
+
+  /// No description provided for @actionPowerOffWake.
+  ///
+  /// In en, this message translates to:
+  /// **'It can be turned on again from More.'**
+  String get actionPowerOffWake;
+
+  /// No description provided for @actionPowerOffNoWake.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be turned on again from here.'**
+  String get actionPowerOffNoWake;
+
+  /// No description provided for @actionPowerOffHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to power off'**
+  String get actionPowerOffHold;
+
+  /// No description provided for @actionDonePowerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Powering off in {seconds} s'**
+  String actionDonePowerOff(int seconds);
+
+  /// No description provided for @actionDonePowerOffAlready.
+  ///
+  /// In en, this message translates to:
+  /// **'A power-off is already on its way'**
+  String get actionDonePowerOffAlready;
+
+  /// No description provided for @actionDonePowerOffWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Powering off in {seconds} s – if Wake was pressed in the last 2 minutes, it may start again'**
+  String actionDonePowerOffWarn(int seconds);
+
+  /// No description provided for @actionGoingDown.
+  ///
+  /// In en, this message translates to:
+  /// **'A reboot or a power-off is already on its way.'**
+  String get actionGoingDown;
+
+  /// No description provided for @actionRebootWake.
+  ///
+  /// In en, this message translates to:
+  /// **'If it does not come back, Wake can start it.'**
+  String get actionRebootWake;
+
+  /// No description provided for @moreLineActionPowerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'powered off'**
+  String get moreLineActionPowerOff;
+
+  /// No description provided for @powerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer'**
+  String get powerTitle;
+
+  /// No description provided for @powerOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get powerOn;
+
+  /// No description provided for @powerOnJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'On · just now'**
+  String get powerOnJustNow;
+
+  /// No description provided for @powerStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting… {time}'**
+  String powerStarting(String time);
+
+  /// No description provided for @powerNotAnswering.
+  ///
+  /// In en, this message translates to:
+  /// **'On · Delve isn\'t answering ›'**
+  String get powerNotAnswering;
+
+  /// No description provided for @powerShuttingDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutting down…'**
+  String get powerShuttingDown;
+
+  /// No description provided for @powerShuttingDownIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutting down… {seconds} s'**
+  String powerShuttingDownIn(int seconds);
+
+  /// No description provided for @powerOffSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Off since {time}'**
+  String powerOffSince(String time);
+
+  /// No description provided for @powerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get powerOff;
+
+  /// No description provided for @powerNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t answer'**
+  String get powerNoAnswer;
+
+  /// No description provided for @powerCantReach.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach home ↻'**
+  String get powerCantReach;
+
+  /// No description provided for @powerChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get powerChecking;
+
+  /// No description provided for @powerHolding.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep holding…'**
+  String get powerHolding;
+
+  /// No description provided for @powerOnButton.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get powerOnButton;
+
+  /// No description provided for @powerOffButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get powerOffButton;
+
+  /// No description provided for @powerOnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the computer on'**
+  String get powerOnHint;
+
+  /// No description provided for @powerOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to turn the computer off'**
+  String get powerOffHint;
+
+  /// No description provided for @powerEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends {what}'**
+  String powerEnds(String what);
+
+  /// No description provided for @powerEndsRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 run} other{{count} runs}}'**
+  String powerEndsRuns(int count);
+
+  /// No description provided for @powerEndsJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 terminal command} other{{count} terminal commands}}'**
+  String powerEndsJobs(int count);
+
+  /// No description provided for @powerPiWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'If Wake was pressed in the last 2 minutes, the computer may start again.'**
+  String get powerPiWarning;
 }
 
 class _AppLocalizationsDelegate

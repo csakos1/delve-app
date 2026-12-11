@@ -10,7 +10,6 @@ import 'package:delve/ui/widgets/wake_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 
 import 'support/fake_server.dart';
 import 'support/harness.dart';
@@ -301,19 +300,14 @@ void main() {
       },
     );
 
-    testWidgets('More: Wake above the sections; tapped, it says when the '
-        'device sent it', (t) async {
-      final env = await pump(t, kept: target);
+    testWidgets('More: the power strip took the Wake banner\'s place (W2; '
+        'power_test.dart)', (t) async {
+      await pump(t, kept: target);
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
-      expect(find.byKey(const Key('more.wake')), findsOneWidget);
-      expect(find.text("The computer doesn't answer."), findsOneWidget);
-      await t.tap(find.text('Wake'));
-      await t.pumpAndSettle();
-      expect(env.server.calls, contains('POST /api/v1/wake'));
-      final hhmm = DateFormat('HH:mm').format(sentAt.toLocal());
-      expect(find.textContaining('Wake-up sent at $hhmm'), findsOneWidget);
-      expect(find.text('Again'), findsOneWidget);
+      expect(find.byKey(const Key('more.wake')), findsNothing);
+      expect(find.byKey(const Key('wake.banner')), findsNothing);
+      expect(find.byKey(const Key('power.strip')), findsOneWidget);
     });
 
     testWidgets('More without a device, or with the computer live: no Wake', (

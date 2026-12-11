@@ -5749,5 +5749,94 @@
   "wakeUnreachable": "The waking device doesn't answer either – check Tailscale on the phone.",
   "wakeRefused": "The waking device refused the key – it was set up again; connect to the computer once to refresh it.",
   "wakeFailed": "The waking device could not send the wake-up.",
-  "wakeRetry": "Retry"
+  "wakeRetry": "Retry",
+  "actionPowerOff": "Power off the computer",
+  "actionPowerOffSub": "It powers off 10 s later",
+  "actionPowerOffTitle": "Power off the computer?",
+  "actionPowerOffWake": "It can be turned on again from More.",
+  "actionPowerOffNoWake": "It cannot be turned on again from here.",
+  "actionPowerOffHold": "Hold to power off",
+  "actionDonePowerOff": "Powering off in {seconds} s",
+  "@actionDonePowerOff": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "actionDonePowerOffAlready": "A power-off is already on its way",
+  "actionDonePowerOffWarn": "Powering off in {seconds} s – if Wake was pressed in the last 2 minutes, it may start again",
+  "@actionDonePowerOffWarn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "actionGoingDown": "A reboot or a power-off is already on its way.",
+  "actionRebootWake": "If it does not come back, Wake can start it.",
+  "moreLineActionPowerOff": "powered off",
+  "powerTitle": "Computer",
+  "powerOn": "On",
+  "powerOnJustNow": "On · just now",
+  "powerStarting": "Starting… {time}",
+  "@powerStarting": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "powerNotAnswering": "On · Delve isn't answering ›",
+  "powerShuttingDown": "Shutting down…",
+  "powerShuttingDownIn": "Shutting down… {seconds} s",
+  "@powerShuttingDownIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "powerOffSince": "Off since {time}",
+  "@powerOffSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "powerOff": "Off",
+  "powerNoAnswer": "Doesn't answer",
+  "powerCantReach": "Can't reach home ↻",
+  "powerChecking": "Checking…",
+  "powerHolding": "Keep holding…",
+  "powerOnButton": "On",
+  "powerOffButton": "Off",
+  "powerOnHint": "Turn the computer on",
+  "powerOffHint": "Hold to turn the computer off",
+  "powerEnds": "Ends {what}",
+  "@powerEnds": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "powerEndsRuns": "{count, plural, =1{1 run} other{{count} runs}}",
+  "@powerEndsRuns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "powerEndsJobs": "{count, plural, =1{1 terminal command} other{{count} terminal commands}}",
+  "@powerEndsJobs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "powerPiWarning": "If Wake was pressed in the last 2 minutes, the computer may start again."
 }

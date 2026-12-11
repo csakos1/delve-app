@@ -568,6 +568,8 @@ class TimelineBootReport {
     this.failed = const [],
     this.askedBy,
     this.askedAt,
+    this.wokenAt,
+    this.wokenBy,
     this.waitedS,
   });
 
@@ -585,6 +587,8 @@ class TimelineBootReport {
         ],
         askedBy: _string(json['asked_by']),
         askedAt: _date(json['asked_at']),
+        wokenAt: _date(json['woken_at']),
+        wokenBy: _string(json['woken_by']),
         waitedS: _int(json['waited_s']),
       );
 
@@ -598,6 +602,13 @@ class TimelineBootReport {
   final List<String> failed;
   final String? askedBy;
   final DateTime? askedAt;
+
+  /// W2 (API 34): when the waking device sent the wake this boot followed,
+  /// and the Tailscale login that asked for it (one per person, not per
+  /// device); null when it was not woken, or a reboot from the app explains
+  /// the boot.
+  final DateTime? wokenAt;
+  final String? wokenBy;
   final int? waitedS;
 
   Map<String, Object?> toJson() => {
@@ -609,6 +620,8 @@ class TimelineBootReport {
     'failed': failed,
     'asked_by': askedBy,
     'asked_at': askedAt?.toIso8601String(),
+    'woken_at': wokenAt?.toIso8601String(),
+    'woken_by': wokenBy,
     'waited_s': waitedS,
   };
 }

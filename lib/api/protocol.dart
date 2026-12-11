@@ -62,6 +62,11 @@ const int kActionsRevision = 32;
 /// computer no longer answers; with an older server there is no Wake.
 const int kWakeRevision = 33;
 
+/// The revision that can power the computer off (`POST /actions/poweroff`,
+/// W2): the power strip's Off and the Actions page's Power off; with an
+/// older server Off stays off.
+const int kPowerRevision = 34;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {

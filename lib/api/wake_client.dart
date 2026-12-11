@@ -39,9 +39,10 @@ class WakeSent {
   final bool repeated;
 }
 
-/// The waking device's one call (delve-infra D-69): `POST /api/v1/wake` with
-/// its own key – never the server's token, and a 401 here is not the
-/// session's (the app stays paired).
+/// The waking device's calls: `POST /api/v1/wake` (delve-infra D-69) and,
+/// since W2, `GET /api/v1/power` (D-70), with its own key – never the
+/// server's token, and a 401 here is not the session's (the app stays
+/// paired).
 class WakeClient {
   WakeClient(
     this.target, {
@@ -63,6 +64,7 @@ class WakeClient {
   }
 
   static const String path = '/api/v1/wake';
+  static const String powerPath = '/api/v1/power';
 
   final WakeTarget target;
   final Dio _dio;
@@ -87,6 +89,31 @@ class WakeClient {
         ApiUnreachable() => WakeFailure.unreachable,
         ApiUnauthorized() => WakeFailure.refused,
         _ => WakeFailure.failed,
+      });
+    }
+  }
+
+  /// Whether the computer answers on the home LAN – the waking device's
+  /// probe (it keeps an answer 3 s). Never throws: what went wrong is the
+  /// probe's [ProbeStatus]. A 404 is a device without a probe set up, or
+  /// one older than W2.
+  Future<PowerProbe> power() async {
+    try {
+      final res = await _dio.get<Object?>(powerPath);
+      final data = res.data;
+      if (data is Map<String, Object?>) return PowerProbe.fromJson(data);
+      if (data is Map<Object?, Object?>) {
+        return PowerProbe.fromJson(Map<String, Object?>.from(data));
+      }
+      return const PowerProbe(ProbeStatus.failed);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        return const PowerProbe(ProbeStatus.notConfigured);
+      }
+      return PowerProbe(switch (ApiError.fromDio(e)) {
+        ApiUnreachable() => ProbeStatus.unreachable,
+        ApiUnauthorized() => ProbeStatus.refused,
+        _ => ProbeStatus.failed,
       });
     }
   }

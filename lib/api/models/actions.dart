@@ -6,15 +6,17 @@ String? _string(Object? v) => v is String ? v : null;
 Map<String, Object?> _map(Object? v) =>
     v is Map<String, Object?> ? v : const <String, Object?>{};
 
-/// The quick actions (C4, API 32), in the server's order. A name this build
-/// does not know is listed by the server but not shown.
+/// The quick actions (C4, API 32; the power-off W2, API 34), in the
+/// server's order. A name this build does not know is listed by the server
+/// but not shown.
 enum ActionName {
   hermesRestart('hermes_restart'),
   smartRefresh('smart_refresh'),
   pacmanCache('pacman_cache'),
   updatesCheck('updates_check'),
   waterLevel('water_level'),
-  reboot('reboot');
+  reboot('reboot'),
+  poweroff('poweroff');
 
   const ActionName(this.wire);
 
@@ -30,7 +32,11 @@ enum ActionName {
 
   /// Ends an active run: the server refuses it (409 `run_active`) unless
   /// asked with `force`.
-  bool get endsARun => this == hermesRestart || this == reboot;
+  bool get endsARun => this == hermesRestart || goesDown;
+
+  /// Takes the computer down ten seconds later: held, not tapped; the two
+  /// refuse each other while one is on its way (409 `going_down`).
+  bool get goesDown => this == reboot || this == poweroff;
 }
 
 /// How an action ended the last time: done ([ok]), still under way on the
@@ -82,9 +88,16 @@ class ActionLast {
   /// smart_refresh: when the new SMART summary was written (once [ok]).
   DateTime? get smartAt => _date(detail['smart_at']);
 
-  /// reboot: in how many seconds; [already]: one was on its way.
+  /// reboot, poweroff: in how many seconds; [already]: one was on its way.
   int? get inS => _int(detail['in_s']);
   bool get already => detail['already'] == true;
+
+  /// poweroff (W2): whether the waking device stopped the follow-ups of a
+  /// recent wake first – `ok`, `failed` (a wake of the last 2 minutes may
+  /// start the computer again), null without a waking device – and how many
+  /// it stopped.
+  String? get wakeCancel => _string(detail['wake_cancel']);
+  int? get cancelled => _int(detail['cancelled']);
 
   Map<String, Object?> toJson() => {
     'at': at.toIso8601String(),

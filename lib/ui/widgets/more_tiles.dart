@@ -137,6 +137,7 @@ MoreLine? actionsLine(AppLocalizations l, ActionList? list, DateTime now) {
     ActionName.smartRefresh => l.moreLineActionSmart,
     ActionName.pacmanCache => l.moreLineActionCache,
     ActionName.reboot => l.moreLineActionReboot,
+    ActionName.poweroff => l.moreLineActionPowerOff,
   };
   final time = clockTime(last.at, now);
   return last.result == ActionResult.failed
