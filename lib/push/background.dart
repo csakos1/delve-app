@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../api/api_error.dart';
 import '../api/protocol.dart';
 import '../api/rest_client.dart';
+import '../app/power_widget.dart';
 import '../data/credentials.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/format.dart';
@@ -66,6 +67,9 @@ void notificationActionBackground(NotificationResponse response) {
 /// [foreground]: a finished run is visible in the app, no notification.
 /// [visibleTerminal] is the tmux session of the terminal tab on screen
 /// (foreground): its commands end before the reader's eyes.
+///
+/// [power]: what a power or a boot push does to the home-screen widget (W2d;
+/// tests pass their own).
 Future<void> handlePush(
   Map<String, Object?> data,
   Notifications notifications, {
@@ -73,6 +77,7 @@ Future<void> handlePush(
   bool foreground = false,
   String? visibleChat,
   String? visibleTerminal,
+  PowerWidgetPush power = powerWidgetOnPush,
 }) async {
   final l = lookupAppLocalizations(const Locale('en'));
   switch (PushMessage.parse(data)) {
@@ -100,6 +105,10 @@ Future<void> handlePush(
     case final BootPush p:
       // also in the foreground: the computer is back (or not quite)
       await notifications.show(bootNotification(l, p));
+      await power(p, foreground: foreground);
+    case final PowerPush p:
+      // no notification: the widget's tile changes (W2d)
+      await power(p, foreground: foreground);
     case final NewsPush p:
       // also in the foreground: a must-read is rare and wanted
       await notifications.show(newsNotification(l, p));

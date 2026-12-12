@@ -8012,4 +8012,66 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get powerPiWarning =>
       'If Wake was pressed in the last 2 minutes, the computer may start again.';
+
+  @override
+  String get powerTileOn => 'On';
+
+  @override
+  String get powerTileOff => 'Off';
+
+  @override
+  String powerTileAgain(int seconds) {
+    return 'Again · $seconds';
+  }
+
+  @override
+  String get powerTileStopsRun => 'Stops a run';
+
+  @override
+  String get powerTileShuttingDown => 'Shutting down';
+
+  @override
+  String get powerTileNoAnswer => 'No answer';
+
+  @override
+  String get powerTileCheck => 'Check';
+
+  @override
+  String get powerTileChecking => 'Checking…';
+
+  @override
+  String get powerTileWakeFailed => 'Wake failed';
+
+  @override
+  String get powerTileDescOff => 'Computer is off. Turn on.';
+
+  @override
+  String get powerTileDescStarting => 'Computer is starting. Tap to check.';
+
+  @override
+  String get powerTileDescOn => 'Computer is on. Turn off.';
+
+  @override
+  String get powerTileDescArmed => 'Turn-off armed. Tap again to power off.';
+
+  @override
+  String get powerTileDescArmedRun =>
+      'Turn-off armed, a run is active. Tap again to power off and stop it.';
+
+  @override
+  String get powerTileDescShuttingDown =>
+      'Computer is shutting down. Tap to check.';
+
+  @override
+  String get powerTileDescNoAnswer =>
+      'Delve isn\'t answering. Open the connection log.';
+
+  @override
+  String get powerTileDescUnknown => 'Can\'t reach home. Tap to check again.';
+
+  @override
+  String get powerTileDescChecking => 'Checking the computer.';
+
+  @override
+  String get powerTileDescWakeFailed => 'Wake failed. Open Delve.';
 }

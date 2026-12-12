@@ -12428,6 +12428,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If Wake was pressed in the last 2 minutes, the computer may start again.'**
   String get powerPiWarning;
+
+  /// No description provided for @powerTileOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get powerTileOn;
+
+  /// No description provided for @powerTileOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get powerTileOff;
+
+  /// No description provided for @powerTileAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Again · {seconds}'**
+  String powerTileAgain(int seconds);
+
+  /// No description provided for @powerTileStopsRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops a run'**
+  String get powerTileStopsRun;
+
+  /// No description provided for @powerTileShuttingDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutting down'**
+  String get powerTileShuttingDown;
+
+  /// No description provided for @powerTileNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer'**
+  String get powerTileNoAnswer;
+
+  /// No description provided for @powerTileCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get powerTileCheck;
+
+  /// No description provided for @powerTileChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get powerTileChecking;
+
+  /// No description provided for @powerTileWakeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake failed'**
+  String get powerTileWakeFailed;
+
+  /// No description provided for @powerTileDescOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer is off. Turn on.'**
+  String get powerTileDescOff;
+
+  /// No description provided for @powerTileDescStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer is starting. Tap to check.'**
+  String get powerTileDescStarting;
+
+  /// No description provided for @powerTileDescOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer is on. Turn off.'**
+  String get powerTileDescOn;
+
+  /// No description provided for @powerTileDescArmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn-off armed. Tap again to power off.'**
+  String get powerTileDescArmed;
+
+  /// No description provided for @powerTileDescArmedRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn-off armed, a run is active. Tap again to power off and stop it.'**
+  String get powerTileDescArmedRun;
+
+  /// No description provided for @powerTileDescShuttingDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer is shutting down. Tap to check.'**
+  String get powerTileDescShuttingDown;
+
+  /// No description provided for @powerTileDescNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Delve isn\'t answering. Open the connection log.'**
+  String get powerTileDescNoAnswer;
+
+  /// No description provided for @powerTileDescUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach home. Tap to check again.'**
+  String get powerTileDescUnknown;
+
+  /// No description provided for @powerTileDescChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the computer.'**
+  String get powerTileDescChecking;
+
+  /// No description provided for @powerTileDescWakeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake failed. Open Delve.'**
+  String get powerTileDescWakeFailed;
 }
 
 class _AppLocalizationsDelegate

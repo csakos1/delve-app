@@ -6,4 +6,18 @@
     <!-- the app's background (surface #111213): the launch window and the window behind
          Flutter; Android 12+ draws the white icon on it in the system splash -->
     <color name="app_background">#111213</color>
+    <!-- W2d: the home-screen tile (Components → Power components (39); the
+         app's tokens: surface-1, outline-variant, K1 and on-K1, alert-fg and
+         on-error, text, text-muted, warn-fg, signal, ok) -->
+    <color name="widget_power_surface">#18191B</color>
+    <color name="widget_power_outline">#34363A</color>
+    <color name="widget_power_k1">#1D386A</color>
+    <color name="widget_power_on_k1">#D6E4FF</color>
+    <color name="widget_power_alert">#F2736C</color>
+    <color name="widget_power_on_alert">#3A0B09</color>
+    <color name="widget_power_text">#ECEEF0</color>
+    <color name="widget_power_muted">#9A9EA4</color>
+    <color name="widget_power_warn">#ECB553</color>
+    <color name="widget_power_signal">#6394F0</color>
+    <color name="widget_power_ok">#72D28F</color>
 </resources>

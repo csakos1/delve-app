@@ -58,6 +58,11 @@ dependencies:
   desktop_drop: 0.8.4
   path_provider: ^2.1.6
 
+  # the home-screen widget (W2d, Android): the tile's taps run Dart in the
+  # background (home_widget's worker), the 15-minute check is workmanager's
+  home_widget: ^0.10.0
+  workmanager: ^0.10.10
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

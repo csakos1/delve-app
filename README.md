@@ -391,6 +391,21 @@ reached over Tailscale only.
   the wake-up (“Wake-up sent at 18:52 – the computer is starting …”, Again) until the
   computer answers; the device away too, a refused key or a failed send are said, with
   Retry. The boot report's push follows as after a reboot.
+- The home-screen widget (W2d, Android, 1×1 – Components → Power components (39), “Power
+  tile”): one tile whose label is the action – “On” on K1 when the computer is off (a tap
+  wakes it), “Off” with the `ok` dot when it is on (a tap arms it: “Again · 4”, a second
+  tap within 4 s powers it off, with `force` and “Stops a run” when a run is active),
+  Starting (a ring and the time since), Shutting down, “No answer” (opens the Connection
+  log), “Check” (the waking device does not answer), “Checking…”, “Wake failed” (opens
+  More). Dart works the tile out (`lib/app/power_widget.dart`, the strip's `derivePower`)
+  and saves it as one JSON value in home_widget's storage (`power.tile`); the native
+  provider only draws it (`android/…/PowerWidget.kt`, `res/layout/widget_power_1x1.xml`).
+  Who draws: the app's own state while it is in front (`powerWidgetSinkProvider`); a tap,
+  in home_widget's background isolate; workmanager's 15-minute check (`delve.power`) and,
+  while it starts or shuts down, a check every 30 s (`delve.power.soon`); the power push
+  (`system` / `power`: Shutting down at once) and the boot push. Away from the app the
+  state comes from the waking device's probe and whether the server answers
+  (`GET /actions`, which also says whether a run would end).
   The Machine card's Timeline row keeps its word and colour while the newest row's alert
   fires, any other warning or alert for 24 hours (`timelineRowSpeaks`, N702). The morning
   brief shows the alerts it was written with – “2 active alerts · GPU 1 is at 91 °C,
@@ -510,7 +525,8 @@ reached over Tailscale only.
 
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
-target, W3 the watches, T2a–T3 the terminal. (A home-screen widget was planned and dropped.)
+target, W3 the watches, T2a–T3 the terminal. (The home-screen widget, planned in B7 and
+dropped then, came with W2d.)
 Requires a server with API revision 13 or newer (the personal profile); the
 terminal needs sshd on 2222 (delve-infra, installation step 19).
 

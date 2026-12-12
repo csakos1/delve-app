@@ -118,6 +118,10 @@ sealed class PushMessage {
           eventId: int.tryParse(s('event_id') ?? ''),
           at: s('at') ?? '',
         );
+      case 'system' when s('event') == 'power':
+        // W2 (API 34): the computer is going down; only `down` is sent
+        if (s('state') != 'down') return null;
+        return PowerPush(inS: int.tryParse(s('in_s') ?? '') ?? 0, at: t('at'));
       case 'system':
         final to = s('to');
         final down = switch (s('event')) {
@@ -392,6 +396,19 @@ final class BootPush extends PushMessage {
 
   /// When the report was written (ISO).
   final String at;
+}
+
+/// The computer is going down (W2, API 34): a power-off asked from a phone
+/// ([inS] 10: it powers off ten seconds later) or the system powering off
+/// from elsewhere – its menu, its button ([inS] 0). Shows nothing: the
+/// home-screen widget changes (W2d).
+final class PowerPush extends PushMessage {
+  const PowerPush({required this.inS, this.at});
+
+  final int inS;
+
+  /// When the backend sent it (its clock); null when not given.
+  final DateTime? at;
 }
 
 /// A must-read story (N1b, the app's side N2c): score 9, at most a few a day.

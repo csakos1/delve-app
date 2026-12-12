@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- W2d: the home-screen tile (Components → Power components (39), "Power
+     tile"). One layout; PowerWidget.kt swaps the states: the background,
+     the icon or a ring, the label or the time since it started, the ok dot.
+     The one-line size (icon 26, gap 6, 12 / 15 sp) and the two-line size
+     (icon 24, gap 4, 11 / 13 sp) are two blocks, one of them gone. The whole
+     tile is one click target. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_power_bg"
+    android:clipToOutline="true"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:id="@+id/widget_power_big"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="26dp"
+            android:layout_height="26dp">
+
+            <ImageView
+                android:id="@+id/widget_power_icon"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_power" />
+
+            <ProgressBar
+                android:id="@+id/widget_power_ring_signal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/widget_power_signal"
+                android:visibility="gone" />
+
+            <ProgressBar
+                android:id="@+id/widget_power_ring"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/widget_power_muted"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/widget_power_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="15sp"
+            android:maxLines="2"
+            android:text="@string/widget_power_check"
+            android:textColor="@color/widget_power_text"
+            android:textFontWeight="600"
+            android:textSize="12sp" />
+
+        <Chronometer
+            android:id="@+id/widget_power_chrono"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="15sp"
+            android:maxLines="1"
+            android:textColor="@color/widget_power_text"
+            android:textFontWeight="600"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_power_small"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:layout_width="24dp"
+            android:layout_height="24dp">
+
+            <ImageView
+                android:id="@+id/widget_power_icon_small"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_power" />
+
+            <ProgressBar
+                android:id="@+id/widget_power_ring_small"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/widget_power_muted"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/widget_power_label_small"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:lineHeight="13sp"
+            android:maxLines="2"
+            android:textColor="@color/widget_power_text"
+            android:textFontWeight="600"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 12 dp from the tile's top and right: 8 of padding + 4 -->
+    <ImageView
+        android:id="@+id/widget_power_dot"
+        android:layout_width="6dp"
+        android:layout_height="6dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="4dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_power_dot"
+        android:visibility="gone" />
+</FrameLayout>

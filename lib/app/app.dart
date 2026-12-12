@@ -89,6 +89,15 @@ class _DelveAppState extends ConsumerState<DelveApp>
         ref.read(routerProvider).go(Routes.chat(launch));
       });
     }
+    // W2d: a page the home-screen widget's tile opened the app on
+    final page = ref.watch(launchPageProvider);
+    if (page != null && paired) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || ref.read(launchPageProvider) != page) return;
+        ref.read(launchPageProvider.notifier).done();
+        ref.read(routerProvider).go(page);
+      });
+    }
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,

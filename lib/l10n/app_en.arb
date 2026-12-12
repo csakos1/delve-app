@@ -5838,5 +5838,31 @@
       }
     }
   },
-  "powerPiWarning": "If Wake was pressed in the last 2 minutes, the computer may start again."
+  "powerPiWarning": "If Wake was pressed in the last 2 minutes, the computer may start again.",
+  "powerTileOn": "On",
+  "powerTileOff": "Off",
+  "powerTileAgain": "Again · {seconds}",
+  "@powerTileAgain": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "powerTileStopsRun": "Stops a run",
+  "powerTileShuttingDown": "Shutting down",
+  "powerTileNoAnswer": "No answer",
+  "powerTileCheck": "Check",
+  "powerTileChecking": "Checking…",
+  "powerTileWakeFailed": "Wake failed",
+  "powerTileDescOff": "Computer is off. Turn on.",
+  "powerTileDescStarting": "Computer is starting. Tap to check.",
+  "powerTileDescOn": "Computer is on. Turn off.",
+  "powerTileDescArmed": "Turn-off armed. Tap again to power off.",
+  "powerTileDescArmedRun": "Turn-off armed, a run is active. Tap again to power off and stop it.",
+  "powerTileDescShuttingDown": "Computer is shutting down. Tap to check.",
+  "powerTileDescNoAnswer": "Delve isn't answering. Open the connection log.",
+  "powerTileDescUnknown": "Can't reach home. Tap to check again.",
+  "powerTileDescChecking": "Checking the computer.",
+  "powerTileDescWakeFailed": "Wake failed. Open Delve."
 }

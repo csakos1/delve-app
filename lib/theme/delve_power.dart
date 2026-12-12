@@ -64,6 +64,10 @@ abstract final class DelvePower {
   static const Duration tileArmed = Duration(seconds: 4);
   static const Duration tileRefresh = Duration(minutes: 15);
 
+  /// The tile's "Checking…" at most this long; "Wake failed" this long.
+  static const Duration tileChecking = Duration(seconds: 10);
+  static const Duration tileWakeFailed = Duration(seconds: 4);
+
   /// Whether the On pill acts in [state].
   static bool canTurnOn(DelvePowerState state) => state == DelvePowerState.off;
 

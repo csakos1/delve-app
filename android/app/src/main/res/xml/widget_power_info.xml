@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- W2d: the home-screen widget (PowerWidget.kt) – one cell, not resizable
+     (2506.); no periodic update from the system: the app, the pushes, a tap
+     and workmanager's 15-minute check update it -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_power_description"
+    android:initialLayout="@layout/widget_power_1x1"
+    android:minWidth="40dp"
+    android:minHeight="40dp"
+    android:previewLayout="@layout/widget_power_preview"
+    android:resizeMode="none"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

@@ -29,6 +29,12 @@ final powerOffSupportedProvider = Provider<bool>((ref) {
 /// The clock the power state counts with (tests set their own).
 final powerClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
+/// Told every new view: the home-screen widget draws it (W2d; main.dart sets
+/// it on Android, tests and the other builds keep this no-op).
+final powerWidgetSinkProvider = Provider<void Function(PowerView view)>(
+  (ref) => (_) {},
+);
+
 /// How long after the server accepted a power-off or a reboot it is taken
 /// as on its way – the backend's own give-up (`REBOOT_GIVE_UP_S`).
 const Duration kGoingDownWindow = Duration(minutes: 3);
@@ -483,7 +489,10 @@ class PowerController extends Notifier<PowerView> {
   void _update() {
     if (!ref.mounted) return;
     final view = _view();
-    if (view != state) state = view;
+    if (view != state) {
+      state = view;
+      ref.read(powerWidgetSinkProvider)(view);
+    }
     _schedule(view);
   }
 

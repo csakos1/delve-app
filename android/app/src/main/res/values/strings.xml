@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- W2d: the home-screen widget (PowerWidget.kt): its name and line in the
+         launcher's picker, its preview, and the tile before Dart has drawn
+         one (the app started once, or a check) -->
+    <string name="widget_power_label">Computer</string>
+    <string name="widget_power_description">Turns the computer on and off</string>
+    <string name="widget_power_on">On</string>
+    <string name="widget_power_check">Check</string>
+    <string name="widget_power_check_desc">Can\'t reach home. Tap to check again.</string>
+</resources>

@@ -8,7 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/launch.dart';
+import 'app/power.dart';
+import 'app/power_widget.dart';
 import 'app/providers.dart';
+import 'app/router.dart';
 import 'assist/assist_app.dart';
 import 'data/db/database.dart';
 import 'haptics/probe.dart';
@@ -64,7 +67,23 @@ void main(List<String> args) {
     );
     return;
   }
-  final container = ProviderContainer();
+  // the home-screen widget (W2d, Android): its tap, its 15-minute check, the
+  // app's own state while it is in front, and the pages its tile opens
+  unawaited(setUpPowerWidget());
+  final container = ProviderContainer(
+    overrides: [
+      powerWidgetSinkProvider.overrideWithValue(
+        (view) => unawaited(syncPowerWidget(view)),
+      ),
+    ],
+  );
+  listenForWidgetLaunches(
+    (place) =>
+        container.read(launchPageProvider.notifier).request(switch (place) {
+          PowerWidgetPlace.more => Routes.more,
+          PowerWidgetPlace.connectionLog => Routes.connectionLog,
+        }),
+  );
   // a chat asked for from outside (Ú2): at the start, or later from the
   // Linux runner
   if (openChatArg(args) case final id?) {

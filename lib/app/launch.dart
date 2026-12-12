@@ -40,6 +40,21 @@ final launchChatProvider = NotifierProvider<LaunchChat, String?>(
   LaunchChat.new,
 );
 
+/// A page the home-screen widget's tile asked for (W2d: More, the Connection
+/// log) – a route. [DelveApp] opens it once paired and clears it.
+class LaunchPage extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void request(String route) => state = route;
+
+  void done() => state = null;
+}
+
+final launchPageProvider = NotifierProvider<LaunchPage, String?>(
+  LaunchPage.new,
+);
+
 /// The Linux runner's channel (`linux/runner/my_application.cc`) and the
 /// Android `MainActivity`'s: a running app is told `openChat <id>` when a
 /// later launch asks for a chat (Quick ask's or the assistant's Continue in
