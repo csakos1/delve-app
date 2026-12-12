@@ -440,6 +440,23 @@ reached over Tailscale only.
   until one works), and **Settings → Notes** says how many, what waits and when they
   last synced. The power strip says how long the computer has been on (“On · 3 h
   12 min”, `/system` `host.booted_at`, asked once it answers – N1115).
+- Notes, the list (J4a, design “38 Notes”, N1): **More → Notes** – a full-width tile
+  under the power strip (“24 notes · 3 open tasks”: a checklist folder's tasks not done
+  and a notes folder's unchecked items; with nothing open the last changed note's name)
+  that grows into the page. Under the bar the search (local and accent-insensitive:
+  “halo” finds “háló” and “halogén”; the title, the body and the folder's name; the hits
+  marked; in a folder an **All folders** chip beside the count) and the folder chips
+  (All · the folders · `+`, straight to **New folder**: a name and a type, Notes or
+  Checklist). The notes stand in a two-column staggered grid of outlined cards (the
+  title, nine lines of text, the open items with their boxes and “+ 2 checked”, a
+  pinned card's pin, the agent's mark when it changed the note last) – “Pinned” first,
+  then “Others”, the newest change first; each card goes to the shorter column
+  (`NotesMasonry`, all laid out, so the two grids in one list never jump). The ink
+  new-note button grows a new note (made with its first letter, in the chip's folder; one
+  left empty is not kept) and a card grows into its note; the editor is plain text for
+  now (title, body, pin; written 0.5 s after the last key and on the way out – the J5a
+  block editor replaces it). A pull syncs with the computer. The values are the DS's
+  (`DelveNotes`, `delve_tokens.json → notes`, checked by the theme test).
 
 - V1a: the assistant — Delve as the phone's **default digital assistant** (Settings →
   Apps → Default apps → Digital assistant app → Delve; holding the power button calls
@@ -643,7 +660,9 @@ lib/
   notes/                     the notes (J3): their own database (`delve_notes`), the
                              phone's writes (notes_repository.dart), one sync with the
                              server (notes_sync.dart), the assistant's mailbox
-                             (notes_mailbox.dart), the controller and NotesHost
+                             (notes_mailbox.dart), the controller and NotesHost; what
+                             the list reads out of a note and the search (J4a,
+                             note_text.dart), the list's providers (notes_list.dart)
   attachments/               pickers, photo resizing, uploads (ComposerAttachments),
                              the image cache
   share/                     Share to Delve: the method channel (share_channel.dart), the

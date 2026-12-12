@@ -8146,4 +8146,159 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get powerTileDescWakeFailed => 'Wake failed. Open Delve.';
+
+  @override
+  String get notesTitle => 'Notes';
+
+  @override
+  String get moreNotesSub => 'Text and checklists, on the phone first';
+
+  @override
+  String moreLineOpenTasks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open tasks',
+      one: '1 open task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notesSearchHint => 'Search notes';
+
+  @override
+  String get notesSearchClose => 'Close search';
+
+  @override
+  String get notesAll => 'All';
+
+  @override
+  String get notesAllLabel => 'All notes';
+
+  @override
+  String notesChipLabel(String folder) {
+    return 'Folder $folder';
+  }
+
+  @override
+  String get notesPinned => 'Pinned';
+
+  @override
+  String get notesOthers => 'Others';
+
+  @override
+  String get notesNew => 'New note';
+
+  @override
+  String get notesCardEmpty => 'Empty note';
+
+  @override
+  String notesCardMore(int count) {
+    return '$count more';
+  }
+
+  @override
+  String notesCardChecked(int count) {
+    return '$count checked';
+  }
+
+  @override
+  String notesAgentMark(String time) {
+    return 'Delve · $time';
+  }
+
+  @override
+  String notesFoundIn(int count, String folder) {
+    return '$count in $folder';
+  }
+
+  @override
+  String get notesAllFolders => 'All folders';
+
+  @override
+  String get notesNoResults => 'Nothing matches';
+
+  @override
+  String notesNoResultsIn(String folder) {
+    return 'Nothing in $folder matches';
+  }
+
+  @override
+  String notesNoResultsBody(String query) {
+    return '‘$query’ is not in any note.';
+  }
+
+  @override
+  String notesNoResultsBodyIn(String query) {
+    return '‘$query’ is not in any note of this folder.';
+  }
+
+  @override
+  String get notesSearchAll => 'Search all folders';
+
+  @override
+  String get notesEmptyTitle => 'No notes yet';
+
+  @override
+  String get notesEmptyBody =>
+      'Notes live on this phone and sync with the computer. Tap + to write one, or hold Send in the assistant.';
+
+  @override
+  String notesEmptyFolder(String folder) {
+    return 'Nothing in $folder';
+  }
+
+  @override
+  String get notesEmptyFolderNotes => 'Tap + to add the first note.';
+
+  @override
+  String get notesEmptyFolderTasks => 'Tap + to add the first task.';
+
+  @override
+  String get notesNewFolder => 'New folder';
+
+  @override
+  String get notesFolderName => 'Name';
+
+  @override
+  String get notesFolderType => 'Type';
+
+  @override
+  String get notesKindNotes => 'Notes';
+
+  @override
+  String get notesKindNotesBody => 'Ordinary notes';
+
+  @override
+  String get notesKindChecklist => 'Checklist';
+
+  @override
+  String get notesKindChecklistBody => 'Every note is a task';
+
+  @override
+  String get notesCreate => 'Create';
+
+  @override
+  String get notesPin => 'Pin';
+
+  @override
+  String get notesUnpin => 'Unpin';
+
+  @override
+  String get notesTitleHint => 'Title';
+
+  @override
+  String get notesBodyHint => 'Note';
+
+  @override
+  String notesEdited(String time) {
+    return 'Edited $time';
+  }
+
+  @override
+  String get notesMissing => 'This note isn\'t here any more.';
+
+  @override
+  String get notesTooLarge => 'This note is too long – 100 KB at most.';
 }

@@ -33,6 +33,8 @@ import '../ui/screens/machine_screen.dart';
 import '../ui/screens/more_screen.dart';
 import '../ui/screens/news_settings_screen.dart';
 import '../ui/screens/news_story_screen.dart';
+import '../ui/screens/note_editor_screen.dart';
+import '../ui/screens/notes_screen.dart';
 import '../ui/screens/observability_screen.dart';
 import '../ui/screens/pairing_screen.dart';
 import '../ui/screens/persona_screen.dart';
@@ -108,6 +110,8 @@ GoRouter buildDesktopRouter({
     MorePage.about => const PersonaScreen(),
     // phone only: the router sends it to the Dashboard
     MorePage.mirroring => const DashboardScreen(),
+    // J4a: the phone's page for now (the rail item and two panes: J7)
+    MorePage.notes => const NotesScreen(),
   };
 
   return GoRouter(
@@ -503,6 +507,32 @@ GoRouter buildDesktopRouter({
                     morePage(page, state),
                   ),
                 ),
+                routes: [
+                  if (page == MorePage.notes) ...[
+                    GoRoute(
+                      path: 'new',
+                      pageBuilder: (_, state) => _flat(
+                        state,
+                        _alone(
+                          page.name,
+                          NoteEditorScreen(
+                            folderId: state.uri.queryParameters['folder'],
+                          ),
+                        ),
+                      ),
+                    ),
+                    GoRoute(
+                      path: ':id',
+                      pageBuilder: (_, state) => _flat(
+                        state,
+                        _alone(
+                          page.name,
+                          NoteEditorScreen(noteId: state.pathParameters['id']),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
           // after the pages under it: More itself is the phone's
           GoRoute(path: Routes.more, redirect: (_, _) => Routes.dashboard),

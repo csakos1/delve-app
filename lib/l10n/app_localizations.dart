@@ -12632,6 +12632,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wake failed. Open Delve.'**
   String get powerTileDescWakeFailed;
+
+  /// No description provided for @notesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notesTitle;
+
+  /// No description provided for @moreNotesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Text and checklists, on the phone first'**
+  String get moreNotesSub;
+
+  /// No description provided for @moreLineOpenTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 open task} other{{count} open tasks}}'**
+  String moreLineOpenTasks(int count);
+
+  /// No description provided for @notesSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search notes'**
+  String get notesSearchHint;
+
+  /// No description provided for @notesSearchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get notesSearchClose;
+
+  /// No description provided for @notesAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get notesAll;
+
+  /// No description provided for @notesAllLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'All notes'**
+  String get notesAllLabel;
+
+  /// No description provided for @notesChipLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder {folder}'**
+  String notesChipLabel(String folder);
+
+  /// No description provided for @notesPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get notesPinned;
+
+  /// No description provided for @notesOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Others'**
+  String get notesOthers;
+
+  /// No description provided for @notesNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New note'**
+  String get notesNew;
+
+  /// No description provided for @notesCardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty note'**
+  String get notesCardEmpty;
+
+  /// No description provided for @notesCardMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more'**
+  String notesCardMore(int count);
+
+  /// No description provided for @notesCardChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} checked'**
+  String notesCardChecked(int count);
+
+  /// No description provided for @notesAgentMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Delve · {time}'**
+  String notesAgentMark(String time);
+
+  /// No description provided for @notesFoundIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} in {folder}'**
+  String notesFoundIn(int count, String folder);
+
+  /// No description provided for @notesAllFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'All folders'**
+  String get notesAllFolders;
+
+  /// No description provided for @notesNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches'**
+  String get notesNoResults;
+
+  /// No description provided for @notesNoResultsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in {folder} matches'**
+  String notesNoResultsIn(String folder);
+
+  /// No description provided for @notesNoResultsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'‘{query}’ is not in any note.'**
+  String notesNoResultsBody(String query);
+
+  /// No description provided for @notesNoResultsBodyIn.
+  ///
+  /// In en, this message translates to:
+  /// **'‘{query}’ is not in any note of this folder.'**
+  String notesNoResultsBodyIn(String query);
+
+  /// No description provided for @notesSearchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Search all folders'**
+  String get notesSearchAll;
+
+  /// No description provided for @notesEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet'**
+  String get notesEmptyTitle;
+
+  /// No description provided for @notesEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes live on this phone and sync with the computer. Tap + to write one, or hold Send in the assistant.'**
+  String get notesEmptyBody;
+
+  /// No description provided for @notesEmptyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in {folder}'**
+  String notesEmptyFolder(String folder);
+
+  /// No description provided for @notesEmptyFolderNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add the first note.'**
+  String get notesEmptyFolderNotes;
+
+  /// No description provided for @notesEmptyFolderTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to add the first task.'**
+  String get notesEmptyFolderTasks;
+
+  /// No description provided for @notesNewFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get notesNewFolder;
+
+  /// No description provided for @notesFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get notesFolderName;
+
+  /// No description provided for @notesFolderType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get notesFolderType;
+
+  /// No description provided for @notesKindNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notesKindNotes;
+
+  /// No description provided for @notesKindNotesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ordinary notes'**
+  String get notesKindNotesBody;
+
+  /// No description provided for @notesKindChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get notesKindChecklist;
+
+  /// No description provided for @notesKindChecklistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every note is a task'**
+  String get notesKindChecklistBody;
+
+  /// No description provided for @notesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get notesCreate;
+
+  /// No description provided for @notesPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get notesPin;
+
+  /// No description provided for @notesUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get notesUnpin;
+
+  /// No description provided for @notesTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get notesTitleHint;
+
+  /// No description provided for @notesBodyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get notesBodyHint;
+
+  /// No description provided for @notesEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited {time}'**
+  String notesEdited(String time);
+
+  /// No description provided for @notesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This note isn\'t here any more.'**
+  String get notesMissing;
+
+  /// No description provided for @notesTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'This note is too long – 100 KB at most.'**
+  String get notesTooLarge;
 }
 
 class _AppLocalizationsDelegate

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:delve/theme/delve_notes.dart';
 import 'package:delve/theme/delve_theme.dart';
 import 'package:delve/ui/widgets/news_ui.dart';
 import 'package:flutter/material.dart';
@@ -252,6 +253,120 @@ void main() {
       check(TopicStyle.of(e.key), obj(e.value), e.key);
     }
     check(TopicStyle.fallback, obj(news['topicFallback']), 'fallback');
+  });
+
+  test('Notes (38) match the design', () {
+    final notes = obj(tokens['notes']);
+    final page = obj(notes['page']);
+    final search = obj(page['search']);
+    expect(search['height'], DelveNotes.searchHeight);
+    expect(search['radius'], DelveNotes.searchRadius);
+    expect(search['marginH'], DelveNotes.searchMargin);
+    expect(search['top'], DelveNotes.searchTop);
+    final chips = obj(page['chips']);
+    expect(chips['top'], DelveNotes.chipsTop);
+    expect(chips['height'], DelveNotes.chipHeight);
+    expect(chips['gap'], DelveNotes.chipGap);
+    expect(chips['checklistGlyph'], DelveNotes.chipGlyph);
+    final section = obj(page['sectionLabel']);
+    expect(section['left'], DelveNotes.sectionLeft);
+    expect(section['bottom'], DelveNotes.sectionBottom);
+    final grid = obj(page['grid']);
+    expect(grid['columns'], DelveNotes.gridColumns);
+    expect(grid['marginH'], DelveNotes.gridMargin);
+    expect(grid['gap'], DelveNotes.gridGap);
+    expect(grid['staggered'], isTrue);
+    final fab = obj(page['fab']);
+    expect(fab['size'], DelveNotes.fab);
+    expect(fab['right'], DelveNotes.fabRight);
+    expect(fab['bottom'], DelveNotes.fabBottom);
+    expect(page['doneRow'], DelveNotes.doneRow);
+    expect(obj(page['quickAdd'])['height'], DelveNotes.quickAddHeight);
+
+    final card = obj(notes['card']);
+    expect(card['radius'], DelveNotes.cardRadius);
+    expect(card['padding'], [
+      DelveNotes.cardPadding.left,
+      DelveNotes.cardPadding.top,
+    ]);
+    void style(Map<String, Object?> t, TextStyle s, String id) {
+      if (t['weight'] case final int w) {
+        expect(s.fontWeight, FontWeight.values[w ~/ 100 - 1], reason: id);
+      }
+      expect(s.fontSize, t['size'], reason: id);
+      expect(s.fontSize! * s.height!, closeTo(t['line']! as num, 0.01));
+    }
+
+    final title = obj(card['title']);
+    style(title, DelveNotes.cardTitle, 'card title');
+    expect(title['bottom'], DelveNotes.cardTitleBottom);
+    final preview = obj(card['preview']);
+    style(preview, DelveNotes.cardPreview, 'card preview');
+    expect(preview['maxLines'], DelveNotes.previewMaxLines);
+    final checklist = obj(card['checklist']);
+    expect(checklist['box'], DelveNotes.cardBox);
+    expect(checklist['boxRadius'], DelveNotes.cardBoxRadius);
+    expect(checklist['boxStroke'], DelveNotes.cardBoxStroke);
+    expect(checklist['gap'], DelveNotes.cardItemGap);
+    expect(checklist['top'], DelveNotes.cardItemsTop);
+    final pin = obj(card['pin']);
+    expect(pin['size'], DelveNotes.pinIcon);
+    expect(pin['inset'], DelveNotes.pinInset);
+    final agent = obj(card['agentMark']);
+    expect(agent['iconSize'], DelveNotes.agentIcon);
+    expect(agent['top'], DelveNotes.agentTop);
+    final task = obj(card['task']);
+    expect(task['check'], DelveNotes.taskCheck);
+    expect(task['checkStroke'], DelveNotes.taskCheckStroke);
+    expect(obj(card['hit'])['radius'], DelveNotes.hitRadius);
+    expect(obj(card['selected'])['checkBox'], DelveNotes.selectBox);
+    expect(obj(card['lifted'])['scale'], DelveNotes.liftedScale);
+
+    final editor = obj(notes['editor']);
+    expect(editor['bar'], DelveNotes.editorBar);
+    expect(editor['marginH'], DelveNotes.editorMargin);
+    expect(obj(editor['folderPill'])['height'], DelveNotes.folderPillHeight);
+    style(obj(editor['title']), DelveNotes.editorTitle, 'editor title');
+    final body = obj(editor['body']);
+    style(body, DelveNotes.editorBody, 'editor body');
+    expect(body['paragraphGap'], DelveNotes.paragraphGap);
+    final item = obj(editor['item']);
+    expect(item['box'], DelveNotes.itemBox);
+    expect(item['gap'], DelveNotes.itemGap);
+    expect(obj(editor['checkedRow'])['height'], DelveNotes.checkedRow);
+    expect(obj(editor['toolbar'])['height'], DelveNotes.toolbarHeight);
+    expect(obj(editor['foot'])['bottom'], DelveNotes.footBottom);
+    expect(notes['trashDays'], DelveNotes.trash.inDays);
+
+    final assistant = obj(notes['assistant']);
+    expect(assistant['maxPills'], DelveNotes.assistantMaxPills);
+    expect(assistant['discGive'], DelveNotes.assistantDiscGive);
+    final pill = obj(assistant['pill']);
+    expect(pill['height'], DelveNotes.assistantPillHeight);
+    expect(pill['gap'], DelveNotes.assistantPillGap);
+    expect(pill['right'], DelveNotes.assistantPillRight);
+    expect(pill['hotScale'], DelveNotes.assistantHotScale);
+    expect(assistant['staggerMs'], DelveNotes.assistantStagger.inMilliseconds);
+    expect(
+      assistant['retractStaggerMs'],
+      DelveNotes.assistantRetractStagger.inMilliseconds,
+    );
+    expect(
+      assistant['textFlightMs'],
+      DelveNotes.assistantTextFlight.inMilliseconds,
+    );
+    expect(
+      obj(assistant['savedCard'])['seconds'],
+      DelveNotes.assistantSavedCard.inSeconds,
+    );
+    final tick = obj(obj(notes['motion'])['tick']);
+    expect(tick['strikeMs'], DelveNotes.strike.inMilliseconds);
+    expect(tick['restMs'], DelveNotes.checkedRest.inMilliseconds);
+    expect(tick['leaveMs'], DelveNotes.taskLeave.inMilliseconds);
+
+    // More: the Notes tile, 10 under the power strip
+    final tile = obj(obj(tokens['more'])['notesTile']);
+    expect(tile['gap'], DelveNotes.tileGap);
   });
 
   test('no glow: shadows are neutral black, surface tint is off', () {

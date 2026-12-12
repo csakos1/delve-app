@@ -21,9 +21,11 @@ import '../../app/timeline.dart';
 import '../../app/watches.dart';
 import '../../l10n/app_localizations.dart';
 import '../../mirror/mirror_controller.dart';
+import '../../notes/notes_list.dart';
 import '../../persona/persona_controller.dart';
 import '../../sync/sync_providers.dart';
 import '../../terminal/desktop_clipboard.dart';
+import '../../theme/delve_notes.dart';
 import '../../theme/delve_power.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/delve_refresh.dart';
@@ -53,7 +55,11 @@ enum MorePage {
     Routes.observability,
   ),
   settings('settings', DelveIcons.settings, Routes.settings),
-  archived('archived', DelveIcons.archive, Routes.archived);
+  archived('archived', DelveIcons.archive, Routes.archived),
+
+  /// Notes (J4a): a tile of its own under the power strip, above the
+  /// sections.
+  notes('notes', DelveIcons.note, Routes.notes);
 
   const MorePage(this.segment, this.icon, this.route);
 
@@ -75,6 +81,7 @@ enum MorePage {
     MorePage.observability => l.moreObservability,
     MorePage.settings => l.moreSettings,
     MorePage.archived => l.moreArchived,
+    MorePage.notes => l.notesTitle,
   };
 
   String subtitle(AppLocalizations l) => switch (this) {
@@ -91,6 +98,7 @@ enum MorePage {
     MorePage.observability => l.moreObservabilitySub,
     MorePage.settings => l.moreSettingsSub,
     MorePage.archived => l.moreArchivedSub,
+    MorePage.notes => l.moreNotesSub,
   };
 
   /// Whether More lists it: the desktop's clipboard only with the desktop
@@ -281,6 +289,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           status: ref.watch(connectionStatusProvider).value,
         ),
         MorePage.archived => null,
+        MorePage.notes => notesLine(l, ref.watch(notesOverviewProvider)),
       };
 
   @override
@@ -301,6 +310,32 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           child: PowerStrip(key: Key('more.power')),
         ),
     ];
+    // H5a-6: a tile is where its page grows from and goes back into
+    Widget tile(MorePage page, {bool wide = false}) => ContainerSource(
+      id: moreSource(page),
+      radius: MoreTile.radius,
+      color: context.colors.surfaceContainerLow,
+      border: context.colors.outline,
+      child: MoreTile(
+        key: Key('more.tile.${page.segment}'),
+        lineKey: Key('more.line.${page.segment}'),
+        icon: page.icon,
+        title: page.title(l),
+        description: page.subtitle(l),
+        line: _line(l, page, now),
+        wide: wide,
+        onTap: () => context.open(page.route, from: moreSource(page)),
+      ),
+    );
+    // J4a: the notes, full width under the strip (`more.notesTile`)
+    children.add(
+      Padding(
+        padding: EdgeInsets.only(
+          top: children.isEmpty ? DelvePower.stripTop : DelveNotes.tileGap,
+        ),
+        child: tile(MorePage.notes, wide: true),
+      ),
+    );
     for (final section in moreSections(l)) {
       final pages = [
         for (final page in section.pages)
@@ -331,23 +366,6 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
               ),
             ),
           ),
-        ),
-      );
-      // H5a-6: a tile is where its page grows from and goes back into
-      Widget tile(MorePage page, {bool wide = false}) => ContainerSource(
-        id: moreSource(page),
-        radius: MoreTile.radius,
-        color: context.colors.surfaceContainerLow,
-        border: context.colors.outline,
-        child: MoreTile(
-          key: Key('more.tile.${page.segment}'),
-          lineKey: Key('more.line.${page.segment}'),
-          icon: page.icon,
-          title: page.title(l),
-          description: page.subtitle(l),
-          line: _line(l, page, now),
-          wide: wide,
-          onTap: () => context.open(page.route, from: moreSource(page)),
         ),
       );
       for (var i = 0; i < pages.length; i += 2) {

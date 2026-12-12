@@ -1,0 +1,148 @@
+import 'package:flutter/widgets.dart';
+
+import 'delve_tokens.dart';
+
+/// Notes (N1, round 18 phase 2b): the page, the card, the editor and the
+/// assistant's folder pills.
+///
+/// Source: the Delve design system, “38 Notes”, `delve_tokens.json → notes`
+/// (and `more.notesTile`); Components → Notes components (38). The values
+/// the DS's `DelveNotes` has are its, the rest (the search's and the
+/// chips' places, the new-note button, the card's marks) come from the same
+/// token group.
+abstract final class DelveNotes {
+  // The page.
+  static const double searchHeight = 48;
+  static const double searchRadius = DelveTokens.rmd;
+  static const double searchMargin = 16;
+  static const double searchTop = 4;
+  static const double searchIcon = 20;
+  static const double chipsTop = 10;
+  static const double chipHeight = 32;
+  static const double chipGap = 8;
+  static const double chipGlyph = 15;
+  static const double sectionLeft = 18;
+  static const double sectionBottom = 8;
+  static const int gridColumns = 2;
+  static const double gridMargin = 8;
+  static const double gridGap = 8;
+  static const double doneRow = 44;
+  static const double quickAddHeight = 52;
+
+  /// The new-note button: the ink FAB, round.
+  static const double fab = 60;
+  static const double fabRight = 16;
+  static const double fabBottom = 28;
+
+  // The card: a 1 dp outline, no fill.
+  static const double cardRadius = DelveTokens.rmd;
+  static const EdgeInsets cardPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 14,
+  );
+  static const double cardTitleBottom = 4;
+  static const int previewMaxLines = 9;
+  static const double cardBox = 16;
+  static const double cardBoxRadius = 4;
+  static const double cardBoxStroke = 1.5;
+  static const double cardItemGap = 4;
+  static const double cardItemsTop = 6;
+  static const double pinIcon = 16;
+  static const double pinInset = 10;
+
+  /// The title keeps this clear of the pin.
+  static const double pinClear = 18;
+  static const double agentIcon = 13;
+  static const double agentTop = 8;
+  static const double hitRadius = 3;
+  static const double taskCheck = 26;
+  static const double taskCheckStroke = 2;
+  static const double selectBox = 18;
+  static const double liftedScale = 1.02;
+
+  static const TextStyle cardTitle = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w600,
+    fontSize: 14,
+    height: 20 / 14,
+  );
+  static const TextStyle cardPreview = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w400,
+    fontSize: 14,
+    height: 20 / 14,
+  );
+
+  /// “+ 2 checked”: 13 / 18, text-muted.
+  static const TextStyle cardMore = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w400,
+    fontSize: 13,
+    height: 18 / 13,
+  );
+
+  // The More tile (`more.notesTile`): full width, under the power strip.
+  static const double tileGap = 10;
+
+  // The editor.
+  static const double editorBar = 56;
+  static const double editorMargin = 20;
+  static const double editorTitleTop = 10;
+  static const double folderPillHeight = 32;
+  static const double itemBox = 20;
+  static const double itemGap = 12;
+  static const double checkedRow = 36;
+  static const double toolbarHeight = 48;
+  static const double paragraphGap = 10;
+  static const double footBottom = 36;
+
+  static const TextStyle editorTitle = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w600,
+    fontSize: 20,
+    height: 28 / 20,
+  );
+  static const TextStyle editorBody = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w400,
+    fontSize: 16,
+    height: 24 / 16,
+  );
+
+  /// Deleted notes stay in the Trash this long.
+  static const Duration trash = Duration(days: 30);
+
+  // Motion. The open and the new note use the system's container (260 ms).
+  /// Until this share of the way the card's outline and the new-note button
+  /// fade out.
+  static const double openOutlineOutBy = 0.3;
+
+  /// From this share the bar and the rest of the body fade in.
+  static const double openRestFrom = 0.4;
+
+  /// From this share the card's line breaks cross-fade into the editor's.
+  static const double openCrossFadeFrom = 0.7;
+
+  /// The preview's scale at the end of the flight (16 sp over 14 sp).
+  static const double previewScale = 16 / 14;
+
+  static const double checkPopFrom = 0.6; // on the bouncy spring
+  static const Duration strike = Duration(milliseconds: 180);
+  static const Duration checkedRest = Duration(milliseconds: 400);
+  static const Duration taskLeave = Duration(milliseconds: 450);
+
+  // The assistant: hold Send, the folders' pills spring out of the disc.
+  static const int assistantMaxPills = 6;
+  static const double assistantPillHeight = 40;
+  static const double assistantPillGap = 8;
+  static const double assistantPillRight = 20;
+  static const double assistantHotScale = 1.08;
+  static const double assistantDiscGive = 0.96;
+  static const Duration assistantStagger = Duration(milliseconds: 30);
+  static const Duration assistantRetractStagger = Duration(milliseconds: 20);
+  static const Duration assistantTextFlight = Duration(milliseconds: 180);
+  static const Duration assistantSavedCard = Duration(seconds: 4);
+
+  /// The temporary editor (J4a) writes this long after the last keystroke.
+  static const Duration editorSave = Duration(milliseconds: 500);
+}

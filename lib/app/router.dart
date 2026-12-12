@@ -27,6 +27,8 @@ import '../ui/screens/more_screen.dart';
 import '../ui/screens/news_screen.dart';
 import '../ui/screens/news_settings_screen.dart';
 import '../ui/screens/news_story_screen.dart';
+import '../ui/screens/note_editor_screen.dart';
+import '../ui/screens/notes_screen.dart';
 import '../ui/screens/observability_screen.dart';
 import '../ui/screens/pairing_screen.dart';
 import '../ui/screens/persona_screen.dart';
@@ -108,6 +110,14 @@ abstract final class Routes {
       '/more/schedules/${Uri.encodeComponent(id)}';
   static const observability = '/more/observability';
   static const watches = '/more/watches';
+
+  /// Notes (J4a): the page, a note, a new note (in [folder]; none: the
+  /// default one).
+  static const notes = '/more/notes';
+  static String note(String id) => '$notes/${Uri.encodeComponent(id)}';
+  static String newNote({String? folder}) => folder == null
+      ? '$notes/new'
+      : Uri(path: '$notes/new', queryParameters: {'folder': folder}).toString();
 
   /// News (N2): the page, last week's list, one story's reading view.
   static const news = '/more/news';
@@ -414,6 +424,7 @@ GoRouter buildRouter({
                             MorePage.clipboard => const ClipboardScreen(),
                             MorePage.mirroring => const MirrorScreen(),
                             MorePage.about => const PersonaScreen(),
+                            MorePage.notes => const NotesScreen(),
                           },
                         ),
                       ),
@@ -463,6 +474,30 @@ GoRouter buildRouter({
                             parentNavigatorKey: rootKey,
                             builder: (_, state) =>
                                 NewsFeedScreen(id: state.pathParameters['id']!),
+                          ),
+                        ],
+                        if (page == MorePage.notes) ...[
+                          // J4a: a new note grows out of the button, a note
+                          // out of its card (a [DelvePage])
+                          GoRoute(
+                            path: 'new',
+                            parentNavigatorKey: rootKey,
+                            pageBuilder: (_, state) => _page(
+                              state,
+                              NoteEditorScreen(
+                                folderId: state.uri.queryParameters['folder'],
+                              ),
+                            ),
+                          ),
+                          GoRoute(
+                            path: ':id',
+                            parentNavigatorKey: rootKey,
+                            pageBuilder: (_, state) => _page(
+                              state,
+                              NoteEditorScreen(
+                                noteId: state.pathParameters['id'],
+                              ),
+                            ),
                           ),
                         ],
                         if (page == MorePage.watches)

@@ -5955,5 +5955,127 @@
   "powerTileDescNoAnswer": "Delve isn't answering. Open the connection log.",
   "powerTileDescUnknown": "Can't reach home. Tap to check again.",
   "powerTileDescChecking": "Checking the computer.",
-  "powerTileDescWakeFailed": "Wake failed. Open Delve."
+  "powerTileDescWakeFailed": "Wake failed. Open Delve.",
+  "notesTitle": "Notes",
+  "moreNotesSub": "Text and checklists, on the phone first",
+  "moreLineOpenTasks": "{count, plural, =1{1 open task} other{{count} open tasks}}",
+  "@moreLineOpenTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesSearchHint": "Search notes",
+  "notesSearchClose": "Close search",
+  "notesAll": "All",
+  "notesAllLabel": "All notes",
+  "notesChipLabel": "Folder {folder}",
+  "@notesChipLabel": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesPinned": "Pinned",
+  "notesOthers": "Others",
+  "notesNew": "New note",
+  "notesCardEmpty": "Empty note",
+  "notesCardMore": "{count} more",
+  "@notesCardMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesCardChecked": "{count} checked",
+  "@notesCardChecked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesAgentMark": "Delve · {time}",
+  "@notesAgentMark": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notesFoundIn": "{count} in {folder}",
+  "@notesFoundIn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesAllFolders": "All folders",
+  "notesNoResults": "Nothing matches",
+  "notesNoResultsIn": "Nothing in {folder} matches",
+  "@notesNoResultsIn": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesNoResultsBody": "‘{query}’ is not in any note.",
+  "@notesNoResultsBody": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "notesNoResultsBodyIn": "‘{query}’ is not in any note of this folder.",
+  "@notesNoResultsBodyIn": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "notesSearchAll": "Search all folders",
+  "notesEmptyTitle": "No notes yet",
+  "notesEmptyBody": "Notes live on this phone and sync with the computer. Tap + to write one, or hold Send in the assistant.",
+  "notesEmptyFolder": "Nothing in {folder}",
+  "@notesEmptyFolder": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesEmptyFolderNotes": "Tap + to add the first note.",
+  "notesEmptyFolderTasks": "Tap + to add the first task.",
+  "notesNewFolder": "New folder",
+  "notesFolderName": "Name",
+  "notesFolderType": "Type",
+  "notesKindNotes": "Notes",
+  "notesKindNotesBody": "Ordinary notes",
+  "notesKindChecklist": "Checklist",
+  "notesKindChecklistBody": "Every note is a task",
+  "notesCreate": "Create",
+  "notesPin": "Pin",
+  "notesUnpin": "Unpin",
+  "notesTitleHint": "Title",
+  "notesBodyHint": "Note",
+  "notesEdited": "Edited {time}",
+  "@notesEdited": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notesMissing": "This note isn't here any more.",
+  "notesTooLarge": "This note is too long – 100 KB at most."
 }

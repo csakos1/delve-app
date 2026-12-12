@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../api/models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../mirror/mirror_controller.dart';
+import '../../notes/note_text.dart';
 import '../../sync/connection_status.dart';
 import '../../terminal/desktop_clipboard.dart';
 import '../../theme/delve_theme.dart';
@@ -186,6 +187,25 @@ MoreLine? schedulesLine(
     l.moreLineActive(on.length),
     if (next != null) l.moreLineNext(clockTime(next, now)),
   ]);
+}
+
+/// Notes (J4a, `more.notesTile`): `24 notes · 3 open tasks` (open: a
+/// checklist folder's tasks not done, a notes folder's unchecked items);
+/// with nothing open the last changed note's name; with no note none (the
+/// description).
+MoreLine? notesLine(AppLocalizations l, NotesOverview? overview) {
+  if (overview == null || overview.notes == 0) return null;
+  if (overview.open > 0) {
+    return MoreLine(
+      '${l.settingsNotesCount(overview.notes)} · '
+      '${l.moreLineOpenTasks(overview.open)}',
+    );
+  }
+  return MoreLine(
+    overview.last.isEmpty
+        ? l.settingsNotesCount(overview.notes)
+        : overview.last,
+  );
 }
 
 /// Watches: `4 active`; something new: `2 new hits` (the last day's);

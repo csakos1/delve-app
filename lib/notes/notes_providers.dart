@@ -172,6 +172,10 @@ class NotesSyncController extends Notifier<NotesSyncState> {
 
   bool get _live => ref.read(connectionStatusProvider).value?.isLive ?? false;
 
+  /// Whether a sync can go now (the Notes page's pull): the socket is up
+  /// and the server has the notes.
+  bool get canSync => ref.mounted && _enabled && _live;
+
   /// The app came back to the front.
   void resumed() {
     unawaited(
