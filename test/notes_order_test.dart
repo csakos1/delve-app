@@ -10,7 +10,9 @@ import 'support/harness.dart';
 // J5a-fix2 (#110): a tick does not move a task – a Checklist folder's open
 // tasks go by when they were made, a card ticked in All keeps its place
 // while the page is open – and the quick-add row sits as far under the
-// chips as the cards do.
+// chips as the cards do. N1138: a ticked task travels to Done in one
+// motion (to its top when Done is open, into its row when closed), the
+// cards it leaves glide together, and an unticked one travels back.
 
 final DateTime t0 = DateTime.utc(2026, 12, 12, 9);
 
@@ -80,8 +82,11 @@ void main() {
     late String todo;
     late String sails;
     late String ropes;
+    late String base;
+    late String paint;
 
-    Future<TestEnv> openNotes(WidgetTester t) async {
+    /// [newer]: one more open task, the newest (left, first row).
+    Future<TestEnv> openNotes(WidgetTester t, {bool newer = false}) async {
       final env = await pumpDelve(
         t,
         before: (env) async {
@@ -92,8 +97,11 @@ void main() {
           await repo.createNote(folderId: lola, title: 'Háló');
           sails = await repo.createNote(folderId: todo, title: 'Vitorla');
           ropes = await repo.createNote(folderId: todo, title: 'Kötelek');
-          final done = await repo.createNote(folderId: todo, title: 'Alj');
-          await repo.editNote(done, done: true);
+          base = await repo.createNote(folderId: todo, title: 'Alj');
+          await repo.editNote(base, done: true);
+          if (newer) {
+            paint = await repo.createNote(folderId: todo, title: 'Festék');
+          }
           repo.dispose();
         },
       );
@@ -140,6 +148,76 @@ void main() {
       await t.tap(tick(sails));
       await t.pumpAndSettle();
       expect(t.getTopLeft(card(sails)), before);
+    });
+
+    Finder flight(String id) => find.byKey(Key('notes.flight.$id'));
+    double shown(WidgetTester t, String id) => t
+        .widget<Opacity>(
+          find.descendant(of: card(id), matching: find.byType(Opacity)).first,
+        )
+        .opacity;
+    String doneCount(WidgetTester t) =>
+        t.widget<Text>(find.byKey(const Key('notes.doneCount'))).data!;
+
+    testWidgets('N1138: Done closed – the task flies into its row, the cards '
+        'it leaves glide together', (t) async {
+      await openNotes(t, newer: true);
+      await t.tap(find.byKey(Key('notes.chip.$todo')));
+      await t.pumpAndSettle();
+      // the newest made first: Festék, Kötelek; Vitorla under Festék
+      final first = t.getTopLeft(card(paint));
+      final second = t.getTopLeft(card(ropes));
+      expect(second.dx, greaterThan(first.dx));
+      await t.tap(tick(paint));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump();
+      // on its way: off the grid, drawn over it
+      expect(flight(paint), findsOneWidget);
+      expect(card(paint), findsNothing);
+      await t.pump(const Duration(milliseconds: 50));
+      final mid = t.getTopLeft(card(ropes)).dx;
+      expect(mid, lessThan(second.dx));
+      expect(mid, greaterThan(first.dx));
+      await t.pumpAndSettle();
+      expect(flight(paint), findsNothing);
+      expect(t.getTopLeft(card(ropes)), first);
+      expect(doneCount(t), 'Done · 2');
+    });
+
+    testWidgets('N1138: Done open – the task lands at its top; unticked, it '
+        'flies back to its place', (t) async {
+      await openNotes(t, newer: true);
+      await t.tap(find.byKey(Key('notes.chip.$todo')));
+      await t.pumpAndSettle();
+      final first = t.getTopLeft(card(paint));
+      await t.tap(find.byKey(const Key('notes.done')));
+      await t.pumpAndSettle();
+      await t.tap(tick(paint));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump();
+      expect(flight(paint), findsOneWidget);
+      // its card waits at the top of Done, not shown until it lands
+      expect(shown(t, paint), 0);
+      await t.pumpAndSettle();
+      expect(flight(paint), findsNothing);
+      expect(shown(t, paint), 1);
+      final landed = t.getTopLeft(card(paint));
+      expect(landed.dx, first.dx);
+      expect(landed.dy, greaterThan(t.getTopLeft(card(sails)).dy));
+      expect(t.getTopLeft(card(base)).dx, greaterThan(landed.dx));
+      expect(doneCount(t), 'Done · 2');
+      // unticked in Done: back up, into its own place
+      await t.tap(tick(paint));
+      await t.pump();
+      await t.pump();
+      expect(flight(paint), findsOneWidget);
+      expect(shown(t, paint), 0);
+      await t.pumpAndSettle();
+      expect(flight(paint), findsNothing);
+      expect(t.getTopLeft(card(paint)), first);
+      expect(doneCount(t), 'Done · 1');
     });
 
     testWidgets('All: a ticked task keeps its card where it was', (t) async {

@@ -466,8 +466,11 @@ reached over Tailscale only.
   · Pin · Move · Delete · ⋮ (Select all, Duplicate); Delete and Move say so with an
   Undo; Back ends it. **Move to** is a sheet of the folders (the current one checked)
   with New folder at its end. A **Checklist folder** shows its notes as tasks (a round
-  check, a task's own items as “2/5”): a tick rests 400 ms and the task leaves for
-  “Done · N” under the open ones (a tap opens it; unticking brings one back); there the
+  check, a task's own items as “2/5”): a tick rests 400 ms, then the task travels in
+  one motion on the snappy spring – to the top of “Done · N” when it is open, into the
+  row (shrinking, fading) when it is closed – while the cards it leaves glide together
+  (the grid glides whenever it changes, but not while a search narrows it); unticked
+  in Done it travels back up to its place (a tap on the row opens Done); there the
   new-note button opens the quick-add row – Enter adds a task and stays open, an empty
   Enter or Back closes it. The open tasks go the newest made first, so a tick or an
   untick never moves a task (an unticked one comes back to its own place); in All a

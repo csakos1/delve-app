@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/notes.dart';
@@ -27,9 +28,11 @@ import '../widgets/rolling_text.dart';
 /// note grows out of it (as New watch's chat, H5b).
 const notesNewSource = 'notes.new';
 
-/// A task ticked in a Checklist folder: it rests ticked, then leaves for
-/// Done (2491.).
-enum _Tick { rest, leaving }
+/// A task ticked or unticked in a Checklist folder's view (2491.; #110,
+/// N1138): ticked, it rests in its place, then travels [down] – to the top
+/// of Done when Done is open, into the “Done · N” row when it is closed;
+/// unticked in Done it travels [up] to its place among the open ones.
+enum _Tick { rest, down, up }
 
 /// The Notes bar's ⋮.
 enum _NotesMenu { folders, trash, select }
@@ -46,8 +49,9 @@ enum _NotesMenu { folders, trash, select }
 /// press on a card, until the J5b's menu): the bar becomes × · “3
 /// selected” · Pin · Move · Delete · ⋮ (Select all, Duplicate); Back ends
 /// it. A Checklist folder shows its notes as tasks – a tick rests 400 ms,
-/// then the task leaves for “Done · N” under the open ones; its new-note
-/// button opens the quick-add row (Enter adds a task and stays open).
+/// then the task travels to “Done · N” under the open ones in one motion
+/// (N1138); its new-note button opens the quick-add row (Enter adds a task
+/// and stays open).
 ///
 /// The notes are the phone's (J3): everything here works with the computer
 /// off.
@@ -58,7 +62,8 @@ class NotesScreen extends ConsumerStatefulWidget {
   ConsumerState<NotesScreen> createState() => _NotesScreenState();
 }
 
-class _NotesScreenState extends ConsumerState<NotesScreen> {
+class _NotesScreenState extends ConsumerState<NotesScreen>
+    with TickerProviderStateMixin {
   /// The chip: a folder's id, null for All.
   String? _folder;
 
@@ -76,6 +81,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   bool _doneOpen = false;
   final _ticking = <String, _Tick>{};
   final _tickTimers = <String, Timer>{};
+
+  /// Where a task's card is in a Checklist folder's view: one key per grid
+  /// and task (a key never moves between grids); the Done row; the list.
+  final _slots = <String, GlobalKey>{};
+  final _doneRow = GlobalKey(debugLabel: 'notes.doneRow');
+  final _listArea = GlobalKey(debugLabel: 'notes.listArea');
+
+  /// The tasks on their way (N1138).
+  final _flights = <String, _TaskFlight>{};
 
   /// Tasks ticked or unticked on this page: the time of their change
   /// before – a tick changes the note, but its card keeps its place while
@@ -99,6 +113,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   void dispose() {
     for (final t in _tickTimers.values) {
       t.cancel();
+    }
+    for (final f in _flights.values) {
+      f.end();
     }
     _query.dispose();
     _focus.dispose();
@@ -152,11 +169,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     context.open(Routes.note(note.id), from: noteSource(note.id));
   }
 
-  void _select(String? folder) => setState(() {
-    _folder = folder;
-    _quickAdd = false;
-    _doneOpen = false;
-  });
+  void _select(String? folder) {
+    _landAll();
+    setState(() {
+      _folder = folder;
+      _quickAdd = false;
+      _doneOpen = false;
+    });
+  }
 
   /// The new-note button: a new note – in a Checklist folder the quick-add
   /// row instead.
@@ -313,37 +333,128 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
   // ---- a Checklist folder
 
-  /// A task's check: ticked, it rests, then (in its folder's view) leaves
-  /// for Done; unticked, it comes back at once.
+  /// A task's check. Ticked, it rests; then, in its folder's view, it
+  /// travels down to Done (N1138). Unticked while it rests, it stays;
+  /// unticked in Done, it travels up to its place; elsewhere (All, a
+  /// search) the card changes in its place.
   void _tick(NoteRow note, {required bool resting}) {
     final id = note.id;
-    final on = _ticking[id] == null && !note.done;
+    final tick = _ticking[id];
+    final on = tick == null && !note.done;
     _held.putIfAbsent(id, () => note.updatedAt);
     _tickTimers.remove(id)?.cancel();
     if (!on) {
       context.haptic(HapticRecipe.segment);
-      if (_ticking.remove(id) != null) setState(() {});
       unawaited(_repo.editNote(id, done: false));
+      if (tick == _Tick.rest) {
+        setState(() => _ticking.remove(id));
+      } else if (resting && note.done && tick == null) {
+        // from Done, up to its place among the open tasks
+        _travel(id, _Tick.up, from: _rectOf(_slot('done', id)));
+      }
       return;
     }
     context.haptic(HapticRecipe.confirm, strength: 0.5);
     unawaited(_repo.editNote(id, done: true));
     if (!resting) return;
-    final reduced = MediaQuery.disableAnimationsOf(context);
     setState(() => _ticking[id] = _Tick.rest);
     _tickTimers[id] = Timer(DelveNotes.checkedRest, () {
-      if (!mounted) return;
-      if (reduced) {
+      _tickTimers.remove(id);
+      if (!mounted || _ticking[id] != _Tick.rest) return;
+      final pinned = note.pinned ? 'pinned' : 'others';
+      _travel(id, _Tick.down, from: _rectOf(_slot(pinned, id)));
+    });
+  }
+
+  /// The key of a task's card in the grid [name].
+  GlobalKey _slot(String name, String id) => _slots.putIfAbsent(
+    '$name.$id',
+    () => GlobalKey(debugLabel: 'notes.slot.$name.$id'),
+  );
+
+  /// Where [key]'s box is on the screen (null: not shown).
+  static Rect? _rectOf(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// The task [id] goes [way]: its card leaves its grid (the others close
+  /// up, N1129) and flies from [from] – to its new card (hidden until it
+  /// lands), or into the closed “Done · N” row. With reduced motion, off
+  /// screen or nowhere to go: there at once.
+  void _travel(String id, _Tick way, {required Rect? from}) {
+    _flights.remove(id)?.end();
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (reduced || from == null) {
+      setState(() => _ticking.remove(id));
+      return;
+    }
+    final intoRow = way == _Tick.down && !_doneOpen;
+    setState(() => _ticking[id] = way);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _ticking[id] != way) return;
+      final area = _rectOf(_listArea);
+      final overlay = Overlay.maybeOf(context);
+      final note = (ref.read(liveNotesProvider).value ?? const <NoteRow>[])
+          .where((n) => n.id == id)
+          .firstOrNull;
+      Rect? to() {
+        if (intoRow) return _rectOf(_doneRow);
+        final pinned = note?.pinned ?? false;
+        return _rectOf(
+          _slot(
+            way == _Tick.down ? 'done' : (pinned ? 'pinned' : 'others'),
+            id,
+          ),
+        );
+      }
+
+      final first = to();
+      if (area == null ||
+          overlay == null ||
+          note == null ||
+          first == null ||
+          !area.overlaps(from) ||
+          !area.overlaps(first)) {
         setState(() => _ticking.remove(id));
-        _tickTimers.remove(id);
         return;
       }
-      setState(() => _ticking[id] = _Tick.leaving);
-      _tickTimers[id] = Timer(DelveNotes.taskLeave, () {
-        _tickTimers.remove(id);
-        if (mounted) setState(() => _ticking.remove(id));
-      });
+      _flights[id] = _TaskFlight(
+        vsync: this,
+        overlay: overlay,
+        clip: area,
+        from: from,
+        target: to,
+        intoRow: intoRow,
+        child: NoteTaskCard(
+          key: Key('notes.flight.$id'),
+          note: note,
+          now: DateTime.now(),
+          done: way == _Tick.down,
+          onTap: () {},
+        ),
+        onLanded: () {
+          _flights.remove(id);
+          if (mounted && _ticking[id] == way) {
+            setState(() => _ticking.remove(id));
+          }
+        },
+      );
     });
+  }
+
+  /// Every task on its way is there at once (the view changes).
+  void _landAll() {
+    for (final f in _flights.values) {
+      f.end();
+    }
+    _flights.clear();
+    for (final t in _tickTimers.values) {
+      t.cancel();
+    }
+    _tickTimers.clear();
+    _ticking.clear();
   }
 
   Future<void> _addTask(String folder) async {
@@ -394,11 +505,16 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             folders: byId,
             held: _held,
           );
+    // resting and on the way up: with the open ones; on the way down: in
+    // Done (its card hidden until it lands)
     final taskList = notes != null && taskFolder != null
         ? taskSections(
             notes,
             folder: taskFolder.id,
-            ticking: _ticking.keys.toSet(),
+            ticking: {
+              for (final e in _ticking.entries)
+                if (e.value != _Tick.down) e.key,
+            },
           )
         : const TaskSections();
     final shown = tasks
@@ -413,7 +529,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final now = DateTime.now();
 
-    Widget card(NoteRow n) {
+    Widget card(NoteRow n, String place) {
       final selected = _selecting ? _selected.contains(n.id) : null;
       final Widget c;
       if (NoteKind.of(byId[n.folderId]?.kind) == NoteKind.checklist) {
@@ -423,15 +539,23 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           now: now,
           words: words,
           selected: selected,
-          done: tick != null ? true : null,
+          done: switch (tick) {
+            _Tick.rest || _Tick.down => true,
+            _Tick.up => false,
+            null => null,
+          },
           onTick: _selecting ? null : () => _tick(n, resting: tasks),
           onTap: () => _tap(n),
           onLongPress: () => _hold(n),
         );
-        if (tick == _Tick.leaving) {
+        if (tasks) {
+          // its place while it flies: kept, not shown (N1138)
+          final away =
+              (tick == _Tick.down && place == 'done') ||
+              (tick == _Tick.up && place != 'done');
           return KeyedSubtree(
             key: ValueKey('note.${n.id}'),
-            child: _Leaving(child: c),
+            child: _TaskSlot(key: _slot(place, n.id), hidden: away, child: c),
           );
         }
       } else {
@@ -454,7 +578,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         columns: DelveNotes.gridColumns,
         gap: DelveNotes.gridGap,
         spacing: DelveNotes.gridGap,
-        children: [for (final n in list) card(n)],
+        // the cards glide as the grid changes; not while the search
+        // narrows it down (N1129, N1138)
+        glide: !searching,
+        children: [for (final n in list) card(n, name)],
       ),
     );
     Widget label(String text, String name) => Padding(
@@ -591,6 +718,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         if (taskList.done.isNotEmpty) {
           children.add(
             _DoneRow(
+              key: _doneRow,
               count: taskList.done.length,
               open: _doneOpen,
               onTap: () => setState(() => _doneOpen = !_doneOpen),
@@ -693,23 +821,27 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         body: Stack(
           children: [
             Positioned.fill(
-              child: DelveRefresh(
-                onRefresh: _pull,
-                items: () =>
-                    ref.read(liveNotesProvider).value?.map((n) => n.id) ??
-                    const <String>[],
-                child: ListView(
-                  key: const Key('notes.list'),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  // clear of the new-note button
-                  padding: EdgeInsets.only(
-                    bottom:
-                        DelveNotes.fab +
-                        DelveNotes.fabBottom +
-                        DelveTokens.space4 +
-                        bottom,
+              // the list's box: a flying task stays inside it (N1138)
+              child: KeyedSubtree(
+                key: _listArea,
+                child: DelveRefresh(
+                  onRefresh: _pull,
+                  items: () =>
+                      ref.read(liveNotesProvider).value?.map((n) => n.id) ??
+                      const <String>[],
+                  child: ListView(
+                    key: const Key('notes.list'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    // clear of the new-note button
+                    padding: EdgeInsets.only(
+                      bottom:
+                          DelveNotes.fab +
+                          DelveNotes.fabBottom +
+                          DelveTokens.space4 +
+                          bottom,
+                    ),
+                    children: children,
                   ),
-                  children: children,
                 ),
               ),
             ),
@@ -835,32 +967,153 @@ class _SelectionBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// A ticked task leaving for Done: it slides out and fades in the first
-/// 45 % of [DelveNotes.taskLeave].
-class _Leaving extends StatelessWidget {
-  const _Leaving({required this.child});
+/// A task's card in a Checklist folder's view; [hidden] while it flies –
+/// its place kept, nothing to see or touch (N1138).
+class _TaskSlot extends StatelessWidget {
+  const _TaskSlot({super.key, required this.hidden, required this.child});
 
+  final bool hidden;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: DelveNotes.taskLeave,
-    builder: (context, t, child) {
-      final out = Curves.easeIn.transform((t / 0.45).clamp(0.0, 1.0));
-      return Opacity(
-        opacity: 1 - out,
-        child: Transform.translate(offset: Offset(24 * out, 0), child: child),
-      );
-    },
-    child: child,
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: hidden,
+    child: Opacity(opacity: hidden ? 0 : 1, child: child),
   );
+}
+
+/// A task card on its way (#110, N1138; the editor's (d)): drawn over the
+/// page, clipped to the list, from where it was to where it goes – read
+/// again every frame, as the grids glide under it – on the `snappy`
+/// spring. Into the closed “Done · N” row it shrinks to [_rowScale] and
+/// fades from 40 % of the way. When it lands, [onLanded] shows its card.
+class _TaskFlight {
+  _TaskFlight({
+    required TickerProvider vsync,
+    required OverlayState overlay,
+    required Rect clip,
+    required Rect from,
+    required Rect? Function() target,
+    required bool intoRow,
+    required Widget child,
+    required VoidCallback onLanded,
+  }) : _overlay = overlay,
+       _clip = clip,
+       _from = from,
+       _target = target,
+       _intoRow = intoRow,
+       _child = child,
+       _onLanded = onLanded {
+    _to = _target() ?? _from;
+    _entry = OverlayEntry(builder: _build);
+    _overlay.insert(_entry);
+    _run = AnimationController.unbounded(vsync: vsync)
+      ..addListener(_entry.markNeedsBuild)
+      // landed: out of the ticker's call, before this frame is built – the
+      // card shows as the flight goes
+      ..addStatusListener((s) {
+        if (s == AnimationStatus.completed) scheduleMicrotask(_land);
+      });
+    unawaited(_run.animateWith(SpringSimulation(DelveMotion.snappy, 0, 1, 0)));
+  }
+
+  /// The card's size in the row's place: a dot of it.
+  static const double _rowScale = 0.4;
+
+  final OverlayState _overlay;
+  final Rect _clip;
+  final Rect _from;
+  final Rect? Function() _target;
+  final bool _intoRow;
+  final Widget _child;
+  final VoidCallback _onLanded;
+  late Rect _to;
+  late final OverlayEntry _entry;
+  late final AnimationController _run;
+  bool _over = false;
+
+  Rect _local(RenderBox box, Rect r) => Rect.fromPoints(
+    box.globalToLocal(r.topLeft),
+    box.globalToLocal(r.bottomRight),
+  );
+
+  Widget _build(BuildContext context) {
+    final box = _overlay.context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return const SizedBox.shrink();
+    _to = _target() ?? _to;
+    final t = _run.value;
+    final Offset at;
+    final double scale;
+    final double opacity;
+    if (_intoRow) {
+      // to the row's start: the chevron and the count
+      final end = Offset(
+        _to.left + DelveTokens.space4,
+        _to.center.dy - _from.height * _rowScale / 2,
+      );
+      at = Offset.lerp(_from.topLeft, end, t)!;
+      scale = 1.0 + (_rowScale - 1.0) * t.clamp(0.0, 1.0);
+      opacity = (1 - (t - 0.4) / 0.6).clamp(0.0, 1.0);
+    } else {
+      at = Offset.lerp(_from.topLeft, _to.topLeft, t)!;
+      scale = _from.width > 0
+          ? 1.0 + (_to.width / _from.width - 1.0) * t.clamp(0.0, 1.0)
+          : 1.0;
+      opacity = 1.0;
+    }
+    final clip = _local(box, _clip);
+    final from = _local(box, at & _from.size);
+    return Positioned.fromRect(
+      rect: clip,
+      child: IgnorePointer(
+        child: ClipRect(
+          child: Stack(
+            children: [
+              Positioned(
+                left: from.left - clip.left,
+                top: from.top - clip.top,
+                width: _from.width,
+                height: _from.height,
+                child: Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.topLeft,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: _child,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _land() {
+    if (_over) return;
+    end();
+    _onLanded();
+  }
+
+  /// Gone at once (it landed, or the page goes).
+  void end() {
+    if (_over) return;
+    _over = true;
+    _entry.remove();
+    _entry.dispose();
+    _run.dispose();
+  }
 }
 
 /// “Done · 3” under the open tasks (44 dp): `chevron_right` (closed) or
 /// `expand_more` (open) 20 + the count (labelLarge 13 / 18, `text-muted`).
 class _DoneRow extends StatelessWidget {
   const _DoneRow({
+    super.key,
     required this.count,
     required this.open,
     required this.onTap,
