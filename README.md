@@ -401,7 +401,9 @@ reached over Tailscale only.
   and saves it as one JSON value in home_widget's storage (`power.tile`); the native
   provider only draws it (`android/…/PowerWidget.kt`, `res/layout/widget_power_1x1.xml`).
   Who draws: the app's own state while it is in front (`powerWidgetSinkProvider`); a tap,
-  in home_widget's background isolate; workmanager's 15-minute check (`delve.power`) and,
+  as a workmanager task of its own (`delve.power.tap`, enqueued by `PowerWidgetTap.kt` with
+  the tap's time; the worker keeps the process until Dart is done); workmanager's 15-minute
+  check (`delve.power`) and,
   while it starts or shuts down, a check every 30 s (`delve.power.soon`); the power push
   (`system` / `power`: Shutting down at once) and the boot push. Away from the app the
   state comes from the waking device's probe and whether the server answers

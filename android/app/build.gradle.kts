@@ -76,4 +76,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // the widget's tap (PowerWidgetTap.kt) enqueues workmanager's worker; the
+    // version both home_widget and workmanager use
+    implementation("androidx.work:work-runtime:2.11.2")
 }

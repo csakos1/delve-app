@@ -24,10 +24,11 @@ import 'power.dart';
 //
 // - the app, while it is in front: its own state (PowerController → the
 //   sink set in main.dart);
-// - a tap, in home_widget's background isolate ([powerWidgetTap]);
-// - workmanager's isolate: the 15-minute check and the checks soon after a
-//   wake or a power-off, until the computer is up or down
-//   ([powerWidgetWork]);
+// - workmanager's isolate ([powerWidgetWork]): a tap (android
+//   PowerWidgetTap.kt enqueues it, [powerWidgetTap]), the 15-minute check
+//   and the checks soon after a wake or a power-off, until the computer is
+//   up or down. Each tap is its own isolate; what they share is the widget's
+//   storage (an armed Off, its time).
 // - a push ([powerWidgetOnPush]): going down, booted.
 //
 // Away from the app the state comes from the waking device's probe and
@@ -50,6 +51,33 @@ const String _kWakeFailedAt = 'power.wakeFailedAt';
 
 const String _kTask = 'delve.power';
 const String _kSoon = 'delve.power.soon';
+
+/// A tap's task (android PowerWidgetTap.kt): its input is the tap's Uri
+/// (`uri`) and when it came (`at`, epoch ms).
+const String kPowerTapTask = 'delve.power.tap';
+
+/// A tap as workmanager hands it over: the tile's Uri and when the finger
+/// came down (the engine starts a moment later). Null: not a tap.
+({Uri? uri, DateTime? at})? powerTapOf(
+  String task,
+  Map<String, dynamic>? input,
+) {
+  if (task != kPowerTapTask) return null;
+  final uri = input?['uri'];
+  final at = input?['at'];
+  return (
+    uri: uri is String ? Uri.tryParse(uri) : null,
+    at: at is int && at > 0 ? DateTime.fromMillisecondsSinceEpoch(at) : null,
+  );
+}
+
+/// The seconds an Off armed at [at] still shows at [now] ("Again · 4" … 1);
+/// 0 once the 4 s are over.
+int armedLeft(DateTime at, DateTime now) {
+  final left = DelvePower.tileArmed - now.difference(at);
+  if (left <= Duration.zero) return 0;
+  return (left.inMilliseconds / 1000).ceil().clamp(1, 4);
+}
 
 /// The probe's and the server's timeouts away from the app.
 const Duration kPowerWidgetTimeout = Duration(seconds: 5);
@@ -495,13 +523,17 @@ Future<void> _until(DateTime at) async {
   if (wait > Duration.zero) await Future<void>.delayed(wait);
 }
 
-/// Off tapped: "Again · 4" counting down; a second tap within 4 s powers
-/// off ([_off]). Whether a run would end comes from the server meanwhile.
-Future<void> _arm() async {
-  final at = DateTime.now();
+/// Off tapped at [tapped]: "Again · 4" counting down from the tap; a second
+/// tap within 4 s powers off ([_off]). Whether a run would end comes from
+/// the server meanwhile.
+Future<void> _arm(DateTime? tapped) async {
+  final now = DateTime.now();
+  final at = tapped == null || tapped.isAfter(now) ? now : tapped;
+  final first = armedLeft(at, now);
+  if (first == 0) return; // the engine took longer than the window
   await _setTime(_kArmedAt, at);
   await HomeWidget.saveWidgetData<String>(_kArmedRuns, '0');
-  await _draw(const PowerTile(PowerTileKind.armed, left: 4));
+  await _draw(PowerTile(PowerTileKind.armed, left: first));
   var stopsRun = false;
   final creds = await SecureCredentialStore().read();
   unawaited(
@@ -510,17 +542,12 @@ Future<void> _arm() async {
       if (!await _stillArmed(at)) return;
       stopsRun = true;
       await HomeWidget.saveWidgetData<String>(_kArmedRuns, '1');
-      final left = DelvePower.tileArmed - DateTime.now().difference(at);
-      await _draw(
-        PowerTile(
-          PowerTileKind.armed,
-          left: (left.inMilliseconds / 1000).ceil().clamp(1, 4),
-          stopsRun: true,
-        ),
-      );
+      final left = armedLeft(at, DateTime.now());
+      if (left == 0) return;
+      await _draw(PowerTile(PowerTileKind.armed, left: left, stopsRun: true));
     }),
   );
-  for (var left = 3; left >= 1; left--) {
+  for (var left = first - 1; left >= 1; left--) {
     await _until(at.add(Duration(seconds: 4 - left)));
     if (!await _stillArmed(at)) return;
     await _draw(PowerTile(PowerTileKind.armed, left: left, stopsRun: stopsRun));
@@ -531,12 +558,13 @@ Future<void> _arm() async {
   await _draw(const PowerTile(PowerTileKind.turnOff));
 }
 
-/// The armed tile tapped: powers off (`force` when a run would end). Later
-/// than 4 s it arms again.
-Future<void> _off() async {
+/// The armed tile tapped at [tapped]: powers off (`force` when a run would
+/// end). Later than 4 s after the first tap it arms again.
+Future<void> _off(DateTime? tapped) async {
   final memory = await _memory();
   final armed = memory.armedAt;
-  if (!_within(DateTime.now(), armed, DelvePower.tileArmed)) return _arm();
+  final at = tapped ?? DateTime.now();
+  if (!_within(at, armed, DelvePower.tileArmed)) return _arm(tapped);
   await _setTime(_kArmedAt, null); // the countdown stops
   await _draw(const PowerTile(PowerTileKind.shuttingDown));
   final creds = await SecureCredentialStore().read();
@@ -568,13 +596,12 @@ Future<void> _off() async {
 
 // --- the entry points ------------------------------------------------------
 
-/// At the start of the app (the main app only): the tap's entry point, the
-/// 15-minute check, and a fresh tile. Android only – elsewhere it does
+/// At the start of the app (the main app only): workmanager's entry point
+/// (the taps and the checks), the 15-minute check, and a fresh tile. Android only – elsewhere it does
 /// nothing.
 Future<void> setUpPowerWidget() async {
   if (defaultTargetPlatform != TargetPlatform.android) return;
   try {
-    await HomeWidget.registerInteractivityCallback(powerWidgetTap);
     await Workmanager().initialize(powerWidgetWork);
     await Workmanager().registerPeriodicTask(
       _kTask,
@@ -589,17 +616,17 @@ Future<void> setUpPowerWidget() async {
   }
 }
 
-/// A tap on the tile, in home_widget's background isolate.
-@pragma('vm:entry-point')
-Future<void> powerWidgetTap(Uri? uri) async {
+/// A tap on the tile ([at]: when the finger came down), in workmanager's
+/// isolate.
+Future<void> powerWidgetTap(Uri? uri, {DateTime? at}) async {
   try {
     switch (uri?.path) {
       case '/wake':
         await _wake();
       case '/arm':
-        await _arm();
+        await _arm(at);
       case '/off':
-        await _off();
+        await _off(at);
       default: // check, and the tiles of older builds
         await _refresh(checking: true);
     }
@@ -608,10 +635,15 @@ Future<void> powerWidgetTap(Uri? uri) async {
   }
 }
 
-/// workmanager's isolate: the 15-minute check and the soon ones.
+/// workmanager's isolate: a tap, the 15-minute check and the soon ones.
+/// Done when Dart is done – the worker keeps the process until then.
 @pragma('vm:entry-point')
 void powerWidgetWork() {
   Workmanager().executeTask((task, input) async {
+    if (powerTapOf(task, input) case final tap?) {
+      await powerWidgetTap(tap.uri, at: tap.at);
+      return true;
+    }
     try {
       await _refresh();
     } on Object catch (e) {

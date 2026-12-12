@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONException
@@ -18,8 +17,8 @@ import org.json.JSONObject
  * "Power tile"). Dart (lib/app/power_widget.dart) works out the tile and
  * saves it as one JSON value, `power.tile` (kind, label, desc, tap, since,
  * small); this only draws it. One layout, the states swapped; nothing moves.
- * A tap is a Uri: `delve://power/…` runs Dart in a background isolate
- * through home_widget's receiver, `delve://open/…` opens the app on a page.
+ * A tap is a Uri: `delve://power/…` runs Dart in workmanager's background
+ * isolate ([PowerWidgetTap]), `delve://open/…` opens the app on a page.
  */
 class PowerWidget : HomeWidgetProvider() {
     override fun onUpdate(
@@ -102,7 +101,7 @@ class PowerWidget : HomeWidgetProvider() {
                 val intent = if (uri.host == "open") {
                     HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, uri)
                 } else {
-                    HomeWidgetBackgroundIntent.getBroadcast(context, uri)
+                    PowerWidgetTap.pendingIntent(context, uri)
                 }
                 v.setOnClickPendingIntent(root, intent)
             }

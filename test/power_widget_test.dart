@@ -386,6 +386,40 @@ void main() {
     });
   });
 
+  group('a tap, as workmanager hands it over (W2d-fix)', () {
+    test('the tap task carries the Uri and when the finger came down', () {
+      final at = t0.millisecondsSinceEpoch;
+      final tap = powerTapOf(kPowerTapTask, {
+        'uri': 'delve://power/arm',
+        'at': at,
+      })!;
+      expect(tap.uri, PowerTileTap.arm);
+      expect(tap.at, t0);
+    });
+
+    test('the checks are not taps; a broken input still is one', () {
+      expect(powerTapOf('delve.power', null), isNull);
+      expect(
+        powerTapOf('delve.power.soon', {'uri': 'delve://power/off'}),
+        isNull,
+      );
+      final bare = powerTapOf(kPowerTapTask, null)!;
+      expect((bare.uri, bare.at), (null, null));
+      final odd = powerTapOf(kPowerTapTask, {'uri': 7, 'at': 'soon'})!;
+      expect((odd.uri, odd.at), (null, null));
+    });
+
+    test('"Again" counts from the tap, not from when Dart started', () {
+      expect(armedLeft(t0, t0), 4);
+      expect(armedLeft(t0, t0.add(const Duration(milliseconds: 1200))), 3);
+      expect(armedLeft(t0, t0.add(const Duration(milliseconds: 3999))), 1);
+      expect(armedLeft(t0, t0.add(const Duration(seconds: 4))), 0);
+      expect(armedLeft(t0, t0.add(const Duration(seconds: 9))), 0);
+      // a clock that went back: still the whole window
+      expect(armedLeft(t0, t0.subtract(const Duration(seconds: 2))), 4);
+    });
+  });
+
   group('the power push (API 34)', () {
     Map<String, Object?> data({String state = 'down', String inS = '10'}) => {
       'kind': 'system',
