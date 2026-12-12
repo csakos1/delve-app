@@ -35,6 +35,19 @@ abstract final class DelveNotes {
   static const double quickAddTop = DelveTokens.space3;
   static const double quickAddRing = 26;
 
+  // A sideways swipe on the notes (J5b-3, N1139; values set here – the DS
+  // has no swipe): the next folder's page this far from the chosen one;
+  // let go past this share of the width, or flung faster than this (dp/s),
+  // it goes over; past the first or the last chip a rubber band of this
+  // stiffness (the iOS one: f(x) = (1 − 1 / (x · c / w + 1)) · w).
+  static const double swipeGap = 16;
+  static const double swipeCommit = 0.33;
+  static const double swipeFling = 400;
+  static const double swipeRubber = 0.55;
+
+  /// The chip row keeps a chip it reveals this far from the edges.
+  static const double chipReveal = 16;
+
   // The folders (J4b): the manager's rows, the Move to sheet's rows.
   static const double managerRow = 56;
   static const double moveRow = 52;

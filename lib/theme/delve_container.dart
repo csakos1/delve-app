@@ -38,11 +38,17 @@ class ContainerSource extends SingleChildRenderObjectWidget {
     required this.radius,
     required this.color,
     this.border,
+    this.enabled = true,
     super.child,
   });
 
   /// What it is (`more.system`): a page opened from it finds it by this.
   final String id;
+
+  /// Off: it does not report itself – a copy of a source drawn for a moment
+  /// (a neighbouring Notes folder's card while a swipe moves, J5b-3) must
+  /// not take the place of the real one.
+  final bool enabled;
 
   /// Its corners: the window starts with them.
   final double radius;
@@ -108,13 +114,19 @@ class ContainerSource extends SingleChildRenderObjectWidget {
   }
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSource(id: id, radius: radius, color: color, border: border);
+  RenderObject createRenderObject(BuildContext context) => _RenderSource(
+    id: id,
+    radius: radius,
+    color: color,
+    border: border,
+    enabled: enabled,
+  );
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderSource)
       ..id = id
+      ..enabled = enabled
       ..radius = radius
       ..color = color
       ..border = border;
@@ -127,13 +139,23 @@ class _RenderSource extends RenderProxyBox {
     required this.radius,
     required this.color,
     this.border,
-  }) : _id = id;
+    bool enabled = true,
+  }) : _id = id,
+       _enabled = enabled;
 
   String _id;
   set id(String value) {
     if (value == _id) return;
     if (attached) _leave();
     _id = value;
+    if (attached) _enter();
+  }
+
+  bool _enabled;
+  set enabled(bool value) {
+    if (value == _enabled) return;
+    if (attached) _leave();
+    _enabled = value;
     if (attached) _enter();
   }
 
@@ -147,7 +169,9 @@ class _RenderSource extends RenderProxyBox {
   /// Its icon (H5a-8, a file's tile), if it has one.
   _RenderTitle? _glyph;
 
-  void _enter() => ContainerSource._shown[_id] = this;
+  void _enter() {
+    if (_enabled) ContainerSource._shown[_id] = this;
+  }
 
   void _leave() {
     if (ContainerSource._shown[_id] == this) {

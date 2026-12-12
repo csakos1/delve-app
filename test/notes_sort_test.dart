@@ -233,12 +233,18 @@ void main() {
       expect(card(paint), findsOneWidget);
     });
 
-    testWidgets('a long press starts Select with its card; Pin pins them all', (
-      t,
-    ) async {
-      final env = await openNotes(t);
-      await t.longPress(card(net));
+    // J5b-3: a long press opens the card's menu; its Select starts Select
+    // mode with that card
+    Future<void> selectFromMenu(WidgetTester t, String id) async {
+      await t.longPress(card(id));
       await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('notePress.select')));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets("Select from a card's menu; Pin pins them all", (t) async {
+      final env = await openNotes(t);
+      await selectFromMenu(t, net);
       expect(count(t), '1 selected');
       await t.tap(card(paint));
       await t.pumpAndSettle();
@@ -248,8 +254,7 @@ void main() {
       final b = await t.runAsync(() => env.notes.note(paint));
       expect((a!.pinned, b!.pinned), (true, true));
       // Back ends Select mode, it does not leave the page
-      await t.longPress(card(net));
-      await t.pumpAndSettle();
+      await selectFromMenu(t, net);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(find.byKey(const Key('notes.selectBar')), findsNothing);

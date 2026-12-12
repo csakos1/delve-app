@@ -88,11 +88,15 @@ class NoteCard extends StatelessWidget {
     this.selected,
     this.dimmed = false,
     this.foot,
+    this.source = true,
   });
 
   final NoteRow note;
   final VoidCallback onTap;
   final DateTime now;
+
+  /// It is what the editor grows out of ([NoteCardShell.source]).
+  final bool source;
 
   /// The search's words, folded (none: no search).
   final List<String> words;
@@ -276,6 +280,7 @@ class NoteCard extends StatelessWidget {
       onLongPress: onLongPress,
       selected: selected,
       dimmed: dimmed,
+      source: source,
       padding: DelveNotes.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,11 +308,15 @@ class NoteTaskCard extends StatelessWidget {
     this.selected,
     this.dimmed = false,
     this.foot,
+    this.source = true,
   });
 
   final NoteRow note;
   final VoidCallback onTap;
   final DateTime now;
+
+  /// It is what the editor grows out of ([NoteCardShell.source]).
+  final bool source;
 
   /// The check (null: it cannot be ticked here – Select mode, the Trash).
   final VoidCallback? onTick;
@@ -343,6 +352,7 @@ class NoteTaskCard extends StatelessWidget {
       selected: selected,
       dimmed: dimmed,
       inner: onTick != null,
+      source: source,
       padding: DelveNotes.taskPadding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -490,6 +500,7 @@ class NoteCardShell extends StatelessWidget {
     this.selected,
     this.dimmed = false,
     this.inner = false,
+    this.source = true,
   });
 
   final NoteRow note;
@@ -499,6 +510,11 @@ class NoteCardShell extends StatelessWidget {
   final Widget child;
   final bool? selected;
   final bool dimmed;
+
+  /// It is its note's [ContainerSource] (the editor grows out of it). Off
+  /// on a neighbouring folder's page drawn while a swipe moves (J5b-3):
+  /// the same note's card on the chosen page is the one.
+  final bool source;
 
   /// Something inside has its own action (a task's check): it stays
   /// reachable; otherwise the card is one button.
@@ -534,6 +550,7 @@ class NoteCardShell extends StatelessWidget {
         : null;
     return ContainerSource(
       id: noteSource(note.id),
+      enabled: source,
       radius: DelveNotes.cardRadius,
       color: on ? cs.primaryContainer : cs.surface,
       border: outline,

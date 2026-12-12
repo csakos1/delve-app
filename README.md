@@ -462,7 +462,7 @@ reached over Tailscale only.
   Rename, Change to Checklist / Notes, Delete – a deleted folder's notes go to the
   default one, which can be renamed but not deleted), **Trash** (the cards dimmed with
   their days left; a tap: Restore or Delete for good; **Empty** asks first) and
-  **Select** (also a long press on a card, for now): the bar turns into × · “3 selected”
+  **Select** (also from a card's menu): the bar turns into × · “3 selected”
   · Pin · Move · Delete · ⋮ (Select all, Duplicate); Delete and Move say so with an
   Undo; Back ends it. **Move to** is a sheet of the folders (the current one checked)
   with New folder at its end. A **Checklist folder** shows its notes as tasks (a round
@@ -478,6 +478,24 @@ reached over Tailscale only.
   untick never moves a task (an unticked one comes back to its own place); in All a
   ticked card keeps its place while the page is open. The quick-add row stands as far
   under the chips as the cards (12 dp; the DS has 6).
+- The Notes page's gestures (J5b-3): a **long press on a card** lifts it and docks its
+  menu over it (M2 · B, `lib/ui/widgets/note_press.dart`, as a chat message's: the
+  charge from 100 ms, the card giving toward 0.955, at 450 ms `fire` – `surface-2` under
+  it, `elevation-1`, 1.02 – and the menu 8 dp above it, else below, at the card's outer
+  edge): **Move to…** · **Pin** / Unpin · **Duplicate** · **Select** (Select mode with
+  that card) · **Delete** (with an Undo). In Select mode a long press toggles, as a tap
+  does. A **sideways swipe** on the notes goes to the next or the previous chip
+  (`lib/ui/widgets/folder_pages.dart`): the page follows the finger with the
+  neighbouring folder's page coming in beside it (16 dp apart); let go past a third of
+  the width, or flung, it goes over on the snappy spring (`segment`), otherwise it
+  springs back; past All or the last folder a rubber band (`edge` once). Not under the
+  chips or the search, not from the screen's back-gesture edges, not while searching,
+  in Select mode or with the quick-add row open. The chips' selection is one **fill**
+  that swims from chip to chip on the bouncy spring (`accent-container`, its place and
+  width between the two chips it is on; each chip's outline and colours follow it, as
+  the bottom bar's capsule) – it follows the finger during a swipe and swims for a tap
+  too; the chip row scrolls to keep the chosen chip in view. Reduced motion: nothing
+  follows the finger, the page and the fill change at once; the haptics stay.
 - The note editor (J5a, `NoteBlocksEditor`): the body as blocks – text and checklist
   items (`lib/notes/note_blocks.dart` reads and writes the Markdown subset: the open part
   in order, then the checked items). Enter in an item makes the next one, Enter in an

@@ -1343,6 +1343,11 @@ class ChatsFilterChips extends StatelessWidget {
 /// A filter chip (design 02a / 24): h 32, radius 8; on = primaryContainer
 /// fill, no check – a chip with an icon fills it (FILL 1), as the Chats
 /// kind switch does. Also the News page's chips (26) and the Timeline's.
+///
+/// [emphasis] (J5b-3, N1140): the row draws one fill behind its chips that
+/// swims from chip to chip – this chip draws none of its own; its outline
+/// fades and its colours turn by how much of the fill is on it (0 – 1).
+/// [selected] still says what is chosen (semantics).
 class DelveFilterChip extends StatelessWidget {
   const DelveFilterChip({
     super.key,
@@ -1352,6 +1357,7 @@ class DelveFilterChip extends StatelessWidget {
     required this.semantics,
     required this.onTap,
     this.dot,
+    this.emphasis,
   });
 
   final bool selected;
@@ -1364,10 +1370,20 @@ class DelveFilterChip extends StatelessWidget {
   /// off.
   final Color? dot;
 
+  /// How much of the row's shared fill is on it; null: it draws its own.
+  final double? emphasis;
+
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
-    final fg = selected ? cs.onPrimaryContainer : cs.onSurfaceVariant;
+    final shared = emphasis != null;
+    final on = (emphasis ?? (selected ? 1.0 : 0.0)).clamp(0.0, 1.0);
+    final fg = shared
+        ? Color.lerp(cs.onSurfaceVariant, cs.onPrimaryContainer, on)!
+        : (selected ? cs.onPrimaryContainer : cs.onSurfaceVariant);
+    final text = shared
+        ? Color.lerp(cs.onSurface, cs.onPrimaryContainer, on)!
+        : (selected ? fg : cs.onSurface);
     final lead = icon;
     final dotColor = lead == null ? dot : null;
     // the desktop (design 27 “Density”): 26 high, padding 0 / 10
@@ -1379,10 +1395,16 @@ class DelveFilterChip extends StatelessWidget {
       label: semantics,
       excludeSemantics: true,
       child: Material(
-        color: selected ? cs.primaryContainer : Colors.transparent,
+        color: selected && !shared ? cs.primaryContainer : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(DelveTokens.rsm),
-          side: selected
+          side: shared
+              ? BorderSide(
+                  color: cs.outlineVariant.withValues(
+                    alpha: cs.outlineVariant.a * (1 - on),
+                  ),
+                )
+              : selected
               ? BorderSide.none
               : BorderSide(color: cs.outlineVariant),
         ),
@@ -1411,7 +1433,7 @@ class DelveFilterChip extends StatelessWidget {
                     SymbolIcon(
                       lead,
                       size: desktop ? 15 : 18,
-                      filled: selected,
+                      filled: shared ? on >= 0.5 : selected,
                       color: fg,
                     ),
                     SizedBox(width: desktop ? 6 : DelveTokens.space2),
@@ -1432,7 +1454,7 @@ class DelveFilterChip extends StatelessWidget {
                         (desktop
                                 ? DelveDesktopText.control
                                 : context.text.labelLarge!)
-                            .copyWith(color: selected ? fg : cs.onSurface),
+                            .copyWith(color: text),
                   ),
                 ],
               ),

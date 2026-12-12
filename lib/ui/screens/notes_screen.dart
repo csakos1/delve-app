@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/notes.dart';
@@ -17,8 +19,10 @@ import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
 import '../general/general_widgets.dart' show DelveFilterChip;
 import '../widgets/delve_refresh.dart';
+import '../widgets/folder_pages.dart';
 import '../widgets/note_card.dart';
 import '../widgets/note_flight.dart';
+import '../widgets/note_press.dart';
 import '../widgets/notes_masonry.dart';
 import '../widgets/notes_sheets.dart';
 import '../widgets/page_scaffolds.dart';
@@ -45,10 +49,18 @@ enum _NotesMenu { folders, trash, select }
 /// FAB) is at the bottom right; a new note grows out of it, a card opens
 /// its note. A pull syncs with the computer.
 ///
-/// J4b: ⋮ → Folders (the manager), Trash, Select. Select mode (also a long
-/// press on a card, until the J5b's menu): the bar becomes × · “3
-/// selected” · Pin · Move · Delete · ⋮ (Select all, Duplicate); Back ends
-/// it. A Checklist folder shows its notes as tasks – a tick rests 400 ms,
+/// J4b: ⋮ → Folders (the manager), Trash, Select. Select mode: the bar
+/// becomes × · “3 selected” · Pin · Move · Delete · ⋮ (Select all,
+/// Duplicate); Back ends it.
+///
+/// J5b-3: a long press on a card lifts it and docks its menu over it (M2 ·
+/// B, [NotePress]: Move to… · Pin · Duplicate · Select · Delete; N1130). A
+/// sideways swipe on the notes goes to the next or the previous chip: the
+/// pages follow the finger, the neighbour coming in beside, and let go
+/// past a third of the width (or flung) the page goes over on the snappy
+/// spring, else it springs back; past the first or the last chip a rubber
+/// band (N1139). The chips' fill swims to the chosen chip on the bouncy
+/// spring, following the finger while it swipes – for a tap too (N1140). A Checklist folder shows its notes as tasks – a tick rests 400 ms,
 /// then the task travels to “Done · N” under the open ones in one motion
 /// (N1138); its new-note button opens the quick-add row (Enter adds a task
 /// and stays open).
@@ -109,11 +121,43 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   final _quick = TextEditingController();
   final _quickFocus = FocusNode(debugLabel: 'notes.quickAdd');
 
+  /// The cards' menus, by note (a screen reader's long press opens it).
+  final _handles = <String, NotePressHandle>{};
+
+  /// A sideways swipe (N1139): where the pages are, in pages from the
+  /// chosen chip's (0 at rest; + toward the next) – and where the chips'
+  /// fill is, in chips from the chosen one (N1140).
+  late final AnimationController _shift;
+  late final AnimationController _fillShift;
+
+  /// A swipe is on – a finger, or the pages settling: the neighbours'
+  /// pages are drawn.
+  bool _swiping = false;
+  bool _dragging = false;
+
+  /// The finger's way so far (dp, + to the right), the page's width, and
+  /// whether the rubber band's edge has buzzed in this swipe.
+  double _drag = 0;
+  double _pageWidth = 0;
+  bool _edged = false;
+
+  /// The page can swipe now (no search, no Select mode, no quick-add row,
+  /// more than one chip) – as last built.
+  bool _canSwipe = false;
+
+  /// The chip row: its scroll, its row (the fill's frame), its chips.
+  final _chipScroll = ScrollController();
+  final _chipRow = GlobalKey(debugLabel: 'notes.chipRow');
+  final _chipsBox = GlobalKey(debugLabel: 'notes.chipsBox');
+  final _chipKeys = <String, GlobalKey>{};
+
   @override
   void initState() {
     super.initState();
     _query.addListener(_changed);
     _focus.addListener(_changed);
+    _shift = AnimationController.unbounded(vsync: this);
+    _fillShift = AnimationController.unbounded(vsync: this);
   }
 
   @override
@@ -129,6 +173,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _focus.dispose();
     _quick.dispose();
     _quickFocus.dispose();
+    _shift.dispose();
+    _fillShift.dispose();
+    _chipScroll.dispose();
     super.dispose();
   }
 
@@ -177,7 +224,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     context.open(Routes.note(note.id), from: noteSource(note.id));
   }
 
-  void _select(String? folder) {
+  /// The chip [folder] (null: All) is chosen. By a tap the page is there
+  /// at once and the fill swims over (N1140); [swiped] – the pages are on
+  /// their way already (N1139).
+  void _select(String? folder, {bool swiped = false}) {
+    final ids = _chipIds();
+    final from = _chipIndex(ids);
+    final to = ids.indexOf(folder);
     _landAll();
     setState(() {
       _stopQuickOpening();
@@ -185,7 +238,213 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       _folder = folder;
       _quickAdd = false;
       _doneOpen = false;
+      if (!swiped) {
+        _shift.stop();
+        _shift.value = 0;
+        _swiping = false;
+      }
     });
+    if (!swiped && to >= 0 && to != from) {
+      _swim(_fillShift.value + from - to, velocity: _velocityOf(_fillShift));
+    }
+    _revealChip(folder);
+  }
+
+  bool get _reduced => MediaQuery.disableAnimationsOf(context);
+
+  /// The chips in order: All (null), then the folders.
+  List<String?> _chipIds() => [
+    null,
+    for (final f
+        in ref.read(noteFoldersProvider).value ?? const <NoteFolderRow>[])
+      f.id,
+  ];
+
+  /// The chosen chip's place in [ids] (a folder that went: All).
+  int _chipIndex(List<String?> ids) => math.max(0, ids.indexOf(_folder));
+
+  static double _velocityOf(AnimationController c) =>
+      c.isAnimating ? c.velocity : 0;
+
+  GlobalKey _chipKey(String? id) => _chipKeys.putIfAbsent(
+    id ?? '',
+    () => GlobalKey(debugLabel: 'notes.chipBox.${id ?? 'all'}'),
+  );
+
+  /// The chips' fill swims from [from] (chips from the chosen one) to the
+  /// chosen chip on the bouncy spring (N1140).
+  void _swim(double from, {double velocity = 0}) {
+    if (_reduced) {
+      _fillShift.value = 0;
+      return;
+    }
+    _fillShift.value = from;
+    _fillShift.animateWith(
+      SpringSimulation(DelveMotion.bouncy, from, 0, velocity, snapToEnd: true),
+    );
+  }
+
+  /// The chip row scrolls so the chip [id] shows whole, [DelveNotes.
+  /// chipReveal] from the edges (a new folder's chip may come a frame or
+  /// two later).
+  void _revealChip(String? id, [int tries = 4]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_chipScroll.hasClients) return;
+      final chip = _chipKey(id).currentContext?.findRenderObject();
+      final row = _chipRow.currentContext?.findRenderObject();
+      if (chip is! RenderBox ||
+          row is! RenderBox ||
+          !chip.hasSize ||
+          !row.hasSize) {
+        if (tries > 0) _revealChip(id, tries - 1);
+        return;
+      }
+      final p = _chipScroll.position;
+      final left =
+          DelveNotes.searchMargin +
+          chip.localToGlobal(Offset.zero, ancestor: row).dx;
+      final right = left + chip.size.width;
+      var to = p.pixels;
+      if (left - DelveNotes.chipReveal < to) {
+        to = left - DelveNotes.chipReveal;
+      } else if (right + DelveNotes.chipReveal > to + p.viewportDimension) {
+        to = right + DelveNotes.chipReveal - p.viewportDimension;
+      }
+      to = to.clamp(p.minScrollExtent, p.maxScrollExtent);
+      if ((to - p.pixels).abs() < 0.5) return;
+      if (_reduced) {
+        p.jumpTo(to);
+      } else {
+        unawaited(
+          p.animateTo(
+            to,
+            duration: DelveTokens.medium,
+            curve: DelveTokens.enter,
+          ),
+        );
+      }
+    });
+  }
+
+  // ---- a sideways swipe (N1139)
+
+  /// A swipe may start here: under the chips, away from the screen's
+  /// system-gesture edges (the back gesture), while the page can swipe.
+  bool _swipeAllowedAt(Offset at) {
+    if (!_canSwipe || !mounted) return false;
+    final chips = globalRectOf(_chipsBox);
+    if (chips != null && at.dy < chips.bottom) return false;
+    final edges = MediaQuery.systemGestureInsetsOf(context);
+    final width = MediaQuery.sizeOf(context).width;
+    return at.dx >= edges.left && at.dx <= width - edges.right;
+  }
+
+  double get _pitch => _pageWidth + DelveNotes.swipeGap;
+
+  void _swipeStart(DragStartDetails details) {
+    _dragging = true;
+    _edged = false;
+    _pageWidth =
+        globalRectOf(_listArea)?.width ?? MediaQuery.sizeOf(context).width;
+    // a page still settling is taken where it is
+    _shift.stop();
+    _fillShift.stop();
+    _drag = -_shift.value * _pitch;
+    if (!_swiping) setState(() => _swiping = true);
+  }
+
+  void _swipeUpdate(DragUpdateDetails details) {
+    if (!_dragging || _pageWidth <= 0) return;
+    _drag += details.primaryDelta ?? details.delta.dx;
+    final at = _shiftFor(_drag);
+    // with reduced motion nothing follows the finger
+    if (_reduced) return;
+    _shift.value = at;
+    _fillShift.value = at;
+  }
+
+  /// Where the pages stand for the finger's way [drag]: a page at most;
+  /// with no chip that way, a rubber band (and `edge` once).
+  double _shiftFor(double drag) {
+    final ids = _chipIds();
+    final to = _chipIndex(ids) + (drag < 0 ? 1 : -1);
+    if (drag != 0 && (to < 0 || to >= ids.length)) {
+      if (!_edged && drag.abs() > 4) {
+        _edged = true;
+        context.haptic(HapticRecipe.edge, strength: 0.5);
+      }
+      final w = _pageWidth;
+      final band = (1 - 1 / (drag.abs() * DelveNotes.swipeRubber / w + 1)) * w;
+      return -drag.sign * band / _pitch;
+    }
+    return (-drag / _pitch).clamp(-1.0, 1.0);
+  }
+
+  void _swipeEnd(DragEndDetails details) =>
+      _letSwipeGo(details.primaryVelocity ?? 0);
+
+  void _swipeCancel() => _letSwipeGo(0);
+
+  /// The finger lets go at [velocity] (dp/s, + to the right): flung, or
+  /// past [DelveNotes.swipeCommit] of the width, the page goes over to the
+  /// chip that way; otherwise it springs back.
+  void _letSwipeGo(double velocity) {
+    if (!_dragging) return;
+    _dragging = false;
+    if (!mounted) return;
+    final ids = _chipIds();
+    final from = _chipIndex(ids);
+    var way = 0;
+    if (velocity.abs() >= DelveNotes.swipeFling) {
+      way = velocity < 0 ? 1 : -1;
+    } else if (_pageWidth > 0 &&
+        _drag.abs() >= _pageWidth * DelveNotes.swipeCommit) {
+      way = _drag < 0 ? 1 : -1;
+    }
+    final to = from + way;
+    final speed = _pitch > 0 ? -velocity / _pitch : 0.0;
+    if (way != 0 && to >= 0 && to < ids.length) {
+      context.haptic(HapticRecipe.segment);
+      // the pages stay where they are, now counted from the new chip
+      final shift = _shift.value - way;
+      final fill = _fillShift.value - way;
+      _select(ids[to], swiped: true);
+      _settle(shift, fill, speed);
+    } else {
+      _settle(_shift.value, _fillShift.value, speed);
+    }
+  }
+
+  /// The pages settle on the chosen chip on the snappy spring, the fill on
+  /// the bouncy one; then the neighbours go.
+  void _settle(double shift, double fill, double speed) {
+    if (_reduced) {
+      _shift.value = 0;
+      _fillShift.value = 0;
+      setState(() => _swiping = false);
+      return;
+    }
+    _shift.value = shift;
+    _fillShift.value = fill;
+    _shift
+        .animateWith(
+          SpringSimulation(
+            DelveMotion.snappy,
+            shift,
+            0,
+            speed,
+            snapToEnd: true,
+          ),
+        )
+        .whenCompleteOrCancel(_settled);
+    _fillShift.animateWith(
+      SpringSimulation(DelveMotion.bouncy, fill, 0, speed, snapToEnd: true),
+    );
+  }
+
+  void _settled() {
+    if (!mounted || _dragging || _shift.isAnimating || !_swiping) return;
+    setState(() => _swiping = false);
   }
 
   /// The new-note button: a new note – in a Checklist folder the quick-add
@@ -255,8 +514,32 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
 
   void _tap(NoteRow note) => _selecting ? _toggle(note.id) : _open(note);
 
+  /// The card's own long press (a screen reader's, the platform's): in
+  /// Select mode it toggles; otherwise its menu opens.
   void _hold(NoteRow note) =>
-      _selecting ? _toggle(note.id) : _startSelect(note.id);
+      _selecting ? _toggle(note.id) : _handle(note.id).open();
+
+  NotePressHandle _handle(String id) =>
+      _handles.putIfAbsent(id, NotePressHandle.new);
+
+  /// A pick in a card's menu (J5b-3, N1130), on the note as it is now.
+  void _pick(NoteRow note, NoteAction action) {
+    final live = ref.read(liveNotesProvider).value ?? const <NoteRow>[];
+    final now = live.where((n) => n.id == note.id).firstOrNull ?? note;
+    switch (action) {
+      case NoteAction.move:
+        unawaited(_moveNotes([now]));
+      case NoteAction.pin:
+        context.haptic(HapticRecipe.segment);
+        unawaited(_pinNotes([now]));
+      case NoteAction.duplicate:
+        unawaited(_duplicateNotes([now]));
+      case NoteAction.select:
+        _startSelect(now.id);
+      case NoteAction.delete:
+        unawaited(_deleteNotes([now]));
+    }
+  }
 
   /// The selected notes that are still here.
   List<NoteRow> _chosen() => [
@@ -264,19 +547,18 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       if (_selected.contains(n.id)) n,
   ];
 
-  Future<void> _pinSelected() async {
-    final chosen = _chosen();
+  /// Pins [chosen] – or, when they all are, unpins them.
+  Future<void> _pinNotes(List<NoteRow> chosen) async {
     if (chosen.isEmpty) return;
     final pin = !chosen.every((n) => n.pinned);
-    _endSelect();
+    if (_selecting) _endSelect();
     for (final n in chosen) {
       await _repo.editNote(n.id, pinned: pin);
     }
   }
 
-  Future<void> _moveSelected() async {
+  Future<void> _moveNotes(List<NoteRow> chosen) async {
     final l = AppLocalizations.of(context);
-    final chosen = _chosen();
     if (chosen.isEmpty) return;
     final folders =
         ref.read(noteFoldersProvider).value ?? const <NoteFolderRow>[];
@@ -293,7 +575,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     if (to == null || !mounted) return;
     final into = to;
     final name = ref.read(noteFolderMapProvider)[into]?.name ?? '';
-    _endSelect();
+    if (_selecting) _endSelect();
     final was = {for (final n in chosen) n.id: n.folderId};
     for (final n in chosen) {
       await _repo.moveNote(n.id, into);
@@ -309,12 +591,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     );
   }
 
-  Future<void> _deleteSelected() async {
+  Future<void> _deleteNotes(List<NoteRow> chosen) async {
     final l = AppLocalizations.of(context);
-    final chosen = _chosen();
     if (chosen.isEmpty) return;
     context.haptic(HapticRecipe.whoosh);
-    _endSelect();
+    if (_selecting) _endSelect();
     for (final n in chosen) {
       await _repo.trashNote(n.id);
     }
@@ -329,11 +610,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     );
   }
 
-  Future<void> _duplicateSelected() async {
+  Future<void> _duplicateNotes(List<NoteRow> chosen) async {
     final l = AppLocalizations.of(context);
-    final chosen = _chosen();
     if (chosen.isEmpty) return;
-    _endSelect();
+    if (_selecting) _endSelect();
     var made = 0;
     for (final n in chosen) {
       if (await _repo.duplicateNote(n.id) != null) made++;
@@ -536,17 +816,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final d = context.delve;
-    final folders =
-        ref.watch(noteFoldersProvider).value ?? const <NoteFolderRow>[];
-    final byId = ref.watch(noteFolderMapProvider);
-    final notes = ref.watch(liveNotesProvider).value;
-    // a chip whose folder went (deleted on the computer): All
-    final folder = _folder == null ? null : byId[_folder];
-    final words = noteSearchWords(_query.text);
+  /// What the page of [folder] (null: All) shows – the chosen one with
+  /// the search's [words]; a neighbour (a swipe, [live] off) as it is.
+  _PageData _pageOf(
+    NoteFolderRow? folder,
+    List<NoteRow>? notes,
+    Map<String, NoteFolderRow> byId, {
+    required List<String> words,
+    required bool live,
+  }) {
     final searching = words.isNotEmpty;
     final scope = searching && _allFolders ? null : folder;
     // a Checklist folder's own view: its tasks, then Done
@@ -556,8 +834,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
             NoteKind.of(folder.kind) == NoteKind.checklist
         ? folder
         : null;
-    final tasks = taskFolder != null;
-    final sections = notes == null || tasks
+    final sections = notes == null || taskFolder != null
         ? const NotesSections()
         : notesSections(
             notes,
@@ -572,12 +849,41 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         ? taskSections(
             notes,
             folder: taskFolder.id,
-            ticking: {
-              for (final e in _ticking.entries)
-                if (e.value != _Tick.down) e.key,
-            },
+            ticking: live
+                ? {
+                    for (final e in _ticking.entries)
+                      if (e.value != _Tick.down) e.key,
+                  }
+                : const <String>{},
           )
         : const TaskSections();
+    return _PageData(
+      folder: folder,
+      scope: scope,
+      taskFolder: taskFolder,
+      sections: sections,
+      taskList: taskList,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final d = context.delve;
+    final folders =
+        ref.watch(noteFoldersProvider).value ?? const <NoteFolderRow>[];
+    final byId = ref.watch(noteFolderMapProvider);
+    final notes = ref.watch(liveNotesProvider).value;
+    // a chip whose folder went (deleted on the computer): All
+    final folder = _folder == null ? null : byId[_folder];
+    final words = noteSearchWords(_query.text);
+    final searching = words.isNotEmpty;
+    final page = _pageOf(folder, notes, byId, words: words, live: true);
+    final scope = page.scope;
+    final taskFolder = page.taskFolder;
+    final tasks = page.tasks;
+    final sections = page.sections;
+    final taskList = page.taskList;
     final shown = tasks
         ? [
             ...taskList.open.pinned,
@@ -589,17 +895,36 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     final fabShown = !keyboard && !_focus.hasFocus && !_selecting && !_quickAdd;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final now = DateTime.now();
+    final ids = <String?>[null, for (final f in folders) f.id];
+    final index = math.max(0, ids.indexOf(folder?.id));
+    _canSwipe =
+        notes != null &&
+        ids.length > 1 &&
+        !searching &&
+        !_focus.hasFocus &&
+        !_selecting &&
+        !_quickAdd;
 
-    Widget card(NoteRow n, String place) {
-      final selected = _selecting ? _selected.contains(n.id) : null;
-      final Widget c;
+    // [live]: the chosen page's card; off – a neighbour's, drawn while a
+    // swipe moves (the same widgets, nothing of it reachable, no keys of
+    // the page's own)
+    Widget card(NoteRow n, String place, {required bool live}) {
+      final selected = live && _selecting ? _selected.contains(n.id) : null;
+      Widget pressed(Widget c) => NotePress(
+        handle: live ? _handle(n.id) : null,
+        enabled: live && !_selecting,
+        pinned: n.pinned,
+        onPick: (a) => _pick(n, a),
+        child: c,
+      );
       if (NoteKind.of(byId[n.folderId]?.kind) == NoteKind.checklist) {
-        final tick = _ticking[n.id];
-        c = NoteTaskCard(
+        final tick = live ? _ticking[n.id] : null;
+        final c = NoteTaskCard(
           note: n,
           now: now,
-          words: words,
+          words: live ? words : const [],
           selected: selected,
+          source: live,
           done: switch (tick) {
             _Tick.rest || _Tick.down => true,
             _Tick.up => false,
@@ -609,40 +934,54 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
           onTap: () => _tap(n),
           onLongPress: () => _hold(n),
         );
-        if (tasks) {
+        if (place.isNotEmpty) {
           // its place while it flies: kept, not shown (N1138)
           final away =
-              (tick == _Tick.down && place == 'done') ||
-              (tick == _Tick.up && place != 'done');
+              live &&
+              ((tick == _Tick.down && place == 'done') ||
+                  (tick == _Tick.up && place != 'done'));
           // added from the quick-add row: it drops in under it
           final since = _dropSince;
           final fresh =
+              live &&
               since != null &&
               place != 'done' &&
               !n.createdAt.isBefore(since.subtract(const Duration(seconds: 1)));
           return KeyedSubtree(
             key: ValueKey('note.${n.id}'),
             child: _TaskSlot(
-              key: _slot(place, n.id),
+              key: live ? _slot(place, n.id) : null,
               hidden: away,
-              child: _DropIn(fresh: fresh, child: c),
+              child: _DropIn(fresh: fresh, child: pressed(c)),
             ),
           );
         }
-      } else {
-        c = NoteCard(
-          note: n,
-          now: now,
-          words: words,
-          selected: selected,
-          onTap: () => _tap(n),
-          onLongPress: () => _hold(n),
-        );
+        return KeyedSubtree(key: ValueKey('note.${n.id}'), child: pressed(c));
       }
-      return KeyedSubtree(key: ValueKey('note.${n.id}'), child: c);
+      return KeyedSubtree(
+        key: ValueKey('note.${n.id}'),
+        child: pressed(
+          NoteCard(
+            note: n,
+            now: now,
+            words: live ? words : const [],
+            selected: selected,
+            source: live,
+            onTap: () => _tap(n),
+            onLongPress: () => _hold(n),
+          ),
+        ),
+      );
     }
 
-    Widget grid(List<NoteRow> list, String name) => Padding(
+    // [slots]: a Checklist folder's own grids ('pinned', 'others',
+    // 'done') – its tasks keep their places there (N1138)
+    Widget grid(
+      List<NoteRow> list,
+      String name, {
+      required bool live,
+      required bool slots,
+    }) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: DelveNotes.gridMargin),
       child: NotesMasonry(
         key: Key('notes.grid.$name'),
@@ -651,8 +990,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         spacing: DelveNotes.gridGap,
         // the cards glide as the grid changes; not while the search
         // narrows it down (N1129, N1138)
-        glide: !searching,
-        children: [for (final n in list) card(n, name)],
+        glide: live && !searching,
+        children: [
+          for (final n in list) card(n, slots ? name : '', live: live),
+        ],
       ),
     );
     Widget label(String text, String name) => Padding(
@@ -671,20 +1012,140 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         ),
       ),
     );
-    void addSections(List<Widget> to, NotesSections s) {
+    void addSections(
+      List<Widget> to,
+      NotesSections s, {
+      required bool live,
+      required bool slots,
+    }) {
       if (s.pinned.isNotEmpty) {
         to
           ..add(label(l.notesPinned, 'pinned'))
-          ..add(grid(s.pinned, 'pinned'));
+          ..add(grid(s.pinned, 'pinned', live: live, slots: slots));
         if (s.others.isNotEmpty) {
           to
             ..add(label(l.notesOthers, 'others'))
-            ..add(grid(s.others, 'others'));
+            ..add(grid(s.others, 'others', live: live, slots: slots));
         }
       } else if (s.others.isNotEmpty) {
         to
           ..add(const SizedBox(height: DelveTokens.space3))
-          ..add(grid(s.others, 'others'));
+          ..add(grid(s.others, 'others', live: live, slots: slots));
+      }
+    }
+
+    // a folder's page: its notes (or its tasks and Done), or what says
+    // there are none
+    Widget pageView(_PageData p, {required bool live}) {
+      final f = p.folder;
+      final scope = p.scope;
+      final query = live ? words : const <String>[];
+      final children = <Widget>[];
+      if (notes == null) {
+        // still reading the notes: nothing yet (no empty state that flashes)
+      } else if (notes.isEmpty && query.isEmpty && f == null) {
+        children.add(
+          _Empty(
+            key: const Key('notes.empty'),
+            icon: NoteIcons.note,
+            title: l.notesEmptyTitle,
+            body: l.notesEmptyBody,
+          ),
+        );
+      } else if (p.taskFolder case final tf?) {
+        final list = p.taskList;
+        if (list.isEmpty) {
+          children.add(
+            _Empty(
+              key: const Key('notes.emptyFolder'),
+              icon: NoteIcons.checklistFolder,
+              title: l.notesEmptyFolder(tf.name),
+              body: l.notesEmptyFolderTasks,
+            ),
+          );
+        } else {
+          addSections(children, list.open, live: live, slots: true);
+          if (list.done.isNotEmpty) {
+            final open = live && _doneOpen;
+            children.add(
+              _DoneRow(
+                key: live ? _doneRow : null,
+                count: list.done.length,
+                open: open,
+                onTap: () => setState(() => _doneOpen = !_doneOpen),
+              ),
+            );
+            if (open) {
+              children.add(grid(list.done, 'done', live: live, slots: true));
+            }
+          }
+        }
+      } else if (p.sections.isEmpty && query.isNotEmpty) {
+        children.add(
+          _Empty(
+            key: const Key('notes.noResults'),
+            icon: NoteIcons.searchOff,
+            title: scope == null
+                ? l.notesNoResults
+                : l.notesNoResultsIn(scope.name),
+            body: scope == null
+                ? l.notesNoResultsBody(_query.text.trim())
+                : l.notesNoResultsBodyIn(_query.text.trim()),
+            action: scope == null
+                ? null
+                : OutlinedButton(
+                    key: const Key('notes.searchAll'),
+                    onPressed: () => setState(() => _allFolders = true),
+                    child: Text(l.notesSearchAll),
+                  ),
+          ),
+        );
+      } else if (p.sections.isEmpty && f != null) {
+        children.add(
+          _Empty(
+            key: const Key('notes.emptyFolder'),
+            icon: NoteIcons.notesFolder,
+            title: l.notesEmptyFolder(f.name),
+            body: l.notesEmptyFolderNotes,
+          ),
+        );
+      } else {
+        addSections(children, p.sections, live: live, slots: false);
+      }
+      return _PageShell(
+        live: live,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        ),
+      );
+    }
+
+    // the chosen page; while a swipe is on, its neighbours beside it
+    final pages = <FolderPage>[
+      FolderPage(
+        id: 'notes.page.${folder?.id ?? ''}',
+        place: 0,
+        child: pageView(page, live: true),
+      ),
+    ];
+    if (_swiping && !searching) {
+      for (final way in const [-1, 1]) {
+        final i = index + way;
+        if (i < 0 || i >= ids.length) continue;
+        final id = ids[i];
+        final f = id == null ? null : byId[id];
+        pages.add(
+          FolderPage(
+            id: 'notes.page.${id ?? ''}',
+            place: way.toDouble(),
+            child: pageView(
+              _pageOf(f, notes, byId, words: const [], live: false),
+              live: false,
+            ),
+          ),
+        );
       }
     }
 
@@ -704,10 +1165,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       ),
       const SizedBox(height: DelveNotes.chipsTop),
       _FolderChips(
+        key: _chipsBox,
         folders: folders,
         selected: folder?.id,
         onSelect: _select,
         onAdd: () => unawaited(_newFolder()),
+        fill: _fillShift,
+        scroll: _chipScroll,
+        row: _chipRow,
+        keyOf: _chipKey,
       ),
       if (searching)
         Padding(
@@ -768,74 +1234,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
             ),
           ),
         ),
+      FolderPages(
+        key: const Key('notes.pages'),
+        shift: _shift,
+        gap: DelveNotes.swipeGap,
+        pages: pages,
+      ),
     ];
-    if (notes == null) {
-      // still reading the notes: nothing yet (no empty state that flashes)
-    } else if (notes.isEmpty && !searching && folder == null) {
-      children.add(
-        _Empty(
-          key: const Key('notes.empty'),
-          icon: NoteIcons.note,
-          title: l.notesEmptyTitle,
-          body: l.notesEmptyBody,
-        ),
-      );
-    } else if (taskFolder != null) {
-      if (taskList.isEmpty) {
-        children.add(
-          _Empty(
-            key: const Key('notes.emptyFolder'),
-            icon: NoteIcons.checklistFolder,
-            title: l.notesEmptyFolder(taskFolder.name),
-            body: l.notesEmptyFolderTasks,
-          ),
-        );
-      } else {
-        addSections(children, taskList.open);
-        if (taskList.done.isNotEmpty) {
-          children.add(
-            _DoneRow(
-              key: _doneRow,
-              count: taskList.done.length,
-              open: _doneOpen,
-              onTap: () => setState(() => _doneOpen = !_doneOpen),
-            ),
-          );
-          if (_doneOpen) children.add(grid(taskList.done, 'done'));
-        }
-      }
-    } else if (sections.isEmpty && searching) {
-      children.add(
-        _Empty(
-          key: const Key('notes.noResults'),
-          icon: NoteIcons.searchOff,
-          title: scope == null
-              ? l.notesNoResults
-              : l.notesNoResultsIn(scope.name),
-          body: scope == null
-              ? l.notesNoResultsBody(_query.text.trim())
-              : l.notesNoResultsBodyIn(_query.text.trim()),
-          action: scope == null
-              ? null
-              : OutlinedButton(
-                  key: const Key('notes.searchAll'),
-                  onPressed: () => setState(() => _allFolders = true),
-                  child: Text(l.notesSearchAll),
-                ),
-        ),
-      );
-    } else if (sections.isEmpty && folder != null) {
-      children.add(
-        _Empty(
-          key: const Key('notes.emptyFolder'),
-          icon: NoteIcons.notesFolder,
-          title: l.notesEmptyFolder(folder.name),
-          body: l.notesEmptyFolderNotes,
-        ),
-      );
-    } else {
-      addSections(children, sections);
-    }
 
     final allPinned =
         _selected.isNotEmpty &&
@@ -859,13 +1264,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
                 count: _selected.length,
                 allPinned: allPinned,
                 onClose: _endSelect,
-                onPin: () => unawaited(_pinSelected()),
-                onMove: () => unawaited(_moveSelected()),
-                onDelete: () => unawaited(_deleteSelected()),
+                onPin: () => unawaited(_pinNotes(_chosen())),
+                onMove: () => unawaited(_moveNotes(_chosen())),
+                onDelete: () => unawaited(_deleteNotes(_chosen())),
                 onSelectAll: () => setState(
                   () => _selected.addAll([for (final n in shown) n.id]),
                 ),
-                onDuplicate: () => unawaited(_duplicateSelected()),
+                onDuplicate: () => unawaited(_duplicateNotes(_chosen())),
               )
             : SubPageBar(
                 title: l.notesTitle,
@@ -901,23 +1306,41 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
               // the list's box: a flying task stays inside it (N1138)
               child: KeyedSubtree(
                 key: _listArea,
-                child: DelveRefresh(
-                  onRefresh: _pull,
-                  items: () =>
-                      ref.read(liveNotesProvider).value?.map((n) => n.id) ??
-                      const <String>[],
-                  child: ListView(
-                    key: const Key('notes.list'),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    // clear of the new-note button
-                    padding: EdgeInsets.only(
-                      bottom:
-                          DelveNotes.fab +
-                          DelveNotes.fabBottom +
-                          DelveTokens.space4 +
-                          bottom,
+                // a sideways swipe under the chips: the next or the
+                // previous chip (N1139)
+                child: RawGestureDetector(
+                  gestures: <Type, GestureRecognizerFactory>{
+                    FolderSwipeRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          FolderSwipeRecognizer
+                        >(
+                          () => FolderSwipeRecognizer(debugOwner: this),
+                          (r) => r
+                            ..allowAt = _swipeAllowedAt
+                            ..onStart = _swipeStart
+                            ..onUpdate = _swipeUpdate
+                            ..onEnd = _swipeEnd
+                            ..onCancel = _swipeCancel,
+                        ),
+                  },
+                  child: DelveRefresh(
+                    onRefresh: _pull,
+                    items: () =>
+                        ref.read(liveNotesProvider).value?.map((n) => n.id) ??
+                        const <String>[],
+                    child: ListView(
+                      key: const Key('notes.list'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      // clear of the new-note button
+                      padding: EdgeInsets.only(
+                        bottom:
+                            DelveNotes.fab +
+                            DelveNotes.fabBottom +
+                            DelveTokens.space4 +
+                            bottom,
+                      ),
+                      children: children,
                     ),
-                    children: children,
                   ),
                 ),
               ),
@@ -1378,60 +1801,211 @@ class _SearchField extends StatelessWidget {
 /// The folder chips: one row that scrolls – All · the folders in their
 /// order · `+` (New folder). The selected one is `accent-container`, no
 /// check; a Checklist folder's chip has the `checklist` glyph.
+///
+/// J5b-3 (N1140): the selection is one fill behind the chips that swims
+/// from chip to chip – it stands [fill] chips from the selected one (0 at
+/// rest), its place and width between the two chips it is on; each chip's
+/// outline fades and its colours turn as the fill comes onto it (as the
+/// bottom bar's capsule, `a = clamp(1.5 − 2·|c − i|, 0, 1)`).
 class _FolderChips extends StatelessWidget {
   const _FolderChips({
+    super.key,
     required this.folders,
     required this.selected,
     required this.onSelect,
     required this.onAdd,
+    required this.fill,
+    required this.scroll,
+    required this.row,
+    required this.keyOf,
   });
 
   final List<NoteFolderRow> folders;
   final String? selected;
   final ValueChanged<String?> onSelect;
   final VoidCallback onAdd;
+  final Animation<double> fill;
+  final ScrollController scroll;
+
+  /// The row of chips: the fill's frame.
+  final GlobalKey row;
+
+  /// Each chip's box (null: All), where the fill reads its place.
+  final GlobalKey Function(String? id) keyOf;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final ids = <String?>[null, for (final f in folders) f.id];
+    final index = math.max(0, ids.indexOf(selected));
+    final boxes = [for (final id in ids) keyOf(id)];
     return SizedBox(
       height: DelveNotes.chipHeight,
       child: SingleChildScrollView(
         key: const Key('notes.chips'),
+        controller: scroll,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
           horizontal: DelveNotes.searchMargin,
         ),
-        child: Row(
-          children: [
-            DelveFilterChip(
-              key: const Key('notes.chip.all'),
-              selected: selected == null,
-              icon: null,
-              label: l.notesAll,
-              semantics: l.notesAllLabel,
-              onTap: () => onSelect(null),
-            ),
-            for (final f in folders) ...[
-              const SizedBox(width: DelveNotes.chipGap),
-              DelveFilterChip(
-                key: Key('notes.chip.${f.id}'),
-                selected: selected == f.id,
-                icon: NoteKind.of(f.kind) == NoteKind.checklist
-                    ? NoteIcons.checklistFolder
-                    : null,
-                label: f.name,
-                semantics: l.notesChipLabel(f.name),
-                onTap: () => onSelect(f.id),
+        child: AnimatedBuilder(
+          animation: fill,
+          builder: (context, _) {
+            final at = index + fill.value;
+            double on(int i) => (1.5 - 2 * (at - i).abs()).clamp(0.0, 1.0);
+            return CustomPaint(
+              key: const Key('notes.chipFill'),
+              painter: _ChipFill(
+                at: at,
+                boxes: boxes,
+                row: row,
+                color: cs.primaryContainer,
               ),
-            ],
-            const SizedBox(width: DelveNotes.chipGap),
-            _AddChip(onTap: onAdd),
-          ],
+              child: Row(
+                key: row,
+                children: [
+                  KeyedSubtree(
+                    key: boxes[0],
+                    child: DelveFilterChip(
+                      key: const Key('notes.chip.all'),
+                      selected: selected == null,
+                      emphasis: on(0),
+                      icon: null,
+                      label: l.notesAll,
+                      semantics: l.notesAllLabel,
+                      onTap: () => onSelect(null),
+                    ),
+                  ),
+                  for (final (i, f) in folders.indexed) ...[
+                    const SizedBox(width: DelveNotes.chipGap),
+                    KeyedSubtree(
+                      key: boxes[i + 1],
+                      child: DelveFilterChip(
+                        key: Key('notes.chip.${f.id}'),
+                        selected: selected == f.id,
+                        emphasis: on(i + 1),
+                        icon: NoteKind.of(f.kind) == NoteKind.checklist
+                            ? NoteIcons.checklistFolder
+                            : null,
+                        label: f.name,
+                        semantics: l.notesChipLabel(f.name),
+                        onTap: () => onSelect(f.id),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: DelveNotes.chipGap),
+                  _AddChip(onTap: onAdd),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
+}
+
+/// The chips' one fill (N1140): `accent-container`, radius 8, at [at] –
+/// in chips from the first, between the two it is on (place and width);
+/// past the ends it slides on by the end chip's pitch (the rubber band, a
+/// bouncy overshoot).
+class _ChipFill extends CustomPainter {
+  _ChipFill({
+    required this.at,
+    required this.boxes,
+    required this.row,
+    required this.color,
+  });
+
+  final double at;
+  final List<GlobalKey> boxes;
+  final GlobalKey row;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final frame = row.currentContext?.findRenderObject();
+    if (frame is! RenderBox || !frame.hasSize || boxes.isEmpty) return;
+    Rect? rectOf(int i) {
+      final box = boxes[i].currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+      return box.localToGlobal(Offset.zero, ancestor: frame) & box.size;
+    }
+
+    final last = boxes.length - 1;
+    Rect? place() {
+      if (at <= 0 || at >= last) {
+        final end = at <= 0 ? 0 : last;
+        final r = rectOf(end);
+        if (r == null) return null;
+        return r.shift(Offset((at - end) * (r.width + DelveNotes.chipGap), 0));
+      }
+      final lo = at.floor();
+      final a = rectOf(lo);
+      final b = rectOf(lo + 1);
+      return a == null || b == null ? null : Rect.lerp(a, b, at - lo);
+    }
+
+    final rect = place();
+    if (rect == null) return;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(DelveTokens.rsm)),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ChipFill old) =>
+      old.at != at ||
+      old.color != color ||
+      old.row != row ||
+      old.boxes.length != boxes.length ||
+      !Iterable<int>.generate(
+        boxes.length,
+      ).every((i) => identical(old.boxes[i], boxes[i]));
+}
+
+/// What a folder's page shows ([_NotesScreenState._pageOf]).
+@immutable
+class _PageData {
+  const _PageData({
+    required this.folder,
+    required this.scope,
+    required this.taskFolder,
+    required this.sections,
+    required this.taskList,
+  });
+
+  /// The chip's folder; null: All.
+  final NoteFolderRow? folder;
+
+  /// Where the search looks (null: every folder).
+  final NoteFolderRow? scope;
+
+  /// A Checklist folder's own view (not while searching).
+  final NoteFolderRow? taskFolder;
+  final NotesSections sections;
+  final TaskSections taskList;
+
+  bool get tasks => taskFolder != null;
+}
+
+/// A folder's page in [FolderPages]: the chosen one ([live]) as it is; a
+/// neighbour drawn while a swipe moves – out of reach of a touch and of a
+/// screen reader. The same widgets either way, so a neighbour that becomes
+/// the chosen page keeps its cards.
+class _PageShell extends StatelessWidget {
+  const _PageShell({required this.live, required this.child});
+
+  final bool live;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !live,
+    child: ExcludeSemantics(excluding: !live, child: child),
+  );
 }
 
 /// The chip row's `+`: straight to New folder.
