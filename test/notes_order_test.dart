@@ -2,6 +2,7 @@ import 'package:delve/api/models/notes.dart';
 import 'package:delve/notes/note_text.dart';
 import 'package:delve/notes/notes_database.dart';
 import 'package:delve/notes/notes_repository.dart';
+import 'package:delve/ui/widgets/note_flight.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -76,6 +77,37 @@ void main() {
       'y',
       't',
     ]);
+  });
+
+  testWidgets('J5b: a strike draws left → right and goes back', (t) async {
+    Widget at(bool struck) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: StrikeReveal(
+          struck: struck,
+          line: const SizedBox(width: 100, height: 10),
+          child: const SizedBox(width: 100, height: 10),
+        ),
+      ),
+    );
+    double drawn() => t
+        .widget<ClipRect>(find.byType(ClipRect))
+        .clipper!
+        .getClip(const Size(100, 10))
+        .width;
+    await t.pumpWidget(at(false));
+    expect(find.byType(ClipRect), findsNothing);
+    await t.pumpWidget(at(true));
+    await t.pump(const Duration(milliseconds: 60));
+    expect(drawn(), inExclusiveRange(0, 100));
+    await t.pumpAndSettle();
+    expect(drawn(), 100);
+    await t.pumpWidget(at(false));
+    await t.pump(const Duration(milliseconds: 60));
+    expect(drawn(), inExclusiveRange(0, 100));
+    await t.pumpAndSettle();
+    expect(find.byType(ClipRect), findsNothing);
   });
 
   group('the page', () {
@@ -218,6 +250,31 @@ void main() {
       expect(flight(paint), findsNothing);
       expect(t.getTopLeft(card(paint)), first);
       expect(doneCount(t), 'Done · 1');
+    });
+
+    testWidgets('J5b: the quick-add row grows out of the new-note button', (
+      t,
+    ) async {
+      await openNotes(t);
+      await t.tap(find.byKey(Key('notes.chip.$todo')));
+      await t.pumpAndSettle();
+      double row() => t
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.byKey(const Key('notes.quickAdd')),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+      await t.tap(find.byKey(const Key('notes.new')));
+      await t.pump();
+      await t.pump();
+      // on its way: its room opens, the row waits
+      expect(row(), 0);
+      await t.pumpAndSettle();
+      expect(row(), 1);
     });
 
     testWidgets('All: a ticked task keeps its card where it was', (t) async {

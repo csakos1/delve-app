@@ -171,11 +171,13 @@ void main() {
       expect(key.currentState!.body, 'Bevásárló\n- [x] tej\n- [x] kenyér');
       await t.pump(const Duration(milliseconds: 400));
       await t.pump();
-      expect(item(1), findsNothing);
+      // on its way into the closed row: counted already
       expect(
         t.widget<Text>(find.byKey(const Key('noteEditor.checkedCount'))).data,
         '2 checked',
       );
+      await t.pumpAndSettle();
+      expect(item(1), findsNothing);
       // the newest first
       expect(key.currentState!.body, 'Bevásárló\n- [x] tej\n- [x] kenyér');
       await t.tap(find.byKey(const Key('noteEditor.checked')));
@@ -183,6 +185,45 @@ void main() {
       await t.tap(find.byKey(const Key('noteEditor.box.2')));
       await t.pump();
       expect(key.currentState!.body, 'Bevásárló\n- [ ] kenyér\n- [x] tej');
+    });
+
+    testWidgets('J5b: with the checked ones open, a checked item lands at '
+        'their top; taken back, it flies to the end of the open part', (
+      t,
+    ) async {
+      final key = await pump(
+        t,
+        'Bevásárló\n- [ ] tej\n- [ ] vaj\n- [x] kenyér',
+      );
+      await t.tap(find.byKey(const Key('noteEditor.checked')));
+      await t.pump();
+      final open = t.getTopLeft(item(1));
+      await t.tap(find.byKey(const Key('noteEditor.box.1')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 40));
+      // vaj closes up into tej's place as tej goes
+      final vaj = t.getTopLeft(item(2)).dy;
+      expect(vaj, greaterThan(open.dy));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(item(2)).dy, open.dy);
+      // tej at the top of the checked ones, over kenyér
+      expect(t.getTopLeft(item(1)).dy, lessThan(t.getTopLeft(item(3)).dy));
+      expect(
+        key.currentState!.body,
+        'Bevásárló\n- [ ] vaj\n- [x] tej\n- [x] kenyér',
+      );
+      // taken back: the end of the open part
+      await t.tap(find.byKey(const Key('noteEditor.box.1')));
+      await t.pump();
+      expect(
+        key.currentState!.body,
+        'Bevásárló\n- [ ] vaj\n- [ ] tej\n- [x] kenyér',
+      );
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(item(1)).dy, greaterThan(t.getTopLeft(item(2)).dy));
+      expect(t.getTopLeft(item(1)).dy, lessThan(t.getTopLeft(item(3)).dy));
     });
 
     testWidgets("the keyboard bar's ☐: the caret's line becomes an item and "

@@ -471,8 +471,10 @@ reached over Tailscale only.
   row (shrinking, fading) when it is closed – while the cards it leaves glide together
   (the grid glides whenever it changes, but not while a search narrows it); unticked
   in Done it travels back up to its place (a tap on the row opens Done); there the
-  new-note button opens the quick-add row – Enter adds a task and stays open, an empty
-  Enter or Back closes it. The open tasks go the newest made first, so a tick or an
+  new-note button opens the quick-add row – it grows out of the button (its ink disc
+  turning into the row's outline on the container's spring, the cards making room;
+  J5b) – Enter adds a task (it drops in under the row) and stays open, an empty
+  Enter or Back closes it. A tick pops the check and draws the strike left → right. The open tasks go the newest made first, so a tick or an
   untick never moves a task (an unticked one comes back to its own place); in All a
   ticked card keeps its place while the page is open. The quick-add row stands as far
   under the chips as the cards (12 dp; the DS has 6).
@@ -481,8 +483,12 @@ reached over Tailscale only.
   in order, then the checked items). Enter in an item makes the next one, Enter in an
   empty item turns it into text; Backspace at the start of an item turns it into text
   joined to the text above (every field starts with a zero-width mark, so a Backspace
-  at its start is seen on every keyboard). A tap on a box checks the item: it rests
-  400 ms, then goes under “N checked” (collapsed; the newest first); a long press on a
+  at its start is seen on every keyboard). A tap on a box checks the item (the box
+  pops, the strike draws left → right): it rests 400 ms, then travels under “N
+  checked” – its row closes up, it flies to the top of the checked ones when they are
+  open, into the row when closed (the newest first); taken back it flies to the end of
+  the open part (`lib/ui/widgets/note_flight.dart`: the shared flight and strike; J5b);
+  a long press on a
   box drags the item. The bar has the folder pill (Move to), pin and ⋮ (Pin, Move to…,
   Duplicate, Delete – back to the list with an Undo); while the keyboard is up a bar
   rides it: ☐ (the caret's line ↔ an item), folder, ⋯, hide. A block keeps its field

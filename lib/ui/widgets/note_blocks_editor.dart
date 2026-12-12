@@ -8,6 +8,7 @@ import '../../notes/note_blocks.dart';
 import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
 import 'note_card.dart';
+import 'note_flight.dart';
 import 'page_scaffolds.dart';
 
 /// Every block's field starts with this (zero width): a Backspace at the
@@ -39,15 +40,38 @@ class _Block {
   /// The text as last seen (a selection-only change is not an edit).
   String seen = '';
 
+  /// Its row wherever it is (a flight starts from it), and its place at the
+  /// top of the checked ones while it flies there (J5b, N1133).
+  final GlobalKey place = GlobalKey();
+  final GlobalKey landing = GlobalKey();
+
+  /// On its way: down under “N checked” ([leaving]) or back up among the
+  /// open ones ([arriving]); [flight] once it flies; [height] its row's.
+  bool leaving = false;
+  bool arriving = false;
+  NoteFlight? flight;
+  double height = 0;
+
   String get text => controller.text.replaceAll(kBlockMark, '');
 
   NoteBlock get block =>
       item ? NoteBlock.item(text, checked: checked) : NoteBlock.text(text);
 
   void dispose() {
+    flight?.end();
     controller.dispose();
     focus.dispose();
   }
+}
+
+/// The room a checked item left under “N checked” while it flies back up:
+/// it closes as the flight goes (N1133).
+class _Ghost {
+  _Ghost(this.index, this.height);
+
+  final int index;
+  final double height;
+  NoteFlight? flight;
 }
 
 /// The block editor (J5a, 2489.; DS 38-15 … 38-18): text blocks (bodyLarge
@@ -59,9 +83,11 @@ class _Block {
 /// - Backspace at the start of an item turns it into text (joined to the
 ///   text above); at the start of a text block under an item, its first
 ///   line joins the item;
-/// - a tap on a box checks the item (`segment`): it rests 400 ms, then goes
-///   under “N checked” (collapsed by default; the newest first; a tap on a
-///   checked box brings it back, at the end of the open part);
+/// - a tap on a box checks the item (`segment`; the box pops, the strike
+///   draws): it rests 400 ms, then travels under “N checked” – its row
+///   closes up, it flies to the top of the checked ones (open) or into the
+///   row (closed; the newest first); a tap on a checked box flies it back,
+///   to the end of the open part (J5b, N1133);
 /// - a long press on a box picks the item up (`pickUp`, `segment 0.4` per
 ///   place, `drop`); the handles show on the open items meanwhile;
 /// - [toggleItem] (the keyboard bar's ☐) turns the caret's line into an item
@@ -94,9 +120,15 @@ class NoteBlocksEditor extends StatefulWidget {
   State<NoteBlocksEditor> createState() => NoteBlocksEditorState();
 }
 
-class NoteBlocksEditorState extends State<NoteBlocksEditor> {
+class NoteBlocksEditorState extends State<NoteBlocksEditor>
+    with TickerProviderStateMixin {
   final _open = <_Block>[];
   final _checked = <_Block>[];
+
+  /// The “N checked” row and the editor's box (a flight stays inside it).
+  final _checkedRow = GlobalKey(debugLabel: 'noteEditor.checkedRow');
+  final _area = GlobalKey(debugLabel: 'noteEditor.area');
+  final _ghosts = <_Ghost>[];
   var _ids = 0;
 
   /// Our own change of a field's value: not an edit to react to.
@@ -125,6 +157,9 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
     for (final b in [..._open, ..._checked]) {
       b.dispose();
     }
+    for (final g in _ghosts) {
+      g.flight?.end();
+    }
     super.dispose();
   }
 
@@ -143,6 +178,13 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
   /// being typed here).
   void reset(String body) {
     final old = [..._open, ..._checked];
+    for (final b in old) {
+      b.flight?.end();
+    }
+    for (final g in _ghosts) {
+      g.flight?.end();
+    }
+    _ghosts.clear();
     _open.clear();
     _checked.clear();
     _load(body);
@@ -374,15 +416,21 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
 
   // ---- checking
 
+  bool get _reduced => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
   void _check(_Block b) {
+    if (b.leaving || b.arriving) return;
     context.haptic(HapticRecipe.segment);
     if (_checked.contains(b)) {
-      // back to the open part, at its end
+      // back to the open part, at its end – it flies there
+      final from = globalRectOf(b.place);
+      final at = _checked.indexOf(b);
       b.checked = false;
       _checked.remove(b);
       _open.add(b);
       _normalize();
       _edited();
+      _travelUp(b, from, at);
       return;
     }
     if (b.resting) {
@@ -404,10 +452,124 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
       _rests.remove(b.id);
       if (!mounted || !b.resting) return;
       b.resting = false;
-      _open.remove(b);
-      _checked.insert(0, b);
-      _normalize();
-      _edited();
+      _travelDown(b);
+    });
+  }
+
+  /// After its rest a checked item goes under “N checked” (DS 38 (d),
+  /// N1133): its row closes up where it was and it flies, on the `snappy`
+  /// spring – to the top of the checked ones when they are open (they make
+  /// room), into the row when they are closed. With reduced motion, or off
+  /// screen: there at once.
+  void _travelDown(_Block b) {
+    final from = globalRectOf(b.place);
+    if (from == null || _reduced) {
+      _settleDown(b);
+      return;
+    }
+    setState(() {
+      b
+        ..leaving = true
+        ..height = from.height;
+    });
+    _afterFrame(() {
+      if (!mounted || !b.leaving || b.flight != null) return;
+      final into = !_checkedOpen;
+      Rect? to() {
+        if (into) return globalRectOf(_checkedRow);
+        final r = globalRectOf(b.landing);
+        return r == null ? null : r.topLeft & from.size;
+      }
+
+      final area = globalRectOf(_area);
+      final overlay = Overlay.maybeOf(context);
+      final first = to();
+      if (area == null ||
+          overlay == null ||
+          first == null ||
+          !area.overlaps(from) ||
+          !area.overlaps(first)) {
+        _settleDown(b);
+        return;
+      }
+      final face = _ItemFace(text: b.text, checked: true);
+      setState(() {
+        b.flight = NoteFlight(
+          vsync: this,
+          overlay: overlay,
+          clip: area,
+          from: from,
+          target: to,
+          into: into,
+          builder: (_, _) => face,
+          onLanded: () {
+            if (mounted && b.leaving) _settleDown(b);
+          },
+        );
+      });
+    });
+  }
+
+  /// The checked item is under “N checked” (the newest first).
+  void _settleDown(_Block b) {
+    b
+      ..flight = null
+      ..leaving = false;
+    if (!_open.remove(b)) return;
+    _checked.insert(0, b);
+    _normalize();
+    _edited();
+  }
+
+  /// An item taken back from under “N checked” (already at the end of the
+  /// open part) flies there from [from], where its room closes ([at]).
+  void _travelUp(_Block b, Rect? from, int at) {
+    if (from == null || _reduced) return;
+    final ghost = _Ghost(at, from.height);
+    setState(() {
+      _ghosts.add(ghost);
+      b.arriving = true;
+    });
+    _afterFrame(() {
+      if (!mounted) return;
+      Rect? to() => globalRectOf(b.place);
+      final area = globalRectOf(_area);
+      final overlay = Overlay.maybeOf(context);
+      final first = to();
+      if (!b.arriving ||
+          area == null ||
+          overlay == null ||
+          first == null ||
+          !area.overlaps(from) ||
+          !area.overlaps(first)) {
+        _settleUp(b, ghost);
+        return;
+      }
+      final face = _ItemFace(text: b.text, checked: false);
+      final flight = NoteFlight(
+        vsync: this,
+        overlay: overlay,
+        clip: area,
+        from: from,
+        target: to,
+        builder: (_, _) => face,
+        onLanded: () => _settleUp(b, ghost),
+      );
+      setState(() {
+        b.flight = flight;
+        ghost.flight = flight;
+      });
+    });
+  }
+
+  /// The item taken back is in its place.
+  void _settleUp(_Block b, _Ghost ghost) {
+    if (!mounted) return;
+    setState(() {
+      b
+        ..arriving = false
+        ..flight = null;
+      _ghosts.remove(ghost);
     });
   }
 
@@ -455,12 +617,34 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
     final d = context.delve;
     final dragging = _dragFrom != null;
     final only = _open.length == 1 && !_open.first.item;
+    // on their way down: counted already, their places at the top
+    final leaving = [
+      for (final b in _open)
+        if (b.leaving) b,
+    ];
+    final checked = <Widget>[
+      for (final b in leaving.reversed)
+        _Landing(key: ValueKey('noteEditor.landing.${b.id}'), block: b),
+      for (final (i, b) in _checked.indexed) ...[
+        for (final g in _ghosts)
+          if (g.index == i) _GhostRoom(ghost: g),
+        _ItemRow(
+          key: ValueKey('noteEditor.block.${b.id}'),
+          block: b,
+          hint: '',
+          onCheck: () => _check(b),
+        ),
+      ],
+      for (final g in _ghosts)
+        if (g.index >= _checked.length) _GhostRoom(ghost: g),
+    ];
     final footer = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_checked.isNotEmpty) ...[
+        if (_checked.isNotEmpty || leaving.isNotEmpty) ...[
           Semantics(
+            key: _checkedRow,
             button: true,
             expanded: _checkedOpen,
             child: InkWell(
@@ -477,7 +661,7 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
                     ),
                     const SizedBox(width: DelveTokens.space2),
                     Text(
-                      l.notesCardChecked(_checked.length),
+                      l.notesCardChecked(_checked.length + leaving.length),
                       key: const Key('noteEditor.checkedCount'),
                       style: context.text.labelLarge!.copyWith(
                         fontSize: 13,
@@ -490,19 +674,13 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
               ),
             ),
           ),
-          if (_checkedOpen)
-            for (final b in _checked)
-              _ItemRow(
-                key: ValueKey('noteEditor.block.${b.id}'),
-                block: b,
-                hint: '',
-                onCheck: () => _check(b),
-              ),
+          if (_checkedOpen) ...checked,
         ],
         ?widget.footer,
       ],
     );
     return Listener(
+      key: _area,
       onPointerDown: (e) => _downY = e.position.dy,
       onPointerMove: _dragged,
       child: ReorderableListView(
@@ -526,13 +704,16 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor> {
         children: [
           for (final (i, b) in _open.indexed)
             b.item
-                ? _ItemRow(
+                ? _Travel(
                     key: ValueKey('noteEditor.block.${b.id}'),
                     block: b,
-                    index: i,
-                    handle: dragging,
-                    hint: l.notesItemHint,
-                    onCheck: () => _check(b),
+                    child: _ItemRow(
+                      block: b,
+                      index: i,
+                      handle: dragging,
+                      hint: l.notesItemHint,
+                      onCheck: () => _check(b),
+                    ),
                   )
                 : _TextBlock(
                     key: ValueKey('noteEditor.block.${b.id}'),
@@ -630,8 +811,6 @@ class _ItemRow extends StatelessWidget {
     final on = block.checked;
     final style = DelveNotes.editorBody.copyWith(
       color: on ? d.textDisabled : cs.onSurface,
-      decoration: on ? TextDecoration.lineThrough : null,
-      decorationColor: d.textDisabled,
     );
     Widget box = Semantics(
       button: true,
@@ -642,41 +821,150 @@ class _ItemRow extends StatelessWidget {
         key: Key('noteEditor.box.${block.id}'),
         onTap: onCheck,
         radius: DelveTokens.touchTarget / 2,
-        child: SizedBox(
-          width: DelveNotes.itemBox,
-          height: 24,
-          child: Center(
-            child: Container(
-              width: DelveNotes.itemBox,
-              height: DelveNotes.itemBox,
-              decoration: BoxDecoration(
-                color: on ? d.textDisabled : null,
-                borderRadius: BorderRadius.circular(DelveNotes.cardBoxRadius),
-                border: on
-                    ? null
-                    : Border.all(
-                        color: cs.onSurfaceVariant,
-                        width: DelveNotes.cardBoxStroke,
-                      ),
-              ),
-              child: on
-                  ? Center(
-                      child: SymbolIcon(
-                        DelveIcons.check,
-                        size: 16,
-                        color: cs.surface,
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-        ),
+        child: _Box(on: on, pops: true),
       ),
     );
     final i = index;
     if (i != null) {
       box = ReorderableDelayedDragStartListener(index: i, child: box);
     }
+    return KeyedSubtree(
+      key: block.place,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: DelveNotes.paragraphGap / 2,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (handle && i != null) ...[
+              SymbolIcon(
+                DelveIcons.dragIndicator,
+                size: 18,
+                color: d.textDisabled,
+              ),
+              const SizedBox(width: DelveTokens.space1),
+            ],
+            box,
+            const SizedBox(width: DelveNotes.itemGap),
+            Expanded(
+              child: KeyedSubtree(
+                key: Key('noteEditor.item.${block.id}'),
+                // the strike draws over the field's text (DS 38 (d))
+                child: StrikeReveal(
+                  struck: on,
+                  line: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: block.controller,
+                    builder: (context, v, _) => Padding(
+                      // the field keeps the caret's room at the end of a line
+                      padding: const EdgeInsets.only(right: _caretRoom),
+                      child: Text(
+                        v.text,
+                        style: style.copyWith(
+                          color: Colors.transparent,
+                          decoration: TextDecoration.lineThrough,
+                          decorationColor: d.textDisabled,
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: TextField(
+                    key: block.field,
+                    controller: block.controller,
+                    focusNode: block.focus,
+                    maxLines: null,
+                    keyboardType: TextInputType.multiline,
+                    textCapitalization: TextCapitalization.sentences,
+                    style: style,
+                    decoration: _plain(
+                      hint,
+                      DelveNotes.editorBody.copyWith(color: d.textDisabled),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A field keeps this much room at the end of a line for the caret (its
+/// width, 2, and the gap before it, 1): the strike's text wraps as it does.
+const double _caretRoom = 3;
+
+/// An item's box (20 dp, radius 4): open – 1.5 dp `text-secondary`; checked
+/// – filled `textDisabled` with a `check`, popping from 0.6 when it turns
+/// so ([pops]).
+class _Box extends StatelessWidget {
+  const _Box({required this.on, this.pops = false});
+
+  final bool on;
+  final bool pops;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final d = context.delve;
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final box = Container(
+      width: DelveNotes.itemBox,
+      height: DelveNotes.itemBox,
+      decoration: BoxDecoration(
+        color: on ? d.textDisabled : null,
+        borderRadius: BorderRadius.circular(DelveNotes.cardBoxRadius),
+        border: on
+            ? null
+            : Border.all(
+                color: cs.onSurfaceVariant,
+                width: DelveNotes.cardBoxStroke,
+              ),
+      ),
+      child: on
+          ? Center(
+              child: SymbolIcon(DelveIcons.check, size: 16, color: cs.surface),
+            )
+          : null,
+    );
+    return SizedBox(
+      width: DelveNotes.itemBox,
+      height: 24,
+      child: Center(
+        child: pops
+            ? TweenAnimationBuilder<double>(
+                key: ValueKey(on),
+                tween: Tween(
+                  begin: on && !reduced ? DelveNotes.checkPopFrom : 1.0,
+                  end: 1.0,
+                ),
+                duration: reduced
+                    ? Duration.zero
+                    : const Duration(milliseconds: 320),
+                curve: Curves.easeOutBack,
+                builder: (context, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
+                child: box,
+              )
+            : box,
+      ),
+    );
+  }
+}
+
+/// An item on its way, as the flight draws it: its box and its text (struck
+/// when [checked]), in the row's padding.
+class _ItemFace extends StatelessWidget {
+  const _ItemFace({required this.text, required this.checked});
+
+  final String text;
+  final bool checked;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final d = context.delve;
     return Padding(
       padding: const EdgeInsets.symmetric(
         vertical: DelveNotes.paragraphGap / 2,
@@ -684,36 +972,95 @@ class _ItemRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (handle && i != null) ...[
-            SymbolIcon(
-              DelveIcons.dragIndicator,
-              size: 18,
-              color: d.textDisabled,
-            ),
-            const SizedBox(width: DelveTokens.space1),
-          ],
-          box,
+          _Box(on: checked),
           const SizedBox(width: DelveNotes.itemGap),
           Expanded(
-            child: KeyedSubtree(
-              key: Key('noteEditor.item.${block.id}'),
-              child: TextField(
-                key: block.field,
-                controller: block.controller,
-                focusNode: block.focus,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                style: style,
-                decoration: _plain(
-                  hint,
-                  DelveNotes.editorBody.copyWith(color: d.textDisabled),
-                ),
+            child: Text(
+              text,
+              style: DelveNotes.editorBody.copyWith(
+                color: checked ? d.textDisabled : cs.onSurface,
+                decoration: checked ? TextDecoration.lineThrough : null,
+                decorationColor: d.textDisabled,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// An open item's row while it travels: on its way down it closes up where
+/// it was, on its way up it opens where it goes – not shown, not touched
+/// until it is back (the flight draws it). The same widgets either way, so
+/// its field keeps its state.
+class _Travel extends StatelessWidget {
+  const _Travel({super.key, required this.block, required this.child});
+
+  final _Block block;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = block.flight;
+    final way = f?.progress ?? kAlwaysCompleteAnimation;
+    return AnimatedBuilder(
+      animation: way,
+      builder: (context, child) {
+        final t = f == null ? 0.0 : way.value.clamp(0.0, 1.0);
+        final away = block.leaving || block.arriving;
+        final double share = block.leaving ? 1 - t : (block.arriving ? t : 1);
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: share,
+            child: IgnorePointer(
+              ignoring: away,
+              child: Opacity(opacity: away ? 0 : 1, child: child),
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Where an item flying down lands at the top of the open checked ones:
+/// it opens as the flight goes.
+class _Landing extends StatelessWidget {
+  const _Landing({super.key, required this.block});
+
+  final _Block block;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = block.flight;
+    final way = f?.progress ?? kAlwaysDismissedAnimation;
+    return AnimatedBuilder(
+      animation: way,
+      builder: (context, _) => SizedBox(
+        key: block.landing,
+        height: block.height * (f == null ? 0 : way.value.clamp(0.0, 1.0)),
+      ),
+    );
+  }
+}
+
+/// The room a checked item left while it flies back up: it closes.
+class _GhostRoom extends StatelessWidget {
+  const _GhostRoom({required this.ghost});
+
+  final _Ghost ghost;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = ghost.flight;
+    final way = f?.progress ?? kAlwaysDismissedAnimation;
+    return AnimatedBuilder(
+      animation: way,
+      builder: (context, _) =>
+          SizedBox(height: ghost.height * (1 - way.value.clamp(0.0, 1.0))),
     );
   }
 }

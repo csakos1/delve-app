@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/notes.dart';
@@ -19,6 +18,7 @@ import '../../theme/delve_theme.dart';
 import '../general/general_widgets.dart' show DelveFilterChip;
 import '../widgets/delve_refresh.dart';
 import '../widgets/note_card.dart';
+import '../widgets/note_flight.dart';
 import '../widgets/notes_masonry.dart';
 import '../widgets/notes_sheets.dart';
 import '../widgets/page_scaffolds.dart';
@@ -89,7 +89,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   final _listArea = GlobalKey(debugLabel: 'notes.listArea');
 
   /// The tasks on their way (N1138).
-  final _flights = <String, _TaskFlight>{};
+  final _flights = <String, NoteFlight>{};
 
   /// Tasks ticked or unticked on this page: the time of their change
   /// before – a tick changes the note, but its card keeps its place while
@@ -97,8 +97,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   /// tasks were made – #110). Opening the note lets go.
   final _held = <String, DateTime>{};
 
-  /// The quick-add row (a Checklist folder's new-note button).
+  /// The quick-add row (a Checklist folder's new-note button): it grows out
+  /// of the button ([_quickOpening], the container, J5b); the tasks it adds
+  /// drop in under it (those made since [_dropSince]).
   bool _quickAdd = false;
+  NoteFlight? _quickOpening;
+  bool _quickPending = false;
+  DateTime? _dropSince;
+  final _fab = GlobalKey(debugLabel: 'notes.fab');
+  final _quickRow = GlobalKey(debugLabel: 'notes.quickRow');
   final _quick = TextEditingController();
   final _quickFocus = FocusNode(debugLabel: 'notes.quickAdd');
 
@@ -117,6 +124,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     for (final f in _flights.values) {
       f.end();
     }
+    _quickOpening?.end();
     _query.dispose();
     _focus.dispose();
     _quick.dispose();
@@ -172,6 +180,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   void _select(String? folder) {
     _landAll();
     setState(() {
+      _stopQuickOpening();
+      _dropSince = null;
       _folder = folder;
       _quickAdd = false;
       _doneOpen = false;
@@ -182,8 +192,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   /// row instead.
   void _new(NoteFolderRow? folder) {
     if (folder != null && NoteKind.of(folder.kind) == NoteKind.checklist) {
-      setState(() => _quickAdd = true);
-      _quickFocus.requestFocus();
+      _openQuickAdd();
       return;
     }
     context.open(Routes.newNote(folder: folder?.id), from: notesNewSource);
@@ -226,6 +235,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _focus.unfocus();
     setState(() {
       _selecting = true;
+      _stopQuickOpening();
       _quickAdd = false;
       if (id != null) _selected.add(id);
     });
@@ -350,7 +360,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         setState(() => _ticking.remove(id));
       } else if (resting && note.done && tick == null) {
         // from Done, up to its place among the open tasks
-        _travel(id, _Tick.up, from: _rectOf(_slot('done', id)));
+        _travel(id, _Tick.up, from: globalRectOf(_slot('done', id)));
       }
       return;
     }
@@ -362,7 +372,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       _tickTimers.remove(id);
       if (!mounted || _ticking[id] != _Tick.rest) return;
       final pinned = note.pinned ? 'pinned' : 'others';
-      _travel(id, _Tick.down, from: _rectOf(_slot(pinned, id)));
+      _travel(id, _Tick.down, from: globalRectOf(_slot(pinned, id)));
     });
   }
 
@@ -371,13 +381,6 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     '$name.$id',
     () => GlobalKey(debugLabel: 'notes.slot.$name.$id'),
   );
-
-  /// Where [key]'s box is on the screen (null: not shown).
-  static Rect? _rectOf(GlobalKey key) {
-    final box = key.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
 
   /// The task [id] goes [way]: its card leaves its grid (the others close
   /// up, N1129) and flies from [from] – to its new card (hidden until it
@@ -394,15 +397,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     setState(() => _ticking[id] = way);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _ticking[id] != way) return;
-      final area = _rectOf(_listArea);
+      final area = globalRectOf(_listArea);
       final overlay = Overlay.maybeOf(context);
       final note = (ref.read(liveNotesProvider).value ?? const <NoteRow>[])
           .where((n) => n.id == id)
           .firstOrNull;
       Rect? to() {
-        if (intoRow) return _rectOf(_doneRow);
+        if (intoRow) return globalRectOf(_doneRow);
         final pinned = note?.pinned ?? false;
-        return _rectOf(
+        return globalRectOf(
           _slot(
             way == _Tick.down ? 'done' : (pinned ? 'pinned' : 'others'),
             id,
@@ -420,20 +423,21 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         setState(() => _ticking.remove(id));
         return;
       }
-      _flights[id] = _TaskFlight(
+      final flown = NoteTaskCard(
+        key: Key('notes.flight.$id'),
+        note: note,
+        now: DateTime.now(),
+        done: way == _Tick.down,
+        onTap: () {},
+      );
+      _flights[id] = NoteFlight(
         vsync: this,
         overlay: overlay,
         clip: area,
         from: from,
         target: to,
-        intoRow: intoRow,
-        child: NoteTaskCard(
-          key: Key('notes.flight.$id'),
-          note: note,
-          now: DateTime.now(),
-          done: way == _Tick.down,
-          onTap: () {},
-        ),
+        into: intoRow,
+        builder: (_, _) => flown,
         onLanded: () {
           _flights.remove(id);
           if (mounted && _ticking[id] == way) {
@@ -457,6 +461,58 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _ticking.clear();
   }
 
+  /// The quick-add row opens: it grows out of the new-note button – the
+  /// button's disc turning into the row's outline on the container's spring
+  /// – while the cards under it make room (DS 38, quick-add).
+  void _openQuickAdd() {
+    final from = globalRectOf(_fab);
+    final grows = from != null && !MediaQuery.disableAnimationsOf(context);
+    setState(() {
+      _quickAdd = true;
+      _quickPending = grows;
+    });
+    _quickFocus.requestFocus();
+    if (!grows) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_quickPending) return;
+      final area = globalRectOf(_listArea);
+      final overlay = Overlay.maybeOf(context);
+      if (!_quickAdd || area == null || overlay == null) {
+        setState(() => _quickPending = false);
+        return;
+      }
+      _quickOpening?.end();
+      late final NoteFlight flight;
+      flight = NoteFlight(
+        vsync: this,
+        overlay: overlay,
+        clip: area,
+        from: from,
+        target: () => globalRectOf(_quickRow),
+        resize: true,
+        duration: DelvePageRoute.duration,
+        curve: DelvePageRoute.curve,
+        builder: (context, t) => _QuickAddGrowing(t: t),
+        onLanded: () {
+          if (mounted && identical(_quickOpening, flight)) {
+            setState(() => _quickOpening = null);
+          }
+        },
+      );
+      setState(() {
+        _quickOpening = flight;
+        _quickPending = false;
+      });
+    });
+  }
+
+  /// The quick-add row's growing stops (it closes, the view changes).
+  void _stopQuickOpening() {
+    _quickOpening?.end();
+    _quickOpening = null;
+    _quickPending = false;
+  }
+
   Future<void> _addTask(String folder) async {
     final text = _quick.text.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (text.isEmpty) {
@@ -466,13 +522,18 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     context.haptic(HapticRecipe.segment);
     _quick.clear();
     _quickFocus.requestFocus();
+    _dropSince ??= DateTime.now();
     await _repo.createNote(folderId: folder, title: text);
   }
 
   void _closeQuickAdd() {
     _quick.clear();
     _quickFocus.unfocus();
-    setState(() => _quickAdd = false);
+    setState(() {
+      _stopQuickOpening();
+      _quickAdd = false;
+      _dropSince = null;
+    });
   }
 
   @override
@@ -553,9 +614,19 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
           final away =
               (tick == _Tick.down && place == 'done') ||
               (tick == _Tick.up && place != 'done');
+          // added from the quick-add row: it drops in under it
+          final since = _dropSince;
+          final fresh =
+              since != null &&
+              place != 'done' &&
+              !n.createdAt.isBefore(since.subtract(const Duration(seconds: 1)));
           return KeyedSubtree(
             key: ValueKey('note.${n.id}'),
-            child: _TaskSlot(key: _slot(place, n.id), hidden: away, child: c),
+            child: _TaskSlot(
+              key: _slot(place, n.id),
+              hidden: away,
+              child: _DropIn(fresh: fresh, child: c),
+            ),
           );
         }
       } else {
@@ -678,17 +749,23 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
           ),
         ),
       if (taskFolder != null && _quickAdd)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            DelveNotes.gridMargin,
-            DelveNotes.quickAddTop,
-            DelveNotes.gridMargin,
-            0,
-          ),
-          child: _QuickAdd(
-            controller: _quick,
-            focus: _quickFocus,
-            onSubmit: () => unawaited(_addTask(taskFolder.id)),
+        _Opening(
+          // while it grows out of the button: its room opens, the row waits
+          flight: _quickOpening,
+          waiting: _quickPending,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              DelveNotes.gridMargin,
+              DelveNotes.quickAddTop,
+              DelveNotes.gridMargin,
+              0,
+            ),
+            child: _QuickAdd(
+              key: _quickRow,
+              controller: _quick,
+              focus: _quickFocus,
+              onSubmit: () => unawaited(_addTask(taskFolder.id)),
+            ),
           ),
         ),
     ];
@@ -860,7 +937,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
                     scale: fabShown ? 1 : 0.6,
                     duration: DelveTokens.short,
                     curve: DelveTokens.shortCurve,
-                    child: _NewNoteButton(onPressed: () => _new(folder)),
+                    child: _NewNoteButton(
+                      key: _fab,
+                      onPressed: () => _new(folder),
+                    ),
                   ),
                 ),
               ),
@@ -982,130 +1062,95 @@ class _TaskSlot extends StatelessWidget {
   );
 }
 
-/// A task card on its way (#110, N1138; the editor's (d)): drawn over the
-/// page, clipped to the list, from where it was to where it goes – read
-/// again every frame, as the grids glide under it – on the `snappy`
-/// spring. Into the closed “Done · N” row it shrinks to [_rowScale] and
-/// fades from 40 % of the way. When it lands, [onLanded] shows its card.
-class _TaskFlight {
-  _TaskFlight({
-    required TickerProvider vsync,
-    required OverlayState overlay,
-    required Rect clip,
-    required Rect from,
-    required Rect? Function() target,
-    required bool intoRow,
-    required Widget child,
-    required VoidCallback onLanded,
-  }) : _overlay = overlay,
-       _clip = clip,
-       _from = from,
-       _target = target,
-       _intoRow = intoRow,
-       _child = child,
-       _onLanded = onLanded {
-    _to = _target() ?? _from;
-    _entry = OverlayEntry(builder: _build);
-    _overlay.insert(_entry);
-    _run = AnimationController.unbounded(vsync: vsync)
-      ..addListener(_entry.markNeedsBuild)
-      // landed: out of the ticker's call, before this frame is built – the
-      // card shows as the flight goes
-      ..addStatusListener((s) {
-        if (s == AnimationStatus.completed) scheduleMicrotask(_land);
-      });
-    unawaited(_run.animateWith(SpringSimulation(DelveMotion.snappy, 0, 1, 0)));
-  }
+/// A part of the page that opens as [flight] goes: its height grows with
+/// the way, its content shows when it has landed (null: there).
+/// [waiting]: it is about to (closed, not shown). The same widgets either
+/// way – what is inside keeps its state.
+class _Opening extends StatelessWidget {
+  const _Opening({
+    required this.flight,
+    required this.waiting,
+    required this.child,
+  });
 
-  /// The card's size in the row's place: a dot of it.
-  static const double _rowScale = 0.4;
+  final NoteFlight? flight;
+  final bool waiting;
+  final Widget child;
 
-  final OverlayState _overlay;
-  final Rect _clip;
-  final Rect _from;
-  final Rect? Function() _target;
-  final bool _intoRow;
-  final Widget _child;
-  final VoidCallback _onLanded;
-  late Rect _to;
-  late final OverlayEntry _entry;
-  late final AnimationController _run;
-  bool _over = false;
-
-  Rect _local(RenderBox box, Rect r) => Rect.fromPoints(
-    box.globalToLocal(r.topLeft),
-    box.globalToLocal(r.bottomRight),
-  );
-
-  Widget _build(BuildContext context) {
-    final box = _overlay.context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return const SizedBox.shrink();
-    _to = _target() ?? _to;
-    final t = _run.value;
-    final Offset at;
-    final double scale;
-    final double opacity;
-    if (_intoRow) {
-      // to the row's start: the chevron and the count
-      final end = Offset(
-        _to.left + DelveTokens.space4,
-        _to.center.dy - _from.height * _rowScale / 2,
-      );
-      at = Offset.lerp(_from.topLeft, end, t)!;
-      scale = 1.0 + (_rowScale - 1.0) * t.clamp(0.0, 1.0);
-      opacity = (1 - (t - 0.4) / 0.6).clamp(0.0, 1.0);
-    } else {
-      at = Offset.lerp(_from.topLeft, _to.topLeft, t)!;
-      scale = _from.width > 0
-          ? 1.0 + (_to.width / _from.width - 1.0) * t.clamp(0.0, 1.0)
-          : 1.0;
-      opacity = 1.0;
-    }
-    final clip = _local(box, _clip);
-    final from = _local(box, at & _from.size);
-    return Positioned.fromRect(
-      rect: clip,
-      child: IgnorePointer(
-        child: ClipRect(
-          child: Stack(
-            children: [
-              Positioned(
-                left: from.left - clip.left,
-                top: from.top - clip.top,
-                width: _from.width,
-                height: _from.height,
-                child: Opacity(
-                  opacity: opacity,
-                  child: Transform.scale(
-                    scale: scale,
-                    alignment: Alignment.topLeft,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: _child,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+  @override
+  Widget build(BuildContext context) {
+    final f = flight;
+    final way = f?.progress ?? kAlwaysCompleteAnimation;
+    return AnimatedBuilder(
+      animation: way,
+      builder: (context, child) {
+        final open = f == null && !waiting;
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: open ? 1 : (waiting ? 0 : way.value.clamp(0.0, 1.0)),
+            child: Opacity(opacity: open ? 1 : 0, child: child),
           ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// The quick-add row on its way out of the new-note button: the ink disc
+/// (radius 30) turns into the row's outline (radius 12, 1 dp `signal`, no
+/// fill) – the ink gone by 40 % of the way.
+class _QuickAddGrowing extends StatelessWidget {
+  const _QuickAddGrowing({required this.t});
+
+  final double t;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final d = context.delve;
+    final w = t.clamp(0.0, 1.0);
+    final ink = (1 - w / 0.4).clamp(0.0, 1.0);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: cs.primary.withValues(alpha: ink),
+        borderRadius: BorderRadius.circular(
+          DelveNotes.fab / 2 + (DelveNotes.cardRadius - DelveNotes.fab / 2) * w,
+        ),
+        border: Border.all(
+          color: d.signal.withValues(alpha: w),
+          width: DelveTokens.hairline,
         ),
       ),
     );
   }
+}
 
-  void _land() {
-    if (_over) return;
-    end();
-    _onLanded();
-  }
+/// A task card that drops in (a task just added from the quick-add row):
+/// from 16 dp above, faded, onto its place; any other card is simply there.
+class _DropIn extends StatelessWidget {
+  const _DropIn({required this.fresh, required this.child});
 
-  /// Gone at once (it landed, or the page goes).
-  void end() {
-    if (_over) return;
-    _over = true;
-    _entry.remove();
-    _entry.dispose();
-    _run.dispose();
+  final bool fresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: fresh && !reduced ? 0.0 : 1.0, end: 1.0),
+      duration: const Duration(milliseconds: 220),
+      curve: DelveTokens.shortCurve,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, -16 * (1 - t)),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
   }
 }
 
@@ -1174,6 +1219,7 @@ class _DoneRow extends StatelessWidget {
 /// or Back closes it.
 class _QuickAdd extends StatelessWidget {
   const _QuickAdd({
+    super.key,
     required this.controller,
     required this.focus,
     required this.onSubmit,
@@ -1433,7 +1479,7 @@ class _AddChip extends StatelessWidget {
 /// new note grows out of – the window the page's colour at once (as New
 /// watch's, 2335).
 class _NewNoteButton extends StatelessWidget {
-  const _NewNoteButton({required this.onPressed});
+  const _NewNoteButton({super.key, required this.onPressed});
 
   final VoidCallback onPressed;
 

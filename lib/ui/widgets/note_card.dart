@@ -7,6 +7,7 @@ import '../../notes/notes_database.dart';
 import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
+import 'note_flight.dart';
 import 'page_scaffolds.dart';
 
 /// The Notes icons (round 18).
@@ -331,10 +332,9 @@ class NoteTaskCard extends StatelessWidget {
       color: isDone
           ? d.textDisabled
           : (dimmed ? cs.onSurfaceVariant : cs.onSurface),
-      decoration: isDone ? TextDecoration.lineThrough : null,
-      decorationColor: d.textDisabled,
     );
     final corner = note.pinned || selected != null;
+    final text = name.isEmpty ? l.notesCardEmpty : name;
     final mono = DelveText.monoSmall.copyWith(color: d.textMuted);
     return NoteCardShell(
       note: note,
@@ -359,16 +359,25 @@ class NoteTaskCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text.rich(
-                    markedSpan(
-                      context,
-                      name.isEmpty ? l.notesCardEmpty : name,
-                      words,
-                      style: style,
+                  // the strike draws left → right (DS 38 (c))
+                  StrikeReveal(
+                    struck: isDone,
+                    line: Text(
+                      text,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.copyWith(
+                        color: Colors.transparent,
+                        decoration: TextDecoration.lineThrough,
+                        decorationColor: d.textDisabled,
+                      ),
                     ),
-                    key: const Key('note.task'),
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
+                    child: Text.rich(
+                      markedSpan(context, text, words, style: style),
+                      key: const Key('note.task'),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   if (all > 0)
                     Padding(
