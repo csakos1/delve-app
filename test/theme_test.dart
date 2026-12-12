@@ -320,7 +320,10 @@ void main() {
     expect(task['checkStroke'], DelveNotes.taskCheckStroke);
     expect(task['gap'], DelveNotes.taskGap);
     expect(task['padding'], DelveNotes.taskPadding.top);
-    expect(obj(page['quickAdd'])['top'], DelveNotes.quickAddTop);
+    // the quick-add row's top: the DS's 6 is 12 here – as far from the
+    // chips as the first card (#110)
+    expect(obj(page['quickAdd'])['top'], 6);
+    expect(DelveNotes.quickAddTop, DelveTokens.space3);
     final folders = obj(notes['folders']);
     expect(folders['managerRow'], DelveNotes.managerRow);
     expect(folders['moveRow'], DelveNotes.moveRow);

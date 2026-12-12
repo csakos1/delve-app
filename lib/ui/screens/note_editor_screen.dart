@@ -2,24 +2,54 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
+import '../../api/models/notes.dart';
 import '../../l10n/app_localizations.dart';
+import '../../notes/note_blocks.dart';
 import '../../notes/notes_database.dart';
+import '../../notes/notes_list.dart';
 import '../../notes/notes_providers.dart';
 import '../../notes/notes_repository.dart';
 import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
+import '../widgets/note_blocks_editor.dart';
 import '../widgets/note_card.dart';
+import '../widgets/notes_sheets.dart';
 import '../widgets/page_scaffolds.dart';
+import '../widgets/status_ui.dart';
 
-/// A note open (J4a, for now): the title (Inter 600, 20 / 28) and the body
-/// as plain text (16 / 24; an item is its `- [ ] ` line), pin in the bar;
-/// saving is continuous ([DelveNotes.editorSave] after the last keystroke,
-/// and on the way out). The J5a's block editor takes its place.
+/// The editor's ⋮ (the bar's and the keyboard bar's).
+enum _EditorMenu { pin, move, duplicate, delete }
+
+/// The note a conflict copy came from: a live one in its folder with the
+/// title the copy started from (null: renamed meanwhile – then the banner
+/// does not name it, #110).
+NoteRow? _conflictOriginal(NoteRow copy, String base, List<NoteRow>? notes) {
+  for (final n in notes ?? const <NoteRow>[]) {
+    if (n.id != copy.id &&
+        n.folderId == copy.folderId &&
+        n.title.trim() == base) {
+      return n;
+    }
+  }
+  return null;
+}
+
+/// A note open (J5a; DS 38-15 … 38-20): the bar – back · the folder pill
+/// (Move to) · pin · ⋮ (Pin, Move to…, Duplicate, Delete) –, the title
+/// (Inter 600, 20 / 28) and the body as blocks ([NoteBlocksEditor]: text and
+/// checklist items, “N checked”). While the keyboard is up the keyboard bar
+/// rides it: ☐ (the line ↔ an item) · folder · ⋯ · hide. Saving is
+/// continuous ([DelveNotes.editorSave] after the last change, and on the way
+/// out); there is no Save. A conflict copy says so over its title.
 ///
-/// [noteId] null: a new note, made in [folderId] (none: the default
-/// folder) with its first letter; one left empty is not kept.
+/// When the note changes elsewhere (the agent, the computer) while nothing
+/// is being typed here, the page follows it.
+///
+/// [noteId] null: a new note, made in [folderId] (none: the default folder)
+/// with its first letter; one left empty is not kept.
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({super.key, this.noteId, this.folderId});
 
@@ -32,7 +62,8 @@ class NoteEditorScreen extends ConsumerStatefulWidget {
 
 class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   final _title = TextEditingController();
-  final _body = TextEditingController();
+  final _titleFocus = FocusNode(debugLabel: 'noteEditor.title');
+  final _editor = GlobalKey<NoteBlocksEditorState>();
 
   /// Read once: the writes need it after the page has gone.
   late final NotesRepository _repo;
@@ -44,15 +75,28 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   /// Made here, by this page.
   bool _made = false;
 
-  /// The note as it was read (who changed it last, when).
+  /// The note as last read (who changed it, when, its folder).
   NoteRow? _note;
   bool _loaded = false;
   bool _missing = false;
   bool _pinned = false;
 
-  /// Typed since the last write.
+  /// The folder: a new note's before it is made; the note's after.
+  String? _folderId;
+
+  /// The body now (the editor's).
+  String _body = '';
+
+  /// Filling the title is not typing.
+  bool _quiet = false;
+
+  /// Changed since the last write.
   bool _dirty = false;
+
+  /// Deleted here: nothing more is written.
+  bool _gone = false;
   Timer? _save;
+  StreamSubscription<NoteRow?>? _watch;
 
   /// The write under way: the next waits for it.
   Future<void> _writing = Future<void>.value();
@@ -63,13 +107,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _repo = ref.read(notesRepositoryProvider);
     _db = ref.read(notesDatabaseProvider);
     _id = widget.noteId;
+    _folderId = widget.folderId;
     if (_id case final id?) {
       unawaited(_load(id));
     } else {
       _loaded = true;
     }
     _title.addListener(_typed);
-    _body.addListener(_typed);
   }
 
   Future<void> _load(String id) async {
@@ -79,40 +123,82 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       if (note == null || note.purged) {
         _missing = true;
       } else {
-        _note = note;
-        _pinned = note.pinned;
-        // before [_loaded]: filling the fields is not typing
-        _title.text = note.title;
-        _body.text = note.body;
+        _show(note);
+        _watch = _db.watchNote(id).listen(_external);
       }
       _loaded = true;
+    });
+  }
+
+  void _show(NoteRow note) {
+    _note = note;
+    _pinned = note.pinned;
+    _folderId = note.folderId;
+    _body = note.body;
+    _quiet = true;
+    _title.text = note.title;
+    _quiet = false;
+  }
+
+  /// The note changed – here (our own write) or elsewhere.
+  void _external(NoteRow? note) {
+    if (!mounted || _gone) return;
+    if (note == null || note.purged) {
+      setState(() => _missing = true);
+      return;
+    }
+    setState(() {
+      _note = note;
+      _folderId = note.folderId;
+      if (!_dirty) {
+        _pinned = note.pinned;
+        final editor = _editor.currentState;
+        if (note.body != _body && editor != null && !editor.hasFocus) {
+          _body = note.body;
+          editor.reset(note.body);
+        }
+        if (note.title != _title.text && !_titleFocus.hasFocus) {
+          _quiet = true;
+          _title.text = note.title;
+          _quiet = false;
+        }
+      }
     });
   }
 
   @override
   void dispose() {
     _save?.cancel();
+    unawaited(_watch?.cancel());
     _title.removeListener(_typed);
-    _body.removeListener(_typed);
     // what was typed last is written after the page has gone
     unawaited(_flush(leaving: true));
     _title.dispose();
-    _body.dispose();
+    _titleFocus.dispose();
     super.dispose();
   }
 
   void _typed() {
-    if (!_loaded || _missing) return;
+    if (!_loaded || _missing || _quiet) return;
+    _later();
+  }
+
+  void _bodyChanged(String body) {
+    _body = body;
+    _later();
+  }
+
+  void _later() {
     _dirty = true;
     _save?.cancel();
     _save = Timer(DelveNotes.editorSave, () => unawaited(_flush()));
   }
 
-  /// Writes what was typed (one write at a time). [leaving]: the page has
+  /// Writes what changed (one write at a time). [leaving]: the page has
   /// gone – a note made here and left empty goes.
   Future<void> _flush({bool leaving = false}) {
     final title = _title.text;
-    final body = _body.text;
+    final body = _body;
     final dirty = _dirty;
     _dirty = false;
     final next = _writing.then((_) => _write(title, body, dirty, leaving));
@@ -126,13 +212,14 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     bool dirty,
     bool leaving,
   ) async {
+    if (_gone) return;
     final empty = title.trim().isEmpty && body.trim().isEmpty;
     try {
       final id = _id;
       if (id == null) {
         if (!dirty || empty) return;
         final made = await _repo.createNote(
-          folderId: widget.folderId,
+          folderId: _folderId,
           title: title,
           body: body,
           pinned: _pinned,
@@ -140,7 +227,10 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         _id = made;
         _made = true;
         // back: into its card (where the list put it), not the button
-        if (mounted) DelvePageRoute.retarget(context, noteSource(made));
+        if (mounted) {
+          DelvePageRoute.retarget(context, noteSource(made));
+          _watch = _db.watchNote(made).listen(_external);
+        }
         return;
       }
       if (dirty) await _repo.editNote(id, title: title, body: body);
@@ -169,6 +259,116 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     }
   }
 
+  /// Move to: the folders' sheet (or a new folder).
+  Future<void> _move() async {
+    final folders =
+        ref.read(noteFoldersProvider).value ?? const <NoteFolderRow>[];
+    var to = await showMoveToFolder(
+      context,
+      folders: folders,
+      current: _folderId ?? kDefaultNoteFolderId,
+    );
+    if (to == kMoveToNewFolder) {
+      if (!mounted) return;
+      final made = await showNewNoteFolder(context);
+      if (made == null) return;
+      try {
+        to = await _repo.createFolder(made.name, kind: made.kind);
+      } on NoteFolderNameEmpty {
+        return;
+      }
+    }
+    if (to == null || !mounted) return;
+    final into = to;
+    setState(() => _folderId = into);
+    final id = _id;
+    if (id == null) return; // a new note is made there
+    await _writing;
+    await _repo.moveNote(id, into);
+  }
+
+  Future<void> _duplicate() async {
+    final l = AppLocalizations.of(context);
+    await _flush();
+    final id = _id;
+    if (id == null) return;
+    final copy = await _repo.duplicateNote(id);
+    if (copy != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l.notesDuplicated(1))));
+    }
+  }
+
+  /// Delete: into the Trash, back to the list – where the snack bar has its
+  /// Undo.
+  Future<void> _delete() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    _save?.cancel();
+    await _flush();
+    _gone = true;
+    final id = _id;
+    unawaited(navigator.maybePop());
+    if (id == null) return;
+    await _repo.trashNote(id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l.notesTrashed(1)),
+          action: SnackBarAction(
+            key: const Key('notes.undo'),
+            label: l.notesUndo,
+            onPressed: () => unawaited(_repo.restoreNote(id)),
+          ),
+          persist: false,
+          duration: DelveTokens.undoSnack,
+        ),
+      );
+  }
+
+  void _menu(_EditorMenu item) {
+    switch (item) {
+      case _EditorMenu.pin:
+        unawaited(_togglePin());
+      case _EditorMenu.move:
+        unawaited(_move());
+      case _EditorMenu.duplicate:
+        unawaited(_duplicate());
+      case _EditorMenu.delete:
+        unawaited(_delete());
+    }
+  }
+
+  List<PopupMenuEntry<_EditorMenu>> _menuItems(AppLocalizations l) => [
+    PopupMenuItem(
+      key: const Key('noteEditor.menu.pin'),
+      value: _EditorMenu.pin,
+      child: Text(_pinned ? l.notesUnpin : l.notesPin),
+    ),
+    PopupMenuItem(
+      key: const Key('noteEditor.menu.move'),
+      value: _EditorMenu.move,
+      child: Text(l.notesMoveToMenu),
+    ),
+    PopupMenuItem(
+      key: const Key('noteEditor.menu.duplicate'),
+      value: _EditorMenu.duplicate,
+      enabled: _id != null,
+      child: Text(l.notesDuplicate),
+    ),
+    PopupMenuItem(
+      key: const Key('noteEditor.menu.delete'),
+      value: _EditorMenu.delete,
+      child: Text(
+        l.notesDelete,
+        style: TextStyle(color: context.delve.alertFg),
+      ),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -176,16 +376,108 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     final d = context.delve;
     final note = _note;
     final now = DateTime.now();
+    final folder = ref.watch(
+      noteFolderMapProvider,
+    )[_folderId ?? kDefaultNoteFolderId];
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final conflict = note == null ? null : noteConflict(note.title);
+    final original = note == null || conflict == null
+        ? null
+        : _conflictOriginal(
+            note,
+            conflict.base,
+            ref.watch(liveNotesProvider).value,
+          );
     final foot = context.text.labelMedium!.copyWith(color: d.textMuted);
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (conflict != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: DelveTokens.space3),
+            child: StatusBanner(
+              key: const Key('noteEditor.conflict'),
+              kind: StatusKind.info,
+              icon: Symbols.sync_problem_rounded,
+              text: original != null
+                  ? l.notesConflict(conflict.by, original.title.trim())
+                  : l.notesConflictOriginal(conflict.by),
+            ),
+          ),
+        TextField(
+          key: const Key('noteEditor.title'),
+          controller: _title,
+          focusNode: _titleFocus,
+          maxLines: null,
+          maxLength: kNoteTitleMax,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => _editor.currentState?.focusFirst(),
+          style: DelveNotes.editorTitle.copyWith(color: cs.onSurface),
+          decoration: InputDecoration(
+            hintText: l.notesTitleHint,
+            hintStyle: DelveNotes.editorTitle.copyWith(color: d.textDisabled),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            isDense: true,
+            contentPadding: EdgeInsets.zero,
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: DelveNotes.paragraphGap / 2),
+      ],
+    );
+    final footer = note == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(top: DelveTokens.space6),
+            child: Row(
+              key: const Key('noteEditor.foot'),
+              children: [
+                if (note.updatedBy == kNoteAgent) ...[
+                  SymbolIcon(
+                    NoteIcons.agent,
+                    size: DelveNotes.agentIcon,
+                    color: d.signal,
+                  ),
+                  const SizedBox(width: DelveTokens.space1),
+                  Text(
+                    l.notesAgentMark(clockTime(note.updatedAt, now)),
+                    style: foot.copyWith(color: d.signal),
+                  ),
+                ],
+                const Spacer(),
+                Text(
+                  l.notesEdited(clockTime(note.updatedAt, now)),
+                  style: foot,
+                ),
+              ],
+            ),
+          );
+
     return Scaffold(
       appBar: SubPageBar(
         actions: [
+          if (!_missing && folder != null)
+            _FolderPill(folder: folder, onTap: () => unawaited(_move())),
           if (!_missing)
             IconButton(
               key: const Key('noteEditor.pin'),
               tooltip: _pinned ? l.notesUnpin : l.notesPin,
               onPressed: () => unawaited(_togglePin()),
               icon: SymbolIcon(NoteIcons.pin, filled: _pinned),
+            ),
+          if (!_missing)
+            PopupMenuButton<_EditorMenu>(
+              key: const Key('noteEditor.menu'),
+              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+              icon: const SymbolIcon(DelveIcons.moreVert),
+              onSelected: _menu,
+              itemBuilder: (_) => _menuItems(l),
             ),
         ],
       ),
@@ -205,84 +497,181 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             )
           : !_loaded
           ? const SizedBox.shrink()
-          : ListView(
-              key: const Key('noteEditor.list'),
-              padding: const EdgeInsets.fromLTRB(
-                DelveNotes.editorMargin,
-                DelveNotes.editorTitleTop,
-                DelveNotes.editorMargin,
-                DelveNotes.footBottom,
-              ),
+          : Column(
               children: [
-                TextField(
-                  key: const Key('noteEditor.title'),
-                  controller: _title,
-                  maxLines: null,
-                  maxLength: kNoteTitleMax,
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.next,
-                  style: DelveNotes.editorTitle.copyWith(color: cs.onSurface),
-                  decoration: _plain(
-                    l.notesTitleHint,
-                    DelveNotes.editorTitle.copyWith(color: d.textDisabled),
+                Expanded(
+                  child: NoteBlocksEditor(
+                    key: _editor,
+                    body: _body,
+                    autofocus: widget.noteId == null,
+                    onChanged: _bodyChanged,
+                    header: header,
+                    footer: footer,
+                    padding: const EdgeInsets.fromLTRB(
+                      DelveNotes.editorMargin,
+                      DelveNotes.editorTitleTop,
+                      DelveNotes.editorMargin,
+                      DelveNotes.footBottom,
+                    ),
                   ),
                 ),
-                const SizedBox(height: DelveNotes.paragraphGap),
-                TextField(
-                  key: const Key('noteEditor.body'),
-                  controller: _body,
-                  // a new note: the keyboard comes up
-                  autofocus: widget.noteId == null,
-                  maxLines: null,
-                  minLines: 3,
-                  keyboardType: TextInputType.multiline,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: DelveNotes.editorBody.copyWith(color: cs.onSurface),
-                  decoration: _plain(
-                    l.notesBodyHint,
-                    DelveNotes.editorBody.copyWith(color: d.textDisabled),
+                if (keyboard)
+                  _KeyboardBar(
+                    onItem: () => _editor.currentState?.toggleItem(),
+                    onFolder: () => unawaited(_move()),
+                    menu: _menuItems(l),
+                    onMenu: _menu,
+                    onHide: () => FocusScope.of(context).unfocus(),
                   ),
-                ),
-                if (note != null) ...[
-                  const SizedBox(height: DelveTokens.space6),
-                  Row(
-                    key: const Key('noteEditor.foot'),
-                    children: [
-                      if (note.updatedBy == kNoteAgent) ...[
-                        SymbolIcon(
-                          NoteIcons.agent,
-                          size: DelveNotes.agentIcon,
-                          color: d.signal,
-                        ),
-                        const SizedBox(width: DelveTokens.space1),
-                        Text(
-                          l.notesAgentMark(clockTime(note.updatedAt, now)),
-                          style: foot.copyWith(color: d.signal),
-                        ),
-                      ],
-                      const Spacer(),
-                      Text(
-                        l.notesEdited(clockTime(note.updatedAt, now)),
-                        style: foot,
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
     );
   }
+}
 
-  static InputDecoration _plain(String hint, TextStyle hintStyle) =>
-      InputDecoration(
-        hintText: hint,
-        hintStyle: hintStyle,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        filled: false,
-        isDense: true,
-        contentPadding: EdgeInsets.zero,
-        counterText: '',
-      );
+/// The folder pill (38-16): 32 high, radius 16, 1 dp `outline` – the type
+/// glyph (15), the folder's name (labelLarge 13 / 18, `text-secondary`),
+/// `expand_more` (18). A tap opens Move to.
+class _FolderPill extends StatelessWidget {
+  const _FolderPill({required this.folder, required this.onTap});
+
+  final NoteFolderRow folder;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final checklist = NoteKind.of(folder.kind) == NoteKind.checklist;
+    final style = context.text.labelLarge!.copyWith(
+      fontSize: 13,
+      height: 18 / 13,
+      color: cs.onSurfaceVariant,
+    );
+    // centred: the bar stretches its actions to its height
+    return Center(
+      child: Semantics(
+        button: true,
+        label: l.notesFolderPill(folder.name),
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.only(right: DelveTokens.space1),
+          child: Material(
+            type: MaterialType.transparency,
+            shape: StadiumBorder(side: BorderSide(color: cs.outline)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const Key('noteEditor.folder'),
+              onTap: onTap,
+              child: Container(
+                height: DelveNotes.folderPillHeight,
+                padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SymbolIcon(
+                      checklist
+                          ? NoteIcons.checklistFolder
+                          : NoteIcons.notesFolder,
+                      size: DelveNotes.chipGlyph,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        folder.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: style,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    SymbolIcon(
+                      NoteIcons.expand,
+                      size: 18,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The keyboard bar (38-15): 48 high on `surface-1`, a hairline above,
+/// riding the keyboard – ☐ (the line ↔ an item) · folder (Move to) · ⋯ (the
+/// ⋮ menu) · at the end `keyboard_hide`.
+class _KeyboardBar extends StatelessWidget {
+  const _KeyboardBar({
+    required this.onItem,
+    required this.onFolder,
+    required this.menu,
+    required this.onMenu,
+    required this.onHide,
+  });
+
+  final VoidCallback onItem;
+  final VoidCallback onFolder;
+  final List<PopupMenuEntry<_EditorMenu>> menu;
+  final ValueChanged<_EditorMenu> onMenu;
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    // a touch here keeps the keyboard (the field keeps its focus)
+    return TextFieldTapRegion(
+      child: DecoratedBox(
+        key: const Key('noteEditor.keyboardBar'),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          border: Border(
+            top: BorderSide(
+              color: cs.outlineVariant,
+              width: DelveTokens.hairline,
+            ),
+          ),
+        ),
+        child: SizedBox(
+          height: DelveNotes.toolbarHeight,
+          child: Row(
+            children: [
+              IconButton(
+                key: const Key('noteEditor.bar.item'),
+                tooltip: l.notesBarItem,
+                icon: const SymbolIcon(Symbols.check_box_outline_blank_rounded),
+                onPressed: onItem,
+              ),
+              IconButton(
+                key: const Key('noteEditor.bar.folder'),
+                tooltip: l.notesMoveToMenu,
+                icon: const SymbolIcon(NoteIcons.folders),
+                onPressed: onFolder,
+              ),
+              PopupMenuButton<_EditorMenu>(
+                key: const Key('noteEditor.bar.more'),
+                tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                icon: const SymbolIcon(Symbols.more_horiz_rounded),
+                onSelected: onMenu,
+                itemBuilder: (_) => menu,
+              ),
+              const Spacer(),
+              IconButton(
+                key: const Key('noteEditor.bar.hide'),
+                tooltip: l.notesBarHide,
+                icon: const SymbolIcon(Symbols.keyboard_hide_rounded),
+                onPressed: onHide,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

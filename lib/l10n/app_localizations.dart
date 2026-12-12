@@ -13124,6 +13124,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 note is deleted for good.} other{{count} notes are deleted for good.}}'**
   String notesEmptyTrashBody(int count);
+
+  /// No description provided for @notesItemHint.
+  ///
+  /// In en, this message translates to:
+  /// **'List item'**
+  String get notesItemHint;
+
+  /// No description provided for @notesMoveToMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to…'**
+  String get notesMoveToMenu;
+
+  /// No description provided for @notesFolderPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder {folder}, move the note'**
+  String notesFolderPill(String folder);
+
+  /// No description provided for @notesConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This note changed in two places at once. This copy is {by}\'s; the other is ‘{note}’.'**
+  String notesConflict(String by, String note);
+
+  /// No description provided for @notesConflictOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'This note changed in two places at once. This copy is {by}\'s; the other one is the original note.'**
+  String notesConflictOriginal(String by);
+
+  /// No description provided for @notesBarItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist item'**
+  String get notesBarItem;
+
+  /// No description provided for @notesBarHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the keyboard'**
+  String get notesBarHide;
 }
 
 class _AppLocalizationsDelegate

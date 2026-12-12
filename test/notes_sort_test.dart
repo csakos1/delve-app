@@ -343,7 +343,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const Key('notes.quickAdd')), findsOneWidget);
       // no editor: the row is here
-      expect(find.byKey(const Key('noteEditor.body')), findsNothing);
+      expect(find.byKey(const Key('noteEditor.blocks')), findsNothing);
       await t.enterText(
         find.byKey(const Key('notes.quickAddField')),
         ' Festék ',

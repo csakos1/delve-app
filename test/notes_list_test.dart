@@ -390,8 +390,9 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('notes.new')));
       await t.pumpAndSettle();
-      expect(find.byKey(const Key('noteEditor.body')), findsOneWidget);
-      await t.enterText(find.byKey(const Key('noteEditor.body')), 'Kenyér');
+      // J5a: the body's first block
+      expect(find.byKey(const Key('noteEditor.text.0')), findsOneWidget);
+      await t.enterText(find.byKey(const Key('noteEditor.text.0')), 'Kenyér');
       await t.pump(const Duration(milliseconds: 600));
       await t.pumpAndSettle();
       final notes = await t.runAsync(() => env.notes.watchLiveNotes().first);
@@ -425,7 +426,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(card(net));
       await t.pumpAndSettle();
-      expect(find.text('A halogén izzó kell a fedélzetre.'), findsOneWidget);
+      // J5a: a block's field starts with its zero-width mark
+      expect(find.textContaining('A halogén izzó kell'), findsOneWidget);
       await t.enterText(find.byKey(const Key('noteEditor.title')), 'Háló 2');
       // back at once: the write goes as the page leaves
       await t.pageBack();

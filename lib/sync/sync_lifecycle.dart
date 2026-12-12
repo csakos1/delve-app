@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/meta_refresh.dart';
 import 'sync_providers.dart';
 
 /// Keeps the WebSocket client alive while the app runs and tells it when the
 /// app goes to the background and comes back (decision 169: no socket and no
 /// foreground service in the background; it closes after a grace period).
+/// It also keeps the server's `/meta` fresh (N1134, [metaRefreshProvider]).
 class SyncLifecycle extends ConsumerStatefulWidget {
   const SyncLifecycle({super.key, required this.child});
 
@@ -29,6 +31,7 @@ class _SyncLifecycleState extends ConsumerState<SyncLifecycle> {
     switch (state) {
       case AppLifecycleState.resumed:
         engine?.setForeground(true);
+        ref.read(metaRefreshProvider).resumed();
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
@@ -49,6 +52,7 @@ class _SyncLifecycleState extends ConsumerState<SyncLifecycle> {
     ref.watch(
       syncEngineProvider,
     ); // created with the pairing, kept while paired
+    ref.watch(metaRefreshProvider); // asks `/meta` again (N1134)
     return widget.child;
   }
 }

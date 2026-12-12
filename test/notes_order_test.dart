@@ -1,0 +1,172 @@
+import 'package:delve/api/models/notes.dart';
+import 'package:delve/notes/note_text.dart';
+import 'package:delve/notes/notes_database.dart';
+import 'package:delve/notes/notes_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/harness.dart';
+
+// J5a-fix2 (#110): a tick does not move a task – a Checklist folder's open
+// tasks go by when they were made, a card ticked in All keeps its place
+// while the page is open – and the quick-add row sits as far under the
+// chips as the cards do.
+
+final DateTime t0 = DateTime.utc(2026, 12, 12, 9);
+
+/// A repository on [db] whose clock moves a minute per write.
+NotesRepository seeder(NotesDatabase db) {
+  var minutes = 0;
+  return NotesRepository(db, clock: () => t0.add(Duration(minutes: minutes++)));
+}
+
+NoteRow row(
+  String id, {
+  required DateTime made,
+  required DateTime changed,
+  bool done = false,
+  String folder = 'todo',
+}) => NoteRow(
+  id: id,
+  folderId: folder,
+  title: id,
+  body: '',
+  done: done,
+  pinned: false,
+  position: 0,
+  createdAt: made,
+  updatedAt: changed,
+  updatedBy: '',
+  purged: false,
+  pending: 0,
+  edits: 0,
+);
+
+void main() {
+  DateTime at(int minutes) => t0.add(Duration(minutes: minutes));
+
+  test('a task list: the open tasks the newest made first, whatever changed '
+      'last; done the newest change first', () {
+    // as the notes come: the newest change first – b was just ticked
+    final notes = [
+      row('b', made: at(1), changed: at(9), done: true),
+      row('d', made: at(2), changed: at(8), done: true),
+      row('c', made: at(3), changed: at(5)),
+      row('a', made: at(0), changed: at(4)),
+    ];
+    final s = taskSections(notes, folder: 'todo');
+    expect(s.open.others.map((n) => n.id), ['c', 'a']);
+    expect(s.done.map((n) => n.id), ['b', 'd']);
+    // b resting after its tick: in its own place, not first
+    final resting = taskSections(notes, folder: 'todo', ticking: {'b'});
+    expect(resting.open.others.map((n) => n.id), ['c', 'b', 'a']);
+  });
+
+  test('the list: a held note keeps the time of its change before', () {
+    final notes = [
+      row('t', made: at(0), changed: at(9), folder: 'f'),
+      row('x', made: at(1), changed: at(5), folder: 'f'),
+      row('y', made: at(2), changed: at(3), folder: 'f'),
+    ];
+    expect(notesSections(notes).others.map((n) => n.id), ['t', 'x', 'y']);
+    expect(notesSections(notes, held: {'t': at(2)}).others.map((n) => n.id), [
+      'x',
+      'y',
+      't',
+    ]);
+  });
+
+  group('the page', () {
+    late String todo;
+    late String sails;
+    late String ropes;
+
+    Future<TestEnv> openNotes(WidgetTester t) async {
+      final env = await pumpDelve(
+        t,
+        before: (env) async {
+          final repo = seeder(env.notes);
+          final lola = await repo.createFolder('Lola');
+          todo = await repo.createFolder('To do', kind: NoteKind.checklist);
+          await repo.createNote(folderId: lola, title: 'Festés');
+          await repo.createNote(folderId: lola, title: 'Háló');
+          sails = await repo.createNote(folderId: todo, title: 'Vitorla');
+          ropes = await repo.createNote(folderId: todo, title: 'Kötelek');
+          final done = await repo.createNote(folderId: todo, title: 'Alj');
+          await repo.editNote(done, done: true);
+          repo.dispose();
+        },
+      );
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('more.tile.notes')));
+      await t.pumpAndSettle();
+      return env;
+    }
+
+    Finder card(String id) => find.byKey(ValueKey('note.$id'));
+    Finder tick(String id) => find.descendant(
+      of: card(id),
+      matching: find.byKey(const Key('note.tick')),
+    );
+
+    testWidgets('a Checklist folder: a ticked task rests in its own place', (
+      t,
+    ) async {
+      await openNotes(t);
+      await t.tap(find.byKey(Key('notes.chip.$todo')));
+      await t.pumpAndSettle();
+      // the newest made first: Kötelek, then Vitorla
+      final before = t.getTopLeft(card(sails));
+      expect(before.dx, greaterThan(t.getTopLeft(card(ropes)).dx));
+      await t.tap(tick(sails));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 200));
+      expect(
+        find.descendant(
+          of: card(sails),
+          matching: find.byKey(const Key('note.check.done')),
+        ),
+        findsOneWidget,
+      );
+      expect(t.getTopLeft(card(sails)), before);
+      expect(t.getTopLeft(card(ropes)).dx, lessThan(before.dx));
+      await t.pump(const Duration(milliseconds: 650));
+      await t.pumpAndSettle();
+      expect(card(sails), findsNothing);
+      // unticked in Done: back in its own place
+      await t.tap(find.byKey(const Key('notes.done')));
+      await t.pumpAndSettle();
+      await t.tap(tick(sails));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(card(sails)), before);
+    });
+
+    testWidgets('All: a ticked task keeps its card where it was', (t) async {
+      await openNotes(t);
+      final before = t.getTopLeft(card(sails));
+      await t.tap(tick(sails));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(card(sails)), before);
+    });
+
+    testWidgets('the quick-add row: as far under the chips as the cards, and '
+        'the cards as far under it', (t) async {
+      await openNotes(t);
+      await t.tap(find.byKey(Key('notes.chip.$todo')));
+      await t.pumpAndSettle();
+      final chips = t.getBottomLeft(find.byKey(const Key('notes.chips'))).dy;
+      final grid = find.byKey(const Key('notes.grid.others'));
+      final gap = t.getTopLeft(grid).dy - chips;
+      expect(gap, greaterThan(0));
+      await t.tap(find.byKey(const Key('notes.new')));
+      await t.pumpAndSettle();
+      final quick = find.byKey(const Key('notes.quickAdd'));
+      expect(t.getTopLeft(quick).dy - chips, closeTo(gap, 0.01));
+      expect(
+        t.getTopLeft(grid).dy - t.getBottomLeft(quick).dy,
+        closeTo(gap, 0.01),
+      );
+    });
+  });
+}

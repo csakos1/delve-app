@@ -112,15 +112,41 @@ class SessionController extends Notifier<SessionState> {
     unawaited(checkServer());
   }
 
+  /// The `/meta` request under way and whose credentials it is for.
+  Future<ApiError?>? _checking;
+  Credentials? _checkingFor;
+
   /// Reads `/meta` and applies the revision check. Returns the error when the
-  /// server could not be asked (the state is left as it was).
-  Future<ApiError?> checkServer() async {
+  /// server could not be asked (the state is left as it was). One request at
+  /// a time: asked again meanwhile for the same pairing, it answers with the
+  /// one under way. Not paired: nothing to ask (and nothing is kept – an
+  /// early ask must not stand in for the first real one). Asked at the start
+  /// and again by `metaRefreshProvider` (N1134).
+  Future<ApiError?> checkServer() {
     final creds = state.credentials;
-    if (creds == null) return null;
+    if (creds == null) return Future<ApiError?>.value();
+    final running = _checking;
+    if (running != null && identical(_checkingFor, creds)) return running;
+    late final Future<ApiError?> answer;
+    answer = _checkServer(creds).whenComplete(() {
+      if (identical(_checking, answer)) {
+        _checking = null;
+        _checkingFor = null;
+      }
+    });
+    _checking = answer;
+    _checkingFor = creds;
+    return answer;
+  }
+
+  Future<ApiError?> _checkServer(Credentials creds) async {
     final api = _api(creds.server);
     try {
       final meta = await api.meta();
       if (!ref.mounted || state.credentials != creds) return null;
+      final now = state;
+      // the same answer again (a reconnection): nothing changes
+      if (now is SessionPaired && now.meta == meta) return null;
       state = meta.apiRevision < kMinApiRevision
           ? SessionServerTooOld(creds, meta)
           : SessionPaired(creds, meta: meta);

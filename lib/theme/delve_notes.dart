@@ -28,7 +28,11 @@ abstract final class DelveNotes {
   static const double gridGap = 8;
   static const double doneRow = 44;
   static const double quickAddHeight = 52;
-  static const double quickAddTop = 6;
+
+  /// The quick-add row's room under the chips: the DS has 6, here it is as
+  /// far from the chips as the first card is without it, and the cards
+  /// come as far under it (Ákos, #110).
+  static const double quickAddTop = DelveTokens.space3;
   static const double quickAddRing = 26;
 
   // The folders (J4b): the manager's rows, the Move to sheet's rows.

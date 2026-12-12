@@ -6204,5 +6204,36 @@
         "type": "int"
       }
     }
-  }
+  },
+  "notesItemHint": "List item",
+  "notesMoveToMenu": "Move to…",
+  "notesFolderPill": "Folder {folder}, move the note",
+  "@notesFolderPill": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesConflict": "This note changed in two places at once. This copy is {by}'s; the other is ‘{note}’.",
+  "@notesConflict": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "notesConflictOriginal": "This note changed in two places at once. This copy is {by}'s; the other one is the original note.",
+  "@notesConflictOriginal": {
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "notesBarItem": "Checklist item",
+  "notesBarHide": "Hide the keyboard"
 }

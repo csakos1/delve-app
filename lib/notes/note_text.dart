@@ -243,16 +243,22 @@ class NotesSections {
 
 /// [notes] (the newest change first) in [folder] (null: all of them) that
 /// have every word, in their sections. [folders] names the folders for the
-/// search.
+/// search. [held]: notes ticked on the page – they keep the time of their
+/// change before, so a tick does not move their card while the page is
+/// open (#110).
 NotesSections notesSections(
   List<NoteRow> notes, {
   String? folder,
   List<String> words = const [],
   Map<String, NoteFolderRow> folders = const {},
+  Map<String, DateTime> held = const {},
 }) {
   final pinned = <NoteRow>[];
   final others = <NoteRow>[];
-  for (final n in notes) {
+  final ordered = held.isEmpty
+      ? notes
+      : _newestFirst(notes, (n) => held[n.id] ?? n.updatedAt);
+  for (final n in ordered) {
     if (folder != null && n.folderId != folder) continue;
     if (!noteMatches(n, words, folder: folders[n.folderId]?.name ?? '')) {
       continue;
@@ -276,7 +282,10 @@ class TaskSections {
 
 /// [notes] (the newest change first) of the checklist folder [folder].
 /// [ticking]: tasks ticked here a moment ago – still with the open ones
-/// until they leave (their rest, 2491.).
+/// until they leave (their rest, 2491.). The open tasks go the newest made
+/// first – a tick or an untick changes a task but does not move it, and an
+/// unticked one comes back to its own place (#110); the done ones the
+/// newest change first.
 TaskSections taskSections(
   List<NoteRow> notes, {
   required String folder,
@@ -293,10 +302,25 @@ TaskSections taskSections(
       (n.pinned ? pinned : others).add(n);
     }
   }
+  DateTime made(NoteRow n) => n.createdAt;
   return TaskSections(
-    open: NotesSections(pinned: pinned, others: others),
+    open: NotesSections(
+      pinned: _newestFirst(pinned, made),
+      others: _newestFirst(others, made),
+    ),
     done: done,
   );
+}
+
+/// [notes] by [at], the newest first; equal times keep their order (a
+/// stable sort – Dart's own is not).
+List<NoteRow> _newestFirst(List<NoteRow> notes, DateTime Function(NoteRow) at) {
+  final indexed = [for (var i = 0; i < notes.length; i++) (i, notes[i])];
+  indexed.sort((a, b) {
+    final c = at(b.$2).compareTo(at(a.$2));
+    return c != 0 ? c : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
 }
 
 /// More's Notes tile: how many live notes, how much is open, and the last

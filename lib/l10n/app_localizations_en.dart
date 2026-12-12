@@ -8489,4 +8489,31 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get notesItemHint => 'List item';
+
+  @override
+  String get notesMoveToMenu => 'Move to…';
+
+  @override
+  String notesFolderPill(String folder) {
+    return 'Folder $folder, move the note';
+  }
+
+  @override
+  String notesConflict(String by, String note) {
+    return 'This note changed in two places at once. This copy is $by\'s; the other is ‘$note’.';
+  }
+
+  @override
+  String notesConflictOriginal(String by) {
+    return 'This note changed in two places at once. This copy is $by\'s; the other one is the original note.';
+  }
+
+  @override
+  String get notesBarItem => 'Checklist item';
+
+  @override
+  String get notesBarHide => 'Hide the keyboard';
 }

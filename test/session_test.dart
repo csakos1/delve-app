@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:delve/app/meta_refresh.dart';
 import 'package:delve/app/pairing.dart';
 import 'package:delve/app/router.dart';
 import 'package:delve/app/session.dart';
 import 'package:delve/data/db/database.dart';
+import 'package:delve/sync/connection_status.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,6 +65,91 @@ void main() {
       expect(c.read(sessionProvider), isA<SessionPaired>());
     },
   );
+
+  group('N1134: /meta is asked again', () {
+    late StreamController<ConnectionStatus> feed;
+    setUp(() => feed = StreamController<ConnectionStatus>.broadcast());
+    tearDown(() => feed.close());
+
+    const away = ConnectionStatus(phase: ConnectionPhase.backoff);
+    const live = ConnectionStatus(phase: ConnectionPhase.live);
+
+    int? revision(ProviderContainer c) => switch (c.read(sessionProvider)) {
+      SessionPaired(:final meta) => meta?.apiRevision,
+      _ => null,
+    };
+
+    /// A session with a socket whose state [feed] drives, its refresher on.
+    ProviderContainer start({bool reachable = true}) {
+      env = TestEnv(credentials: pairedCredentials(), statusFeed: feed.stream);
+      env.server.unreachable = !reachable;
+      final c = env.container();
+      c.listen(metaRefreshProvider, (_, _) {});
+      return c;
+    }
+
+    test('the socket up before the session has read its credentials: the '
+        "start's /meta still goes out", () async {
+      final c = start();
+      feed.add(live);
+      await pumpEventQueue(times: 200);
+      expect(revision(c), 22);
+    });
+
+    test('missing at the start: asked when the socket comes up', () async {
+      final c = start(reachable: false);
+      expect(await settle(c), isA<SessionPaired>());
+      expect(revision(c), isNull);
+      env.server.unreachable = false;
+      feed.add(away);
+      await pumpEventQueue();
+      expect(revision(c), isNull, reason: 'not while the socket is away');
+      feed.add(live);
+      await pumpEventQueue(times: 200);
+      expect(revision(c), 22);
+    });
+
+    test('there already: a reconnection asks again (a new revision)', () async {
+      final c = start();
+      feed.add(live);
+      await settle(c);
+      expect(revision(c), 22);
+      env.server.json('GET', '/api/v1/meta', {
+        ...FakeServer.meta,
+        'api_revision': 23,
+      });
+      feed
+        ..add(away)
+        ..add(live);
+      await pumpEventQueue(times: 200);
+      expect(revision(c), 23);
+    });
+
+    test('a failure with the socket up is tried again', () async {
+      final c = start(reachable: false);
+      await settle(c);
+      feed.add(live);
+      await pumpEventQueue(times: 200);
+      expect(revision(c), isNull);
+      env.server.unreachable = false;
+      await Future<void>.delayed(
+        kMetaRetry.first + const Duration(milliseconds: 300),
+      );
+      await pumpEventQueue(times: 200);
+      expect(revision(c), 22);
+    });
+
+    test('asked twice at once: one request', () async {
+      final c = start();
+      await settle(c);
+      int metas() =>
+          env.server.calls.where((r) => r == 'GET /api/v1/meta').length;
+      final before = metas();
+      final session = c.read(sessionProvider.notifier);
+      await Future.wait([session.checkServer(), session.checkServer()]);
+      expect(metas() - before, 1);
+    });
+  });
 
   test('a 401 anywhere forgets the token and the local data', () async {
     env = TestEnv(credentials: pairedCredentials());

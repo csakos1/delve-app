@@ -72,6 +72,7 @@ class TestEnv {
   TestEnv({
     Credentials? credentials,
     this.status,
+    this.statusFeed,
     this.actions,
     this.push,
     this.attachments,
@@ -128,6 +129,9 @@ class TestEnv {
 
   /// Connection state the screens see (the socket itself is off in tests).
   final ConnectionStatus? status;
+
+  /// Instead of [status]: a connection state that changes (N1134).
+  final Stream<ConnectionStatus>? statusFeed;
 
   /// What the chat screen sends (the socket is off in tests).
   final ChatActions? actions;
@@ -202,7 +206,9 @@ class TestEnv {
       if (caps case final c?) platformCapsProvider.overrideWithValue(c),
       if (push case final p?)
         pushStateProvider.overrideWith((ref) => Stream.value(p)),
-      if (status case final s?)
+      if (statusFeed case final f?)
+        connectionStatusProvider.overrideWith((ref) => f)
+      else if (status case final s?)
         connectionStatusProvider.overrideWith((ref) => Stream.value(s)),
       if (actions case final a?) chatActionsProvider.overrideWithValue(a),
       if (attachments case final f?) ...[
@@ -253,7 +259,9 @@ class TestEnv {
         if (caps case final c?) platformCapsProvider.overrideWithValue(c),
         if (push case final p?)
           pushStateProvider.overrideWith((ref) => Stream.value(p)),
-        if (status case final s?)
+        if (statusFeed case final f?)
+          connectionStatusProvider.overrideWith((ref) => f)
+        else if (status case final s?)
           connectionStatusProvider.overrideWith((ref) => Stream.value(s)),
         if (actions case final a?) chatActionsProvider.overrideWithValue(a),
         if (attachments case final f?) ...[

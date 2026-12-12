@@ -469,7 +469,30 @@ reached over Tailscale only.
   check, a task's own items as “2/5”): a tick rests 400 ms and the task leaves for
   “Done · N” under the open ones (a tap opens it; unticking brings one back); there the
   new-note button opens the quick-add row – Enter adds a task and stays open, an empty
-  Enter or Back closes it.
+  Enter or Back closes it. The open tasks go the newest made first, so a tick or an
+  untick never moves a task (an unticked one comes back to its own place); in All a
+  ticked card keeps its place while the page is open. The quick-add row stands as far
+  under the chips as the cards (12 dp; the DS has 6).
+- The note editor (J5a, `NoteBlocksEditor`): the body as blocks – text and checklist
+  items (`lib/notes/note_blocks.dart` reads and writes the Markdown subset: the open part
+  in order, then the checked items). Enter in an item makes the next one, Enter in an
+  empty item turns it into text; Backspace at the start of an item turns it into text
+  joined to the text above (every field starts with a zero-width mark, so a Backspace
+  at its start is seen on every keyboard). A tap on a box checks the item: it rests
+  400 ms, then goes under “N checked” (collapsed; the newest first); a long press on a
+  box drags the item. The bar has the folder pill (Move to), pin and ⋮ (Pin, Move to…,
+  Duplicate, Delete – back to the list with an Undo); while the keyboard is up a bar
+  rides it: ☐ (the caret's line ↔ an item), folder, ⋯, hide. A block keeps its field
+  (a `GlobalKey`) when it turns from an item into text or back, so the caret, the focus
+  and the keyboard stay with it. A conflict copy says so over its title (naming the
+  other note only while one in its folder still has the copy's first title); a note that
+  changes elsewhere while nothing is typed here is followed.
+- The server's `/meta` (N1134, `lib/app/meta_refresh.dart`, kept by `SyncLifecycle`): asked
+  at the start, again whenever the socket comes up (a restarted server may bring a new
+  revision), on coming back while it is missing, and after a failure while the socket is
+  up (3 s, 10 s, 30 s, then every minute); one request at a time. Without it every part
+  bound to a revision stays away (More's Machine, Timeline, Actions, the strip's time
+  on, Off, the notes' sync).
 
 - V1a: the assistant — Delve as the phone's **default digital assistant** (Settings →
   Apps → Default apps → Digital assistant app → Delve; holding the power button calls

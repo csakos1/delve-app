@@ -77,6 +77,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   final _ticking = <String, _Tick>{};
   final _tickTimers = <String, Timer>{};
 
+  /// Tasks ticked or unticked on this page: the time of their change
+  /// before – a tick changes the note, but its card keeps its place while
+  /// the page is open (All, search; a Checklist folder goes by when its
+  /// tasks were made – #110). Opening the note lets go.
+  final _held = <String, DateTime>{};
+
   /// The quick-add row (a Checklist folder's new-note button).
   bool _quickAdd = false;
   final _quick = TextEditingController();
@@ -141,8 +147,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       );
   }
 
-  void _open(NoteRow note) =>
-      context.open(Routes.note(note.id), from: noteSource(note.id));
+  void _open(NoteRow note) {
+    _held.remove(note.id);
+    context.open(Routes.note(note.id), from: noteSource(note.id));
+  }
 
   void _select(String? folder) => setState(() {
     _folder = folder;
@@ -310,6 +318,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   void _tick(NoteRow note, {required bool resting}) {
     final id = note.id;
     final on = _ticking[id] == null && !note.done;
+    _held.putIfAbsent(id, () => note.updatedAt);
     _tickTimers.remove(id)?.cancel();
     if (!on) {
       context.haptic(HapticRecipe.segment);
@@ -378,7 +387,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     final tasks = taskFolder != null;
     final sections = notes == null || tasks
         ? const NotesSections()
-        : notesSections(notes, folder: scope?.id, words: words, folders: byId);
+        : notesSections(
+            notes,
+            folder: scope?.id,
+            words: words,
+            folders: byId,
+            held: _held,
+          );
     final taskList = notes != null && taskFolder != null
         ? taskSections(
             notes,
