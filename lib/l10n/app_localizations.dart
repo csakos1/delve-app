@@ -598,6 +598,48 @@ abstract class AppLocalizations {
   /// **'Connection'**
   String get settingsConnection;
 
+  /// No description provided for @settingsNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get settingsNotes;
+
+  /// No description provided for @settingsNotesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note} other{{count} notes}}'**
+  String settingsNotesCount(int count);
+
+  /// No description provided for @settingsNotesWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to upload'**
+  String settingsNotesWaiting(int count);
+
+  /// No description provided for @settingsNotesSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'synced {time}'**
+  String settingsNotesSynced(String time);
+
+  /// No description provided for @settingsNotesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'didn\'t sync {time}'**
+  String settingsNotesFailed(String time);
+
+  /// No description provided for @settingsNotesNever.
+  ///
+  /// In en, this message translates to:
+  /// **'not synced yet'**
+  String get settingsNotesNever;
+
+  /// No description provided for @settingsNotesPhoneOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'on this phone only – the computer\'s Delve needs an update'**
+  String get settingsNotesPhoneOnly;
+
   /// No description provided for @connLive.
   ///
   /// In en, this message translates to:
@@ -807,6 +849,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Protocol'**
   String get logKindProtocol;
+
+  /// No description provided for @logKindNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get logKindNotes;
+
+  /// No description provided for @logKindNotesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes didn\'t sync'**
+  String get logKindNotesFailed;
 
   /// No description provided for @chatsSearch.
   ///
@@ -12320,6 +12374,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On · just now'**
   String get powerOnJustNow;
+
+  /// No description provided for @powerOnFor.
+  ///
+  /// In en, this message translates to:
+  /// **'On · {uptime}'**
+  String powerOnFor(String uptime);
+
+  /// No description provided for @powerUptimeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String powerUptimeMinutes(int minutes);
+
+  /// No description provided for @powerUptimeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String powerUptimeHours(int hours, int minutes);
+
+  /// No description provided for @powerUptimeWholeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String powerUptimeWholeHours(int hours);
+
+  /// No description provided for @powerUptimeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} d {hours} h'**
+  String powerUptimeDays(int days, int hours);
+
+  /// No description provided for @powerUptimeWholeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} d'**
+  String powerUptimeWholeDays(int days);
 
   /// No description provided for @powerStarting.
   ///

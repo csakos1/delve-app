@@ -17,6 +17,9 @@ import 'package:delve/general/general_database.dart';
 import 'package:delve/general/general_providers.dart';
 import 'package:delve/haptics/haptics.dart';
 import 'package:delve/mirror/mirror_controller.dart';
+import 'package:delve/notes/notes_database.dart';
+import 'package:delve/notes/notes_mailbox.dart';
+import 'package:delve/notes/notes_providers.dart';
 import 'package:delve/push/push_controller.dart';
 import 'package:delve/push/push_providers.dart';
 import 'package:delve/quick/region.dart';
@@ -45,6 +48,10 @@ import 'terminal_fakes.dart';
 import 'voice_fakes.dart';
 
 AppDatabase memoryDb() => AppDatabase(
+  DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
+);
+
+NotesDatabase memoryNotesDb() => NotesDatabase(
   DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
 );
 
@@ -85,6 +92,7 @@ class TestEnv {
        store = MemoryCredentialStore(credentials),
        server = FakeServer(),
        general = memoryGeneralDb(),
+       notes = memoryNotesDb(),
        generalKeys = MemoryGeneralKeyStore(generalKey),
        openRouter = FakeOpenRouter();
 
@@ -98,6 +106,10 @@ class TestEnv {
 
   /// OpenRouter as the General chat sees it.
   final FakeOpenRouter openRouter;
+
+  /// The notes (J3) and the assistant's mailbox (no files in tests).
+  final NotesDatabase notes;
+  final MemoryNotesMailbox notesMailbox = MemoryNotesMailbox();
 
   /// Links the app opened (url_launcher is off in tests).
   final LinkLog links = LinkLog();
@@ -174,6 +186,8 @@ class TestEnv {
       filesTimingProvider.overrideWithValue(fastFilesTiming),
       transferNoticeProvider.overrideWithValue(terminal.notice),
       generalDatabaseProvider.overrideWithValue(general),
+      notesDatabaseProvider.overrideWithValue(notes),
+      notesMailboxProvider.overrideWithValue(notesMailbox),
       generalKeyStoreProvider.overrideWithValue(generalKeys),
       openRouterAdapterProvider.overrideWithValue(openRouter),
       mirrorPlatformProvider.overrideWithValue(mirror),
@@ -223,6 +237,8 @@ class TestEnv {
         filesTimingProvider.overrideWithValue(fastFilesTiming),
         transferNoticeProvider.overrideWithValue(terminal.notice),
         generalDatabaseProvider.overrideWithValue(general),
+        notesDatabaseProvider.overrideWithValue(notes),
+        notesMailboxProvider.overrideWithValue(notesMailbox),
         generalKeyStoreProvider.overrideWithValue(generalKeys),
         openRouterAdapterProvider.overrideWithValue(openRouter),
         mirrorPlatformProvider.overrideWithValue(mirror),
@@ -254,6 +270,7 @@ class TestEnv {
   Future<void> dispose() async {
     openRouter.close();
     await general.close();
+    await notes.close();
     await db.close();
   }
 }

@@ -527,6 +527,285 @@
       "keep": 2,
       "busy": false
     },
+    "note_folder": {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "Notes",
+      "kind": "notes",
+      "position": 0,
+      "is_default": true,
+      "rev": 1,
+      "seq": 1,
+      "updated_at": "2000-01-01T00:00:00+00:00",
+      "by": "",
+      "deleted": false
+    },
+    "note_folder_checklist": {
+      "id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+      "name": "Shopping",
+      "kind": "checklist",
+      "position": 1,
+      "is_default": false,
+      "rev": 2,
+      "seq": 4,
+      "updated_at": "2026-10-18T21:39:00.123456+00:00",
+      "by": "pixel",
+      "deleted": false
+    },
+    "note_folder_stat": {
+      "id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+      "name": "Shopping",
+      "kind": "checklist",
+      "position": 1,
+      "is_default": false,
+      "rev": 2,
+      "seq": 4,
+      "updated_at": "2026-10-18T21:39:00.123456+00:00",
+      "by": "pixel",
+      "deleted": false,
+      "notes": 2,
+      "open": 1
+    },
+    "note": {
+      "id": "0193b5a1-2b3c-7d4e-8f50-61728394a5b6",
+      "folder_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Boat - winter jobs",
+      "body": "- [ ] check the sails\n- [x] engine service\nThe trapeze line is worn.",
+      "done": false,
+      "pinned": true,
+      "position": 0,
+      "rev": 3,
+      "body_rev": 2,
+      "seq": 7,
+      "created_at": "2026-10-16T21:39:00.123456+00:00",
+      "updated_at": "2026-10-19T21:19:00.123456+00:00",
+      "by": "agent",
+      "trashed_at": null,
+      "purged": false
+    },
+    "note_task": {
+      "id": "0193b5a2-3c4d-7e5f-9a61-728394a5b6c7",
+      "folder_id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+      "title": "",
+      "body": "milk",
+      "done": true,
+      "pinned": false,
+      "position": 0,
+      "rev": 2,
+      "body_rev": 1,
+      "seq": 6,
+      "created_at": "2026-10-19T16:39:00.123456+00:00",
+      "updated_at": "2026-10-19T20:39:00.123456+00:00",
+      "by": "pixel",
+      "trashed_at": null,
+      "purged": false
+    },
+    "note_trashed": {
+      "id": "0193b5a3-4d5e-7f60-8b72-8394a5b6c7d8",
+      "folder_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Old list",
+      "body": "- [ ] nothing",
+      "done": false,
+      "pinned": false,
+      "position": 0,
+      "rev": 2,
+      "body_rev": 1,
+      "seq": 5,
+      "created_at": "2026-10-10T21:39:00.123456+00:00",
+      "updated_at": "2026-10-17T21:39:00.123456+00:00",
+      "by": "pixel",
+      "trashed_at": "2026-10-17T21:39:00.123456+00:00",
+      "purged": false
+    },
+    "notes_changes": {
+      "folders": [
+        {
+          "id": "00000000-0000-0000-0000-000000000001",
+          "name": "Notes",
+          "kind": "notes",
+          "position": 0,
+          "is_default": true,
+          "rev": 1,
+          "seq": 1,
+          "updated_at": "2000-01-01T00:00:00+00:00",
+          "by": "",
+          "deleted": false
+        },
+        {
+          "id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+          "name": "Shopping",
+          "kind": "checklist",
+          "position": 1,
+          "is_default": false,
+          "rev": 2,
+          "seq": 4,
+          "updated_at": "2026-10-18T21:39:00.123456+00:00",
+          "by": "pixel",
+          "deleted": false
+        }
+      ],
+      "notes": [
+        {
+          "id": "0193b5a3-4d5e-7f60-8b72-8394a5b6c7d8",
+          "folder_id": "00000000-0000-0000-0000-000000000001",
+          "title": "Old list",
+          "body": "- [ ] nothing",
+          "done": false,
+          "pinned": false,
+          "position": 0,
+          "rev": 2,
+          "body_rev": 1,
+          "seq": 5,
+          "created_at": "2026-10-10T21:39:00.123456+00:00",
+          "updated_at": "2026-10-17T21:39:00.123456+00:00",
+          "by": "pixel",
+          "trashed_at": "2026-10-17T21:39:00.123456+00:00",
+          "purged": false
+        },
+        {
+          "id": "0193b5a2-3c4d-7e5f-9a61-728394a5b6c7",
+          "folder_id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+          "title": "",
+          "body": "milk",
+          "done": true,
+          "pinned": false,
+          "position": 0,
+          "rev": 2,
+          "body_rev": 1,
+          "seq": 6,
+          "created_at": "2026-10-19T16:39:00.123456+00:00",
+          "updated_at": "2026-10-19T20:39:00.123456+00:00",
+          "by": "pixel",
+          "trashed_at": null,
+          "purged": false
+        },
+        {
+          "id": "0193b5a1-2b3c-7d4e-8f50-61728394a5b6",
+          "folder_id": "00000000-0000-0000-0000-000000000001",
+          "title": "Boat - winter jobs",
+          "body": "- [ ] check the sails\n- [x] engine service\nThe trapeze line is worn.",
+          "done": false,
+          "pinned": true,
+          "position": 0,
+          "rev": 3,
+          "body_rev": 2,
+          "seq": 7,
+          "created_at": "2026-10-16T21:39:00.123456+00:00",
+          "updated_at": "2026-10-19T21:19:00.123456+00:00",
+          "by": "agent",
+          "trashed_at": null,
+          "purged": false
+        }
+      ],
+      "seq": 7,
+      "more": false,
+      "reset": false
+    },
+    "notes_upload": {
+      "folders": [],
+      "notes": [
+        {
+          "id": "0193b5a1-2b3c-7d4e-8f50-61728394a5b6",
+          "folder_id": "00000000-0000-0000-0000-000000000001",
+          "title": "Boat - winter jobs",
+          "body": "- [ ] check the sails\n- [x] engine service\nThe trapeze line is worn.",
+          "done": false,
+          "pinned": true,
+          "position": 0,
+          "rev": 3,
+          "body_rev": 2,
+          "seq": 7,
+          "created_at": "2026-10-16T21:39:00.123456+00:00",
+          "updated_at": "2026-10-19T21:19:00.123456+00:00",
+          "by": "agent",
+          "trashed_at": null,
+          "purged": false
+        },
+        {
+          "id": "0193b5a4-5e6f-7071-9c83-94a5b6c7d8e9",
+          "folder_id": "00000000-0000-0000-0000-000000000001",
+          "title": "Boat - winter jobs (conflict · pixel 23:39)",
+          "body": "- [ ] check the sails\n- [ ] varnish",
+          "done": false,
+          "pinned": false,
+          "position": 0,
+          "rev": 1,
+          "body_rev": 1,
+          "seq": 9,
+          "created_at": "2026-10-19T21:39:00.123456+00:00",
+          "updated_at": "2026-10-19T21:39:00.123456+00:00",
+          "by": "pixel",
+          "trashed_at": null,
+          "purged": false
+        }
+      ],
+      "conflicts": [
+        "0193b5a4-5e6f-7071-9c83-94a5b6c7d8e9"
+      ],
+      "seq": 9
+    },
+    "notes_folders": {
+      "data": [
+        {
+          "id": "00000000-0000-0000-0000-000000000001",
+          "name": "Notes",
+          "kind": "notes",
+          "position": 0,
+          "is_default": true,
+          "rev": 1,
+          "seq": 1,
+          "updated_at": "2000-01-01T00:00:00+00:00",
+          "by": "",
+          "deleted": false,
+          "notes": 2,
+          "open": 1
+        },
+        {
+          "id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+          "name": "Shopping",
+          "kind": "checklist",
+          "position": 1,
+          "is_default": false,
+          "rev": 2,
+          "seq": 4,
+          "updated_at": "2026-10-18T21:39:00.123456+00:00",
+          "by": "pixel",
+          "deleted": false,
+          "notes": 1,
+          "open": 0
+        }
+      ],
+      "seq": 7,
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "note_folder_in": {
+      "id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+      "name": "Shopping",
+      "kind": "checklist",
+      "position": 1,
+      "updated_at": "2026-10-18T21:39:00.123456+00:00",
+      "deleted": false
+    },
+    "note_in": {
+      "id": "0193b5a1-2b3c-7d4e-8f50-61728394a5b6",
+      "folder_id": "00000000-0000-0000-0000-000000000001",
+      "title": "Boat - winter jobs",
+      "body": "- [ ] check the sails\n- [ ] varnish",
+      "done": false,
+      "pinned": true,
+      "position": 0,
+      "created_at": "2026-10-16T21:39:00.123456+00:00",
+      "updated_at": "2026-10-19T21:39:00.123456+00:00",
+      "trashed_at": null,
+      "purged": false,
+      "base_body_rev": 1
+    },
+    "note_new": {
+      "id": "0193b5a5-6f70-7182-8d94-a5b6c7d8e9f0",
+      "body": "bread",
+      "title": "",
+      "folder_id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+      "created_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "wake": {
       "url": "https://delve-wake.tail4f2a9c.ts.net",
       "token": "wake-test-key-000000000000000000000000000000"
@@ -2330,6 +2609,9 @@
       ],
       "cpu": {
         "temp_c": 54.9
+      },
+      "host": {
+        "booted_at": "2026-10-19T18:27:00+00:00"
       }
     },
     "gpu": {
@@ -7303,6 +7585,9 @@
       ],
       "cpu": {
         "temp_c": null
+      },
+      "host": {
+        "booted_at": null
       }
     },
     "schedule.updated": {
@@ -7415,6 +7700,11 @@
       "name": "pacman_cache",
       "updated_at": "2026-10-19T21:39:00.123456+00:00"
     },
+    "notes.updated": {
+      "seq": 7,
+      "by": "agent",
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "error": {
       "code": "thinking_route_not_applied",
       "ref_id": "run_8e4b1c2d3a4f5e6b",
@@ -7424,7 +7714,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 34,
+      "api_revision": 35,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7439,7 +7729,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 34,
+      "api_revision": 35,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -7449,7 +7739,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 34,
+      "api_revision": 35,
       "revision": null,
       "hermes": null,
       "hermes_version": null,

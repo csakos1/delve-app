@@ -416,6 +416,30 @@ reached over Tailscale only.
   desktop the status bar has a segment while alerts nobody acknowledged fire (“2 alerts”
   in the colour of the worst; it opens the Machine screen; in a compact window it gives
   way to the approvals).
+- Notes, the data (J3, backend API 35 – `kNotesRevision`; the pages come with J4–J6):
+  the notes live in a database of their own (`lib/notes/`, `delve_notes`), so the phone
+  works with them without the computer, and unpairing leaves them alone. The default
+  folder (`kDefaultNoteFolderId`, “Notes”) is there from the start. Every local write
+  (`NotesRepository`: notes, folders, the Trash, gone for good) marks what it changed as
+  pending – a bitmask per row (`NoteFields`, `FolderFields`) – and counts the row's
+  writes (`edits`). The sync (`NotesSync`) downloads what changed after the cursor
+  (`GET /notes/changes`; everything at once the first time and on `reset`, when rows not
+  in it and not pending go), uploads the pending rows (`POST /notes/changes`, at most 200
+  + 200, a note with the server's body revision its body started from), merges the
+  answer (a row written to meanwhile keeps what changed here; a conflict copy comes in
+  as a note of its own) and downloads once more so the cursor passes it. A download onto
+  a pending row takes only the fields not changed here, so a pin set here does not
+  overwrite the agent's tick, and an unchanged body never makes a conflict copy. It
+  runs while the socket is up – when it comes up, on `notes.updated`, when the app comes
+  back and 2 s after a local write (`NotesSyncController`, main app only); another
+  server means everything is pending again there. The assistant never opens the database
+  (2499.): it leaves notes in `notes-inbox/<id>.json` (J6), which the app takes in at the
+  start and on coming back, and reads the folder pills from `notes-folders.json`, which
+  the app writes whenever the folders or their use change. Each sync that changed
+  something is a line in the **Connection log** (“↓3 ↑1 · 12 notes”; a failure once
+  until one works), and **Settings → Notes** says how many, what waits and when they
+  last synced. The power strip says how long the computer has been on (“On · 3 h
+  12 min”, `/system` `host.booted_at`, asked once it answers – N1115).
 
 - V1a: the assistant — Delve as the phone's **default digital assistant** (Settings →
   Apps → Default apps → Digital assistant app → Delve; holding the power button calls
@@ -616,6 +640,10 @@ lib/
                              hands the token over and wipes on unpair
   persona/                   the personal profile as the app sees it: load, edit, the copy
                              of the part for the General chats (persona_controller.dart)
+  notes/                     the notes (J3): their own database (`delve_notes`), the
+                             phone's writes (notes_repository.dart), one sync with the
+                             server (notes_sync.dart), the assistant's mailbox
+                             (notes_mailbox.dart), the controller and NotesHost
   attachments/               pickers, photo resizing, uploads (ComposerAttachments),
                              the image cache
   share/                     Share to Delve: the method channel (share_channel.dart), the

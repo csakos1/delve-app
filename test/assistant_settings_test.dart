@@ -22,6 +22,14 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  /// A Settings row on screen: built is not enough – the list builds ahead
+  /// of its edge, and a row there is not tapped.
+  Future<void> showRow(WidgetTester t, Finder row) async {
+    await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
+  }
+
   Future<void> tapShown(WidgetTester t, Finder f) async {
     await t.ensureVisible(f);
     await t.pumpAndSettle();
@@ -38,7 +46,7 @@ void main() {
       await pumpDelve(t, assistant: assistant);
       await openSettings(t);
       final row = find.byKey(const Key('settings.assistant'));
-      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      await showRow(t, row);
       expect(
         find.descendant(
           of: row,
@@ -96,7 +104,7 @@ void main() {
       );
       await openSettings(t);
       final row = find.byKey(const Key('settings.assistant'));
-      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      await showRow(t, row);
       expect(
         find.descendant(of: row, matching: find.text('Default assistant')),
         findsOneWidget,
@@ -120,7 +128,7 @@ void main() {
       await pumpDelve(t, assistant: assistant);
       await openSettings(t);
       final row = find.byKey(const Key('settings.assistant'));
-      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      await showRow(t, row);
       await t.tap(row);
       await t.pumpAndSettle();
       final line = find.byKey(const Key('assistant.lastOpening'));
@@ -152,7 +160,7 @@ void main() {
       await pumpDelve(t, assistant: assistant);
       await openSettings(t);
       final row = find.byKey(const Key('settings.assistant'));
-      await t.scrollUntilVisible(row, 200, scrollable: settingsList());
+      await showRow(t, row);
       await t.tap(row);
       await t.pumpAndSettle();
       await tapShown(t, find.byKey(const Key('assistant.listenWhenOpened')));

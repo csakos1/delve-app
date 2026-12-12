@@ -18,6 +18,9 @@ _SystemInfo _$SystemInfoFromJson(Map<String, dynamic> json) => _SystemInfo(
   cpu: json['cpu'] == null
       ? null
       : CpuInfo.fromJson(json['cpu'] as Map<String, dynamic>),
+  host: json['host'] == null
+      ? null
+      : HostInfo.fromJson(json['host'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$SystemInfoToJson(_SystemInfo instance) =>
@@ -29,6 +32,7 @@ Map<String, dynamic> _$SystemInfoToJson(_SystemInfo instance) =>
       'queue': instance.queue.toJson(),
       'gpus': instance.gpus?.map((e) => e.toJson()).toList(),
       'cpu': instance.cpu?.toJson(),
+      'host': instance.host?.toJson(),
     };
 
 _HelperState _$HelperStateFromJson(Map<String, dynamic> json) =>
@@ -171,6 +175,16 @@ _CpuInfo _$CpuInfoFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$CpuInfoToJson(_CpuInfo instance) => <String, dynamic>{
   'temp_c': instance.tempC,
+};
+
+_HostInfo _$HostInfoFromJson(Map<String, dynamic> json) => _HostInfo(
+  bootedAt: json['booted_at'] == null
+      ? null
+      : DateTime.parse(json['booted_at'] as String),
+);
+
+Map<String, dynamic> _$HostInfoToJson(_HostInfo instance) => <String, dynamic>{
+  'booted_at': instance.bootedAt?.toIso8601String(),
 };
 
 _GpuInfo _$GpuInfoFromJson(Map<String, dynamic> json) => _GpuInfo(

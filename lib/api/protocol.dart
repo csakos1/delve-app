@@ -67,6 +67,13 @@ const int kWakeRevision = 33;
 /// older server Off stays off.
 const int kPowerRevision = 34;
 
+/// The revision that has the notes (J1, API 35): their sync (`GET` / `POST
+/// /notes/changes`, `notes.updated`), one note in one call (`POST /notes`),
+/// the folders with their counts, and `/system` `host.booted_at` (the power
+/// strip's “On · 3 h 12 min”); with an older server the notes stay on the
+/// phone and the strip says “On”.
+const int kNotesRevision = 35;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -205,6 +212,14 @@ abstract final class ApiRoutes {
   /// Waking the computer (W1, API 33): the waking device's address and key,
   /// for when the computer – and the server with it – is off.
   static const wake = ('GET', '/api/v1/wake');
+
+  /// Notes (J1, API 35): what changed after a cursor, the phone's own
+  /// changes, one note in one call (the assistant, J6), the folders with
+  /// their counts.
+  static const notesChanges = ('GET', '/api/v1/notes/changes');
+  static const uploadNotes = ('POST', '/api/v1/notes/changes');
+  static const createNote = ('POST', '/api/v1/notes');
+  static const noteFolders = ('GET', '/api/v1/notes/folders');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -287,6 +302,10 @@ abstract final class ApiRoutes {
     ttsPrepare,
     tts,
     wake,
+    notesChanges,
+    uploadNotes,
+    createNote,
+    noteFolders,
     ws,
   ];
 

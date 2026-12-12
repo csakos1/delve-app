@@ -859,6 +859,50 @@ class DelveApi {
         SttResult.fromJson,
       );
 
+  // --- notes (J1, API 35) -------------------------------------------------
+
+  /// Folders and notes changed after [since] (0: everything live, in one
+  /// answer); call again with its `seq` while `more`.
+  Future<NotesChanges> notesChanges({required int since, int? limit}) async =>
+      _parse(
+        await _json(
+          ApiRoutes.notesChanges,
+          query: {'since': since, 'limit': limit},
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+        NotesChanges.fromJson,
+      );
+
+  /// The phone's changed folders and notes (at most 200 each); the answer
+  /// has the server's rows for them, conflict copies included. 413
+  /// `note_too_large`, 400 `invalid_kind` / `invalid_name` / `too_many`.
+  Future<NotesUpload> uploadNotes({
+    List<NoteFolderIn> folders = const [],
+    List<NoteIn> notes = const [],
+  }) async => _parse(
+    await _json(
+      ApiRoutes.uploadNotes,
+      body: {
+        'folders': [for (final f in folders) f.toJson()],
+        'notes': [for (final n in notes) n.toJson()],
+      },
+      receiveTimeout: const Duration(seconds: 60),
+      sendTimeout: const Duration(seconds: 60),
+    ),
+    NotesUpload.fromJson,
+  );
+
+  /// One note at once (the assistant, J6): the same id again answers with
+  /// the note as it is.
+  Future<NoteWire> createNote(NoteNew note) async => _parse(
+    await _json(ApiRoutes.createNote, body: note.toJson()),
+    NoteWire.fromJson,
+  );
+
+  /// The live folders with their counts, the default one first.
+  Future<NotesFolders> noteFolders() async =>
+      _parse(await _json(ApiRoutes.noteFolders), NotesFolders.fromJson);
+
   /// The device that wakes the computer (W1, API 33), for the app to keep;
   /// 404 `not_configured` when the server has none.
   Future<WakeTarget> wake() async =>

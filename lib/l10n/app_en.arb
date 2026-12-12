@@ -194,6 +194,41 @@
   },
   "tooOldPairOther": "Pair with another server",
   "settingsConnection": "Connection",
+  "settingsNotes": "Notes",
+  "settingsNotesCount": "{count, plural, =1{1 note} other{{count} notes}}",
+  "@settingsNotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsNotesWaiting": "{count} to upload",
+  "@settingsNotesWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsNotesSynced": "synced {time}",
+  "@settingsNotesSynced": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNotesFailed": "didn't sync {time}",
+  "@settingsNotesFailed": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsNotesNever": "not synced yet",
+  "settingsNotesPhoneOnly": "on this phone only – the computer's Delve needs an update",
   "connLive": "Live",
   "connLiveSince": "Live since {time}",
   "@connLiveSince": {
@@ -246,6 +281,8 @@
   "logKindHermes": "Hermes",
   "logKindServerError": "Server error",
   "logKindProtocol": "Protocol",
+  "logKindNotes": "Notes",
+  "logKindNotesFailed": "Notes didn't sync",
   "chatsSearch": "Search chats",
   "chatsSearchClose": "Close search",
   "chatsSearchHint": "Search titles and messages",
@@ -5779,6 +5816,60 @@
   "powerTitle": "Computer",
   "powerOn": "On",
   "powerOnJustNow": "On · just now",
+  "powerOnFor": "On · {uptime}",
+  "@powerOnFor": {
+    "placeholders": {
+      "uptime": {
+        "type": "String"
+      }
+    }
+  },
+  "powerUptimeMinutes": "{minutes} min",
+  "@powerUptimeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "powerUptimeHours": "{hours} h {minutes} min",
+  "@powerUptimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "powerUptimeWholeHours": "{hours} h",
+  "@powerUptimeWholeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "powerUptimeDays": "{days} d {hours} h",
+  "@powerUptimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "powerUptimeWholeDays": "{days} d",
+  "@powerUptimeWholeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "powerStarting": "Starting… {time}",
   "@powerStarting": {
     "placeholders": {

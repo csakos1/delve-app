@@ -9,6 +9,7 @@ import '../files/transfers_host.dart';
 import '../haptics/list_edge.dart';
 import '../l10n/app_localizations.dart';
 import '../mirror/mirror_controller.dart';
+import '../notes/notes_host.dart';
 import '../push/push_host.dart';
 import '../share/share_host.dart';
 import '../sync/sync_lifecycle.dart';
@@ -115,11 +116,14 @@ class _DelveAppState extends ConsumerState<DelveApp>
       onNavigationNotification: delveHandlesBack,
       builder: (context, child) {
         final app = SyncLifecycle(
-          child: PushHost(
-            child: ShareHost(
-              child: TransfersHost(
-                // H1a: every list's end, felt (the phone)
-                child: ListEdgeHaptics(child: child ?? const SizedBox()),
+          // J3: the notes' sync and the assistant's mailbox (the main app)
+          child: NotesHost(
+            child: PushHost(
+              child: ShareHost(
+                child: TransfersHost(
+                  // H1a: every list's end, felt (the phone)
+                  child: ListEdgeHaptics(child: child ?? const SizedBox()),
+                ),
               ),
             ),
           ),

@@ -662,6 +662,9 @@ void main() {
           )
           .first,
     );
+    // built is not on screen yet (the list builds ahead of its edge)
+    await t.ensureVisible(key);
+    await t.pumpAndSettle();
     expect(t.widget<Switch>(key).value, isTrue);
     expect(find.text('Watch hits'), findsOneWidget);
     await t.tap(key);

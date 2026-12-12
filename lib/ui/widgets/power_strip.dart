@@ -37,13 +37,37 @@ int? powerOffLeft(DateTime? asked, DateTime now) {
   return (left.inMilliseconds / 1000).ceil();
 }
 
+/// How long the computer has been on: “12 min”, “3 h 12 min”, “3 h”,
+/// “2 d 4 h”, “2 d” – at least a minute (N1115).
+String uptimeText(AppLocalizations l, Duration up) {
+  final minutes = up.inMinutes < 1 ? 1 : up.inMinutes;
+  if (minutes < 60) return l.powerUptimeMinutes(minutes);
+  final hours = minutes ~/ 60;
+  final m = minutes % 60;
+  if (hours < 24) {
+    return m == 0
+        ? l.powerUptimeWholeHours(hours)
+        : l.powerUptimeHours(hours, m);
+  }
+  final days = hours ~/ 24;
+  final h = hours % 24;
+  return h == 0 ? l.powerUptimeWholeDays(days) : l.powerUptimeDays(days, h);
+}
+
 /// The strip's state line for [view] at [now] (Components → Power components
-/// (39)): “On”, “Starting… 0:42”, “On · Delve isn't answering ›”,
-/// “Shutting down… 10 s”, “Off since 22:14”, “Can't reach home ↻”.
+/// (39)): “On · 3 h 12 min” (“On” while the boot time is not known),
+/// “Starting… 0:42”, “On · Delve isn't answering ›”, “Shutting down… 10 s”,
+/// “Off since 22:14”, “Can't reach home ↻”.
 String powerLineText(AppLocalizations l, PowerView view, DateTime now) {
   final r = view.reading;
   return switch (r.state) {
-    DelvePowerState.on => view.justNow ? l.powerOnJustNow : l.powerOn,
+    DelvePowerState.on =>
+      view.justNow
+          ? l.powerOnJustNow
+          : switch (view.bootedAt) {
+              final at? => l.powerOnFor(uptimeText(l, now.difference(at))),
+              null => l.powerOn,
+            },
     DelvePowerState.starting => l.powerStarting(
       _mss(now.difference(r.since ?? now)),
     ),
@@ -118,8 +142,10 @@ class _PowerStripState extends ConsumerState<PowerStrip>
   // made in initState: a lazy one would be made (a ticker!) in dispose
   late final AnimationController _shake;
 
-  /// The running time and the countdown tick once a second while shown.
+  /// The running time and the countdown tick once a second while shown;
+  /// the time it has been on, once a minute.
   Timer? _tick;
+  Duration? _tickEvery;
   ValueListenable<TickerModeData>? _mode;
 
   bool _holding = false;
@@ -161,17 +187,24 @@ class _PowerStripState extends ConsumerState<PowerStrip>
   }
 
   void _ticking(PowerView view) {
-    final want =
+    final seconds =
         view.state == DelvePowerState.starting ||
         (view.state == DelvePowerState.shuttingDown &&
             powerOffLeft(view.reading.since, _now()) != null);
-    if (want && _tick == null) {
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    final minutes = view.state == DelvePowerState.on && view.bootedAt != null;
+    final every = seconds
+        ? const Duration(seconds: 1)
+        : minutes
+        ? const Duration(minutes: 1)
+        : null;
+    if (every == _tickEvery) return;
+    _tick?.cancel();
+    _tick = null;
+    _tickEvery = every;
+    if (every != null) {
+      _tick = Timer.periodic(every, (_) {
         if (mounted && (_mode?.value.enabled ?? true)) setState(() {});
       });
-    } else if (!want && _tick != null) {
-      _tick!.cancel();
-      _tick = null;
     }
   }
 

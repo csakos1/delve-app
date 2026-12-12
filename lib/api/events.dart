@@ -134,6 +134,7 @@ sealed class ServerEvent extends IncomingFrame {
     'timeline.updated',
     'alerts.updated',
     'actions.updated',
+    'notes.updated',
     'error',
   };
 
@@ -266,6 +267,11 @@ sealed class ServerEvent extends IncomingFrame {
       severity: _str(d, 'severity'),
     ),
     'actions.updated' => ActionsUpdated(seq, name: _str(d, 'name')),
+    'notes.updated' => NotesUpdated(
+      seq,
+      cursor: _int(d, 'seq'),
+      by: _str(d, 'by'),
+    ),
     'error' => ServerError(
       seq,
       code: _str(d, 'code'),
@@ -589,6 +595,15 @@ final class AlertsUpdated extends ServerEvent {
 final class ActionsUpdated extends ServerEvent {
   const ActionsUpdated(super.seq, {required this.name});
   final String name;
+}
+
+/// Notes or folders changed (J1, API 35), on any device, by the agent or
+/// by the Trash's cleanup ([by]); [cursor] is the newest change's `seq`. The
+/// rows themselves are downloaded (`GET /notes/changes`).
+final class NotesUpdated extends ServerEvent {
+  const NotesUpdated(super.seq, {required this.cursor, required this.by});
+  final int cursor;
+  final String by;
 }
 
 final class UnknownEvent extends ServerEvent {

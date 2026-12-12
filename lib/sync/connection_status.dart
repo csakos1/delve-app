@@ -120,7 +120,13 @@ enum LogKind {
   outbox,
   hermes,
   serverError,
-  protocol;
+  protocol,
+
+  /// The notes' sync (J3): what came and went.
+  notes,
+
+  /// The notes' sync failed (once until it works again).
+  notesFailed;
 
   static LogKind? parse(String name) {
     for (final k in values) {

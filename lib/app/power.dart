@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/models/models.dart';
-import '../api/protocol.dart' show kPowerRevision;
+import '../api/protocol.dart' show kNotesRevision, kPowerRevision;
 import '../api/wake_client.dart';
 import '../sync/connection_status.dart';
 import '../sync/sync_providers.dart';
@@ -12,6 +12,7 @@ import '../theme/delve_power.dart';
 import 'actions.dart';
 import 'platform.dart';
 import 'session.dart';
+import 'system.dart';
 import 'wake.dart';
 
 /// The server can power the computer off (API 34, [kPowerRevision]); false
@@ -24,6 +25,17 @@ final powerOffSupportedProvider = Provider<bool>((ref) {
     ),
   );
   return revision != null && revision >= kPowerRevision;
+});
+
+/// The server says when the computer booted (`/system` `host.booted_at`,
+/// API 35, [kNotesRevision]): the strip's “On · 3 h 12 min” (N1115).
+final bootedAtSupportedProvider = Provider<bool>((ref) {
+  final revision = ref.watch(
+    sessionProvider.select(
+      (s) => s is SessionPaired ? s.meta?.apiRevision : null,
+    ),
+  );
+  return revision != null && revision >= kNotesRevision;
 });
 
 /// The clock the power state counts with (tests set their own).
@@ -281,6 +293,7 @@ class PowerView {
     this.wakeFailure,
     this.piWarning = false,
     this.justNow = false,
+    this.bootedAt,
   });
 
   /// The strip is there: the phone, the iPhone, paired. Not on Linux (the
@@ -311,6 +324,9 @@ class PowerView {
   /// The computer answered again within [kJustNow].
   final bool justNow;
 
+  /// When the computer booted, while it is on (API 35; null: not known).
+  final DateTime? bootedAt;
+
   DelvePowerState get state => reading.state;
 
   @override
@@ -324,7 +340,8 @@ class PowerView {
       other.waking == waking &&
       other.wakeFailure == wakeFailure &&
       other.piWarning == piWarning &&
-      other.justNow == justNow;
+      other.justNow == justNow &&
+      other.bootedAt == bootedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -337,6 +354,7 @@ class PowerView {
     wakeFailure,
     piWarning,
     justNow,
+    bootedAt,
   );
 }
 
@@ -382,6 +400,14 @@ class PowerController extends Notifier<PowerView> {
         (_, _) => _update(),
       )
       ..listen(powerOffSupportedProvider, (_, _) => _update())
+      ..listen(
+        systemProvider.select((v) => v.info?.host?.bootedAt),
+        (_, _) => _update(),
+      )
+      ..listen(bootedAtSupportedProvider, (_, next) {
+        _update();
+        if (next && _live(_status)) _askBoot();
+      })
       ..onDispose(() {
         _poll?.cancel();
         _poll = null;
@@ -391,6 +417,7 @@ class PowerController extends Notifier<PowerView> {
     _status = ref.read(connectionStatusProvider).value;
     _wasLive = _live(_status);
     unawaited(Future<void>.microtask(_update));
+    if (_wasLive) unawaited(Future<void>.microtask(_askBoot));
     return _view();
   }
 
@@ -412,11 +439,27 @@ class PowerController extends Notifier<PowerView> {
       if (_wasFailing || _liveLostAt != null) _backAt = now;
       _liveLostAt = null;
       _quietSince = null;
+      _askBoot(); // it may have booted since: “On · …” from the new time
     }
     _wasLive = live;
     _wasFailing = _failing(s);
     _status = s;
     _update(); // the computer stopped answering: the probe starts at once
+  }
+
+  /// When the computer booted (`/system`, API 35): asked once it answers.
+  void _askBoot() {
+    if (!ref.mounted || !ref.read(bootedAtSupportedProvider)) return;
+    unawaited(
+      ref
+          .read(systemProvider.notifier)
+          .refresh()
+          .then<void>(
+            (_) {},
+            onError:
+                (Object _) {}, // kept in the system view; the strip says “On”
+          ),
+    );
   }
 
   PowerInputs _inputs(DateTime now) {
@@ -483,6 +526,10 @@ class PowerController extends Notifier<PowerView> {
           state == DelvePowerState.on &&
           back != null &&
           now.difference(back) < kJustNow,
+      bootedAt:
+          state == DelvePowerState.on && ref.read(bootedAtSupportedProvider)
+          ? ref.read(systemProvider).info?.host?.bootedAt?.toLocal()
+          : null,
     );
   }
 

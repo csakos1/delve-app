@@ -17,7 +17,8 @@ mixin _$SystemInfo {
 
  DateTime get checkedAt; HelperState get helper; HermesInfo get hermes; LlamaInfo get llama; QueueInfo get queue;/// null without the helper (no GPU data at all).
  List<GpuInfo>? get gpus;/// The CPU's temperature (C4, API 32); null from an older server.
- CpuInfo? get cpu;
+ CpuInfo? get cpu;/// When the machine booted (J1, API 35); null from an older server.
+ HostInfo? get host;
 /// Create a copy of SystemInfo
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,16 +31,16 @@ $SystemInfoCopyWith<SystemInfo> get copyWith => _$SystemInfoCopyWithImpl<SystemI
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SystemInfo&&(identical(other.checkedAt, checkedAt) || other.checkedAt == checkedAt)&&(identical(other.helper, helper) || other.helper == helper)&&(identical(other.hermes, hermes) || other.hermes == hermes)&&(identical(other.llama, llama) || other.llama == llama)&&(identical(other.queue, queue) || other.queue == queue)&&const DeepCollectionEquality().equals(other.gpus, gpus)&&(identical(other.cpu, cpu) || other.cpu == cpu));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SystemInfo&&(identical(other.checkedAt, checkedAt) || other.checkedAt == checkedAt)&&(identical(other.helper, helper) || other.helper == helper)&&(identical(other.hermes, hermes) || other.hermes == hermes)&&(identical(other.llama, llama) || other.llama == llama)&&(identical(other.queue, queue) || other.queue == queue)&&const DeepCollectionEquality().equals(other.gpus, gpus)&&(identical(other.cpu, cpu) || other.cpu == cpu)&&(identical(other.host, host) || other.host == host));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,checkedAt,helper,hermes,llama,queue,const DeepCollectionEquality().hash(gpus),cpu);
+int get hashCode => Object.hash(runtimeType,checkedAt,helper,hermes,llama,queue,const DeepCollectionEquality().hash(gpus),cpu,host);
 
 @override
 String toString() {
-  return 'SystemInfo(checkedAt: $checkedAt, helper: $helper, hermes: $hermes, llama: $llama, queue: $queue, gpus: $gpus, cpu: $cpu)';
+  return 'SystemInfo(checkedAt: $checkedAt, helper: $helper, hermes: $hermes, llama: $llama, queue: $queue, gpus: $gpus, cpu: $cpu, host: $host)';
 }
 
 
@@ -50,11 +51,11 @@ abstract mixin class $SystemInfoCopyWith<$Res>  {
   factory $SystemInfoCopyWith(SystemInfo value, $Res Function(SystemInfo) _then) = _$SystemInfoCopyWithImpl;
 @useResult
 $Res call({
- DateTime checkedAt, HelperState helper, HermesInfo hermes, LlamaInfo llama, QueueInfo queue, List<GpuInfo>? gpus, CpuInfo? cpu
+ DateTime checkedAt, HelperState helper, HermesInfo hermes, LlamaInfo llama, QueueInfo queue, List<GpuInfo>? gpus, CpuInfo? cpu, HostInfo? host
 });
 
 
-$HelperStateCopyWith<$Res> get helper;$HermesInfoCopyWith<$Res> get hermes;$LlamaInfoCopyWith<$Res> get llama;$QueueInfoCopyWith<$Res> get queue;$CpuInfoCopyWith<$Res>? get cpu;
+$HelperStateCopyWith<$Res> get helper;$HermesInfoCopyWith<$Res> get hermes;$LlamaInfoCopyWith<$Res> get llama;$QueueInfoCopyWith<$Res> get queue;$CpuInfoCopyWith<$Res>? get cpu;$HostInfoCopyWith<$Res>? get host;
 
 }
 /// @nodoc
@@ -67,7 +68,7 @@ class _$SystemInfoCopyWithImpl<$Res>
 
 /// Create a copy of SystemInfo
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? checkedAt = null,Object? helper = null,Object? hermes = null,Object? llama = null,Object? queue = null,Object? gpus = freezed,Object? cpu = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? checkedAt = null,Object? helper = null,Object? hermes = null,Object? llama = null,Object? queue = null,Object? gpus = freezed,Object? cpu = freezed,Object? host = freezed,}) {
   return _then(_self.copyWith(
 checkedAt: null == checkedAt ? _self.checkedAt : checkedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,helper: null == helper ? _self.helper : helper // ignore: cast_nullable_to_non_nullable
@@ -76,7 +77,8 @@ as HermesInfo,llama: null == llama ? _self.llama : llama // ignore: cast_nullabl
 as LlamaInfo,queue: null == queue ? _self.queue : queue // ignore: cast_nullable_to_non_nullable
 as QueueInfo,gpus: freezed == gpus ? _self.gpus : gpus // ignore: cast_nullable_to_non_nullable
 as List<GpuInfo>?,cpu: freezed == cpu ? _self.cpu : cpu // ignore: cast_nullable_to_non_nullable
-as CpuInfo?,
+as CpuInfo?,host: freezed == host ? _self.host : host // ignore: cast_nullable_to_non_nullable
+as HostInfo?,
   ));
 }
 /// Create a copy of SystemInfo
@@ -126,6 +128,18 @@ $CpuInfoCopyWith<$Res>? get cpu {
 
   return $CpuInfoCopyWith<$Res>(_self.cpu!, (value) {
     return _then(_self.copyWith(cpu: value));
+  });
+}/// Create a copy of SystemInfo
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$HostInfoCopyWith<$Res>? get host {
+    if (_self.host == null) {
+    return null;
+  }
+
+  return $HostInfoCopyWith<$Res>(_self.host!, (value) {
+    return _then(_self.copyWith(host: value));
   });
 }
 }
@@ -209,10 +223,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime checkedAt,  HelperState helper,  HermesInfo hermes,  LlamaInfo llama,  QueueInfo queue,  List<GpuInfo>? gpus,  CpuInfo? cpu)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime checkedAt,  HelperState helper,  HermesInfo hermes,  LlamaInfo llama,  QueueInfo queue,  List<GpuInfo>? gpus,  CpuInfo? cpu,  HostInfo? host)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SystemInfo() when $default != null:
-return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queue,_that.gpus,_that.cpu);case _:
+return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queue,_that.gpus,_that.cpu,_that.host);case _:
   return orElse();
 
 }
@@ -230,10 +244,10 @@ return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime checkedAt,  HelperState helper,  HermesInfo hermes,  LlamaInfo llama,  QueueInfo queue,  List<GpuInfo>? gpus,  CpuInfo? cpu)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime checkedAt,  HelperState helper,  HermesInfo hermes,  LlamaInfo llama,  QueueInfo queue,  List<GpuInfo>? gpus,  CpuInfo? cpu,  HostInfo? host)  $default,) {final _that = this;
 switch (_that) {
 case _SystemInfo():
-return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queue,_that.gpus,_that.cpu);case _:
+return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queue,_that.gpus,_that.cpu,_that.host);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -250,10 +264,10 @@ return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime checkedAt,  HelperState helper,  HermesInfo hermes,  LlamaInfo llama,  QueueInfo queue,  List<GpuInfo>? gpus,  CpuInfo? cpu)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime checkedAt,  HelperState helper,  HermesInfo hermes,  LlamaInfo llama,  QueueInfo queue,  List<GpuInfo>? gpus,  CpuInfo? cpu,  HostInfo? host)?  $default,) {final _that = this;
 switch (_that) {
 case _SystemInfo() when $default != null:
-return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queue,_that.gpus,_that.cpu);case _:
+return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queue,_that.gpus,_that.cpu,_that.host);case _:
   return null;
 
 }
@@ -265,7 +279,7 @@ return $default(_that.checkedAt,_that.helper,_that.hermes,_that.llama,_that.queu
 @JsonSerializable()
 
 class _SystemInfo implements SystemInfo {
-  const _SystemInfo({required this.checkedAt, required this.helper, required this.hermes, required this.llama, required this.queue, final  List<GpuInfo>? gpus, this.cpu}): _gpus = gpus;
+  const _SystemInfo({required this.checkedAt, required this.helper, required this.hermes, required this.llama, required this.queue, final  List<GpuInfo>? gpus, this.cpu, this.host}): _gpus = gpus;
   factory _SystemInfo.fromJson(Map<String, dynamic> json) => _$SystemInfoFromJson(json);
 
 @override final  DateTime checkedAt;
@@ -286,6 +300,8 @@ class _SystemInfo implements SystemInfo {
 
 /// The CPU's temperature (C4, API 32); null from an older server.
 @override final  CpuInfo? cpu;
+/// When the machine booted (J1, API 35); null from an older server.
+@override final  HostInfo? host;
 
 /// Create a copy of SystemInfo
 /// with the given fields replaced by the non-null parameter values.
@@ -300,16 +316,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SystemInfo&&(identical(other.checkedAt, checkedAt) || other.checkedAt == checkedAt)&&(identical(other.helper, helper) || other.helper == helper)&&(identical(other.hermes, hermes) || other.hermes == hermes)&&(identical(other.llama, llama) || other.llama == llama)&&(identical(other.queue, queue) || other.queue == queue)&&const DeepCollectionEquality().equals(other._gpus, _gpus)&&(identical(other.cpu, cpu) || other.cpu == cpu));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SystemInfo&&(identical(other.checkedAt, checkedAt) || other.checkedAt == checkedAt)&&(identical(other.helper, helper) || other.helper == helper)&&(identical(other.hermes, hermes) || other.hermes == hermes)&&(identical(other.llama, llama) || other.llama == llama)&&(identical(other.queue, queue) || other.queue == queue)&&const DeepCollectionEquality().equals(other._gpus, _gpus)&&(identical(other.cpu, cpu) || other.cpu == cpu)&&(identical(other.host, host) || other.host == host));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,checkedAt,helper,hermes,llama,queue,const DeepCollectionEquality().hash(_gpus),cpu);
+int get hashCode => Object.hash(runtimeType,checkedAt,helper,hermes,llama,queue,const DeepCollectionEquality().hash(_gpus),cpu,host);
 
 @override
 String toString() {
-  return 'SystemInfo(checkedAt: $checkedAt, helper: $helper, hermes: $hermes, llama: $llama, queue: $queue, gpus: $gpus, cpu: $cpu)';
+  return 'SystemInfo(checkedAt: $checkedAt, helper: $helper, hermes: $hermes, llama: $llama, queue: $queue, gpus: $gpus, cpu: $cpu, host: $host)';
 }
 
 
@@ -320,11 +336,11 @@ abstract mixin class _$SystemInfoCopyWith<$Res> implements $SystemInfoCopyWith<$
   factory _$SystemInfoCopyWith(_SystemInfo value, $Res Function(_SystemInfo) _then) = __$SystemInfoCopyWithImpl;
 @override @useResult
 $Res call({
- DateTime checkedAt, HelperState helper, HermesInfo hermes, LlamaInfo llama, QueueInfo queue, List<GpuInfo>? gpus, CpuInfo? cpu
+ DateTime checkedAt, HelperState helper, HermesInfo hermes, LlamaInfo llama, QueueInfo queue, List<GpuInfo>? gpus, CpuInfo? cpu, HostInfo? host
 });
 
 
-@override $HelperStateCopyWith<$Res> get helper;@override $HermesInfoCopyWith<$Res> get hermes;@override $LlamaInfoCopyWith<$Res> get llama;@override $QueueInfoCopyWith<$Res> get queue;@override $CpuInfoCopyWith<$Res>? get cpu;
+@override $HelperStateCopyWith<$Res> get helper;@override $HermesInfoCopyWith<$Res> get hermes;@override $LlamaInfoCopyWith<$Res> get llama;@override $QueueInfoCopyWith<$Res> get queue;@override $CpuInfoCopyWith<$Res>? get cpu;@override $HostInfoCopyWith<$Res>? get host;
 
 }
 /// @nodoc
@@ -337,7 +353,7 @@ class __$SystemInfoCopyWithImpl<$Res>
 
 /// Create a copy of SystemInfo
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? checkedAt = null,Object? helper = null,Object? hermes = null,Object? llama = null,Object? queue = null,Object? gpus = freezed,Object? cpu = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? checkedAt = null,Object? helper = null,Object? hermes = null,Object? llama = null,Object? queue = null,Object? gpus = freezed,Object? cpu = freezed,Object? host = freezed,}) {
   return _then(_SystemInfo(
 checkedAt: null == checkedAt ? _self.checkedAt : checkedAt // ignore: cast_nullable_to_non_nullable
 as DateTime,helper: null == helper ? _self.helper : helper // ignore: cast_nullable_to_non_nullable
@@ -346,7 +362,8 @@ as HermesInfo,llama: null == llama ? _self.llama : llama // ignore: cast_nullabl
 as LlamaInfo,queue: null == queue ? _self.queue : queue // ignore: cast_nullable_to_non_nullable
 as QueueInfo,gpus: freezed == gpus ? _self._gpus : gpus // ignore: cast_nullable_to_non_nullable
 as List<GpuInfo>?,cpu: freezed == cpu ? _self.cpu : cpu // ignore: cast_nullable_to_non_nullable
-as CpuInfo?,
+as CpuInfo?,host: freezed == host ? _self.host : host // ignore: cast_nullable_to_non_nullable
+as HostInfo?,
   ));
 }
 
@@ -397,6 +414,18 @@ $CpuInfoCopyWith<$Res>? get cpu {
 
   return $CpuInfoCopyWith<$Res>(_self.cpu!, (value) {
     return _then(_self.copyWith(cpu: value));
+  });
+}/// Create a copy of SystemInfo
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$HostInfoCopyWith<$Res>? get host {
+    if (_self.host == null) {
+    return null;
+  }
+
+  return $HostInfoCopyWith<$Res>(_self.host!, (value) {
+    return _then(_self.copyWith(host: value));
   });
 }
 }
@@ -2647,6 +2676,269 @@ class __$CpuInfoCopyWithImpl<$Res>
   return _then(_CpuInfo(
 tempC: freezed == tempC ? _self.tempC : tempC // ignore: cast_nullable_to_non_nullable
 as double?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$HostInfo {
+
+ DateTime? get bootedAt;
+/// Create a copy of HostInfo
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$HostInfoCopyWith<HostInfo> get copyWith => _$HostInfoCopyWithImpl<HostInfo>(this as HostInfo, _$identity);
+
+  /// Serializes this HostInfo to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HostInfo&&(identical(other.bootedAt, bootedAt) || other.bootedAt == bootedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,bootedAt);
+
+@override
+String toString() {
+  return 'HostInfo(bootedAt: $bootedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $HostInfoCopyWith<$Res>  {
+  factory $HostInfoCopyWith(HostInfo value, $Res Function(HostInfo) _then) = _$HostInfoCopyWithImpl;
+@useResult
+$Res call({
+ DateTime? bootedAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$HostInfoCopyWithImpl<$Res>
+    implements $HostInfoCopyWith<$Res> {
+  _$HostInfoCopyWithImpl(this._self, this._then);
+
+  final HostInfo _self;
+  final $Res Function(HostInfo) _then;
+
+/// Create a copy of HostInfo
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? bootedAt = freezed,}) {
+  return _then(_self.copyWith(
+bootedAt: freezed == bootedAt ? _self.bootedAt : bootedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [HostInfo].
+extension HostInfoPatterns on HostInfo {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _HostInfo value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _HostInfo() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _HostInfo value)  $default,){
+final _that = this;
+switch (_that) {
+case _HostInfo():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _HostInfo value)?  $default,){
+final _that = this;
+switch (_that) {
+case _HostInfo() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DateTime? bootedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _HostInfo() when $default != null:
+return $default(_that.bootedAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DateTime? bootedAt)  $default,) {final _that = this;
+switch (_that) {
+case _HostInfo():
+return $default(_that.bootedAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DateTime? bootedAt)?  $default,) {final _that = this;
+switch (_that) {
+case _HostInfo() when $default != null:
+return $default(_that.bootedAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _HostInfo implements HostInfo {
+  const _HostInfo({this.bootedAt});
+  factory _HostInfo.fromJson(Map<String, dynamic> json) => _$HostInfoFromJson(json);
+
+@override final  DateTime? bootedAt;
+
+/// Create a copy of HostInfo
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$HostInfoCopyWith<_HostInfo> get copyWith => __$HostInfoCopyWithImpl<_HostInfo>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$HostInfoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _HostInfo&&(identical(other.bootedAt, bootedAt) || other.bootedAt == bootedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode => Object.hash(runtimeType,bootedAt);
+
+@override
+String toString() {
+  return 'HostInfo(bootedAt: $bootedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$HostInfoCopyWith<$Res> implements $HostInfoCopyWith<$Res> {
+  factory _$HostInfoCopyWith(_HostInfo value, $Res Function(_HostInfo) _then) = __$HostInfoCopyWithImpl;
+@override @useResult
+$Res call({
+ DateTime? bootedAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$HostInfoCopyWithImpl<$Res>
+    implements _$HostInfoCopyWith<$Res> {
+  __$HostInfoCopyWithImpl(this._self, this._then);
+
+  final _HostInfo _self;
+  final $Res Function(_HostInfo) _then;
+
+/// Create a copy of HostInfo
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? bootedAt = freezed,}) {
+  return _then(_HostInfo(
+bootedAt: freezed == bootedAt ? _self.bootedAt : bootedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
   ));
 }
 

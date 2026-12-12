@@ -304,6 +304,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsConnection => 'Connection';
 
   @override
+  String get settingsNotes => 'Notes';
+
+  @override
+  String settingsNotesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes',
+      one: '1 note',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsNotesWaiting(int count) {
+    return '$count to upload';
+  }
+
+  @override
+  String settingsNotesSynced(String time) {
+    return 'synced $time';
+  }
+
+  @override
+  String settingsNotesFailed(String time) {
+    return 'didn\'t sync $time';
+  }
+
+  @override
+  String get settingsNotesNever => 'not synced yet';
+
+  @override
+  String get settingsNotesPhoneOnly =>
+      'on this phone only – the computer\'s Delve needs an update';
+
+  @override
   String get connLive => 'Live';
 
   @override
@@ -412,6 +448,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logKindProtocol => 'Protocol';
+
+  @override
+  String get logKindNotes => 'Notes';
+
+  @override
+  String get logKindNotesFailed => 'Notes didn\'t sync';
 
   @override
   String get chatsSearch => 'Search chats';
@@ -7933,6 +7975,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get powerOnJustNow => 'On · just now';
+
+  @override
+  String powerOnFor(String uptime) {
+    return 'On · $uptime';
+  }
+
+  @override
+  String powerUptimeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String powerUptimeHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String powerUptimeWholeHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String powerUptimeDays(int days, int hours) {
+    return '$days d $hours h';
+  }
+
+  @override
+  String powerUptimeWholeDays(int days) {
+    return '$days d';
+  }
 
   @override
   String powerStarting(String time) {

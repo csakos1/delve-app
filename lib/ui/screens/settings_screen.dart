@@ -18,6 +18,8 @@ import '../../assist/assistant_settings.dart';
 import '../../general/general_providers.dart';
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
+import '../../notes/notes_database.dart' show NotesTally;
+import '../../notes/notes_providers.dart';
 import '../../push/push_controller.dart';
 import '../../push/push_providers.dart';
 import '../../sync/connection_status.dart';
@@ -195,6 +197,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         const _ConnectionRow(),
+        const _NotesRow(),
       ],
       SettingsSection.device => [
         _Item(
@@ -812,6 +815,73 @@ class _ConnectionRow extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The notes on this phone and their last sync (J3, N1123); opens the
+/// Connection log, where each sync that changed something is a line.
+class _NotesRow extends ConsumerWidget {
+  const _NotesRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final tally = ref.watch(notesTallyProvider).value;
+    final syncedAt = ref.watch(notesSyncedAtProvider).value;
+    final failedAt = ref.watch(notesSyncProvider.select((s) => s.failedAt));
+    final supported = ref.watch(notesSupportedProvider);
+    return InkWell(
+      key: const Key('settings.notes'),
+      onTap: () => context.open(Routes.connectionLog),
+      child: _Item(
+        icon: DelveIcons.note,
+        title: l.settingsNotes,
+        subtitle: tally == null
+            ? null
+            : notesSyncLine(
+                l,
+                tally,
+                syncedAt: syncedAt,
+                failedAt: failedAt,
+                supported: supported,
+                now: DateTime.now(),
+              ),
+      ),
+    );
+  }
+}
+
+/// Settings → Notes: “4 notes · 1 to upload · synced 11:42”.
+String notesSyncLine(
+  AppLocalizations l,
+  NotesTally tally, {
+  required DateTime? syncedAt,
+  required DateTime? failedAt,
+  required bool supported,
+  required DateTime now,
+}) {
+  String at(DateTime t) {
+    final local = t.toLocal();
+    final same =
+        local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    return DateFormat(same ? 'HH:mm' : 'd MMM HH:mm').format(local);
+  }
+
+  final failed =
+      failedAt != null && (syncedAt == null || failedAt.isAfter(syncedAt));
+  return [
+    l.settingsNotesCount(tally.notes),
+    if (tally.waiting > 0) l.settingsNotesWaiting(tally.waiting),
+    if (!supported)
+      l.settingsNotesPhoneOnly
+    else if (failed)
+      l.settingsNotesFailed(at(failedAt))
+    else if (syncedAt != null)
+      l.settingsNotesSynced(at(syncedAt))
+    else
+      l.settingsNotesNever,
+  ].join(' · ');
 }
 
 /// 16 → 22h: the terminal's settings, with a live summary.

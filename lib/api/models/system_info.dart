@@ -20,6 +20,9 @@ abstract class SystemInfo with _$SystemInfo {
 
     /// The CPU's temperature (C4, API 32); null from an older server.
     CpuInfo? cpu,
+
+    /// When the machine booted (J1, API 35); null from an older server.
+    HostInfo? host,
   }) = _SystemInfo;
 
   factory SystemInfo.fromJson(Map<String, Object?> json) =>
@@ -160,6 +163,16 @@ abstract class CpuInfo with _$CpuInfo {
 
   factory CpuInfo.fromJson(Map<String, Object?> json) =>
       _$CpuInfoFromJson(json);
+}
+
+/// The machine itself (J1, API 35): [bootedAt] from the helper's
+/// `host.status`; null when the helper did not say.
+@freezed
+abstract class HostInfo with _$HostInfo {
+  const factory HostInfo({DateTime? bootedAt}) = _HostInfo;
+
+  factory HostInfo.fromJson(Map<String, Object?> json) =>
+      _$HostInfoFromJson(json);
 }
 
 /// One GPU from `nvidia-smi`; a value the driver does not report is null.

@@ -141,6 +141,12 @@ class _Entry extends StatelessWidget {
       ),
       LogKind.outbox => (StatusKind.info, DelveIcons.history, l.logKindOutbox),
       LogKind.hermes => (StatusKind.info, DelveIcons.agent, l.logKindHermes),
+      LogKind.notes => (StatusKind.info, DelveIcons.note, l.logKindNotes),
+      LogKind.notesFailed => (
+        StatusKind.warn,
+        DelveIcons.syncProblem,
+        l.logKindNotesFailed,
+      ),
       null => (StatusKind.info, DelveIcons.info, row.kind),
     };
     final at = row.at.toLocal();

@@ -34,6 +34,8 @@ from delve.speech_text import plan_out
 from delve.speech_text import prepare as prepare_speech
 from delve import actions as ac
 from delve.api.wake import wake_out
+from delve.db.models import Note, NoteFolder
+from delve.notes import DEFAULT_FOLDER_ID, conflict_title, folder_out, folder_stat_out, note_out
 import math
 
 t0 = datetime(2026, 10, 19, 21, 39, 0, 123456, tzinfo=timezone.utc)
@@ -105,7 +107,7 @@ system_running = system_out(Parts(checked_at=t0, hermes_ok=True, hermes_version=
     llama_unit={"active_state": "active", "active_since": 1792537434, "inactive_since": 1792535668},
     llama_healthy=True, props=Props("Qwen3.8-27B", "IQ4_XS", 65536, 1, file="Qwen3.8-27B-UD-IQ4_XS.gguf", vision=True),
     slot_busy=True, gen_tps=21.4, active_runs=1, queued_runs=1, gpus=gpus, presets=presets,
-    cpu_temp=54.9))
+    cpu_temp=54.9, booted_at=int((t0 - timedelta(hours=3, minutes=12)).timestamp())))
 system_stopped = system_out(Parts(checked_at=t0, hermes_ok=True, hermes_version="0.22.2",
     hermes_detail=detail, hermes_unit={"active_state": "active", "active_since": 1792535518},
     llama_unit={"active_state": "inactive", "active_since": 1792535325, "inactive_since": 1792535668},
@@ -384,6 +386,30 @@ job_progress = Job(id="51233-1795819300-4", command="./qbench.sh --models all", 
     started=(t0 - timedelta(minutes=40)).timestamp(), seen=t0.timestamp(), done=37.0, total=120.0,
     note="qwen38 q6", progress_at=(t0 - timedelta(seconds=5)).timestamp(), first_done=1.0,
     first_at=(t0 - timedelta(minutes=39)).timestamp())
+# J1 (API 35): notes - the default folder (renamed nowhere), a checklist folder, a note with
+# items the agent changed last, a task, one in the Trash, a conflict copy (invented content)
+nf_default = NoteFolder(id=DEFAULT_FOLDER_ID, name="Notes", kind="notes", position=0, is_default=True,
+    rev=1, seq=1, updated_at=datetime(2000, 1, 1, tzinfo=timezone.utc), updated_by="", deleted_at=None)
+nf_shop = NoteFolder(id=uuid.UUID("0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f"), name="Shopping", kind="checklist",
+    position=1, is_default=False, rev=2, seq=4, updated_at=t0 - timedelta(days=1), updated_by="pixel",
+    deleted_at=None)
+note_boat = Note(id=uuid.UUID("0193b5a1-2b3c-7d4e-8f50-61728394a5b6"), folder_id=DEFAULT_FOLDER_ID,
+    title="Boat - winter jobs", body="- [ ] check the sails\n- [x] engine service\nThe trapeze line is worn.",
+    done=False, pinned=True, position=0, rev=3, body_rev=2, seq=7, created_at=t0 - timedelta(days=3),
+    updated_at=t0 - timedelta(minutes=20), updated_by="agent", trashed_at=None, purged=False)
+note_milk = Note(id=uuid.UUID("0193b5a2-3c4d-7e5f-9a61-728394a5b6c7"), folder_id=nf_shop.id, title="",
+    body="milk", done=True, pinned=False, position=0, rev=2, body_rev=1, seq=6,
+    created_at=t0 - timedelta(hours=5), updated_at=t0 - timedelta(hours=1), updated_by="pixel",
+    trashed_at=None, purged=False)
+note_old = Note(id=uuid.UUID("0193b5a3-4d5e-7f60-8b72-8394a5b6c7d8"), folder_id=DEFAULT_FOLDER_ID,
+    title="Old list", body="- [ ] nothing", done=False, pinned=False, position=0, rev=2, body_rev=1, seq=5,
+    created_at=t0 - timedelta(days=9), updated_at=t0 - timedelta(days=2), updated_by="pixel",
+    trashed_at=t0 - timedelta(days=2), purged=False)
+note_copy = Note(id=uuid.UUID("0193b5a4-5e6f-7071-9c83-94a5b6c7d8e9"), folder_id=DEFAULT_FOLDER_ID,
+    title=conflict_title("Boat - winter jobs", "", "pixel", t0), body="- [ ] check the sails\n- [ ] varnish",
+    done=False, pinned=False, position=0, rev=1, body_rev=1, seq=9, created_at=t0, updated_at=t0,
+    updated_by="pixel", trashed_at=None, purged=False)
+
 shapes = {
     "timeline": timeline_page,
     "timeline_event": timeline_packages_row,
@@ -405,6 +431,28 @@ shapes = {
     "action_last": ac_list["data"][2]["last"],
     "action_one": {**ac_list["data"][2], "preview": ac_preview},
     "action_preview": ac_preview,
+    # J1 (API 35): notes
+    "note_folder": folder_out(nf_default),
+    "note_folder_checklist": folder_out(nf_shop),
+    "note_folder_stat": folder_stat_out(nf_shop, 2, 1),
+    "note": note_out(note_boat),
+    "note_task": note_out(note_milk),
+    "note_trashed": note_out(note_old),
+    "notes_changes": {"folders": [folder_out(nf_default), folder_out(nf_shop)],
+                      "notes": [note_out(note_old), note_out(note_milk), note_out(note_boat)],
+                      "seq": 7, "more": False, "reset": False},
+    "notes_upload": {"folders": [], "notes": [note_out(note_boat), note_out(note_copy)],
+                     "conflicts": [str(note_copy.id)], "seq": 9},
+    "notes_folders": {"data": [folder_stat_out(nf_default, 2, 1), folder_stat_out(nf_shop, 1, 0)],
+                      "seq": 7, "updated_at": t0.isoformat()},
+    "note_folder_in": {"id": str(nf_shop.id), "name": "Shopping", "kind": "checklist", "position": 1,
+                       "updated_at": (t0 - timedelta(days=1)).isoformat(), "deleted": False},
+    "note_in": {"id": str(note_boat.id), "folder_id": str(DEFAULT_FOLDER_ID), "title": "Boat - winter jobs",
+                "body": "- [ ] check the sails\n- [ ] varnish", "done": False, "pinned": True, "position": 0,
+                "created_at": (t0 - timedelta(days=3)).isoformat(), "updated_at": t0.isoformat(),
+                "trashed_at": None, "purged": False, "base_body_rev": 1},
+    "note_new": {"id": "0193b5a5-6f70-7182-8d94-a5b6c7d8e9f0", "body": "bread", "title": "",
+                 "folder_id": str(nf_shop.id), "created_at": t0.isoformat()},
     # W1 (API 33): the device that wakes the computer
     "wake": wake_out("https://delve-wake.tail4f2a9c.ts.net", "wake-test-key-000000000000000000000000000000"),
     "alerts": alerts_list,
@@ -545,6 +593,7 @@ events = {
     "timeline.updated": {"latest_id": 200, "updated_at": t0.isoformat()},
     "alerts.updated": {"firing": 3, "unacked": 2, "severity": "alert", "updated_at": t0.isoformat()},
     "actions.updated": {"name": "pacman_cache", "updated_at": t0.isoformat()},
+    "notes.updated": {"seq": 7, "by": "agent", "updated_at": t0.isoformat()},
     "error": {"code": "thinking_route_not_applied", "ref_id": run.run_id, "message": "The thinking run did not use the thinking provider."},
 }
 for k, v in events.items():

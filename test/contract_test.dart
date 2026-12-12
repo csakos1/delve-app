@@ -137,6 +137,15 @@ void main() {
           'stt_result': (j) => SttResult.fromJson(j).toJson(),
           'tts_plan': (j) => TtsPlan.fromJson(j).toJson(),
           'wake': (j) => WakeTarget.fromJson(j).toJson(),
+          'note_folder': (j) => NoteFolderWire.fromJson(j).toJson(),
+          'note_folder_stat': (j) => NoteFolderStat.fromJson(j).toJson(),
+          'note': (j) => NoteWire.fromJson(j).toJson(),
+          'notes_changes': (j) => NotesChanges.fromJson(j).toJson(),
+          'notes_upload': (j) => NotesUpload.fromJson(j).toJson(),
+          'notes_folders': (j) => NotesFolders.fromJson(j).toJson(),
+          'note_folder_in': (j) => NoteFolderIn.fromJson(j).toJson(),
+          'note_in': (j) => NoteIn.fromJson(j).toJson(),
+          'note_new': (j) => NoteNew.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -570,6 +579,59 @@ void main() {
         obj(sampleEvents['actions.updated']),
       );
       expect((ev as ActionsUpdated).name, 'pacman_cache');
+    });
+
+    test('the notes keep their values (J1, API 35)', () {
+      final folder = NoteFolderWire.fromJson(obj(sampleShapes['note_folder']));
+      expect(
+        (folder.id, folder.name, folder.kind, folder.isDefault),
+        (kDefaultNoteFolderId, kDefaultNoteFolderName, NoteKind.notes, true),
+      );
+      expect(folder.updatedAt!.isUtc, isTrue);
+      final shop = NoteFolderWire.fromJson(
+        obj(sampleShapes['note_folder_checklist']),
+      );
+      expect(
+        (shop.kind, shop.position, shop.by),
+        (NoteKind.checklist, 1, 'pixel'),
+      );
+      final stat = NoteFolderStat.fromJson(
+        obj(sampleShapes['note_folder_stat']),
+      );
+      expect((stat.folder.name, stat.notes, stat.open), ('Shopping', 2, 1));
+      final note = NoteWire.fromJson(obj(sampleShapes['note']));
+      expect((note.rev, note.bodyRev, note.seq, note.by), (3, 2, 7, 'agent'));
+      expect(note.body.split('\n').first, '- [ ] check the sails');
+      expect((note.pinned, note.done, note.trashedAt), (true, false, null));
+      final task = NoteWire.fromJson(obj(sampleShapes['note_task']));
+      expect((task.done, task.title, task.folderId), (true, '', shop.id));
+      final trashed = NoteWire.fromJson(obj(sampleShapes['note_trashed']));
+      expect(trashed.trashedAt!.isUtc, isTrue);
+      final changes = NotesChanges.fromJson(obj(sampleShapes['notes_changes']));
+      expect((changes.folders.length, changes.notes.length), (2, 3));
+      expect((changes.seq, changes.more, changes.reset), (7, false, false));
+      final upload = NotesUpload.fromJson(obj(sampleShapes['notes_upload']));
+      expect(upload.conflicts, [upload.notes.last.id]);
+      expect(
+        upload.notes.last.title,
+        startsWith('Boat - winter jobs (conflict'),
+      );
+      final folders = NotesFolders.fromJson(obj(sampleShapes['notes_folders']));
+      expect(folders.folders.first.folder.isDefault, isTrue);
+      final input = NoteIn.fromJson(obj(sampleShapes['note_in']));
+      expect((input.baseBodyRev, input.trashedAt), (1, null));
+      // what an upload sends: UTC, with the offset the server needs
+      expect(input.toJson()['updated_at'], endsWith('Z'));
+      final made = NoteNew.fromJson(obj(sampleShapes['note_new']));
+      expect((made.body, made.folderId), ('bread', shop.id));
+      final system = SystemInfo.fromJson(obj(sampleShapes['system']));
+      expect(system.host!.bootedAt, DateTime.utc(2026, 10, 19, 18, 27));
+      final ev = ServerEvent.fromData(
+        'notes.updated',
+        1,
+        obj(sampleEvents['notes.updated']),
+      );
+      expect(((ev as NotesUpdated).cursor, ev.by), (7, 'agent'));
     });
 
     test('nested approval of a tool step has the approval keys', () {

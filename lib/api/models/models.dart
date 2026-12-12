@@ -12,6 +12,7 @@ export 'message.dart';
 export 'message_context.dart';
 export 'mirror.dart';
 export 'news.dart';
+export 'notes.dart';
 export 'persona.dart';
 export 'run.dart';
 export 'schedule.dart';

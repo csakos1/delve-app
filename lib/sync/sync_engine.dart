@@ -191,6 +191,11 @@ class SyncEngine {
   /// `actions.updated` events (C4): a quick action's row changed.
   Stream<ActionsUpdated> get actionsUpdates => _actionsController.stream;
 
+  final _notesController = StreamController<NotesUpdated>.broadcast();
+
+  /// `notes.updated` events (J1): notes changed somewhere; download them.
+  Stream<NotesUpdated> get notesUpdates => _notesController.stream;
+
   final _pushController = StreamController<Map<String, Object?>>.broadcast();
 
   /// `push` frames: a push's data on this socket (the desktop app, L3).
@@ -330,6 +335,7 @@ class SyncEngine {
     await _timelineController.close();
     await _alertsController.close();
     await _actionsController.close();
+    await _notesController.close();
     await _pushController.close();
   }
 
@@ -695,6 +701,9 @@ class SyncEngine {
           }
           for (final actions in outcome.actions) {
             _actionsController.add(actions);
+          }
+          for (final notes in outcome.notes) {
+            _notesController.add(notes);
           }
         }
         for (final err in outcome.errors) {
