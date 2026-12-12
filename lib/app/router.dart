@@ -28,7 +28,9 @@ import '../ui/screens/news_screen.dart';
 import '../ui/screens/news_settings_screen.dart';
 import '../ui/screens/news_story_screen.dart';
 import '../ui/screens/note_editor_screen.dart';
+import '../ui/screens/notes_folders_screen.dart';
 import '../ui/screens/notes_screen.dart';
+import '../ui/screens/notes_trash_screen.dart';
 import '../ui/screens/observability_screen.dart';
 import '../ui/screens/pairing_screen.dart';
 import '../ui/screens/persona_screen.dart';
@@ -114,6 +116,8 @@ abstract final class Routes {
   /// Notes (J4a): the page, a note, a new note (in [folder]; none: the
   /// default one).
   static const notes = '/more/notes';
+  static const notesFolders = '$notes/folders';
+  static const notesTrash = '$notes/trash';
   static String note(String id) => '$notes/${Uri.encodeComponent(id)}';
   static String newNote({String? folder}) => folder == null
       ? '$notes/new'
@@ -488,6 +492,17 @@ GoRouter buildRouter({
                                 folderId: state.uri.queryParameters['folder'],
                               ),
                             ),
+                          ),
+                          // J4b: before ':id' – they are not notes
+                          GoRoute(
+                            path: 'folders',
+                            parentNavigatorKey: rootKey,
+                            builder: (_, _) => const NotesFoldersScreen(),
+                          ),
+                          GoRoute(
+                            path: 'trash',
+                            parentNavigatorKey: rootKey,
+                            builder: (_, _) => const NotesTrashScreen(),
                           ),
                           GoRoute(
                             path: ':id',

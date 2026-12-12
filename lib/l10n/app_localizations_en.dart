@@ -8301,4 +8301,192 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notesTooLarge => 'This note is too long – 100 KB at most.';
+
+  @override
+  String get notesFolders => 'Folders';
+
+  @override
+  String get notesTrash => 'Trash';
+
+  @override
+  String get notesSelect => 'Select';
+
+  @override
+  String notesSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get notesMove => 'Move';
+
+  @override
+  String get notesDelete => 'Delete';
+
+  @override
+  String get notesSelectAll => 'Select all';
+
+  @override
+  String get notesDuplicate => 'Duplicate';
+
+  @override
+  String get notesUndo => 'Undo';
+
+  @override
+  String notesMovedTo(String folder) {
+    return 'Moved to $folder';
+  }
+
+  @override
+  String notesTrashed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes moved to Trash',
+      one: '1 note moved to Trash',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notesDuplicated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes duplicated',
+      one: '1 note duplicated',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notesDone(int count) {
+    return 'Done · $count';
+  }
+
+  @override
+  String get notesQuickAddHint => 'Add a task';
+
+  @override
+  String get notesTick => 'Done';
+
+  @override
+  String get notesUntick => 'Not done';
+
+  @override
+  String get notesMoveTo => 'Move to';
+
+  @override
+  String get notesCurrent => 'current';
+
+  @override
+  String get notesRenameTitle => 'Rename folder';
+
+  @override
+  String get notesSave => 'Save';
+
+  @override
+  String notesDeleteFolderTitle(String folder) {
+    return 'Delete ‘$folder’?';
+  }
+
+  @override
+  String notesDeleteFolderBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Its $count notes are not deleted.',
+      one: 'Its note is not deleted.',
+      zero: 'It has no notes.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String notesDeleteFolderMove(int count, String folder) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count notes to $folder',
+      one: 'Move 1 note to $folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notesDeleteFolder => 'Delete folder';
+
+  @override
+  String get notesFolderDefault => 'default';
+
+  @override
+  String notesFoldersNote(String folder) {
+    return 'Drag to reorder: the chips follow this order. ‘$folder’ can be renamed, not deleted.';
+  }
+
+  @override
+  String get notesRename => 'Rename';
+
+  @override
+  String get notesToChecklist => 'Change to Checklist';
+
+  @override
+  String get notesToNotes => 'Change to Notes';
+
+  @override
+  String get notesTrashEmpty => 'Empty';
+
+  @override
+  String get notesTrashLine =>
+      'Deleted notes stay here for 30 days. Tap one to restore it or delete it for good.';
+
+  @override
+  String get notesTrashNothing => 'The Trash is empty';
+
+  @override
+  String notesDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notesLastDay => 'Goes today';
+
+  @override
+  String get notesRestore => 'Restore';
+
+  @override
+  String get notesRestored => 'Note restored';
+
+  @override
+  String get notesDeleteForGood => 'Delete for good';
+
+  @override
+  String notesDeletedForGood(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes deleted for good',
+      one: '1 note deleted for good',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notesEmptyTrashTitle => 'Empty the Trash?';
+
+  @override
+  String notesEmptyTrashBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes are deleted for good.',
+      one: '1 note is deleted for good.',
+    );
+    return '$_temp0';
+  }
 }

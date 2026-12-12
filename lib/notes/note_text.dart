@@ -109,6 +109,19 @@ int openInNote(NoteRow note, {required bool checklist}) {
   return n;
 }
 
+/// A task's own items (J4b: “2/5” on its card): how many are checked, how
+/// many there are.
+(int, int) noteItemCount(String body) {
+  var checked = 0;
+  var all = 0;
+  for (final l in noteLines(body)) {
+    if (!l.item) continue;
+    all++;
+    if (l.checked) checked++;
+  }
+  return (checked, all);
+}
+
 /// What a note is called where one line names it: its title, else its first
 /// text line, else its first item; empty for an empty note.
 String noteName(NoteRow note) {
@@ -247,6 +260,43 @@ NotesSections notesSections(
     (n.pinned ? pinned : others).add(n);
   }
   return NotesSections(pinned: pinned, others: others);
+}
+
+/// A Checklist folder (J4b): the open tasks in their sections, then the
+/// done ones (the newest change first, as [notes] come).
+@immutable
+class TaskSections {
+  const TaskSections({this.open = const NotesSections(), this.done = const []});
+
+  final NotesSections open;
+  final List<NoteRow> done;
+
+  bool get isEmpty => open.isEmpty && done.isEmpty;
+}
+
+/// [notes] (the newest change first) of the checklist folder [folder].
+/// [ticking]: tasks ticked here a moment ago – still with the open ones
+/// until they leave (their rest, 2491.).
+TaskSections taskSections(
+  List<NoteRow> notes, {
+  required String folder,
+  Set<String> ticking = const {},
+}) {
+  final pinned = <NoteRow>[];
+  final others = <NoteRow>[];
+  final done = <NoteRow>[];
+  for (final n in notes) {
+    if (n.folderId != folder) continue;
+    if (n.done && !ticking.contains(n.id)) {
+      done.add(n);
+    } else {
+      (n.pinned ? pinned : others).add(n);
+    }
+  }
+  return TaskSections(
+    open: NotesSections(pinned: pinned, others: others),
+    done: done,
+  );
 }
 
 /// More's Notes tile: how many live notes, how much is open, and the last

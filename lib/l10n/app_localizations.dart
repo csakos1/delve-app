@@ -12884,6 +12884,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This note is too long – 100 KB at most.'**
   String get notesTooLarge;
+
+  /// No description provided for @notesFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get notesFolders;
+
+  /// No description provided for @notesTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get notesTrash;
+
+  /// No description provided for @notesSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get notesSelect;
+
+  /// No description provided for @notesSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String notesSelected(int count);
+
+  /// No description provided for @notesMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get notesMove;
+
+  /// No description provided for @notesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get notesDelete;
+
+  /// No description provided for @notesSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get notesSelectAll;
+
+  /// No description provided for @notesDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get notesDuplicate;
+
+  /// No description provided for @notesUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get notesUndo;
+
+  /// No description provided for @notesMovedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {folder}'**
+  String notesMovedTo(String folder);
+
+  /// No description provided for @notesTrashed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note moved to Trash} other{{count} notes moved to Trash}}'**
+  String notesTrashed(int count);
+
+  /// No description provided for @notesDuplicated.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note duplicated} other{{count} notes duplicated}}'**
+  String notesDuplicated(int count);
+
+  /// No description provided for @notesDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · {count}'**
+  String notesDone(int count);
+
+  /// No description provided for @notesQuickAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a task'**
+  String get notesQuickAddHint;
+
+  /// No description provided for @notesTick.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get notesTick;
+
+  /// No description provided for @notesUntick.
+  ///
+  /// In en, this message translates to:
+  /// **'Not done'**
+  String get notesUntick;
+
+  /// No description provided for @notesMoveTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to'**
+  String get notesMoveTo;
+
+  /// No description provided for @notesCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'current'**
+  String get notesCurrent;
+
+  /// No description provided for @notesRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename folder'**
+  String get notesRenameTitle;
+
+  /// No description provided for @notesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get notesSave;
+
+  /// No description provided for @notesDeleteFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete ‘{folder}’?'**
+  String notesDeleteFolderTitle(String folder);
+
+  /// No description provided for @notesDeleteFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{It has no notes.} =1{Its note is not deleted.} other{Its {count} notes are not deleted.}}'**
+  String notesDeleteFolderBody(int count);
+
+  /// No description provided for @notesDeleteFolderMove.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Move 1 note to {folder}} other{Move {count} notes to {folder}}}'**
+  String notesDeleteFolderMove(int count, String folder);
+
+  /// No description provided for @notesDeleteFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder'**
+  String get notesDeleteFolder;
+
+  /// No description provided for @notesFolderDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'default'**
+  String get notesFolderDefault;
+
+  /// No description provided for @notesFoldersNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder: the chips follow this order. ‘{folder}’ can be renamed, not deleted.'**
+  String notesFoldersNote(String folder);
+
+  /// No description provided for @notesRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get notesRename;
+
+  /// No description provided for @notesToChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Change to Checklist'**
+  String get notesToChecklist;
+
+  /// No description provided for @notesToNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Change to Notes'**
+  String get notesToNotes;
+
+  /// No description provided for @notesTrashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get notesTrashEmpty;
+
+  /// No description provided for @notesTrashLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted notes stay here for 30 days. Tap one to restore it or delete it for good.'**
+  String get notesTrashLine;
+
+  /// No description provided for @notesTrashNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'The Trash is empty'**
+  String get notesTrashNothing;
+
+  /// No description provided for @notesDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day left} other{{count} days left}}'**
+  String notesDaysLeft(int count);
+
+  /// No description provided for @notesLastDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes today'**
+  String get notesLastDay;
+
+  /// No description provided for @notesRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get notesRestore;
+
+  /// No description provided for @notesRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Note restored'**
+  String get notesRestored;
+
+  /// No description provided for @notesDeleteForGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for good'**
+  String get notesDeleteForGood;
+
+  /// No description provided for @notesDeletedForGood.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note deleted for good} other{{count} notes deleted for good}}'**
+  String notesDeletedForGood(int count);
+
+  /// No description provided for @notesEmptyTrashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the Trash?'**
+  String get notesEmptyTrashTitle;
+
+  /// No description provided for @notesEmptyTrashBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 note is deleted for good.} other{{count} notes are deleted for good.}}'**
+  String notesEmptyTrashBody(int count);
 }
 
 class _AppLocalizationsDelegate

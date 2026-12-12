@@ -228,6 +228,41 @@ class NotesRepository {
     if (changed) _changed();
   }
 
+  /// A copy of note [id] in its folder (not pinned, not done); returns the
+  /// copy's id, null when the note is gone.
+  Future<String?> duplicateNote(String id) async {
+    final n = await db.note(id);
+    if (n == null || n.purged) return null;
+    return createNote(folderId: n.folderId, title: n.title, body: n.body);
+  }
+
+  /// Everything in the Trash gone for good (one write per note, one change).
+  Future<int> emptyTrash() async {
+    final gone = await db.transaction(() async {
+      final trashed = await (db.select(
+        db.notes,
+      )..where((t) => t.trashedAt.isNotNull() & t.purged.equals(false))).get();
+      for (final n in trashed) {
+        if (n.rev == null) {
+          await (db.delete(db.notes)..where((t) => t.id.equals(n.id))).go();
+        } else {
+          await _writeNote(
+            n,
+            NoteFields.purge,
+            const NotesCompanion(
+              purged: Value(true),
+              title: Value(''),
+              body: Value(''),
+            ),
+          );
+        }
+      }
+      return trashed.length;
+    });
+    if (gone > 0) _changed();
+    return gone;
+  }
+
   Future<void> _writeNote(NoteRow n, int mask, NotesCompanion values) =>
       (db.update(db.notes)..where((t) => t.id.equals(n.id))).write(
         values.copyWith(
@@ -302,6 +337,32 @@ class NotesRepository {
           ? null
           : (FolderFields.position, NoteFoldersCompanion(position: Value(p))),
     );
+  }
+
+  /// The folders in the order of [ids] (positions 0, 1, …); a folder whose
+  /// place did not change is not written.
+  Future<void> reorderFolders(List<String> ids) async {
+    final changed = await db.transaction(() async {
+      var any = false;
+      for (var i = 0; i < ids.length; i++) {
+        final f = await db.folder(ids[i]);
+        if (f == null || f.deleted || f.position == i) continue;
+        await (db.update(
+          db.noteFolders,
+        )..where((t) => t.id.equals(f.id))).write(
+          NoteFoldersCompanion(
+            position: Value(_position(i)),
+            updatedAt: Value(_after(f.updatedAt)),
+            updatedBy: const Value(''),
+            pending: Value(f.pending | FolderFields.position),
+            edits: Value(f.edits + 1),
+          ),
+        );
+        any = true;
+      }
+      return any;
+    });
+    if (changed) _changed();
   }
 
   Future<void> _editFolder(

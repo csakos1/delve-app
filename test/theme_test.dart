@@ -318,6 +318,13 @@ void main() {
     final task = obj(card['task']);
     expect(task['check'], DelveNotes.taskCheck);
     expect(task['checkStroke'], DelveNotes.taskCheckStroke);
+    expect(task['gap'], DelveNotes.taskGap);
+    expect(task['padding'], DelveNotes.taskPadding.top);
+    expect(obj(page['quickAdd'])['top'], DelveNotes.quickAddTop);
+    final folders = obj(notes['folders']);
+    expect(folders['managerRow'], DelveNotes.managerRow);
+    expect(folders['moveRow'], DelveNotes.moveRow);
+    expect(folders['typeCardRadius'], DelveNotes.typeCardRadius);
     expect(obj(card['hit'])['radius'], DelveNotes.hitRadius);
     expect(obj(card['selected'])['checkBox'], DelveNotes.selectBox);
     expect(obj(card['lifted'])['scale'], DelveNotes.liftedScale);

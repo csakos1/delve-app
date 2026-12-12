@@ -17,6 +17,15 @@ abstract final class NoteIcons {
   static const IconData pin = Symbols.push_pin_rounded;
   static const IconData agent = Symbols.smart_toy_rounded;
   static const IconData searchOff = Symbols.search_off_rounded;
+  static const IconData move = Symbols.drive_file_move_rounded;
+  static const IconData duplicate = Symbols.content_copy_rounded;
+  static const IconData select = Symbols.check_circle_rounded;
+  static const IconData delete = Symbols.delete_rounded;
+  static const IconData restore = Symbols.restore_from_trash_rounded;
+  static const IconData deleteForever = Symbols.delete_forever_rounded;
+  static const IconData folders = Symbols.folder_rounded;
+  static const IconData enter = Symbols.keyboard_return_rounded;
+  static const IconData expand = Symbols.expand_more_rounded;
 }
 
 /// The [ContainerSource] id of a note's card: the editor grows out of it
@@ -63,6 +72,10 @@ TextSpan markedSpan(
 /// when it changed the note last. No folder and no time. While searching,
 /// the hits are marked and the text starts at the first hit when that lies
 /// beyond the ninth line.
+///
+/// J4b: in Select mode [selected] is set (the check box at the top right,
+/// `accent-container` when on); in the Trash the card is [dimmed] and its
+/// [foot] says how long it stays.
 class NoteCard extends StatelessWidget {
   const NoteCard({
     super.key,
@@ -70,6 +83,10 @@ class NoteCard extends StatelessWidget {
     required this.onTap,
     required this.now,
     this.words = const [],
+    this.onLongPress,
+    this.selected,
+    this.dimmed = false,
+    this.foot,
   });
 
   final NoteRow note;
@@ -79,6 +96,17 @@ class NoteCard extends StatelessWidget {
   /// The search's words, folded (none: no search).
   final List<String> words;
 
+  final VoidCallback? onLongPress;
+
+  /// Select mode: whether it is selected; null: not selecting.
+  final bool? selected;
+
+  /// In the Trash: `outline-variant`, the text `text-secondary`.
+  final bool dimmed;
+
+  /// A last line (the Trash: “27 days left”).
+  final String? foot;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -86,14 +114,17 @@ class NoteCard extends StatelessWidget {
     final d = context.delve;
     final digest = NoteDigest.of(note.body);
     final title = note.title.trim();
-    final textStyle = DelveNotes.cardPreview.copyWith(color: cs.onSurface);
+    final ink = dimmed ? cs.onSurfaceVariant : cs.onSurface;
+    final textStyle = DelveNotes.cardPreview.copyWith(color: ink);
+    // the corner's mark (the pin, the check box) keeps the first line clear
+    final corner = note.pinned || selected != null;
     final children = <Widget>[];
 
     if (title.isNotEmpty) {
       children.add(
         Padding(
           padding: EdgeInsets.only(
-            right: note.pinned ? DelveNotes.pinClear : 0,
+            right: corner ? DelveNotes.pinClear : 0,
             bottom: DelveNotes.cardTitleBottom,
           ),
           child: Text.rich(
@@ -101,7 +132,7 @@ class NoteCard extends StatelessWidget {
               context,
               title,
               words,
-              style: DelveNotes.cardTitle.copyWith(color: cs.onSurface),
+              style: DelveNotes.cardTitle.copyWith(color: ink),
             ),
             key: const Key('note.title'),
           ),
@@ -120,7 +151,7 @@ class NoteCard extends StatelessWidget {
       children.add(
         Padding(
           padding: EdgeInsets.only(
-            right: title.isEmpty && note.pinned ? DelveNotes.pinClear : 0,
+            right: title.isEmpty && corner ? DelveNotes.pinClear : 0,
           ),
           child: Text.rich(
             markedSpan(
@@ -160,7 +191,7 @@ class NoteCard extends StatelessWidget {
                       words,
                       style: textStyle,
                     ),
-                    pinClear: children.isEmpty && i == 0 && note.pinned,
+                    pinClear: children.isEmpty && i == 0 && corner,
                   ),
                 ),
             ],
@@ -188,9 +219,7 @@ class NoteCard extends StatelessWidget {
     if (children.isEmpty) {
       children.add(
         Padding(
-          padding: EdgeInsets.only(
-            right: note.pinned ? DelveNotes.pinClear : 0,
-          ),
+          padding: EdgeInsets.only(right: corner ? DelveNotes.pinClear : 0),
           child: Text(
             l.notesCardEmpty,
             style: textStyle.copyWith(color: d.textMuted),
@@ -227,30 +256,293 @@ class NoteCard extends StatelessWidget {
       );
     }
 
+    if (foot case final f?) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(top: DelveNotes.agentTop),
+          child: Text(
+            f,
+            key: const Key('note.foot'),
+            style: context.text.labelMedium!.copyWith(color: d.textMuted),
+          ),
+        ),
+      );
+    }
+
+    return NoteCardShell(
+      note: note,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      selected: selected,
+      dimmed: dimmed,
+      padding: DelveNotes.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+}
+
+/// A task of a Checklist folder (J4b, 2491.): a 26 dp round check at the
+/// left (2 dp `outline`), 12 from the text (14 / 20; struck and
+/// `textDisabled` when done), the task's own items as “2/5”. A tap on the
+/// check ticks it ([onTick]); the card opens the note.
+class NoteTaskCard extends StatelessWidget {
+  const NoteTaskCard({
+    super.key,
+    required this.note,
+    required this.onTap,
+    required this.now,
+    this.onTick,
+    this.onLongPress,
+    this.done,
+    this.words = const [],
+    this.selected,
+    this.dimmed = false,
+    this.foot,
+  });
+
+  final NoteRow note;
+  final VoidCallback onTap;
+  final DateTime now;
+
+  /// The check (null: it cannot be ticked here – Select mode, the Trash).
+  final VoidCallback? onTick;
+  final VoidCallback? onLongPress;
+
+  /// Shown as done (a tick waiting for its rest); null: as the note is.
+  final bool? done;
+  final List<String> words;
+  final bool? selected;
+  final bool dimmed;
+  final String? foot;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final d = context.delve;
+    final isDone = done ?? note.done;
+    final name = noteName(note);
+    final (checked, all) = noteItemCount(note.body);
+    final style = DelveNotes.cardPreview.copyWith(
+      color: isDone
+          ? d.textDisabled
+          : (dimmed ? cs.onSurfaceVariant : cs.onSurface),
+      decoration: isDone ? TextDecoration.lineThrough : null,
+      decorationColor: d.textDisabled,
+    );
+    final corner = note.pinned || selected != null;
+    final mono = DelveText.monoSmall.copyWith(color: d.textMuted);
+    return NoteCardShell(
+      note: note,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      selected: selected,
+      dimmed: dimmed,
+      inner: onTick != null,
+      padding: DelveNotes.taskPadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TaskCheck(done: isDone, onTap: onTick),
+          const SizedBox(width: DelveNotes.taskGap),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: (DelveNotes.taskCheck - 20) / 2,
+                right: corner ? DelveNotes.pinClear : 0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text.rich(
+                    markedSpan(
+                      context,
+                      name.isEmpty ? l.notesCardEmpty : name,
+                      words,
+                      style: style,
+                    ),
+                    key: const Key('note.task'),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (all > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '$checked/$all',
+                        key: const Key('note.items'),
+                        style: mono,
+                      ),
+                    ),
+                  if (foot case final f?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: DelveNotes.agentTop),
+                      child: Text(
+                        f,
+                        key: const Key('note.foot'),
+                        style: context.text.labelMedium!.copyWith(
+                          color: d.textMuted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A task's round check (26 dp, 2 dp `outline`); done: filled
+/// `textDisabled` with a `check` in the page's colour, popping from 0.6.
+class TaskCheck extends StatelessWidget {
+  const TaskCheck({super.key, required this.done, this.onTap});
+
+  final bool done;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final d = context.delve;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final ring = TweenAnimationBuilder<double>(
+      key: ValueKey(done),
+      tween: Tween(
+        begin: done && !reduced ? DelveNotes.checkPopFrom : 1,
+        end: 1,
+      ),
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: Container(
+        key: Key(done ? 'note.check.done' : 'note.check'),
+        width: DelveNotes.taskCheck,
+        height: DelveNotes.taskCheck,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done ? d.textDisabled : null,
+          border: done
+              ? null
+              : Border.all(
+                  color: cs.outline,
+                  width: DelveNotes.taskCheckStroke,
+                ),
+        ),
+        child: done
+            ? Center(
+                child: SymbolIcon(
+                  DelveIcons.check,
+                  size: 18,
+                  color: cs.surface,
+                ),
+              )
+            : null,
+      ),
+    );
+    final tap = onTap;
+    if (tap == null) return ring;
+    return Semantics(
+      button: true,
+      checked: done,
+      label: done ? l.notesUntick : l.notesTick,
+      excludeSemantics: true,
+      child: InkResponse(
+        key: const Key('note.tick'),
+        onTap: tap,
+        radius: DelveTokens.touchTarget / 2,
+        child: ring,
+      ),
+    );
+  }
+}
+
+/// The card's frame (N1): a 1 dp outline, no fill (the page shows), radius
+/// 12 – the [ContainerSource] its note grows out of. Selected:
+/// `accent-container` fill and outline, an 18 dp check box at the top right
+/// (the pin hides); dimmed (the Trash): `outline-variant`.
+class NoteCardShell extends StatelessWidget {
+  const NoteCardShell({
+    super.key,
+    required this.note,
+    required this.onTap,
+    required this.padding,
+    required this.child,
+    this.onLongPress,
+    this.selected,
+    this.dimmed = false,
+    this.inner = false,
+  });
+
+  final NoteRow note;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final EdgeInsets padding;
+  final Widget child;
+  final bool? selected;
+  final bool dimmed;
+
+  /// Something inside has its own action (a task's check): it stays
+  /// reachable; otherwise the card is one button.
+  final bool inner;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final d = context.delve;
+    final on = selected ?? false;
+    final outline = on
+        ? cs.primaryContainer
+        : (dimmed ? cs.outlineVariant : cs.outline);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(DelveNotes.cardRadius),
-      side: BorderSide(color: cs.outline, width: DelveTokens.hairline),
+      side: BorderSide(color: outline, width: DelveTokens.hairline),
     );
     final label = [
       if (note.pinned) l.notesPinned,
       noteName(note),
     ].where((s) => s.isNotEmpty).join(', ');
+    final Widget? corner = selected != null
+        ? _SelectBox(on: on)
+        : note.pinned
+        ? SymbolIcon(
+            NoteIcons.pin,
+            key: const Key('note.pin'),
+            size: DelveNotes.pinIcon,
+            filled: true,
+            color: d.textMuted,
+          )
+        : null;
     return ContainerSource(
       id: noteSource(note.id),
       radius: DelveNotes.cardRadius,
-      color: cs.surface,
-      border: cs.outline,
+      color: on ? cs.primaryContainer : cs.surface,
+      border: outline,
       child: Semantics(
         button: true,
+        selected: selected,
         label: label.isEmpty ? l.notesCardEmpty : label,
         onTap: onTap,
-        excludeSemantics: true,
+        onLongPress: onLongPress,
+        excludeSemantics: !inner,
         child: Material(
-          type: MaterialType.transparency,
+          type: on ? MaterialType.canvas : MaterialType.transparency,
+          color: on ? cs.primaryContainer : null,
           shape: shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
+            onLongPress: onLongPress,
             customBorder: shape,
             splashFactory: NoSplash.splashFactory,
             overlayColor: WidgetStateProperty.resolveWith(
@@ -260,30 +552,59 @@ class NoteCard extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                Padding(
-                  padding: DelveNotes.cardPadding,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: children,
-                  ),
-                ),
-                if (note.pinned)
+                Padding(padding: padding, child: child),
+                if (corner != null)
                   Positioned(
                     top: DelveNotes.pinInset,
                     right: DelveNotes.pinInset,
-                    child: SymbolIcon(
-                      NoteIcons.pin,
-                      key: const Key('note.pin'),
-                      size: DelveNotes.pinIcon,
-                      filled: true,
-                      color: d.textMuted,
-                    ),
+                    child: corner,
                   ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Select mode's check box (18 dp, radius 3): on – `signal` with a `check`
+/// (16), popping as it turns on; off – a 2 dp `outline`.
+class _SelectBox extends StatelessWidget {
+  const _SelectBox({required this.on});
+
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final d = context.delve;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(on),
+      tween: Tween(begin: on && !reduced ? DelveNotes.checkPopFrom : 1, end: 1),
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 260),
+      curve: Curves.easeOutBack,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: Container(
+        key: Key(on ? 'note.select.on' : 'note.select.off'),
+        width: DelveNotes.selectBox,
+        height: DelveNotes.selectBox,
+        decoration: BoxDecoration(
+          color: on ? d.signal : null,
+          borderRadius: BorderRadius.circular(DelveNotes.selectBoxRadius),
+          border: on ? null : Border.all(color: cs.outline, width: 2),
+        ),
+        child: on
+            ? Center(
+                child: SymbolIcon(
+                  DelveIcons.check,
+                  size: 16,
+                  color: d.onSignal,
+                ),
+              )
+            : null,
       ),
     );
   }

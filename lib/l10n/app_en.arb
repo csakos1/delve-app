@@ -6077,5 +6077,132 @@
     }
   },
   "notesMissing": "This note isn't here any more.",
-  "notesTooLarge": "This note is too long – 100 KB at most."
+  "notesTooLarge": "This note is too long – 100 KB at most.",
+  "notesFolders": "Folders",
+  "notesTrash": "Trash",
+  "notesSelect": "Select",
+  "notesSelected": "{count} selected",
+  "@notesSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesMove": "Move",
+  "notesDelete": "Delete",
+  "notesSelectAll": "Select all",
+  "notesDuplicate": "Duplicate",
+  "notesUndo": "Undo",
+  "notesMovedTo": "Moved to {folder}",
+  "@notesMovedTo": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesTrashed": "{count, plural, =1{1 note moved to Trash} other{{count} notes moved to Trash}}",
+  "@notesTrashed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesDuplicated": "{count, plural, =1{1 note duplicated} other{{count} notes duplicated}}",
+  "@notesDuplicated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesDone": "Done · {count}",
+  "@notesDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesQuickAddHint": "Add a task",
+  "notesTick": "Done",
+  "notesUntick": "Not done",
+  "notesMoveTo": "Move to",
+  "notesCurrent": "current",
+  "notesRenameTitle": "Rename folder",
+  "notesSave": "Save",
+  "notesDeleteFolderTitle": "Delete ‘{folder}’?",
+  "@notesDeleteFolderTitle": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesDeleteFolderBody": "{count, plural, =0{It has no notes.} =1{Its note is not deleted.} other{Its {count} notes are not deleted.}}",
+  "@notesDeleteFolderBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesDeleteFolderMove": "{count, plural, =1{Move 1 note to {folder}} other{Move {count} notes to {folder}}}",
+  "@notesDeleteFolderMove": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesDeleteFolder": "Delete folder",
+  "notesFolderDefault": "default",
+  "notesFoldersNote": "Drag to reorder: the chips follow this order. ‘{folder}’ can be renamed, not deleted.",
+  "@notesFoldersNote": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "notesRename": "Rename",
+  "notesToChecklist": "Change to Checklist",
+  "notesToNotes": "Change to Notes",
+  "notesTrashEmpty": "Empty",
+  "notesTrashLine": "Deleted notes stay here for 30 days. Tap one to restore it or delete it for good.",
+  "notesTrashNothing": "The Trash is empty",
+  "notesDaysLeft": "{count, plural, =1{1 day left} other{{count} days left}}",
+  "@notesDaysLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesLastDay": "Goes today",
+  "notesRestore": "Restore",
+  "notesRestored": "Note restored",
+  "notesDeleteForGood": "Delete for good",
+  "notesDeletedForGood": "{count, plural, =1{1 note deleted for good} other{{count} notes deleted for good}}",
+  "@notesDeletedForGood": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesEmptyTrashTitle": "Empty the Trash?",
+  "notesEmptyTrashBody": "{count, plural, =1{1 note is deleted for good.} other{{count} notes are deleted for good.}}",
+  "@notesEmptyTrashBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

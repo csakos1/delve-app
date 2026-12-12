@@ -30,3 +30,8 @@ final notesOverviewProvider = Provider<NotesOverview?>((ref) {
   if (notes == null) return null;
   return NotesOverview.of(notes, ref.watch(noteFolderMapProvider));
 });
+
+/// The notes in the Trash, the last one thrown away first (J4b).
+final notesTrashProvider = StreamProvider<List<NoteRow>>(
+  (ref) => ref.watch(notesDatabaseProvider).watchTrash(),
+);

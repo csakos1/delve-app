@@ -28,6 +28,13 @@ abstract final class DelveNotes {
   static const double gridGap = 8;
   static const double doneRow = 44;
   static const double quickAddHeight = 52;
+  static const double quickAddTop = 6;
+  static const double quickAddRing = 26;
+
+  // The folders (J4b): the manager's rows, the Move to sheet's rows.
+  static const double managerRow = 56;
+  static const double moveRow = 52;
+  static const double typeCardRadius = DelveTokens.rmd;
 
   /// The new-note button: the ink FAB, round.
   static const double fab = 60;
@@ -57,7 +64,10 @@ abstract final class DelveNotes {
   static const double hitRadius = 3;
   static const double taskCheck = 26;
   static const double taskCheckStroke = 2;
+  static const double taskGap = 12;
+  static const EdgeInsets taskPadding = EdgeInsets.all(14);
   static const double selectBox = 18;
+  static const double selectBoxRadius = 3;
   static const double liftedScale = 1.02;
 
   static const TextStyle cardTitle = TextStyle(

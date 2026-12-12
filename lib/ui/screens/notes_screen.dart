@@ -19,22 +19,35 @@ import '../general/general_widgets.dart' show DelveFilterChip;
 import '../widgets/delve_refresh.dart';
 import '../widgets/note_card.dart';
 import '../widgets/notes_masonry.dart';
+import '../widgets/notes_sheets.dart';
 import '../widgets/page_scaffolds.dart';
+import '../widgets/rolling_text.dart';
 
 /// The [ContainerSource] id of the Notes page's new-note button: a new
 /// note grows out of it (as New watch's chat, H5b).
 const notesNewSource = 'notes.new';
 
-/// A new folder as the sheet gives it.
-typedef NewNoteFolder = ({String name, NoteKind kind});
+/// A task ticked in a Checklist folder: it rests ticked, then leaves for
+/// Done (2491.).
+enum _Tick { rest, leaving }
 
-/// 38 Notes (N1, round 18; J4a): a sub-page of More. Under the bar the
+/// The Notes bar's ⋮.
+enum _NotesMenu { folders, trash, select }
+
+/// 38 Notes (N1, round 18; J4a, J4b): a sub-page of More. Under the bar the
 /// search (local, accent-insensitive: “halo” finds “háló”) and the folder
 /// chips (All · the folders · `+`: New folder); then the notes in a
 /// two-column staggered grid – “Pinned” first when there is a pinned one,
 /// then “Others”, the newest change first. The new-note button (the ink
 /// FAB) is at the bottom right; a new note grows out of it, a card opens
 /// its note. A pull syncs with the computer.
+///
+/// J4b: ⋮ → Folders (the manager), Trash, Select. Select mode (also a long
+/// press on a card, until the J5b's menu): the bar becomes × · “3
+/// selected” · Pin · Move · Delete · ⋮ (Select all, Duplicate); Back ends
+/// it. A Checklist folder shows its notes as tasks – a tick rests 400 ms,
+/// then the task leaves for “Done · N” under the open ones; its new-note
+/// button opens the quick-add row (Enter adds a task and stays open).
 ///
 /// The notes are the phone's (J3): everything here works with the computer
 /// off.
@@ -55,6 +68,20 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   final _query = TextEditingController();
   final _focus = FocusNode(debugLabel: 'notes.search');
 
+  /// Select mode and what is selected.
+  bool _selecting = false;
+  final _selected = <String>{};
+
+  /// A Checklist folder: Done open; the tasks ticked a moment ago.
+  bool _doneOpen = false;
+  final _ticking = <String, _Tick>{};
+  final _tickTimers = <String, Timer>{};
+
+  /// The quick-add row (a Checklist folder's new-note button).
+  bool _quickAdd = false;
+  final _quick = TextEditingController();
+  final _quickFocus = FocusNode(debugLabel: 'notes.quickAdd');
+
   @override
   void initState() {
     super.initState();
@@ -64,14 +91,21 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
   @override
   void dispose() {
+    for (final t in _tickTimers.values) {
+      t.cancel();
+    }
     _query.dispose();
     _focus.dispose();
+    _quick.dispose();
+    _quickFocus.dispose();
     super.dispose();
   }
 
   void _changed() {
     if (mounted) setState(() {});
   }
+
+  NotesRepository get _repo => ref.read(notesRepositoryProvider);
 
   /// A pull: one sync now; false when it cannot (the computer is off, an
   /// older server) or failed.
@@ -82,24 +116,60 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     return ref.read(notesSyncProvider).failedAt == null;
   }
 
+  void _snack(String text, {VoidCallback? undo}) {
+    final l = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        undo == null
+            ? SnackBar(content: Text(text))
+            // an action would keep the bar up until tapped: Undo goes by
+            // itself too
+            : SnackBar(
+                content: Text(text),
+                action: SnackBarAction(
+                  key: const Key('notes.undo'),
+                  label: l.notesUndo,
+                  onPressed: () {
+                    context.haptic(HapticRecipe.snap, strength: 0.5);
+                    undo();
+                  },
+                ),
+                persist: false,
+                duration: DelveTokens.undoSnack,
+              ),
+      );
+  }
+
   void _open(NoteRow note) =>
       context.open(Routes.note(note.id), from: noteSource(note.id));
 
-  void _new(String? folder) =>
-      context.open(Routes.newNote(folder: folder), from: notesNewSource);
+  void _select(String? folder) => setState(() {
+    _folder = folder;
+    _quickAdd = false;
+    _doneOpen = false;
+  });
 
-  void _select(String? folder) => setState(() => _folder = folder);
+  /// The new-note button: a new note – in a Checklist folder the quick-add
+  /// row instead.
+  void _new(NoteFolderRow? folder) {
+    if (folder != null && NoteKind.of(folder.kind) == NoteKind.checklist) {
+      setState(() => _quickAdd = true);
+      _quickFocus.requestFocus();
+      return;
+    }
+    context.open(Routes.newNote(folder: folder?.id), from: notesNewSource);
+  }
 
-  Future<void> _newFolder() async {
+  Future<String?> _newFolder({bool choose = true}) async {
     final made = await showNewNoteFolder(context);
-    if (made == null || !mounted) return;
+    if (made == null || !mounted) return null;
     try {
-      final id = await ref
-          .read(notesRepositoryProvider)
-          .createFolder(made.name, kind: made.kind);
-      if (mounted) setState(() => _folder = id);
+      final id = await _repo.createFolder(made.name, kind: made.kind);
+      if (mounted && choose) _select(id);
+      return id;
     } on NoteFolderNameEmpty {
-      // the sheet does not let an empty name through
+      return null; // the sheet does not let an empty name through
     }
   }
 
@@ -108,6 +178,181 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     _allFolders = false;
     _query.clear();
     _focus.unfocus();
+  }
+
+  void _menu(_NotesMenu item) {
+    switch (item) {
+      case _NotesMenu.folders:
+        context.open(Routes.notesFolders);
+      case _NotesMenu.trash:
+        context.open(Routes.notesTrash);
+      case _NotesMenu.select:
+        _startSelect();
+    }
+  }
+
+  // ---- Select mode
+
+  void _startSelect([String? id]) {
+    context.haptic(HapticRecipe.segment);
+    _focus.unfocus();
+    setState(() {
+      _selecting = true;
+      _quickAdd = false;
+      if (id != null) _selected.add(id);
+    });
+  }
+
+  void _endSelect() => setState(() {
+    _selecting = false;
+    _selected.clear();
+  });
+
+  void _toggle(String id) {
+    context.haptic(HapticRecipe.segment);
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  void _tap(NoteRow note) => _selecting ? _toggle(note.id) : _open(note);
+
+  void _hold(NoteRow note) =>
+      _selecting ? _toggle(note.id) : _startSelect(note.id);
+
+  /// The selected notes that are still here.
+  List<NoteRow> _chosen() => [
+    for (final n in ref.read(liveNotesProvider).value ?? const <NoteRow>[])
+      if (_selected.contains(n.id)) n,
+  ];
+
+  Future<void> _pinSelected() async {
+    final chosen = _chosen();
+    if (chosen.isEmpty) return;
+    final pin = !chosen.every((n) => n.pinned);
+    _endSelect();
+    for (final n in chosen) {
+      await _repo.editNote(n.id, pinned: pin);
+    }
+  }
+
+  Future<void> _moveSelected() async {
+    final l = AppLocalizations.of(context);
+    final chosen = _chosen();
+    if (chosen.isEmpty) return;
+    final folders =
+        ref.read(noteFoldersProvider).value ?? const <NoteFolderRow>[];
+    final from = {for (final n in chosen) n.folderId};
+    var to = await showMoveToFolder(
+      context,
+      folders: folders,
+      current: from.length == 1 ? from.first : null,
+    );
+    if (to == kMoveToNewFolder) {
+      if (!mounted) return;
+      to = await _newFolder(choose: false);
+    }
+    if (to == null || !mounted) return;
+    final into = to;
+    final name = ref.read(noteFolderMapProvider)[into]?.name ?? '';
+    _endSelect();
+    final was = {for (final n in chosen) n.id: n.folderId};
+    for (final n in chosen) {
+      await _repo.moveNote(n.id, into);
+    }
+    if (!mounted) return;
+    _snack(
+      l.notesMovedTo(name),
+      undo: () => unawaited(() async {
+        for (final e in was.entries) {
+          await _repo.moveNote(e.key, e.value);
+        }
+      }()),
+    );
+  }
+
+  Future<void> _deleteSelected() async {
+    final l = AppLocalizations.of(context);
+    final chosen = _chosen();
+    if (chosen.isEmpty) return;
+    context.haptic(HapticRecipe.whoosh);
+    _endSelect();
+    for (final n in chosen) {
+      await _repo.trashNote(n.id);
+    }
+    if (!mounted) return;
+    _snack(
+      l.notesTrashed(chosen.length),
+      undo: () => unawaited(() async {
+        for (final n in chosen) {
+          await _repo.restoreNote(n.id);
+        }
+      }()),
+    );
+  }
+
+  Future<void> _duplicateSelected() async {
+    final l = AppLocalizations.of(context);
+    final chosen = _chosen();
+    if (chosen.isEmpty) return;
+    _endSelect();
+    var made = 0;
+    for (final n in chosen) {
+      if (await _repo.duplicateNote(n.id) != null) made++;
+    }
+    if (mounted) _snack(l.notesDuplicated(made));
+  }
+
+  // ---- a Checklist folder
+
+  /// A task's check: ticked, it rests, then (in its folder's view) leaves
+  /// for Done; unticked, it comes back at once.
+  void _tick(NoteRow note, {required bool resting}) {
+    final id = note.id;
+    final on = _ticking[id] == null && !note.done;
+    _tickTimers.remove(id)?.cancel();
+    if (!on) {
+      context.haptic(HapticRecipe.segment);
+      if (_ticking.remove(id) != null) setState(() {});
+      unawaited(_repo.editNote(id, done: false));
+      return;
+    }
+    context.haptic(HapticRecipe.confirm, strength: 0.5);
+    unawaited(_repo.editNote(id, done: true));
+    if (!resting) return;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    setState(() => _ticking[id] = _Tick.rest);
+    _tickTimers[id] = Timer(DelveNotes.checkedRest, () {
+      if (!mounted) return;
+      if (reduced) {
+        setState(() => _ticking.remove(id));
+        _tickTimers.remove(id);
+        return;
+      }
+      setState(() => _ticking[id] = _Tick.leaving);
+      _tickTimers[id] = Timer(DelveNotes.taskLeave, () {
+        _tickTimers.remove(id);
+        if (mounted) setState(() => _ticking.remove(id));
+      });
+    });
+  }
+
+  Future<void> _addTask(String folder) async {
+    final text = _quick.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (text.isEmpty) {
+      _closeQuickAdd();
+      return;
+    }
+    context.haptic(HapticRecipe.segment);
+    _quick.clear();
+    _quickFocus.requestFocus();
+    await _repo.createNote(folderId: folder, title: text);
+  }
+
+  void _closeQuickAdd() {
+    _quick.clear();
+    _quickFocus.unfocus();
+    setState(() => _quickAdd = false);
   }
 
   @override
@@ -123,13 +368,69 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     final words = noteSearchWords(_query.text);
     final searching = words.isNotEmpty;
     final scope = searching && _allFolders ? null : folder;
-    final sections = notes == null
+    // a Checklist folder's own view: its tasks, then Done
+    final taskFolder =
+        folder != null &&
+            !searching &&
+            NoteKind.of(folder.kind) == NoteKind.checklist
+        ? folder
+        : null;
+    final tasks = taskFolder != null;
+    final sections = notes == null || tasks
         ? const NotesSections()
         : notesSections(notes, folder: scope?.id, words: words, folders: byId);
+    final taskList = notes != null && taskFolder != null
+        ? taskSections(
+            notes,
+            folder: taskFolder.id,
+            ticking: _ticking.keys.toSet(),
+          )
+        : const TaskSections();
+    final shown = tasks
+        ? [
+            ...taskList.open.pinned,
+            ...taskList.open.others,
+            if (_doneOpen) ...taskList.done,
+          ]
+        : [...sections.pinned, ...sections.others];
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final fabShown = !keyboard && !_focus.hasFocus;
+    final fabShown = !keyboard && !_focus.hasFocus && !_selecting && !_quickAdd;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final now = DateTime.now();
+
+    Widget card(NoteRow n) {
+      final selected = _selecting ? _selected.contains(n.id) : null;
+      final Widget c;
+      if (NoteKind.of(byId[n.folderId]?.kind) == NoteKind.checklist) {
+        final tick = _ticking[n.id];
+        c = NoteTaskCard(
+          note: n,
+          now: now,
+          words: words,
+          selected: selected,
+          done: tick != null ? true : null,
+          onTick: _selecting ? null : () => _tick(n, resting: tasks),
+          onTap: () => _tap(n),
+          onLongPress: () => _hold(n),
+        );
+        if (tick == _Tick.leaving) {
+          return KeyedSubtree(
+            key: ValueKey('note.${n.id}'),
+            child: _Leaving(child: c),
+          );
+        }
+      } else {
+        c = NoteCard(
+          note: n,
+          now: now,
+          words: words,
+          selected: selected,
+          onTap: () => _tap(n),
+          onLongPress: () => _hold(n),
+        );
+      }
+      return KeyedSubtree(key: ValueKey('note.${n.id}'), child: c);
+    }
 
     Widget grid(List<NoteRow> list, String name) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: DelveNotes.gridMargin),
@@ -138,16 +439,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         columns: DelveNotes.gridColumns,
         gap: DelveNotes.gridGap,
         spacing: DelveNotes.gridGap,
-        children: [
-          for (final n in list)
-            NoteCard(
-              key: ValueKey('note.${n.id}'),
-              note: n,
-              now: now,
-              words: words,
-              onTap: () => _open(n),
-            ),
-        ],
+        children: [for (final n in list) card(n)],
       ),
     );
     Widget label(String text, String name) => Padding(
@@ -166,6 +458,22 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         ),
       ),
     );
+    void addSections(List<Widget> to, NotesSections s) {
+      if (s.pinned.isNotEmpty) {
+        to
+          ..add(label(l.notesPinned, 'pinned'))
+          ..add(grid(s.pinned, 'pinned'));
+        if (s.others.isNotEmpty) {
+          to
+            ..add(label(l.notesOthers, 'others'))
+            ..add(grid(s.others, 'others'));
+        }
+      } else if (s.others.isNotEmpty) {
+        to
+          ..add(const SizedBox(height: DelveTokens.space3))
+          ..add(grid(s.others, 'others'));
+      }
+    }
 
     final children = <Widget>[
       Padding(
@@ -227,10 +535,24 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             ),
           ),
         ),
+      if (taskFolder != null && _quickAdd)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            DelveNotes.gridMargin,
+            DelveNotes.quickAddTop,
+            DelveNotes.gridMargin,
+            0,
+          ),
+          child: _QuickAdd(
+            controller: _quick,
+            focus: _quickFocus,
+            onSubmit: () => unawaited(_addTask(taskFolder.id)),
+          ),
+        ),
     ];
     if (notes == null) {
       // still reading the notes: nothing yet (no empty state that flashes)
-    } else if (notes.isEmpty && !searching) {
+    } else if (notes.isEmpty && !searching && folder == null) {
       children.add(
         _Empty(
           key: const Key('notes.empty'),
@@ -239,6 +561,29 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           body: l.notesEmptyBody,
         ),
       );
+    } else if (taskFolder != null) {
+      if (taskList.isEmpty) {
+        children.add(
+          _Empty(
+            key: const Key('notes.emptyFolder'),
+            icon: NoteIcons.checklistFolder,
+            title: l.notesEmptyFolder(taskFolder.name),
+            body: l.notesEmptyFolderTasks,
+          ),
+        );
+      } else {
+        addSections(children, taskList.open);
+        if (taskList.done.isNotEmpty) {
+          children.add(
+            _DoneRow(
+              count: taskList.done.length,
+              open: _doneOpen,
+              onTap: () => setState(() => _doneOpen = !_doneOpen),
+            ),
+          );
+          if (_doneOpen) children.add(grid(taskList.done, 'done'));
+        }
+      }
     } else if (sections.isEmpty && searching) {
       children.add(
         _Empty(
@@ -260,73 +605,374 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         ),
       );
     } else if (sections.isEmpty && folder != null) {
-      final checklist = NoteKind.of(folder.kind) == NoteKind.checklist;
       children.add(
         _Empty(
           key: const Key('notes.emptyFolder'),
-          icon: checklist ? NoteIcons.checklistFolder : NoteIcons.notesFolder,
+          icon: NoteIcons.notesFolder,
           title: l.notesEmptyFolder(folder.name),
-          body: checklist ? l.notesEmptyFolderTasks : l.notesEmptyFolderNotes,
+          body: l.notesEmptyFolderNotes,
         ),
       );
-    } else if (sections.pinned.isNotEmpty) {
-      children
-        ..add(label(l.notesPinned, 'pinned'))
-        ..add(grid(sections.pinned, 'pinned'));
-      if (sections.others.isNotEmpty) {
-        children
-          ..add(label(l.notesOthers, 'others'))
-          ..add(grid(sections.others, 'others'));
-      }
     } else {
-      children
-        ..add(const SizedBox(height: DelveTokens.space3))
-        ..add(grid(sections.others, 'others'));
+      addSections(children, sections);
     }
 
-    return Scaffold(
-      appBar: SubPageBar(title: l.notesTitle),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: DelveRefresh(
-              onRefresh: _pull,
-              items: () =>
-                  ref.read(liveNotesProvider).value?.map((n) => n.id) ??
-                  const <String>[],
-              child: ListView(
-                key: const Key('notes.list'),
-                physics: const AlwaysScrollableScrollPhysics(),
-                // clear of the new-note button
-                padding: EdgeInsets.only(
-                  bottom:
-                      DelveNotes.fab +
-                      DelveNotes.fabBottom +
-                      DelveTokens.space4 +
-                      bottom,
+    final allPinned =
+        _selected.isNotEmpty &&
+        (notes ?? const <NoteRow>[])
+            .where((n) => _selected.contains(n.id))
+            .every((n) => n.pinned);
+    return PopScope(
+      // Back ends Select mode, closes the quick-add row
+      canPop: !_selecting && !_quickAdd,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_selecting) {
+          _endSelect();
+        } else if (_quickAdd) {
+          _closeQuickAdd();
+        }
+      },
+      child: Scaffold(
+        appBar: _selecting
+            ? _SelectionBar(
+                count: _selected.length,
+                allPinned: allPinned,
+                onClose: _endSelect,
+                onPin: () => unawaited(_pinSelected()),
+                onMove: () => unawaited(_moveSelected()),
+                onDelete: () => unawaited(_deleteSelected()),
+                onSelectAll: () => setState(
+                  () => _selected.addAll([for (final n in shown) n.id]),
                 ),
-                children: children,
+                onDuplicate: () => unawaited(_duplicateSelected()),
+              )
+            : SubPageBar(
+                title: l.notesTitle,
+                actions: [
+                  PopupMenuButton<_NotesMenu>(
+                    key: const Key('notes.menu'),
+                    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                    icon: const SymbolIcon(DelveIcons.moreVert),
+                    onSelected: _menu,
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        key: const Key('notes.menu.folders'),
+                        value: _NotesMenu.folders,
+                        child: Text(l.notesFolders),
+                      ),
+                      PopupMenuItem(
+                        key: const Key('notes.menu.trash'),
+                        value: _NotesMenu.trash,
+                        child: Text(l.notesTrash),
+                      ),
+                      PopupMenuItem(
+                        key: const Key('notes.menu.select'),
+                        value: _NotesMenu.select,
+                        child: Text(l.notesSelect),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: DelveRefresh(
+                onRefresh: _pull,
+                items: () =>
+                    ref.read(liveNotesProvider).value?.map((n) => n.id) ??
+                    const <String>[],
+                child: ListView(
+                  key: const Key('notes.list'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  // clear of the new-note button
+                  padding: EdgeInsets.only(
+                    bottom:
+                        DelveNotes.fab +
+                        DelveNotes.fabBottom +
+                        DelveTokens.space4 +
+                        bottom,
+                  ),
+                  children: children,
+                ),
+              ),
+            ),
+            Positioned(
+              right: DelveNotes.fabRight,
+              bottom: DelveNotes.fabBottom + bottom,
+              // it leaves while the keyboard is up, in Select mode and while
+              // the quick-add row is open
+              child: IgnorePointer(
+                ignoring: !fabShown,
+                child: AnimatedOpacity(
+                  opacity: fabShown ? 1 : 0,
+                  duration: DelveTokens.short,
+                  curve: DelveTokens.shortCurve,
+                  child: AnimatedScale(
+                    scale: fabShown ? 1 : 0.6,
+                    duration: DelveTokens.short,
+                    curve: DelveTokens.shortCurve,
+                    child: _NewNoteButton(onPressed: () => _new(folder)),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Select mode's bar over the title row (38-10): × · “3 selected” (Jost 500,
+/// 20 / 26, tabular) · Pin · Move · Delete · ⋮ (Select all, Duplicate).
+class _SelectionBar extends StatelessWidget implements PreferredSizeWidget {
+  const _SelectionBar({
+    required this.count,
+    required this.allPinned,
+    required this.onClose,
+    required this.onPin,
+    required this.onMove,
+    required this.onDelete,
+    required this.onSelectAll,
+    required this.onDuplicate,
+  });
+
+  final int count;
+  final bool allPinned;
+  final VoidCallback onClose;
+  final VoidCallback onPin;
+  final VoidCallback onMove;
+  final VoidCallback onDelete;
+  final VoidCallback onSelectAll;
+  final VoidCallback onDuplicate;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(DelveTokens.topBar);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final some = count > 0;
+    return AppBar(
+      key: const Key('notes.selectBar'),
+      backgroundColor: cs.surface,
+      notificationPredicate: (_) => false,
+      leading: IconButton(
+        key: const Key('notes.select.close'),
+        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+        icon: const SymbolIcon(DelveIcons.close),
+        onPressed: onClose,
+      ),
+      titleSpacing: 0,
+      title: Text(
+        l.notesSelected(count),
+        key: const Key('notes.select.count'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.text.titleLarge!.copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      actions: [
+        IconButton(
+          key: const Key('notes.select.pin'),
+          tooltip: allPinned ? l.notesUnpin : l.notesPin,
+          icon: SymbolIcon(NoteIcons.pin, filled: allPinned),
+          onPressed: some ? onPin : null,
+        ),
+        IconButton(
+          key: const Key('notes.select.move'),
+          tooltip: l.notesMove,
+          icon: const SymbolIcon(NoteIcons.move),
+          onPressed: some ? onMove : null,
+        ),
+        IconButton(
+          key: const Key('notes.select.delete'),
+          tooltip: l.notesDelete,
+          icon: const SymbolIcon(NoteIcons.delete),
+          onPressed: some ? onDelete : null,
+        ),
+        PopupMenuButton<String>(
+          key: const Key('notes.select.more'),
+          tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+          icon: const SymbolIcon(DelveIcons.moreVert),
+          onSelected: (v) => v == 'all' ? onSelectAll() : onDuplicate(),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              key: const Key('notes.select.all'),
+              value: 'all',
+              child: Text(l.notesSelectAll),
+            ),
+            PopupMenuItem(
+              key: const Key('notes.select.duplicate'),
+              value: 'duplicate',
+              enabled: some,
+              child: Text(l.notesDuplicate),
+            ),
+          ],
+        ),
+      ],
+      actionsPadding: const EdgeInsets.only(right: DelveTokens.space1),
+    );
+  }
+}
+
+/// A ticked task leaving for Done: it slides out and fades in the first
+/// 45 % of [DelveNotes.taskLeave].
+class _Leaving extends StatelessWidget {
+  const _Leaving({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: DelveNotes.taskLeave,
+    builder: (context, t, child) {
+      final out = Curves.easeIn.transform((t / 0.45).clamp(0.0, 1.0));
+      return Opacity(
+        opacity: 1 - out,
+        child: Transform.translate(offset: Offset(24 * out, 0), child: child),
+      );
+    },
+    child: child,
+  );
+}
+
+/// “Done · 3” under the open tasks (44 dp): `chevron_right` (closed) or
+/// `expand_more` (open) 20 + the count (labelLarge 13 / 18, `text-muted`).
+class _DoneRow extends StatelessWidget {
+  const _DoneRow({
+    required this.count,
+    required this.open,
+    required this.onTap,
+  });
+
+  final int count;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final d = context.delve;
+    return Padding(
+      padding: const EdgeInsets.only(top: DelveTokens.space2),
+      child: Semantics(
+        button: true,
+        expanded: open,
+        child: InkWell(
+          key: const Key('notes.done'),
+          onTap: onTap,
+          child: SizedBox(
+            height: DelveNotes.doneRow,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: DelveTokens.space4,
+              ),
+              child: Row(
+                children: [
+                  SymbolIcon(
+                    open ? NoteIcons.expand : DelveIcons.chevronRight,
+                    size: DelveTokens.iconMd,
+                    color: d.textMuted,
+                  ),
+                  const SizedBox(width: DelveTokens.space2),
+                  RollingLine(
+                    l.notesDone(count),
+                    textKey: const Key('notes.doneCount'),
+                    style: context.text.labelLarge!.copyWith(
+                      fontSize: 13,
+                      height: 18 / 13,
+                      color: d.textMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          Positioned(
-            right: DelveNotes.fabRight,
-            bottom: DelveNotes.fabBottom + bottom,
-            // it leaves while the keyboard is up (the search, H5b's way)
-            child: IgnorePointer(
-              ignoring: !fabShown,
-              child: AnimatedOpacity(
-                opacity: fabShown ? 1 : 0,
-                duration: DelveTokens.short,
-                curve: DelveTokens.shortCurve,
-                child: AnimatedScale(
-                  scale: fabShown ? 1 : 0.6,
-                  duration: DelveTokens.short,
-                  curve: DelveTokens.shortCurve,
-                  child: _NewNoteButton(onPressed: () => _new(folder?.id)),
-                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The quick-add row of a Checklist folder: 52 high, radius 12, 1 dp
+/// `signal`, no fill – a 26 dp ring in `textDisabled`, the field, and
+/// `keyboard_return`. Enter adds the task and keeps it open; an empty Enter
+/// or Back closes it.
+class _QuickAdd extends StatelessWidget {
+  const _QuickAdd({
+    required this.controller,
+    required this.focus,
+    required this.onSubmit,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focus;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final d = context.delve;
+    final style = context.text.bodyLarge!.copyWith(color: cs.onSurface);
+    return Container(
+      key: const Key('notes.quickAdd'),
+      height: DelveNotes.quickAddHeight,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(DelveNotes.cardRadius),
+        border: Border.all(color: d.signal, width: DelveTokens.hairline),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 13),
+      child: Row(
+        children: [
+          Container(
+            width: DelveNotes.quickAddRing,
+            height: DelveNotes.quickAddRing,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: d.textDisabled,
+                width: DelveNotes.taskCheckStroke,
               ),
             ),
+          ),
+          const SizedBox(width: DelveNotes.taskGap),
+          Expanded(
+            child: TextField(
+              key: const Key('notes.quickAddField'),
+              controller: controller,
+              focusNode: focus,
+              autofocus: true,
+              maxLength: kNoteTitleMax,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              style: style,
+              decoration: InputDecoration(
+                hintText: l.notesQuickAddHint,
+                hintStyle: style.copyWith(color: d.textMuted),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                counterText: '',
+              ),
+              // the keyboard stays: the next task comes right after
+              onEditingComplete: () {},
+              onSubmitted: (_) => onSubmit(),
+            ),
+          ),
+          SymbolIcon(
+            NoteIcons.enter,
+            size: DelveTokens.iconMd,
+            color: d.textMuted,
           ),
         ],
       ),
@@ -611,211 +1257,6 @@ class _Empty extends StatelessWidget {
             a,
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// New folder (38-13): the name and the type – Notes (“Ordinary notes”) or
-/// Checklist (“Every note is a task”) – Cancel · Create. A plain sheet: one
-/// types in it (Ákos 12-06).
-Future<NewNoteFolder?> showNewNoteFolder(BuildContext context) =>
-    showModalBottomSheet<NewNoteFolder>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _NewFolderSheet(),
-    );
-
-class _NewFolderSheet extends StatefulWidget {
-  const _NewFolderSheet();
-
-  @override
-  State<_NewFolderSheet> createState() => _NewFolderSheetState();
-}
-
-class _NewFolderSheetState extends State<_NewFolderSheet> {
-  final _name = TextEditingController();
-  NoteKind _kind = NoteKind.notes;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  String get _clean => _name.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-  void _create() {
-    final name = _clean;
-    if (name.isEmpty) return;
-    Navigator.of(context).pop<NewNoteFolder>((name: name, kind: _kind));
-  }
-
-  void _type(NoteKind kind) {
-    if (kind == _kind) return;
-    context.haptic(HapticRecipe.segment);
-    setState(() => _kind = kind);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final d = context.delve;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        DelveTokens.space6,
-        DelveTokens.space2,
-        DelveTokens.space6,
-        DelveTokens.space6 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        key: const Key('notes.newFolder'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l.notesNewFolder,
-            style: context.text.titleLarge!.copyWith(
-              fontSize: 22,
-              height: 28 / 22,
-            ),
-          ),
-          const SizedBox(height: DelveTokens.space4),
-          TextField(
-            key: const Key('notes.folderName'),
-            controller: _name,
-            autofocus: true,
-            maxLength: kNoteFolderNameMax,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              labelText: l.notesFolderName,
-              counterText: '',
-            ),
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _create(),
-          ),
-          const SizedBox(height: DelveTokens.space4),
-          Text(
-            l.notesFolderType,
-            style: context.text.labelMedium!.copyWith(color: d.textMuted),
-          ),
-          const SizedBox(height: DelveTokens.space2),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _TypeCard(
-                    key: const Key('notes.type.notes'),
-                    icon: NoteIcons.notesFolder,
-                    title: l.notesKindNotes,
-                    body: l.notesKindNotesBody,
-                    selected: _kind == NoteKind.notes,
-                    onTap: () => _type(NoteKind.notes),
-                  ),
-                ),
-                const SizedBox(width: DelveTokens.space2),
-                Expanded(
-                  child: _TypeCard(
-                    key: const Key('notes.type.checklist'),
-                    icon: NoteIcons.checklistFolder,
-                    title: l.notesKindChecklist,
-                    body: l.notesKindChecklistBody,
-                    selected: _kind == NoteKind.checklist,
-                    onTap: () => _type(NoteKind.checklist),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: DelveTokens.space6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                key: const Key('notes.folderCancel'),
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(l.cancel),
-              ),
-              const SizedBox(width: DelveTokens.space2),
-              FilledButton(
-                key: const Key('notes.folderCreate'),
-                onPressed: _clean.isEmpty ? null : _create,
-                child: Text(l.notesCreate),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A folder type's card: radius 12; the chosen one `accent-container`, no
-/// check.
-class _TypeCard extends StatelessWidget {
-  const _TypeCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colors;
-    final d = context.delve;
-    final fg = selected ? cs.onPrimaryContainer : cs.onSurfaceVariant;
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: '$title, $body',
-      excludeSemantics: true,
-      child: Material(
-        color: selected ? cs.primaryContainer : Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DelveTokens.rmd),
-          side: selected
-              ? BorderSide.none
-              : BorderSide(color: cs.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(DelveTokens.space3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SymbolIcon(icon, size: 22, color: fg, filled: selected),
-                const SizedBox(height: DelveTokens.space2),
-                Text(
-                  title,
-                  style: context.text.titleSmall!.copyWith(
-                    color: selected ? cs.onPrimaryContainer : cs.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  body,
-                  style: context.text.bodySmall!.copyWith(
-                    color: selected ? cs.onPrimaryContainer : d.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

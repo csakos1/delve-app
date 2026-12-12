@@ -60,13 +60,14 @@ class NotesDatabase extends _$NotesDatabase {
   Stream<NoteRow?> watchNote(String id) =>
       (select(notes)..where((t) => t.id.equals(id))).watchSingleOrNull();
 
-  /// The live folders: the default one first, then by position and name.
+  /// The live folders in their order (J4b: the folder manager orders them,
+  /// the default one too – it is first until moved), then by name.
   Stream<List<NoteFolderRow>> watchFolders() =>
       (select(noteFolders)
             ..where((t) => t.deleted.equals(false))
             ..orderBy([
-              (t) => OrderingTerm.desc(t.isDefault),
               (t) => OrderingTerm.asc(t.position),
+              (t) => OrderingTerm.desc(t.isDefault),
               (t) => OrderingTerm.asc(t.name),
             ]))
           .watch();
@@ -77,6 +78,16 @@ class NotesDatabase extends _$NotesDatabase {
             ..where((t) => t.trashedAt.isNull() & t.purged.equals(false))
             ..orderBy([
               (t) => OrderingTerm.desc(t.updatedAt),
+              (t) => OrderingTerm.desc(t.id),
+            ]))
+          .watch();
+
+  /// The notes in the Trash, the last one thrown away first.
+  Stream<List<NoteRow>> watchTrash() =>
+      (select(notes)
+            ..where((t) => t.trashedAt.isNotNull() & t.purged.equals(false))
+            ..orderBy([
+              (t) => OrderingTerm.desc(t.trashedAt),
               (t) => OrderingTerm.desc(t.id),
             ]))
           .watch();

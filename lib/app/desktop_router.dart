@@ -34,7 +34,9 @@ import '../ui/screens/more_screen.dart';
 import '../ui/screens/news_settings_screen.dart';
 import '../ui/screens/news_story_screen.dart';
 import '../ui/screens/note_editor_screen.dart';
+import '../ui/screens/notes_folders_screen.dart';
 import '../ui/screens/notes_screen.dart';
+import '../ui/screens/notes_trash_screen.dart';
 import '../ui/screens/observability_screen.dart';
 import '../ui/screens/pairing_screen.dart';
 import '../ui/screens/persona_screen.dart';
@@ -519,6 +521,20 @@ GoRouter buildDesktopRouter({
                             folderId: state.uri.queryParameters['folder'],
                           ),
                         ),
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'folders',
+                      pageBuilder: (_, state) => _flat(
+                        state,
+                        _alone(page.name, const NotesFoldersScreen()),
+                      ),
+                    ),
+                    GoRoute(
+                      path: 'trash',
+                      pageBuilder: (_, state) => _flat(
+                        state,
+                        _alone(page.name, const NotesTrashScreen()),
                       ),
                     ),
                     GoRoute(

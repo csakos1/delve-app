@@ -457,6 +457,19 @@ reached over Tailscale only.
   now (title, body, pin; written 0.5 s after the last key and on the way out – the J5a
   block editor replaces it). A pull syncs with the computer. The values are the DS's
   (`DelveNotes`, `delve_tokens.json → notes`, checked by the theme test).
+- Notes in order (J4b): the Notes bar's ⋮ – **Folders** (the manager: one card of rows,
+  the handle reorders them – the default folder too – and the chips follow; ⋮ per row:
+  Rename, Change to Checklist / Notes, Delete – a deleted folder's notes go to the
+  default one, which can be renamed but not deleted), **Trash** (the cards dimmed with
+  their days left; a tap: Restore or Delete for good; **Empty** asks first) and
+  **Select** (also a long press on a card, for now): the bar turns into × · “3 selected”
+  · Pin · Move · Delete · ⋮ (Select all, Duplicate); Delete and Move say so with an
+  Undo; Back ends it. **Move to** is a sheet of the folders (the current one checked)
+  with New folder at its end. A **Checklist folder** shows its notes as tasks (a round
+  check, a task's own items as “2/5”): a tick rests 400 ms and the task leaves for
+  “Done · N” under the open ones (a tap opens it; unticking brings one back); there the
+  new-note button opens the quick-add row – Enter adds a task and stays open, an empty
+  Enter or Back closes it.
 
 - V1a: the assistant — Delve as the phone's **default digital assistant** (Settings →
   Apps → Default apps → Digital assistant app → Delve; holding the power button calls
@@ -661,8 +674,9 @@ lib/
                              phone's writes (notes_repository.dart), one sync with the
                              server (notes_sync.dart), the assistant's mailbox
                              (notes_mailbox.dart), the controller and NotesHost; what
-                             the list reads out of a note and the search (J4a,
-                             note_text.dart), the list's providers (notes_list.dart)
+                             the list reads out of a note, the search and the task
+                             sections (J4a, J4b: note_text.dart), the list's
+                             providers (notes_list.dart)
   attachments/               pickers, photo resizing, uploads (ComposerAttachments),
                              the image cache
   share/                     Share to Delve: the method channel (share_channel.dart), the
