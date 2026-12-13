@@ -12,14 +12,17 @@ import '../../app/inbox.dart';
 import '../../app/router.dart';
 import '../../app/system.dart';
 import '../../l10n/app_localizations.dart';
+import '../../notes/notes_providers.dart';
 import '../../sync/connection_status.dart';
 import '../../sync/live_runs.dart';
 import '../../sync/sync_providers.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart' show elapsedText;
+import '../screens/settings_screen.dart' show notesSyncLine;
 import '../widgets/model_ui.dart';
 import '../widgets/page_scaffolds.dart';
 import 'approvals_card.dart' show answerableNow;
+import 'areas.dart';
 import 'layers.dart' show LayerMark;
 
 /// How often the status bar asks for the machine's state (the socket's
@@ -91,8 +94,14 @@ bool openModelPicker(WidgetRef ref) {
   return true;
 }
 
+/// J7b: in the Notes area the notes' own segment closes the right side –
+/// “24 notes · synced 16:48” (Settings → Notes' line); a click syncs now,
+/// or, when it cannot, opens the Connection log.
 class DesktopStatusBar extends ConsumerStatefulWidget {
-  const DesktopStatusBar({super.key});
+  const DesktopStatusBar({super.key, required this.location});
+
+  /// The router's location: its area decides the area's own segments.
+  final String location;
 
   @override
   ConsumerState<DesktopStatusBar> createState() => _DesktopStatusBarState();
@@ -299,6 +308,14 @@ class _DesktopStatusBarState extends ConsumerState<DesktopStatusBar> {
               onTap: () => context.go(Routes.system),
             ),
       ],
+      // the notes are this device's own: online or not
+      if (DesktopArea.of(widget.location) == DesktopArea.notes)
+        if (_notesLine(l) case final line?)
+          _Segment(
+            key: const Key('status.notes'),
+            text: line,
+            onTap: _syncNotes,
+          ),
     ];
 
     return Container(
@@ -310,6 +327,31 @@ class _DesktopStatusBarState extends ConsumerState<DesktopStatusBar> {
       ),
       child: Row(children: [...left, const Spacer(), ...right]),
     );
+  }
+
+  /// “24 notes · 1 to upload · synced 16:48” (null until the notes are read).
+  String? _notesLine(AppLocalizations l) {
+    final tally = ref.watch(notesTallyProvider).value;
+    if (tally == null) return null;
+    return notesSyncLine(
+      l,
+      tally,
+      syncedAt: ref.watch(notesSyncedAtProvider).value,
+      failedAt: ref.watch(notesSyncProvider.select((s) => s.failedAt)),
+      supported: ref.watch(notesSupportedProvider),
+      now: DateTime.now(),
+    );
+  }
+
+  /// The notes' segment: a sync now, or – with the computer off, an older
+  /// server – the Connection log, where each sync is a line.
+  void _syncNotes() {
+    final sync = ref.read(notesSyncProvider.notifier);
+    if (sync.canSync) {
+      unawaited(sync.syncNow());
+    } else {
+      context.go(Routes.connectionLog);
+    }
   }
 
   Widget _connection(AppLocalizations l, ConnectionStatus s) {

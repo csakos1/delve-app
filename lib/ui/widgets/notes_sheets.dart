@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../api/models/notes.dart';
+import '../../app/layout.dart';
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../notes/notes_database.dart';
 import '../../notes/notes_repository.dart';
 import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
+import '../desktop/layers.dart' show showDesktopDialog;
 import 'delve_sheet.dart';
 import 'note_card.dart';
 import 'page_scaffolds.dart';
 
 // The Notes sheets and dialogs (J4a, J4b): New folder, Move to, Rename,
-// Delete folder, Empty the Trash.
+// Delete folder, Empty the Trash. J7b (N1156): in the desktop layout New
+// folder and Move to are the Workbench's dialog – it has no bottom sheet.
 
 /// A new folder as the sheet gives it.
 typedef NewNoteFolder = ({String name, NoteKind kind});
@@ -21,15 +24,25 @@ typedef NewNoteFolder = ({String name, NoteKind kind});
 /// Checklist (“Every note is a task”) – Cancel · Create. A plain sheet: one
 /// types in it (Ákos 12-06).
 Future<NewNoteFolder?> showNewNoteFolder(BuildContext context) =>
-    showModalBottomSheet<NewNoteFolder>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _NewFolderSheet(),
-    );
+    DesktopLayout.of(context)
+    ? showDesktopDialog<NewNoteFolder>(
+        context,
+        // its field takes the focus
+        takeFocus: false,
+        builder: (_) => const _NewFolderSheet(dialog: true),
+      )
+    : showModalBottomSheet<NewNoteFolder>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => const _NewFolderSheet(),
+      );
 
 class _NewFolderSheet extends StatefulWidget {
-  const _NewFolderSheet();
+  const _NewFolderSheet({this.dialog = false});
+
+  /// The desktop's dialog: its own room above the title (no sheet's top).
+  final bool dialog;
 
   @override
   State<_NewFolderSheet> createState() => _NewFolderSheetState();
@@ -66,9 +79,10 @@ class _NewFolderSheetState extends State<_NewFolderSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         DelveTokens.space6,
-        DelveTokens.space2,
+        widget.dialog ? DelveTokens.space6 : DelveTokens.space2,
         DelveTokens.space6,
-        DelveTokens.space6 + MediaQuery.viewInsetsOf(context).bottom,
+        DelveTokens.space6 +
+            (widget.dialog ? 0 : MediaQuery.viewInsetsOf(context).bottom),
       ),
       child: Column(
         key: const Key('notes.newFolder'),
@@ -233,99 +247,119 @@ Future<String?> showMoveToFolder(
   BuildContext context, {
   required List<NoteFolderRow> folders,
   String? current,
-}) => showDelveSheet<String>(
-  context: context,
-  showDragHandle: true,
-  isScrollControlled: true,
-  builder: (context) {
-    final l = AppLocalizations.of(context);
-    final cs = context.colors;
-    final d = context.delve;
-    Widget row({
-      required Key key,
-      required IconData icon,
-      required String name,
-      required VoidCallback? onTap,
-      bool here = false,
-    }) => InkWell(
-      key: key,
-      onTap: onTap,
-      child: SizedBox(
-        height: DelveNotes.moveRow,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space5),
-          child: Row(
-            children: [
-              SymbolIcon(icon, size: 22, color: cs.onSurfaceVariant),
-              const SizedBox(width: DelveTokens.space4),
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.text.bodyLarge,
-                ),
+}) => DesktopLayout.of(context)
+    ? showDesktopDialog<String>(
+        context,
+        width: _moveToDialogWidth,
+        builder: (context) =>
+            _moveTo(context, folders: folders, current: current, dialog: true),
+      )
+    : showDelveSheet<String>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (context) =>
+            _moveTo(context, folders: folders, current: current),
+      );
+
+/// The desktop's Move to dialog is this wide (J7b).
+const double _moveToDialogWidth = 360;
+
+/// Move to's list: the sheet's on the phone, the dialog's on the desktop
+/// ([dialog]: its own room above the title, as the sheet's handle gives).
+Widget _moveTo(
+  BuildContext context, {
+  required List<NoteFolderRow> folders,
+  required String? current,
+  bool dialog = false,
+}) {
+  final l = AppLocalizations.of(context);
+  final cs = context.colors;
+  final d = context.delve;
+  Widget row({
+    required Key key,
+    required IconData icon,
+    required String name,
+    required VoidCallback? onTap,
+    bool here = false,
+  }) => InkWell(
+    key: key,
+    onTap: onTap,
+    child: SizedBox(
+      height: DelveNotes.moveRow,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: DelveTokens.space5),
+        child: Row(
+          children: [
+            SymbolIcon(icon, size: 22, color: cs.onSurfaceVariant),
+            const SizedBox(width: DelveTokens.space4),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.bodyLarge,
               ),
-              if (here) ...[
-                Text(
-                  l.notesCurrent,
-                  style: context.text.labelMedium!.copyWith(color: d.textMuted),
-                ),
-                const SizedBox(width: DelveTokens.space2),
-                SymbolIcon(DelveIcons.check, size: 20, color: d.signal),
-              ],
+            ),
+            if (here) ...[
+              Text(
+                l.notesCurrent,
+                style: context.text.labelMedium!.copyWith(color: d.textMuted),
+              ),
+              const SizedBox(width: DelveTokens.space2),
+              SymbolIcon(DelveIcons.check, size: 20, color: d.signal),
             ],
-          ),
+          ],
         ),
       ),
-    );
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-        ),
-        child: SingleChildScrollView(
-          key: const Key('notes.moveTo'),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  DelveTokens.space5,
-                  0,
-                  DelveTokens.space5,
-                  DelveTokens.space2,
-                ),
-                child: Text(l.notesMoveTo, style: context.text.titleLarge),
+    ),
+  );
+  return SafeArea(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
+      child: SingleChildScrollView(
+        key: const Key('notes.moveTo'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                DelveTokens.space5,
+                dialog ? DelveTokens.space5 : 0,
+                DelveTokens.space5,
+                DelveTokens.space2,
               ),
-              for (final f in folders)
-                row(
-                  key: Key('notes.moveTo.${f.id}'),
-                  icon: NoteKind.of(f.kind) == NoteKind.checklist
-                      ? NoteIcons.checklistFolder
-                      : NoteIcons.notesFolder,
-                  name: f.name,
-                  here: f.id == current,
-                  onTap: f.id == current
-                      ? null
-                      : () => Navigator.of(context).pop(f.id),
-                ),
-              const Divider(height: DelveTokens.hairline),
+              child: Text(l.notesMoveTo, style: context.text.titleLarge),
+            ),
+            for (final f in folders)
               row(
-                key: const Key('notes.moveTo.new'),
-                icon: DelveIcons.add,
-                name: l.notesNewFolder,
-                onTap: () => Navigator.of(context).pop(kMoveToNewFolder),
+                key: Key('notes.moveTo.${f.id}'),
+                icon: NoteKind.of(f.kind) == NoteKind.checklist
+                    ? NoteIcons.checklistFolder
+                    : NoteIcons.notesFolder,
+                name: f.name,
+                here: f.id == current,
+                onTap: f.id == current
+                    ? null
+                    : () => Navigator.of(context).pop(f.id),
               ),
-              const SizedBox(height: DelveTokens.space2),
-            ],
-          ),
+            const Divider(height: DelveTokens.hairline),
+            row(
+              key: const Key('notes.moveTo.new'),
+              icon: DelveIcons.add,
+              name: l.notesNewFolder,
+              onTap: () => Navigator.of(context).pop(kMoveToNewFolder),
+            ),
+            const SizedBox(height: DelveTokens.space2),
+          ],
         ),
       ),
-    );
-  },
-);
+    ),
+  );
+}
 
 /// Rename a folder: one field, Cancel · Save. Gives the clean name.
 Future<String?> showRenameNoteFolder(BuildContext context, String name) =>

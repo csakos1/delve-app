@@ -4262,6 +4262,8 @@
   "shortcutsClip": "Copy · cut · paste",
   "shortcutsRename": "Rename",
   "shortcutsTrash": "Move to the trash",
+  "shortcutsNoteSelect": "Pick a note",
+  "shortcutsNoteRange": "Pick the notes up to it",
   "shortcutsDelete": "Delete permanently",
   "shortcutsUpload": "Upload",
   "paletteEmpty": "Nothing matches “{query}”",
@@ -4463,7 +4465,7 @@
   "desktopWatchesEmpty": "No watch open",
   "desktopWatchesEmptySub": "Pick one from the list",
   "desktopNotesEmpty": "No note open",
-  "desktopNotesEmptySub": "Pick one from the list, or start one with +",
+  "desktopNotesEmptySub": "Pick one from the list, or press Ctrl+N for a new one",
   "desktopWatchNext": "next {when}",
   "@desktopWatchNext": {
     "placeholders": {
@@ -6069,6 +6071,9 @@
   },
   "notesEmptyFolderNotes": "Tap + to add the first note.",
   "notesEmptyFolderTasks": "Tap + to add the first task.",
+  "notesEmptyBodyDesktop": "Notes live on this computer and sync with the phone. Press Ctrl+N to write one, or hold Send in the phone's assistant.",
+  "notesEmptyFolderNotesDesktop": "Press Ctrl+N to add the first note.",
+  "notesEmptyFolderTasksDesktop": "Press Ctrl+N to add the first task.",
   "notesNewFolder": "New folder",
   "notesFolderName": "Name",
   "notesFolderType": "Type",

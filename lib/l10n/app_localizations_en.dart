@@ -5710,6 +5710,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutsTrash => 'Move to the trash';
 
   @override
+  String get shortcutsNoteSelect => 'Pick a note';
+
+  @override
+  String get shortcutsNoteRange => 'Pick the notes up to it';
+
+  @override
   String get shortcutsDelete => 'Delete permanently';
 
   @override
@@ -5961,7 +5967,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopNotesEmptySub =>
-      'Pick one from the list, or start one with +';
+      'Pick one from the list, or press Ctrl+N for a new one';
 
   @override
   String desktopWatchNext(String when) {
@@ -8276,6 +8282,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notesEmptyFolderTasks => 'Tap + to add the first task.';
+
+  @override
+  String get notesEmptyBodyDesktop =>
+      'Notes live on this computer and sync with the phone. Press Ctrl+N to write one, or hold Send in the phone\'s assistant.';
+
+  @override
+  String get notesEmptyFolderNotesDesktop =>
+      'Press Ctrl+N to add the first note.';
+
+  @override
+  String get notesEmptyFolderTasksDesktop =>
+      'Press Ctrl+N to add the first task.';
 
   @override
   String get notesNewFolder => 'New folder';

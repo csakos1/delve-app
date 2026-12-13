@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -59,7 +60,8 @@ NoteRow? _conflictOriginal(NoteRow copy, String base, List<NoteRow>? notes) {
 /// J7a: in the desktop layout the content of the Notes area – the 48 dp
 /// pane header (the folder pill at the left; “Edited 16:48 · synced”, pin
 /// and ⋯ at the right), the title and the body in the 720 dp reading
-/// column, no keyboard bar; the foot keeps the agent's mark. A new note's
+/// column, no keyboard bar (J7b: Ctrl+Shift+C makes the caret's line a
+/// checklist item, or back); the foot keeps the agent's mark. A new note's
 /// page tells the list which note it made ([notesDeskMadeProvider]).
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({super.key, this.noteId, this.folderId});
@@ -557,22 +559,34 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
               onMenu: _menu,
             ),
             Expanded(
-              // the reading column (720), centred, the content's gutters
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final side = math.max(
-                    DelveDesktop.contentGutter,
-                    (box.maxWidth - DelveDesktop.readingColumn) / 2,
-                  );
-                  return body(
-                    EdgeInsets.fromLTRB(
-                      side,
-                      DelveNotes.deskEditorTop,
-                      side,
-                      DelveNotes.footBottom,
-                    ),
-                  );
+              // J7b: Ctrl+Shift+C – the caret's line becomes a checklist
+              // item, or back (the phone's keyboard bar ☐)
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyC,
+                    control: true,
+                    shift: true,
+                  ): () =>
+                      _editor.currentState?.toggleItem(),
                 },
+                // the reading column (720), centred, the content's gutters
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final side = math.max(
+                      DelveDesktop.contentGutter,
+                      (box.maxWidth - DelveDesktop.readingColumn) / 2,
+                    );
+                    return body(
+                      EdgeInsets.fromLTRB(
+                        side,
+                        DelveNotes.deskEditorTop,
+                        side,
+                        DelveNotes.footBottom,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],

@@ -1037,6 +1037,16 @@ left, “Edited 16:48 · synced” (or “not synced yet” while something of i
 upload), pin and ⋯ at the right; no keyboard bar. New note, Folders and Trash open in the
 content over the placeholder (their back leads to it); a new note's page stays on
 `/more/notes/new` and tells the list which note it made.
+J7b: Ctrl+N in Notes is a new note in the chip's folder (in a Checklist folder the quick-add
+row; elsewhere still a new Agent chat – `desktopNewProvider`); Ctrl+Shift+C in the editor makes
+the caret's line a checklist item, or back. A right click on a card is its menu (Move to… · Pin ·
+Duplicate · Select · Delete; on a picked card in Select mode the selection's); Ctrl+click picks a
+card, Shift+click the cards from the last one picked – Select mode, its bar in the list header's
+place (× · “3 selected” · Pin · Move · Delete · ⋯): Esc ends it, Ctrl+A picks every note shown.
+Del sends the picked notes – with none picked the open one – to the Trash, with Undo (a list's
+Del: `ListCommands.delete`). Move to and New folder are the desktop's dialog. In the Notes area
+the status bar ends with the notes' line (“24 notes · synced 16:48”); a click syncs now, or –
+when it cannot – opens the Connection log.
 Settings has its sections in the list column and one section in the content
 (`settings_area.dart`; the Connection log, Terminal and General chat pages open there too).
 Settings → Desktop tools adds, in the desktop layout, Remember pane widths, Open the inspector

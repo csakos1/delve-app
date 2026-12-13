@@ -53,6 +53,18 @@ class DesktopFind extends Notifier<int> {
 
 final desktopFindProvider = NotifierProvider<DesktopFind, int>(DesktopFind.new);
 
+/// Ctrl+N in an area that makes a new thing of its own (Notes, J7b): each
+/// press counts up and the area's list listens; elsewhere Ctrl+N is a new
+/// Agent chat.
+class DesktopNew extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void request() => state++;
+}
+
+final desktopNewProvider = NotifierProvider<DesktopNew, int>(DesktopNew.new);
+
 /// Marks everything under the desktop shell: screens shared with the phone
 /// ask [DesktopLayout.of] where they run (no back arrow where nothing is
 /// pushed; [DelveNav.open] goes instead of pushing).

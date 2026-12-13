@@ -20,6 +20,7 @@ import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
 import '../desktop/desktop_page.dart'
     show PageCommandSlot, PageCommands, pageCommandSlotProvider;
+import '../desktop/desktop_row.dart' show DesktopMenuItem, DesktopMenuRegion;
 import '../desktop/intake.dart'
     show ListCommandSlot, ListCommands, listCommandSlotProvider;
 import '../desktop/shortcut_sheet.dart' show DesktopKeys;
@@ -81,7 +82,14 @@ enum _NotesMenu { folders, trash, select }
 /// with the cards in one column, 12 from the sides, at most four lines of
 /// text at 13 / 18; [openNote]'s card is `accent-container`. A card opens
 /// its note in the content; J / K step through the notes, Ctrl+R syncs. No
-/// button, no swipe, no pull, no long press (the right click: J7b).
+/// button, no swipe, no pull, no long press.
+///
+/// J7b: Ctrl+N is a new note (in a Checklist folder the quick-add row); a
+/// right click on a card is its menu (Move to… · Pin · Duplicate · Select ·
+/// Delete; on a selected card the selection's); Ctrl+click picks a card,
+/// Shift+click the cards from the last one picked – Select mode, its bar
+/// over the header: Esc ends it, Ctrl+A picks every note shown; Del sends
+/// the picked notes, or the open one, to the Trash (Undo).
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key, this.openNote});
 
@@ -193,6 +201,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   late final PageCommandSlot _pageKeys;
   List<String> _order = const [];
 
+  /// The desktop's Select mode (J7b): the list pane holds the focus (Esc,
+  /// Ctrl+A); Shift+click picks from [_anchor], the card picked last.
+  final _listFocus = FocusNode(
+    debugLabel: 'notes.listPane',
+    skipTraversal: true,
+  );
+  String? _anchor;
+
   @override
   void initState() {
     super.initState();
@@ -229,6 +245,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _chipScroll.dispose();
     _keys.unregister(this);
     _pageKeys.unregister(this);
+    _listFocus.dispose();
     super.dispose();
   }
 
@@ -567,22 +584,158 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       _stopQuickOpening();
       _quickAdd = false;
       if (id != null) _selected.add(id);
+      _anchor = id;
     });
+    // the desktop: Esc and Ctrl+A are the list pane's now
+    if (DesktopLayout.of(context)) _listFocus.requestFocus();
   }
 
   void _endSelect() => setState(() {
     _selecting = false;
     _selected.clear();
+    _anchor = null;
   });
 
   void _toggle(String id) {
     context.haptic(HapticRecipe.segment);
     setState(() {
       if (!_selected.remove(id)) _selected.add(id);
+      _anchor = id;
     });
   }
 
-  void _tap(NoteRow note) => _selecting ? _toggle(note.id) : _open(note);
+  /// A tap on a card: in Select mode it picks; otherwise it opens. The
+  /// desktop (J7b): Ctrl+click picks one (Select mode starts), Shift+click
+  /// the cards from the last one picked.
+  void _tap(NoteRow note) {
+    if (DesktopLayout.of(context)) {
+      final keys = HardwareKeyboard.instance;
+      if (keys.isShiftPressed) return _range(note.id);
+      if (keys.isControlPressed) {
+        if (_selecting) {
+          _toggle(note.id);
+          _listFocus.requestFocus();
+        } else {
+          _startSelect(note.id);
+        }
+        return;
+      }
+    }
+    _selecting ? _toggle(note.id) : _open(note);
+  }
+
+  /// Shift+click (J7b): every note shown from the last one picked (or the
+  /// open one) to [id] joins the selection.
+  void _range(String id) {
+    final from = _anchor ?? widget.openNote;
+    final a = from == null ? -1 : _order.indexOf(from);
+    final b = _order.indexOf(id);
+    if (a < 0 || b < 0) {
+      _selecting ? _toggle(id) : _startSelect(id);
+      return;
+    }
+    context.haptic(HapticRecipe.segment);
+    final lo = math.min(a, b);
+    final hi = math.max(a, b);
+    _focus.unfocus();
+    setState(() {
+      _selecting = true;
+      _stopQuickOpening();
+      _quickAdd = false;
+      _selected.addAll(_order.sublist(lo, hi + 1));
+      _anchor ??= from;
+    });
+    _listFocus.requestFocus();
+  }
+
+  /// The list pane's keys in Select mode (J7b): Esc ends it, Ctrl+A picks
+  /// every note shown; the rest goes on (J / K, Del: the window's).
+  KeyEventResult _listKey(FocusNode node, KeyEvent event) {
+    if (!_selecting || event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      _endSelect();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyA &&
+        HardwareKeyboard.instance.isControlPressed) {
+      setState(() => _selected.addAll(_order));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Del (J7b): the picked notes, or – with none picked – the open one, to
+  /// the Trash.
+  void _deleteKey() {
+    if (_selecting) {
+      unawaited(_deleteNotes(_chosen()));
+      return;
+    }
+    final open = widget.openNote;
+    if (open == null) return;
+    final note = (ref.read(liveNotesProvider).value ?? const <NoteRow>[])
+        .where((n) => n.id == open)
+        .firstOrNull;
+    if (note != null) unawaited(_deleteNotes([note]));
+  }
+
+  /// A card's right-click menu on the desktop (J7b, N1146): the card's own
+  /// (Move to… · Pin · Duplicate · Select · Delete) – on a picked card in
+  /// Select mode the selection's.
+  List<DesktopMenuItem> _menuFor(NoteRow note) {
+    final l = AppLocalizations.of(context);
+    if (_selecting && _selected.contains(note.id)) {
+      final chosen = _chosen();
+      final pinned = chosen.isNotEmpty && chosen.every((n) => n.pinned);
+      return [
+        DesktopMenuItem(
+          key: const Key('notes.cardMenu.move'),
+          icon: NoteIcons.move,
+          label: l.notesMoveToMenu,
+          onSelected: () => unawaited(_moveNotes(_chosen())),
+        ),
+        DesktopMenuItem(
+          key: const Key('notes.cardMenu.pin'),
+          icon: NoteIcons.pin,
+          label: pinned ? l.notesUnpin : l.notesPin,
+          onSelected: () => unawaited(_pinNotes(_chosen())),
+        ),
+        DesktopMenuItem(
+          key: const Key('notes.cardMenu.duplicate'),
+          icon: NoteIcons.duplicate,
+          label: l.notesDuplicate,
+          onSelected: () => unawaited(_duplicateNotes(_chosen())),
+        ),
+        DesktopMenuItem(
+          key: const Key('notes.cardMenu.delete'),
+          icon: NoteIcons.delete,
+          label: l.notesDelete,
+          destructive: true,
+          onSelected: () => unawaited(_deleteNotes(_chosen())),
+        ),
+      ];
+    }
+    DesktopMenuItem item(NoteAction a, IconData icon, String label) =>
+        DesktopMenuItem(
+          key: Key('notes.cardMenu.${a.name}'),
+          icon: icon,
+          label: label,
+          destructive: a == NoteAction.delete,
+          onSelected: () => _pick(note, a),
+        );
+    return [
+      item(NoteAction.move, NoteIcons.move, l.notesMoveToMenu),
+      item(
+        NoteAction.pin,
+        NoteIcons.pin,
+        note.pinned ? l.notesUnpin : l.notesPin,
+      ),
+      item(NoteAction.duplicate, NoteIcons.duplicate, l.notesDuplicate),
+      item(NoteAction.select, NoteIcons.select, l.notesSelect),
+      item(NoteAction.delete, NoteIcons.delete, l.notesDelete),
+    ];
+  }
 
   /// The card's own long press (a screen reader's, the platform's): in
   /// Select mode it toggles; otherwise its menu opens.
@@ -666,6 +819,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   Future<void> _deleteNotes(List<NoteRow> chosen) async {
     final l = AppLocalizations.of(context);
     if (chosen.isEmpty) return;
+    // the desktop (J7b): the open note among them – the content goes back
+    // to the placeholder
+    final open = widget.openNote;
+    if (open != null &&
+        DesktopLayout.of(context) &&
+        chosen.any((n) => n.id == open)) {
+      context.open(Routes.notes);
+    }
     // the page may go while the cards leave: the notes go all the same
     final repo = _repo;
     context.haptic(HapticRecipe.whoosh);
@@ -1023,90 +1184,111 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         previous: () => _step(-1),
         archive: () {},
         undo: () {},
+        delete: _deleteKey,
       ),
     );
     _pageKeys.register(this, PageCommands(refresh: () => unawaited(_pull())));
     final background = context.colors.surfaceContainerLow;
-    // a Scaffold: the list pane's snack bars (its own messenger) show here
+    final chosen = _selecting ? _chosen() : const <NoteRow>[];
+    // a Scaffold: the list pane's snack bars (its own messenger) show here;
+    // in Select mode the pane holds the focus (Esc, Ctrl+A – J7b)
     return Scaffold(
       backgroundColor: background,
-      body: TopLevelPage(
-        title: l.notesTitle,
-        background: background,
-        actions: [
-          IconButton(
-            key: const Key('notes.new'),
-            tooltip: l.notesNew,
-            onPressed: () => _new(folder),
-            icon: const SymbolIcon(
-              DelveIcons.add,
-              size: DelveDesktop.iconButtonIcon,
-            ),
-          ),
-          PopupMenuButton<_NotesMenu>(
-            key: const Key('notes.menu'),
-            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-            icon: const SymbolIcon(
-              DelveIcons.more,
-              size: DelveDesktop.iconButtonIcon,
-            ),
-            onSelected: _menu,
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                key: const Key('notes.menu.folders'),
-                value: _NotesMenu.folders,
-                child: Text(l.notesFolders),
+      body: Focus(
+        focusNode: _listFocus,
+        onKeyEvent: _listKey,
+        child: TopLevelPage(
+          title: l.notesTitle,
+          background: background,
+          // J7b: Select mode's bar over the header
+          bar: _selecting
+              ? _SelectionBar(
+                  desktop: true,
+                  count: _selected.length,
+                  allPinned: chosen.isNotEmpty && chosen.every((n) => n.pinned),
+                  onClose: _endSelect,
+                  onPin: () => unawaited(_pinNotes(_chosen())),
+                  onMove: () => unawaited(_moveNotes(_chosen())),
+                  onDelete: () => unawaited(_deleteNotes(_chosen())),
+                  onSelectAll: () => setState(() => _selected.addAll(_order)),
+                  onDuplicate: () => unawaited(_duplicateNotes(_chosen())),
+                )
+              : null,
+          actions: [
+            IconButton(
+              key: const Key('notes.new'),
+              tooltip: l.notesNew,
+              onPressed: () => _new(folder),
+              icon: const SymbolIcon(
+                DelveIcons.add,
+                size: DelveDesktop.iconButtonIcon,
               ),
-              PopupMenuItem(
-                key: const Key('notes.menu.trash'),
-                value: _NotesMenu.trash,
-                child: Text(l.notesTrash),
+            ),
+            PopupMenuButton<_NotesMenu>(
+              key: const Key('notes.menu'),
+              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+              icon: const SymbolIcon(
+                DelveIcons.more,
+                size: DelveDesktop.iconButtonIcon,
               ),
+              onSelected: _menu,
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: const Key('notes.menu.folders'),
+                  value: _NotesMenu.folders,
+                  child: Text(l.notesFolders),
+                ),
+                PopupMenuItem(
+                  key: const Key('notes.menu.trash'),
+                  value: _NotesMenu.trash,
+                  child: Text(l.notesTrash),
+                ),
+              ],
+            ),
+          ],
+          // the search and the chips stay put over the cards
+          below: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DelveNotes.deskMargin,
+                  DelveNotes.deskSearchTop,
+                  DelveNotes.deskMargin,
+                  0,
+                ),
+                child: _DeskSearch(
+                  controller: _query,
+                  focus: _focus,
+                  onClose: _closeSearch,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DelveNotes.deskMargin,
+                  DelveNotes.deskChipsTop,
+                  DelveNotes.deskMargin,
+                  0,
+                ),
+                child: _DeskChips(
+                  folders: folders,
+                  selected: folder?.id,
+                  onSelect: _select,
+                  onAdd: () => unawaited(_newFolder()),
+                ),
+              ),
+              ?scopeRow,
             ],
           ),
-        ],
-        // the search and the chips stay put over the cards
-        below: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DelveNotes.deskMargin,
-                DelveNotes.deskSearchTop,
-                DelveNotes.deskMargin,
-                0,
-              ),
-              child: _DeskSearch(
-                controller: _query,
-                focus: _focus,
-                onClose: _closeSearch,
-              ),
+          child: KeyedSubtree(
+            // the list's box: a flying task stays inside it (N1138)
+            key: _listArea,
+            child: ListView(
+              key: const Key('notes.list'),
+              padding: const EdgeInsets.only(bottom: DelveTokens.space4),
+              children: list,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DelveNotes.deskMargin,
-                DelveNotes.deskChipsTop,
-                DelveNotes.deskMargin,
-                0,
-              ),
-              child: _DeskChips(
-                folders: folders,
-                selected: folder?.id,
-                onSelect: _select,
-                onAdd: () => unawaited(_newFolder()),
-              ),
-            ),
-            ?scopeRow,
-          ],
-        ),
-        child: KeyedSubtree(
-          // the list's box: a flying task stays inside it (N1138)
-          key: _listArea,
-          child: ListView(
-            key: const Key('notes.list'),
-            padding: const EdgeInsets.only(bottom: DelveTokens.space4),
-            children: list,
           ),
         ),
       ),
@@ -1121,6 +1303,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     if (desktop) {
       // Ctrl+F (J7a): the search takes the focus
       ref.listen(desktopFindProvider, (_, _) => _focus.requestFocus());
+      // Ctrl+N (J7b): a new note in the chip's folder (a Checklist folder:
+      // the quick-add row)
+      ref.listen(desktopNewProvider, (_, _) {
+        final id = _folder;
+        _new(id == null ? null : ref.read(noteFolderMapProvider)[id]);
+      });
     }
     final folders =
         ref.watch(noteFoldersProvider).value ?? const <NoteFolderRow>[];
@@ -1173,19 +1361,26 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       // N1141: the note closes into the card a little smaller, and the card
       // grows back (a neighbour's card has an id of its own: it never lands);
       // N1144: on its way to the Trash it slides out to the left and fades
-      Widget pressed(Widget c) => _Leaving(
-        run: live ? _leavingOf(n.id) : null,
-        child: NotePress(
-          handle: live ? _handle(n.id) : null,
-          enabled: live && !_selecting && !desktop,
-          pinned: n.pinned,
-          onPick: (a) => _pick(n, a),
-          child: ContainerLanding(
-            id: live ? noteSource(n.id) : 'notes.beside.${n.id}',
-            child: c,
+      // J7b: on the desktop a right click is the card's menu
+      Widget pressed(Widget c) {
+        final inner = _Leaving(
+          run: live ? _leavingOf(n.id) : null,
+          child: NotePress(
+            handle: live ? _handle(n.id) : null,
+            enabled: live && !_selecting && !desktop,
+            pinned: n.pinned,
+            onPick: (a) => _pick(n, a),
+            child: ContainerLanding(
+              id: live ? noteSource(n.id) : 'notes.beside.${n.id}',
+              child: c,
+            ),
           ),
-        ),
-      );
+        );
+        return desktop && live
+            ? DesktopMenuRegion(items: () => _menuFor(n), child: inner)
+            : inner;
+      }
+
       if (NoteKind.of(byId[n.folderId]?.kind) == NoteKind.checklist) {
         final tick = live ? _ticking[n.id] : null;
         final c = NoteTaskCard(
@@ -1327,7 +1522,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
             key: const Key('notes.empty'),
             icon: NoteIcons.note,
             title: l.notesEmptyTitle,
-            body: l.notesEmptyBody,
+            body: desktop ? l.notesEmptyBodyDesktop : l.notesEmptyBody,
           ),
         );
       } else if (p.taskFolder case final tf?) {
@@ -1338,7 +1533,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
               key: const Key('notes.emptyFolder'),
               icon: NoteIcons.checklistFolder,
               title: l.notesEmptyFolder(tf.name),
-              body: l.notesEmptyFolderTasks,
+              body: desktop
+                  ? l.notesEmptyFolderTasksDesktop
+                  : l.notesEmptyFolderTasks,
             ),
           );
         } else {
@@ -1384,7 +1581,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
             key: const Key('notes.emptyFolder'),
             icon: NoteIcons.notesFolder,
             title: l.notesEmptyFolder(f.name),
-            body: l.notesEmptyFolderNotes,
+            body: desktop
+                ? l.notesEmptyFolderNotesDesktop
+                : l.notesEmptyFolderNotes,
           ),
         );
       } else {
@@ -1685,6 +1884,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
 
 /// Select mode's bar over the title row (38-10): × · “3 selected” (Jost 500,
 /// 20 / 26, tabular) · Pin · Move · Delete · ⋮ (Select all, Duplicate).
+///
+/// J7b: on the desktop ([desktop]) the list pane's 48 px header in its
+/// place – the same buttons, the desktop's sizes.
 class _SelectionBar extends StatelessWidget implements PreferredSizeWidget {
   const _SelectionBar({
     required this.count,
@@ -1695,6 +1897,7 @@ class _SelectionBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onDelete,
     required this.onSelectAll,
     required this.onDuplicate,
+    this.desktop = false,
   });
 
   final int count;
@@ -1705,15 +1908,18 @@ class _SelectionBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onDelete;
   final VoidCallback onSelectAll;
   final VoidCallback onDuplicate;
+  final bool desktop;
 
   @override
-  Size get preferredSize => const Size.fromHeight(DelveTokens.topBar);
+  Size get preferredSize =>
+      Size.fromHeight(desktop ? DelveDesktop.paneHeader : DelveTokens.topBar);
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
     final some = count > 0;
+    if (desktop) return _desktop(context, l);
     return AppBar(
       key: const Key('notes.selectBar'),
       backgroundColor: cs.surface,
@@ -1774,6 +1980,84 @@ class _SelectionBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ],
       actionsPadding: const EdgeInsets.only(right: DelveTokens.space1),
+    );
+  }
+
+  Widget _desktop(BuildContext context, AppLocalizations l) {
+    final some = count > 0;
+    SymbolIcon icon(IconData i, {bool filled = false, Color? color}) =>
+        SymbolIcon(
+          i,
+          size: DelveDesktop.iconButtonIcon,
+          filled: filled,
+          color: color,
+        );
+    return SizedBox(
+      key: const Key('notes.selectBar'),
+      height: DelveDesktop.paneHeader,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8, right: 10),
+        child: Row(
+          children: [
+            IconButton(
+              key: const Key('notes.select.close'),
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              icon: icon(DelveIcons.close),
+              onPressed: onClose,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                l.notesSelected(count),
+                key: const Key('notes.select.count'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DelveDesktopText.paneTitle.copyWith(
+                  color: context.colors.onSurface,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('notes.select.pin'),
+              tooltip: allPinned ? l.notesUnpin : l.notesPin,
+              icon: icon(NoteIcons.pin, filled: allPinned),
+              onPressed: some ? onPin : null,
+            ),
+            IconButton(
+              key: const Key('notes.select.move'),
+              tooltip: l.notesMove,
+              icon: icon(NoteIcons.move),
+              onPressed: some ? onMove : null,
+            ),
+            IconButton(
+              key: const Key('notes.select.delete'),
+              tooltip: l.notesDelete,
+              icon: icon(NoteIcons.delete, color: context.delve.alertFg),
+              onPressed: some ? onDelete : null,
+            ),
+            PopupMenuButton<String>(
+              key: const Key('notes.select.more'),
+              tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+              icon: icon(DelveIcons.more),
+              onSelected: (v) => v == 'all' ? onSelectAll() : onDuplicate(),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  key: const Key('notes.select.all'),
+                  value: 'all',
+                  child: Text(l.notesSelectAll),
+                ),
+                PopupMenuItem(
+                  key: const Key('notes.select.duplicate'),
+                  value: 'duplicate',
+                  enabled: some,
+                  child: Text(l.notesDuplicate),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

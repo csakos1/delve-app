@@ -262,7 +262,8 @@ final chatCommandSlotProvider = Provider<ChatCommandSlot>(
 
 /// The list column's keys outside text fields (design 27 “Shortcuts”,
 /// L2b2): J / ↓ the next row, K / ↑ the previous one, E archives the open
-/// row, Ctrl+Z undoes it. The Chats list registers itself.
+/// row, Ctrl+Z undoes it; Del (J7b) deletes – only a list that has
+/// [delete] (Notes) takes the key. The Chats list registers itself.
 @immutable
 class ListCommands {
   const ListCommands({
@@ -270,12 +271,14 @@ class ListCommands {
     required this.previous,
     required this.archive,
     required this.undo,
+    this.delete,
   });
 
   final VoidCallback next;
   final VoidCallback previous;
   final VoidCallback archive;
   final VoidCallback undo;
+  final VoidCallback? delete;
 }
 
 /// The open list's [ListCommands] (the last one built wins).

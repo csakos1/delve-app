@@ -8949,6 +8949,18 @@ abstract class AppLocalizations {
   /// **'Move to the trash'**
   String get shortcutsTrash;
 
+  /// No description provided for @shortcutsNoteSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a note'**
+  String get shortcutsNoteSelect;
+
+  /// No description provided for @shortcutsNoteRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the notes up to it'**
+  String get shortcutsNoteRange;
+
   /// No description provided for @shortcutsDelete.
   ///
   /// In en, this message translates to:
@@ -9354,7 +9366,7 @@ abstract class AppLocalizations {
   /// No description provided for @desktopNotesEmptySub.
   ///
   /// In en, this message translates to:
-  /// **'Pick one from the list, or start one with +'**
+  /// **'Pick one from the list, or press Ctrl+N for a new one'**
   String get desktopNotesEmptySub;
 
   /// No description provided for @desktopWatchNext.
@@ -12830,6 +12842,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap + to add the first task.'**
   String get notesEmptyFolderTasks;
+
+  /// No description provided for @notesEmptyBodyDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes live on this computer and sync with the phone. Press Ctrl+N to write one, or hold Send in the phone\'s assistant.'**
+  String get notesEmptyBodyDesktop;
+
+  /// No description provided for @notesEmptyFolderNotesDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Ctrl+N to add the first note.'**
+  String get notesEmptyFolderNotesDesktop;
+
+  /// No description provided for @notesEmptyFolderTasksDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Ctrl+N to add the first task.'**
+  String get notesEmptyFolderTasksDesktop;
 
   /// No description provided for @notesNewFolder.
   ///

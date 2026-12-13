@@ -42,6 +42,11 @@ class _GoIntent extends Intent {
   final String location;
 }
 
+/// Ctrl+N: a new Agent chat – in Notes a new note (J7b).
+class _NewIntent extends Intent {
+  const _NewIntent();
+}
+
 class _ToggleListIntent extends Intent {
   const _ToggleListIntent();
 }
@@ -235,8 +240,8 @@ class _RefreshAction extends Action<_RefreshIntent> {
   }
 }
 
-/// A key of the open list (J / K / ↓ / ↑, E, Ctrl+Z – L2b2).
-enum _ListKey { next, previous, archive, undo }
+/// A key of the open list (J / K / ↓ / ↑, E, Ctrl+Z – L2b2; Del – J7b).
+enum _ListKey { next, previous, archive, undo, delete }
 
 class _ListKeyIntent extends Intent {
   const _ListKeyIntent(this.key);
@@ -253,6 +258,8 @@ class _ListKeyAction extends Action<_ListKeyIntent> {
   @override
   bool isEnabled(_ListKeyIntent intent) =>
       _slot.current != null &&
+      // Del only where the list deletes (Notes)
+      (intent.key != _ListKey.delete || _slot.current!.delete != null) &&
       !focusInTextField() &&
       !focusInEditor() &&
       !focusInDock();
@@ -270,6 +277,8 @@ class _ListKeyAction extends Action<_ListKeyIntent> {
         c.archive();
       case _ListKey.undo:
         c.undo();
+      case _ListKey.delete:
+        c.delete?.call();
     }
     return null;
   }
@@ -318,7 +327,8 @@ class _ChatKeyAction extends Action<_ChatKeyIntent> {
 /// The desktop layout (design 27 Workbench, L2a): the rail, the current
 /// area's page and the status bar under both. The window keys live here:
 /// Ctrl+1…0 the areas (Ctrl+1 the Inbox, with a server that has it), Ctrl+N
-/// / Ctrl+Shift+N a new Agent / General chat,
+/// / Ctrl+Shift+N a new Agent / General chat (Ctrl+N in Notes a new note),
+/// Del the open list's delete (Notes),
 /// Ctrl+, Settings, Ctrl+B the list column, Ctrl+I the inspector, Esc an
 /// open overlay pane; Ctrl+F the list's search, Ctrl+U a chat's Usage,
 /// Ctrl+] the inspector's next tab, Ctrl+R the open page's refresh, Ctrl+K
@@ -340,9 +350,8 @@ class DesktopShell extends ConsumerWidget {
   static final Map<ShortcutActivator, Intent> _keys = {
     for (final e in digitKeys.entries)
       SingleActivator(e.value, control: true): _AreaIntent(e.key),
-    const SingleActivator(LogicalKeyboardKey.keyN, control: true): _GoIntent(
-      newChatLocation('agent'),
-    ),
+    const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+        const _NewIntent(),
     const SingleActivator(LogicalKeyboardKey.keyN, control: true, shift: true):
         _GoIntent(newChatLocation('general')),
     const SingleActivator(LogicalKeyboardKey.comma, control: true):
@@ -400,6 +409,9 @@ class DesktopShell extends ConsumerWidget {
     ),
     const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
         const _ListKeyIntent(_ListKey.undo),
+    const SingleActivator(LogicalKeyboardKey.delete): const _ListKeyIntent(
+      _ListKey.delete,
+    ),
   };
 
   @override
@@ -434,6 +446,17 @@ class DesktopShell extends ConsumerWidget {
             _GoIntent: CallbackAction<_GoIntent>(
               onInvoke: (i) {
                 context.go(i.location);
+                return null;
+              },
+            ),
+            _NewIntent: CallbackAction<_NewIntent>(
+              onInvoke: (_) {
+                // Notes makes its own: a new note in its folder (J7b)
+                if (area == DesktopArea.notes.name) {
+                  ref.read(desktopNewProvider.notifier).request();
+                } else {
+                  context.go(newChatLocation('agent'));
+                }
                 return null;
               },
             ),
@@ -618,7 +641,7 @@ class DesktopShell extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          const DesktopStatusBar(),
+                          DesktopStatusBar(location: location),
                         ],
                       ),
                     ),

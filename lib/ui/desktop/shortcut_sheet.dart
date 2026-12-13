@@ -52,6 +52,11 @@ abstract final class DesktopKeys {
   static const paneBack = 'Shift+F6';
   static const rowMenu = 'Shift+F10';
   static const model = 'Ctrl+M';
+
+  // Notes (J7b)
+  static const checklistItem = 'Ctrl+Shift+C';
+  static const toggleClick = 'Ctrl+Click';
+  static const rangeClick = 'Shift+Click';
 }
 
 /// One line of the shortcut sheet: what it does and its keys (each its
@@ -144,6 +149,15 @@ List<List<ShortcutGroup>> shortcutColumns(
       ShortcutGroup(l.shortcutsEditors, [
         ShortcutLine(l.shortcutsSave, const [DesktopKeys.save]),
         ShortcutLine(l.shortcutsCancel, const [DesktopKeys.esc]),
+      ]),
+      // J7b: in the Notes area and its editor
+      ShortcutGroup(l.notesTitle, [
+        ShortcutLine(l.notesNew, const [DesktopKeys.newChat]),
+        ShortcutLine(l.notesBarItem, const [DesktopKeys.checklistItem]),
+        ShortcutLine(l.shortcutsNoteSelect, const [DesktopKeys.toggleClick]),
+        ShortcutLine(l.shortcutsNoteRange, const [DesktopKeys.rangeClick]),
+        ShortcutLine(l.shortcutsSelectAll, const [DesktopKeys.selectAll]),
+        ShortcutLine(l.shortcutsTrash, const [DesktopKeys.trash]),
       ]),
       if (tools)
         ShortcutGroup(l.navFiles, [
