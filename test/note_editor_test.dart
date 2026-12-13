@@ -2,6 +2,7 @@ import 'package:delve/l10n/app_localizations.dart';
 import 'package:delve/notes/note_blocks.dart';
 import 'package:delve/notes/notes_database.dart';
 import 'package:delve/notes/notes_repository.dart';
+import 'package:delve/theme/delve_notes.dart';
 import 'package:delve/theme/delve_theme.dart';
 import 'package:delve/ui/widgets/note_blocks_editor.dart';
 import 'package:flutter/material.dart';
@@ -224,6 +225,35 @@ void main() {
       await t.pumpAndSettle();
       expect(t.getTopLeft(item(1)).dy, greaterThan(t.getTopLeft(item(2)).dy));
       expect(t.getTopLeft(item(1)).dy, lessThan(t.getTopLeft(item(3)).dy));
+    });
+
+    testWidgets('N1142: an item dragged from between two texts – the room '
+        'between them closes, then they are one', (t) async {
+      final key = await pump(t, 'Első\n- [ ] tej\nMásodik');
+      double gap() => t.getTopLeft(text(2)).dy - t.getBottomLeft(text(0)).dy;
+      // tej to the end (onReorder's indices: past the last)
+      key.currentState!.debugReorder(1, 3);
+      await t.pump();
+      // the body is right at once; on the screen still two texts, apart
+      expect(key.currentState!.body, 'Első\nMásodik\n- [ ] tej');
+      expect(bodies.last, key.currentState!.body);
+      expect(text(2), findsOneWidget);
+      final start = gap();
+      expect(start, closeTo(DelveNotes.paragraphGap, 0.5));
+      await t.pump(const Duration(milliseconds: 40));
+      expect(gap(), inExclusiveRange(0, start));
+      await t.pumpAndSettle();
+      // one text, the lower one's line where it came up to
+      expect(text(2), findsNothing);
+      final field = t.widget<TextField>(
+        find.descendant(of: text(0), matching: find.byType(TextField)),
+      );
+      expect(field.controller!.text, '${zw}Első\nMásodik');
+      expect(key.currentState!.body, 'Első\nMásodik\n- [ ] tej');
+      expect(
+        t.getTopLeft(item(1)).dy,
+        greaterThan(t.getBottomLeft(text(0)).dy),
+      );
     });
 
     testWidgets("the keyboard bar's ☐: the caret's line becomes an item and "

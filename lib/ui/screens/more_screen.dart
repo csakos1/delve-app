@@ -310,21 +310,26 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           child: PowerStrip(key: Key('more.power')),
         ),
     ];
-    // H5a-6: a tile is where its page grows from and goes back into
-    Widget tile(MorePage page, {bool wide = false}) => ContainerSource(
+    // H5a-6: a tile is where its page grows from and goes back into; J5b-5
+    // (N1141): the page closes into it a little smaller, and once it has
+    // landed the tile grows back – as a note's card (no haptic)
+    Widget tile(MorePage page, {bool wide = false}) => ContainerLanding(
       id: moreSource(page),
-      radius: MoreTile.radius,
-      color: context.colors.surfaceContainerLow,
-      border: context.colors.outline,
-      child: MoreTile(
-        key: Key('more.tile.${page.segment}'),
-        lineKey: Key('more.line.${page.segment}'),
-        icon: page.icon,
-        title: page.title(l),
-        description: page.subtitle(l),
-        line: _line(l, page, now),
-        wide: wide,
-        onTap: () => context.open(page.route, from: moreSource(page)),
+      child: ContainerSource(
+        id: moreSource(page),
+        radius: MoreTile.radius,
+        color: context.colors.surfaceContainerLow,
+        border: context.colors.outline,
+        child: MoreTile(
+          key: Key('more.tile.${page.segment}'),
+          lineKey: Key('more.line.${page.segment}'),
+          icon: page.icon,
+          title: page.title(l),
+          description: page.subtitle(l),
+          line: _line(l, page, now),
+          wide: wide,
+          onTap: () => context.open(page.route, from: moreSource(page)),
+        ),
       ),
     );
     // J4a: the notes, full width under the strip (`more.notesTile`)

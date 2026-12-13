@@ -39,6 +39,10 @@ const String kNoteTitleSlot = 'note.title';
 const String kNoteTextSlot = 'note.text';
 String noteItemSlot(int i) => 'note.item.$i';
 
+/// The text's blocks in order (N1150): the first is [kNoteTextSlot]; a text
+/// under an item flies to its own block from its own lines of the card.
+String noteTextSlot(int k) => k == 0 ? kNoteTextSlot : 'note.text.$k';
+
 /// A task's text, when it is the note's title: it flies to the editor's
 /// title (J5b-4).
 Widget _titled(NoteRow note, Widget text) => note.title.trim().isEmpty
@@ -169,6 +173,9 @@ class NoteCard extends StatelessWidget {
     final lines = from == null ? digest.text : digest.text.sublist(from);
     if (lines.isNotEmpty) {
       final preview = lines.join('\n');
+      // N1150: the blocks after the first (a search's hit line aside) fly
+      // from their own lines
+      final starts = from == null ? digest.partStarts : const <int>[];
       children.add(
         Padding(
           padding: EdgeInsets.only(
@@ -177,6 +184,10 @@ class NoteCard extends StatelessWidget {
           // J5b-4: it flies to the editor's first text, in its lines
           child: ContainerText(
             slot: kNoteTextSlot,
+            parts: [
+              for (var k = 0; k < starts.length; k++)
+                (noteTextSlot(k + 1), starts[k]),
+            ],
             child: Text.rich(
               markedSpan(
                 context,

@@ -189,6 +189,50 @@ void main() {
       expect(find.text('Festés'), findsNWidgets(2));
     });
 
+    // N1144 (DS 38: “the cards leave as rows do”)
+    testWidgets('a deleted card slides out to the left and fades, then it '
+        'goes; the Trash after the slide', (t) async {
+      final env = await openNotes(t);
+      await hold(t, card(net));
+      await t.tap(find.byKey(const Key('notePress.delete')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 120));
+      final slide = t.widget<FractionalTranslation>(
+        find
+            .descendant(
+              of: card(net),
+              matching: find.byType(FractionalTranslation),
+            )
+            .first,
+      );
+      expect(slide.translation.dx, inExclusiveRange(-1, 0));
+      final fade = t.widget<Opacity>(
+        find.descendant(of: card(net), matching: find.byType(Opacity)).first,
+      );
+      expect(fade.opacity, inExclusiveRange(0, 1));
+      // still a note while it slides
+      final sliding = await t.runAsync(() => env.notes.note(net));
+      expect(sliding!.trashedAt, isNull);
+      await t.pumpAndSettle();
+      expect(card(net), findsNothing);
+      expect(find.text('1 note moved to Trash'), findsOneWidget);
+      final trashed = await t.runAsync(() => env.notes.note(net));
+      expect(trashed!.trashedAt, isNotNull);
+      // Undo: the card is back as it was
+      await t.tap(find.byKey(const Key('notes.undo')));
+      await t.pumpAndSettle();
+      expect(card(net), findsOneWidget);
+      final back = t.widget<FractionalTranslation>(
+        find
+            .descendant(
+              of: card(net),
+              matching: find.byType(FractionalTranslation),
+            )
+            .first,
+      );
+      expect(back.translation, Offset.zero);
+    });
+
     testWidgets('Move to…: the sheet, then Moved to with an Undo', (t) async {
       final env = await openNotes(t);
       await hold(t, card(shopping));

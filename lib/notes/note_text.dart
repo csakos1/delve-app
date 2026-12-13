@@ -60,24 +60,35 @@ class NoteDigest {
     this.text = const [],
     this.open = const [],
     this.checked = 0,
+    this.breaks = const [],
   });
 
   final List<String> text;
   final List<String> open;
   final int checked;
 
+  /// Where in [text] a new text block begins – an open item stood between
+  /// its line and the one before (N1150: the editor has them apart) – in
+  /// order, never 0.
+  final List<int> breaks;
+
   bool get isEmpty => text.isEmpty && open.isEmpty && checked == 0;
 
   static NoteDigest of(String body) {
     final text = <String>[];
     final open = <String>[];
+    final breaks = <int>[];
     var checked = 0;
+    var parted = false;
     for (final l in noteLines(body)) {
       if (!l.item) {
+        if (parted && text.isNotEmpty) breaks.add(text.length);
+        parted = false;
         text.add(l.text);
       } else if (l.checked) {
         checked++;
       } else {
+        parted = true;
         open.add(l.text);
       }
     }
@@ -93,7 +104,35 @@ class NoteDigest {
       text: text.sublist(start, end),
       open: open,
       checked: checked,
+      breaks: [
+        for (final b in breaks)
+          if (b > start && b < end) b - start,
+      ],
     );
+  }
+
+  /// [text]'s blocks after the first that have a line that is not blank
+  /// (N1150), each as where its first such line starts in [text] joined by
+  /// line breaks. A blank block counts with the one before (the editor
+  /// shares nothing with it).
+  List<int> get partStarts {
+    if (breaks.isEmpty) return const [];
+    final at = <int>[];
+    var offset = 0;
+    for (final line in text) {
+      at.add(offset);
+      offset += line.length + 1;
+    }
+    final starts = <int>[];
+    final bounds = [...breaks, text.length];
+    for (var i = 0; i < breaks.length; i++) {
+      for (var j = bounds[i]; j < bounds[i + 1]; j++) {
+        if (text[j].trim().isEmpty) continue;
+        starts.add(at[j]);
+        break;
+      }
+    }
+    return starts;
   }
 }
 

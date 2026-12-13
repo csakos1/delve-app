@@ -124,6 +124,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   /// The cards' menus, by note (a screen reader's long press opens it).
   final _handles = <String, NotePressHandle>{};
 
+  /// Notes on their way to the Trash (N1144, DS 38: “the cards leave as
+  /// rows do”): their cards slide out to the left and fade, then the notes
+  /// go and the grid closes up. [_gone]: the runs of those over, until the
+  /// frame ends.
+  final _leaves = <_Leave>[];
+  final _gone = <AnimationController>[];
+
   /// A sideways swipe (N1139): where the pages are, in pages from the
   /// chosen chip's (0 at rest; + toward the next) – and where the chips'
   /// fill is, in chips from the chosen one (N1140).
@@ -167,6 +174,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     }
     for (final f in _flights.values) {
       f.end();
+    }
+    // a leave still going: its notes go all the same (_deleteNotes)
+    for (final leave in _leaves) {
+      leave.run.dispose();
+    }
+    for (final run in _gone) {
+      run.dispose();
     }
     _quickOpening?.end();
     _query.dispose();
@@ -591,23 +605,86 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     );
   }
 
+  /// [chosen] go to the Trash – `whoosh`; their cards leave as rows do
+  /// first (N1144: [_leave]), then the notes go, then the Undo.
   Future<void> _deleteNotes(List<NoteRow> chosen) async {
     final l = AppLocalizations.of(context);
     if (chosen.isEmpty) return;
+    // the page may go while the cards leave: the notes go all the same
+    final repo = _repo;
     context.haptic(HapticRecipe.whoosh);
     if (_selecting) _endSelect();
-    for (final n in chosen) {
-      await _repo.trashNote(n.id);
+    final leave = _leave({for (final n in chosen) n.id});
+    if (leave != null) {
+      try {
+        await leave.run.forward().orCancel;
+      } on TickerCanceled {
+        // the page went
+      }
+    }
+    try {
+      for (final n in chosen) {
+        await repo.trashNote(n.id);
+      }
+    } catch (_) {
+      // the cards come back
+      if (leave != null && mounted) setState(() => _drop(leave));
+      rethrow;
     }
     if (!mounted) return;
     _snack(
       l.notesTrashed(chosen.length),
       undo: () => unawaited(() async {
         for (final n in chosen) {
-          await _repo.restoreNote(n.id);
+          await repo.restoreNote(n.id);
         }
       }()),
     );
+  }
+
+  /// N1144: the cards of [ids] slide out to the left by their width and
+  /// fade (DS 23, Files: the first 45 % of the rows' 450 ms, `easeInCubic`);
+  /// once their notes have left the list, the grid's glide closes their
+  /// room. Null with reduced motion.
+  _Leave? _leave(Set<String> ids) {
+    if (_reduced || ids.isEmpty) return null;
+    final leave = _Leave(
+      ids,
+      AnimationController(vsync: this, duration: _Leave.length),
+    );
+    setState(() => _leaves.add(leave));
+    return leave;
+  }
+
+  /// The run of the leave that [id]'s card is in (null: it stays).
+  Animation<double>? _leavingOf(String id) {
+    for (final leave in _leaves) {
+      if (leave.ids.contains(id)) return leave.run;
+    }
+    return null;
+  }
+
+  /// [leave] is over: its run goes after the frame (a card may still listen
+  /// to it in this one).
+  void _drop(_Leave leave) {
+    if (!_leaves.remove(leave)) return;
+    final run = leave.run..stop();
+    _gone.add(run);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_gone.remove(run)) run.dispose();
+    });
+  }
+
+  /// The leaves whose cards are out and whose notes the list no longer
+  /// has ([live]): over (an Undo brings the cards back as they were).
+  void _dropLeaves(List<NoteRow>? live) {
+    if (_leaves.isEmpty || live == null) return;
+    final there = {for (final n in live) n.id};
+    for (final leave in [..._leaves]) {
+      if (leave.run.isCompleted && !leave.ids.any(there.contains)) {
+        _drop(leave);
+      }
+    }
   }
 
   Future<void> _duplicateNotes(List<NoteRow> chosen) async {
@@ -877,6 +954,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         ref.watch(noteFoldersProvider).value ?? const <NoteFolderRow>[];
     final byId = ref.watch(noteFolderMapProvider);
     final notes = ref.watch(liveNotesProvider).value;
+    _dropLeaves(notes);
     // a chip whose folder went (deleted on the computer): All
     final folder = _folder == null ? null : byId[_folder];
     final words = noteSearchWords(_query.text);
@@ -917,15 +995,19 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     Widget card(NoteRow n, String place, {required bool live}) {
       final selected = live && _selecting ? _selected.contains(n.id) : null;
       // N1141: the note closes into the card a little smaller, and the card
-      // grows back (a neighbour's card has an id of its own: it never lands)
-      Widget pressed(Widget c) => NotePress(
-        handle: live ? _handle(n.id) : null,
-        enabled: live && !_selecting,
-        pinned: n.pinned,
-        onPick: (a) => _pick(n, a),
-        child: ContainerLanding(
-          id: live ? noteSource(n.id) : 'notes.beside.${n.id}',
-          child: c,
+      // grows back (a neighbour's card has an id of its own: it never lands);
+      // N1144: on its way to the Trash it slides out to the left and fades
+      Widget pressed(Widget c) => _Leaving(
+        run: live ? _leavingOf(n.id) : null,
+        child: NotePress(
+          handle: live ? _handle(n.id) : null,
+          enabled: live && !_selecting,
+          pinned: n.pinned,
+          onPick: (a) => _pick(n, a),
+          child: ContainerLanding(
+            id: live ? noteSource(n.id) : 'notes.beside.${n.id}',
+            child: c,
+          ),
         ),
       );
       if (NoteKind.of(byId[n.folderId]?.kind) == NoteKind.checklist) {
@@ -1586,6 +1668,49 @@ class _DropIn extends StatelessWidget {
           child: child,
         ),
       ),
+      child: child,
+    );
+  }
+}
+
+/// Notes on their way to the Trash (N1144): [ids]' cards slide out as [run]
+/// goes; then the notes go.
+class _Leave {
+  _Leave(this.ids, this.run);
+
+  final Set<String> ids;
+  final AnimationController run;
+
+  /// The rows' slide (DS 23: 0 – 45 % of 450 ms, `easeInCubic`); their
+  /// room closing (40 – 100 %) is the grid's glide here.
+  static const Duration length = Duration(milliseconds: 200);
+  static const Curve curve = Curves.easeInCubic;
+}
+
+/// A card on its way to the Trash (N1144): it slides out to the left by
+/// its width and fades as [run] goes, untouchable meanwhile; null [run]: as
+/// it is (the same widgets either way – nothing of the card is rebuilt).
+class _Leaving extends StatelessWidget {
+  const _Leaving({required this.run, required this.child});
+
+  final Animation<double>? run;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final run = this.run;
+    return AnimatedBuilder(
+      animation: run ?? kAlwaysDismissedAnimation,
+      builder: (context, child) {
+        final out = run == null ? 0.0 : _Leave.curve.transform(run.value);
+        return IgnorePointer(
+          ignoring: run != null,
+          child: FractionalTranslation(
+            translation: Offset(-out, 0),
+            child: Opacity(opacity: 1 - out, child: child),
+          ),
+        );
+      },
       child: child,
     );
   }

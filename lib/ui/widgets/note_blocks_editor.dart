@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
@@ -89,7 +90,9 @@ class _Ghost {
 ///   row (closed; the newest first); a tap on a checked box flies it back,
 ///   to the end of the open part (J5b, N1133);
 /// - a long press on a box picks the item up (`pickUp`, `segment 0.4` per
-///   place, `drop`); the handles show on the open items meanwhile;
+///   place, `drop`); the handles show on the open items meanwhile; when the
+///   drop leaves two texts side by side, the room between them closes, then
+///   they are one (N1142);
 /// - [toggleItem] (the keyboard bar's ☐) turns the caret's line into an item
 ///   or the item back into text.
 ///
@@ -143,9 +146,16 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
 
   final _rests = <int, Timer>{};
 
+  /// N1142: two text blocks a drag left side by side, the upper one first –
+  /// the room between them closes as [_joining] goes from 1 to 0, then they
+  /// are one ([_normalize]).
+  (_Block, _Block)? _join;
+  late final AnimationController _joining;
+
   @override
   void initState() {
     super.initState();
+    _joining = AnimationController.unbounded(vsync: this, value: 1);
     _load(widget.body);
   }
 
@@ -160,6 +170,7 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
     for (final g in _ghosts) {
       g.flight?.end();
     }
+    _joining.dispose();
     super.dispose();
   }
 
@@ -177,6 +188,7 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
   /// Starts again from [body] (the note changed elsewhere and nothing is
   /// being typed here).
   void reset(String body) {
+    _endJoin();
     final old = [..._open, ..._checked];
     for (final b in old) {
       b.flight?.end();
@@ -389,6 +401,7 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
   /// Neighbouring text blocks become one; there is always a block. [focus]
   /// keeps the caret at [at] (in its text) wherever it ends up.
   void _normalize({_Block? focus, int at = 0}) {
+    _endJoin();
     var target = focus;
     var caret = at;
     for (var i = 0; i < _open.length - 1;) {
@@ -601,11 +614,63 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
       context.haptic(HapticRecipe.drop);
       final b = _open.removeAt(from);
       _open.insert(at, b);
-      _normalize();
+      // the body is the same whether the two texts are one yet or not
+      if (!_closeUp()) _normalize();
       _edited();
     } else {
       setState(() {});
     }
+  }
+
+  /// A drop as a drag's (tests: `onReorder`'s indices).
+  @visibleForTesting
+  void debugReorder(int from, int to) => _reorder(from, to);
+
+  /// N1142: the drop left two texts side by side – the room between them
+  /// (their blocks' 10 dp) closes on the `snappy` spring, the lower one's
+  /// lines coming up to where they are in the upper one, then the two are
+  /// one. False – no such two, one of them empty, or reduced motion: they
+  /// are one at once ([_normalize]).
+  bool _closeUp() {
+    if (_reduced) return false;
+    for (var i = 0; i < _open.length - 1; i++) {
+      final a = _open[i];
+      final c = _open[i + 1];
+      if (a.item || c.item) continue;
+      if (a.text.isEmpty || c.text.isEmpty) return false;
+      final pair = (a, c);
+      setState(() => _join = pair);
+      _joining.value = 1;
+      unawaited(
+        _joining
+            .animateWith(SpringSimulation(DelveMotion.snappy, 1, 0, 0))
+            .then((_) {
+              if (mounted && _join == pair) _joined();
+            }),
+      );
+      return true;
+    }
+    return false;
+  }
+
+  /// The room has closed: the two texts become one; a caret in either stays
+  /// where it is in the text.
+  void _joined() {
+    final f = _open.where((b) => b.focus.hasFocus).firstOrNull;
+    final at = f == null
+        ? 0
+        : (f.controller.selection.baseOffset - 1).clamp(0, f.text.length);
+    _normalize(focus: f, at: at);
+  }
+
+  /// The room closing between two texts stops (they are made one now, or
+  /// the blocks start again).
+  void _endJoin() {
+    if (_join == null) return;
+    _join = null;
+    _joining
+      ..stop()
+      ..value = 1;
   }
 
   // ---- drawing
@@ -623,19 +688,25 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
         if (b.leaving) b,
     ];
     // J5b-4: what this note's card shares with the page (DS 38 (a)) – its
-    // text (the first text that is not blank) and its first open items, in
-    // order; every other block has a slot of its own (nothing flies to it)
+    // text (the first text that is not blank; N1150: and each one after it
+    // that is not, in order) and its first open items, in order; every other
+    // block has a slot of its own (nothing flies to it)
     final slots = <int, String>{};
-    final text = _open
-        .where((b) => !b.item && b.text.trim().isNotEmpty)
-        .firstOrNull;
-    if (text != null) slots[text.id] = kNoteTextSlot;
+    var texts = 0;
+    for (final b in _open) {
+      if (b.item || b.text.trim().isEmpty) continue;
+      slots[b.id] = noteTextSlot(texts++);
+    }
     var k = 0;
     for (final b in _open) {
       if (!b.item || b.leaving || k >= kNoteCardItems) continue;
       slots[b.id] = noteItemSlot(k++);
     }
     String slotOf(_Block b) => slots[b.id] ?? 'note.block.${b.id}';
+    // N1142: the two texts a drop left side by side close up
+    final join = _join;
+    Animation<double>? closing(_Block b) =>
+        join != null && (join.$1 == b || join.$2 == b) ? _joining : null;
     final checked = <Widget>[
       for (final b in leaving.reversed)
         _Landing(key: ValueKey('noteEditor.landing.${b.id}'), block: b),
@@ -737,6 +808,8 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
                     slot: slotOf(b),
                     hint: only ? l.notesBodyHint : '',
                     autofocus: widget.autofocus && i == 0,
+                    closing: closing(b),
+                    upper: join?.$1 == b,
                   ),
         ],
       ),
@@ -763,6 +836,8 @@ class _TextBlock extends StatelessWidget {
     required this.slot,
     required this.hint,
     this.autofocus = false,
+    this.closing,
+    this.upper = false,
   });
 
   final _Block block;
@@ -772,14 +847,29 @@ class _TextBlock extends StatelessWidget {
   final String hint;
   final bool autofocus;
 
+  /// N1142: it closes up with its neighbour (1 → 0): the room under it
+  /// ([upper]) or over it goes with the value.
+  final Animation<double>? closing;
+  final bool upper;
+
   @override
   Widget build(BuildContext context) {
     final cs = context.colors;
     final d = context.delve;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: DelveNotes.paragraphGap / 2,
-      ),
+    final closing = this.closing;
+    const half = DelveNotes.paragraphGap / 2;
+    return AnimatedBuilder(
+      animation: closing ?? kAlwaysCompleteAnimation,
+      builder: (context, child) {
+        final g = closing == null ? 1.0 : closing.value.clamp(0.0, 1.0);
+        return Padding(
+          padding: EdgeInsets.only(
+            top: closing != null && !upper ? half * g : half,
+            bottom: closing != null && upper ? half * g : half,
+          ),
+          child: child,
+        );
+      },
       child: KeyedSubtree(
         key: Key('noteEditor.text.${block.id}'),
         child: ContainerText(

@@ -508,7 +508,16 @@ reached over Tailscale only.
   fly into the card (its new place if the list moved it). The card gives with the way
   back, so the note closes into it at 0.96 of its size (the texts land there too), and
   once the note has landed the card grows back on the bouncy spring
-  (`ContainerLanding`, N1141; no haptic).
+  (`ContainerLanding`, N1141; no haptic). A text under an item flies from its own lines
+  of the card's text to its own block (N1150: the card's paragraph has parts, each
+  flying by its own slot – `note.text.1`, `note.text.2` … – from its own lines; the
+  first part to the first text).
+- The More tiles land as the cards do (J5b-5, N1141): the page closes into its tile at
+  0.96 of the tile's size, and the tile grows back on the bouncy spring (no haptic).
+- A deleted note's card leaves as a row does (N1144, DS 38): `whoosh`, the card slides
+  out to the left by its width and fades (200 ms, `easeInCubic` – the rows' first 45 %),
+  then the note goes to the Trash and the grid closes up (its glide); from the card's
+  menu and from Select mode. Reduced motion: it goes at once.
 - The round ink buttons click (N1147): the bottom bar's companion (New chat, Upload) and
   the Notes page's new-note button play `press` (click 0.6; tunable in Settings →
   Haptics like every recipe).
@@ -523,7 +532,8 @@ reached over Tailscale only.
   open, into the row when closed (the newest first); taken back it flies to the end of
   the open part (`lib/ui/widgets/note_flight.dart`: the shared flight and strike; J5b);
   a long press on a
-  box drags the item. The bar has the folder pill (Move to), pin and ⋮ (Pin, Move to…,
+  box drags the item; when the drop leaves two texts side by side, the room between
+  them closes on the snappy spring, then they are one (N1142). The bar has the folder pill (Move to), pin and ⋮ (Pin, Move to…,
   Duplicate, Delete – back to the list with an Undo); while the keyboard is up a bar
   rides it: ☐ (the caret's line ↔ an item), folder, ⋯, hide. A block keeps its field
   (a `GlobalKey`) when it turns from an item into text or back, so the caret, the focus

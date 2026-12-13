@@ -18,7 +18,8 @@ import 'support/ws_fixtures.dart';
 // card's lines until 70 %, then the editor's (DS 38 (a)); the new-note
 // button is gone by 30 %; back, the note closes into its card a little
 // smaller and the card grows back (N1141); the round ink buttons click
-// (N1147).
+// (N1147). J5b-5: a text under an item flies from its own lines (N1150);
+// the More tiles land as the cards do (N1141).
 
 final DateTime t0 = DateTime.utc(2026, 12, 13, 9);
 
@@ -31,12 +32,20 @@ NotesRepository seeder(NotesDatabase db) {
 void main() {
   late String net;
   late String list;
+  late String after;
 
-  Future<TestEnv> openNotes(WidgetTester t) async {
+  /// [more]: a note with a text under an item ([after]).
+  Future<TestEnv> openNotes(WidgetTester t, {bool more = false}) async {
     final env = await pumpDelve(
       t,
       before: (env) async {
         final repo = seeder(env.notes);
+        if (more) {
+          after = await repo.createNote(
+            title: 'Fűtés',
+            body: 'A kazán\n- [ ] csavar\nmég egy sor',
+          );
+        }
         final lola = await repo.createFolder('Lola');
         net = await repo.createNote(
           folderId: lola,
@@ -195,6 +204,78 @@ void main() {
     expect(seen.last, greaterThan(least));
     await t.pumpAndSettle();
     expect(scale(), 1);
+    expect(env.haptics.names, isEmpty);
+  });
+
+  testWidgets('N1150: a text under an item flies from its own lines of the '
+      "card's text to its own block; the first part to the first", (t) async {
+    await openNotes(t, more: true);
+    final preview = find.descendant(
+      of: card(after),
+      matching: find.byKey(const Key('note.preview')),
+    );
+    // the card's text: “A kazán” over “még egy sor”, one paragraph
+    final top = t.getTopLeft(preview);
+    final second = top + Offset(0, t.getSize(preview).height / 2);
+    await t.tap(card(after));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    final frame = frameOf(t, editorTitle);
+    expect(
+      frame.debugTextAt.keys,
+      containsAll([kNoteTextSlot, noteTextSlot(1), noteItemSlot(0)]),
+    );
+    final first = frame.debugTextAt[kNoteTextSlot]!;
+    final next = frame.debugTextAt[noteTextSlot(1)]!;
+    // block 0: the text, block 1: the item, block 2: “még egy sor”
+    final to = t.getTopLeft(find.byKey(const Key('noteEditor.text.2')));
+    expect((next - second).distance, lessThan(0.15 * (to - second).distance));
+    expect(next.dy, greaterThan(first.dy));
+    await t.pumpAndSettle();
+    expect(frame.debugTextAt, isEmpty);
+    // (the card is under the editor now – offstage – so not looked at here)
+    // back: each into its own lines again
+    await t.pageBack();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(
+      frame.debugTextAt.keys,
+      containsAll([kNoteTextSlot, noteTextSlot(1)]),
+    );
+    await t.pumpAndSettle();
+    expect(ContainerText.hidden(textOf(t, preview)), isFalse);
+  });
+
+  testWidgets('J5b-5 (N1141): back to More, the Notes page closes into its '
+      'tile a little smaller, and the tile grows back; no haptic', (t) async {
+    final env = await openNotes(t);
+    await quiet(t, env);
+    double scale() => ContainerLanding.scaleOf(
+      t.renderObject(
+        find
+            .ancestor(
+              of: find.byKey(const Key('more.tile.notes'), skipOffstage: false),
+              matching: find.byType(ContainerLanding, skipOffstage: false),
+            )
+            .first,
+      ),
+    );
+    expect(scale(), 1);
+    await t.binding.handlePopRoute();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final mid = scale();
+    expect(mid, lessThan(1));
+    expect(mid, greaterThan(ContainerLanding.give));
+    var least = mid;
+    for (var i = 0; i < 40; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      least = math.min(least, scale());
+    }
+    expect(least, closeTo(ContainerLanding.give, 0.002));
+    await t.pumpAndSettle();
+    expect(scale(), 1);
+    expect(find.byKey(const Key('more.tile.notes')), findsOneWidget);
     expect(env.haptics.names, isEmpty);
   });
 

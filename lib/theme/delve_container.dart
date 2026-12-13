@@ -724,7 +724,7 @@ class RenderContainerFrame extends RenderProxyBox {
     final texts = <String>{
       if (moving && shown != null)
         for (final slot in _texts.keys)
-          if (shown._texts.containsKey(slot)) slot,
+          if (shown._texts[slot]?.shows(slot) ?? false) slot,
     };
     _setTexts(texts.isEmpty ? null : source, texts);
   }
@@ -941,13 +941,13 @@ class RenderContainerFrame extends RenderProxyBox {
     final c = t.clamp(0.0, 1.0);
     final face = ((c - 0.7) / 0.3).clamp(0.0, 1.0);
     debugTextFace = face;
-    Rect? fromRect(RenderBox? box) {
+    Rect? fromRect(RenderBox? box, [Rect? part]) {
       if (box == null || !box.attached || !box.hasSize) return null;
       return MatrixUtils.transformRect(
         into,
         MatrixUtils.transformRect(
           box.getTransformTo(null),
-          Offset.zero & box.size,
+          part ?? Offset.zero & box.size,
         ),
       );
     }
@@ -973,21 +973,26 @@ class RenderContainerFrame extends RenderProxyBox {
       }
       final a = from.text;
       final z = to.text;
-      final ra = fromRect(a);
+      final whole = fromRect(a);
       final rz = toRect(z);
-      if (a == null || z == null || ra == null || rz == null) continue;
+      if (a == null || z == null || whole == null || rz == null) continue;
       if (a.size.height <= 0 || z.size.height <= 0) continue;
       final faces = _textFaces.putIfAbsent(slot, _TextFaces.new);
       final fa = faces.from = _Face.of(a, faces.from);
       final fz = faces.to = _Face.of(z, faces.to);
+      // N1150: a part of the source's paragraph – its own lines only
+      final range = from.rangeOf(slot);
+      final band = range == null ? null : fa.band(range.$1, range.$2);
+      if (range != null && band == null) continue;
+      final ra = band == null ? whole : fromRect(a, band)!;
       final k = _Face.ratio(fa, fz);
       // each face's own size where it is (a page under a gesture's shrink,
       // the page under going back)
-      final sa = ra.height / a.size.height;
+      final sa = ra.height / (band?.height ?? a.size.height);
       final sz = rz.height / z.size.height;
       final scale = lerpDouble(sa, k * sz, c)!;
       final at = Offset.lerp(ra.topLeft, rz.topLeft, t)!;
-      fa.paint(canvas, offset + at, scale, 1 - face);
+      fa.paint(canvas, offset + at, scale, 1 - face, band: band);
       fz.paint(canvas, offset + at, scale / k, face);
       debugTextAt[slot] = at;
     }
@@ -1137,6 +1142,36 @@ class _Face {
   final double width;
   final TextPainter painter;
 
+  /// The parts' lines as found ([band]).
+  final Map<(int, int?), Rect?> _bands = {};
+
+  /// A part of the text (N1150): the lines from the one [start] is on to
+  /// the one before [next]'s (null: to the end), the face's full width;
+  /// null when [start] is not laid out (past its last line).
+  Rect? band(int start, int? next) => _bands.putIfAbsent((start, next), () {
+    final top = _lineTop(start);
+    if (top == null) return null;
+    final bottom = next == null ? null : _lineTop(next);
+    if (bottom != null && bottom <= top) return null;
+    return Rect.fromLTRB(0, top, painter.width, bottom ?? painter.height);
+  });
+
+  /// The top of the line the character at [offset] is on; null when it is
+  /// not laid out.
+  double? _lineTop(int offset) {
+    if (offset < 0 || offset >= painter.plainText.length) return null;
+    final boxes = painter.getBoxesForSelection(
+      TextSelection(baseOffset: offset, extentOffset: offset + 1),
+    );
+    if (boxes.isEmpty) return null;
+    final y = (boxes.first.top + boxes.first.bottom) / 2;
+    for (final line in painter.computeLineMetrics()) {
+      final top = line.baseline - line.ascent;
+      if (y < top + line.height) return top;
+    }
+    return null;
+  }
+
   /// [box]'s face – a paragraph's, or an editable's (a field: its text as it
   /// lays it out, the caret's room off its width) – [had] again while the
   /// text and its width are the same.
@@ -1211,16 +1246,28 @@ class _Face {
   }
 
   /// Draws it with its top-left at [at], [scale]d about there, [alpha] of
-  /// it showing.
-  void paint(Canvas canvas, Offset at, double scale, double alpha) {
+  /// it showing; a [band] of it only, its top-left at [at] (N1150).
+  void paint(
+    Canvas canvas,
+    Offset at,
+    double scale,
+    double alpha, {
+    Rect? band,
+  }) {
     if (alpha <= 0) return;
+    final shown = band ?? Offset.zero & painter.size;
     canvas
       ..save()
       ..translate(at.dx, at.dy)
       ..scale(scale);
+    if (band != null) {
+      // its lines only (a little to the sides: the glyphs' overhang)
+      canvas.clipRect(Rect.fromLTRB(-4, 0, band.width + 4, band.height));
+    }
+    canvas.translate(-shown.left, -shown.top);
     if (alpha < 1) {
       canvas.saveLayer(
-        (Offset.zero & painter.size).inflate(4),
+        shown.inflate(4),
         Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
       );
     }
@@ -1362,16 +1409,26 @@ class _RenderTitle extends RenderProxyBox {
 /// field's text (an editable) counts before any paragraph in it (its hint,
 /// its counter); [boxed]: a checklist item – its box (the first decorated
 /// box in it) flies too.
+///
+/// [parts] (N1150; a source's paragraph only): the paragraph is several
+/// texts of the page – each part from its offset in the paragraph's text
+/// to the next one's flies by its own slot, its own lines of the paragraph
+/// to its own text in the page; [slot] is what comes before the first. A
+/// part with no line laid out (past the paragraph's last line) does not fly.
 class ContainerText extends SingleChildRenderObjectWidget {
   const ContainerText({
     super.key,
     required this.slot,
     this.boxed = false,
+    this.parts = const [],
     super.child,
   });
 
   final String slot;
   final bool boxed;
+
+  /// Each part after the first: its slot and where it starts, in order.
+  final List<(String, int)> parts;
 
   /// Whether the text [renderObject] (a [ContainerText]'s) is hidden now:
   /// a page draws it on its way.
@@ -1381,18 +1438,24 @@ class ContainerText extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderText(slot: slot, boxed: boxed);
+      _RenderText(slot: slot, boxed: boxed, parts: parts);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderText)
       ..slot = slot
-      ..boxed = boxed;
+      ..boxed = boxed
+      ..parts = parts;
   }
 }
 
 class _RenderText extends RenderProxyBox {
-  _RenderText({required String slot, required this.boxed}) : _slot = slot;
+  _RenderText({
+    required String slot,
+    required this.boxed,
+    required List<(String, int)> parts,
+  }) : _slot = slot,
+       _parts = parts;
 
   String _slot;
   set slot(String value) {
@@ -1404,6 +1467,26 @@ class _RenderText extends RenderProxyBox {
 
   bool boxed;
 
+  List<(String, int)> _parts;
+  set parts(List<(String, int)> value) {
+    if (_same(value, _parts)) return;
+    if (attached) _leave();
+    _parts = value;
+    if (attached) _enter();
+    markNeedsLayout();
+  }
+
+  static bool _same(List<(String, int)> a, List<(String, int)> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// The parts with a line laid out (N1150), as of its last layout.
+  Set<String> _laidOut = const {};
+
   // whose text it is: the nearest source above it, or else the nearest
   // frame (its page's)
   _RenderSource? _source;
@@ -1413,6 +1496,9 @@ class _RenderText extends RenderProxyBox {
     for (RenderObject? o = parent; o != null; o = o.parent) {
       if (o is _RenderSource) {
         _source = o.._texts[_slot] = this;
+        for (final (slot, _) in _parts) {
+          o._texts[slot] = this;
+        }
         break;
       }
       if (o is RenderContainerFrame) {
@@ -1425,8 +1511,10 @@ class _RenderText extends RenderProxyBox {
 
   void _leave() {
     final source = _source;
-    if (source != null && source._texts[_slot] == this) {
-      source._texts.remove(_slot);
+    if (source != null) {
+      for (final slot in [_slot, for (final (s, _) in _parts) s]) {
+        if (source._texts[slot] == this) source._texts.remove(slot);
+      }
     }
     final frame = _frame;
     _source = null;
@@ -1452,11 +1540,54 @@ class _RenderText extends RenderProxyBox {
   bool get _hidden {
     final source = _source;
     if (source != null) {
-      return ContainerSource._textFlights.containsKey(
-        ContainerSource._textKey(source._id, _slot),
+      // a paragraph of parts: while any of it flies (the window covers what
+      // does not soon enough)
+      bool flies(String slot) => ContainerSource._textFlights.containsKey(
+        ContainerSource._textKey(source._id, slot),
       );
+      return flies(_slot) || _parts.any((p) => flies(p.$1));
     }
     return _frame?._flyingTexts.contains(_slot) ?? false;
+  }
+
+  /// Whether [slot]'s text can fly from here: a part needs a line laid out.
+  bool shows(String slot) =>
+      slot == _slot || _parts.isEmpty || _laidOut.contains(slot);
+
+  /// [slot]'s part of the paragraph's text: where it starts and where the
+  /// next one does (null: to the end); null when it has no parts (all of
+  /// it is [slot]'s).
+  (int, int?)? rangeOf(String slot) {
+    if (_parts.isEmpty) return null;
+    if (slot == _slot) return (0, _parts.first.$2);
+    for (var i = 0; i < _parts.length; i++) {
+      if (_parts[i].$1 != slot) continue;
+      return (_parts[i].$2, i + 1 < _parts.length ? _parts[i + 1].$2 : null);
+    }
+    return null;
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _laidOut = _partsLaidOut();
+  }
+
+  Set<String> _partsLaidOut() {
+    if (_parts.isEmpty) return const {};
+    final paragraph = text;
+    if (paragraph is! RenderParagraph) return const {};
+    final length = paragraph.text.toPlainText().length;
+    return {
+      for (final (slot, start) in _parts)
+        if (start < length &&
+            paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: start, extentOffset: start + 1),
+                )
+                .isNotEmpty)
+          slot,
+    };
   }
 
   /// Its text as laid out: a field's before any paragraph.
