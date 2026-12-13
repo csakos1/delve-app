@@ -172,4 +172,44 @@ abstract final class DelveNotes {
 
   /// The temporary editor (J4a) writes this long after the last keystroke.
   static const Duration editorSave = Duration(milliseconds: 500);
+
+  // The desktop (J7a; `notes.desktop`, Components → Notes → “Desktop
+  // (Workbench)”, 38-27): the list pane – its search, its chips that wrap,
+  // one column of cards 12 from the sides with at most 4 lines of preview
+  // at 13 / 18 – and the editor in the reading column. The values the DS
+  // does not give (the cards' padding, their boxes and checks, the
+  // section labels, the editor's top) are set here from 38-27.
+  static const double deskSearch = 36;
+  static const double deskSearchIcon = 16;
+  static const double deskSearchTop = 4;
+  static const double deskChip = 28;
+  static const double deskChipGap = 6;
+  static const double deskChipsTop = 8;
+  static const int deskColumns = 1;
+  static const double deskMargin = 12;
+  static const double deskCardGap = 8;
+  static const int deskPreviewLines = 4;
+
+  /// A card shows at most this many open items on the desktop.
+  static const int deskCardItems = 4;
+  static const EdgeInsets deskCardPadding = EdgeInsets.all(12);
+  static const double deskCardBox = 14;
+  static const double deskItemGap = 2;
+  static const double deskTaskCheck = 20;
+  static const double deskTaskGap = 10;
+  static const double deskSectionLeft = 16;
+  static const double deskEditorTop = 24;
+
+  static const TextStyle deskCardTitle = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w600,
+    fontSize: 13,
+    height: 18 / 13,
+  );
+  static const TextStyle deskCardPreview = TextStyle(
+    fontFamily: 'Inter',
+    fontWeight: FontWeight.w400,
+    fontSize: 13,
+    height: 18 / 13,
+  );
 }

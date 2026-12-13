@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/notes.dart';
@@ -17,6 +18,11 @@ import '../../notes/notes_providers.dart';
 import '../../notes/notes_repository.dart';
 import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
+import '../desktop/desktop_page.dart'
+    show PageCommandSlot, PageCommands, pageCommandSlotProvider;
+import '../desktop/intake.dart'
+    show ListCommandSlot, ListCommands, listCommandSlotProvider;
+import '../desktop/shortcut_sheet.dart' show DesktopKeys;
 import '../general/general_widgets.dart' show DelveFilterChip;
 import '../widgets/delve_refresh.dart';
 import '../widgets/folder_pages.dart';
@@ -67,12 +73,35 @@ enum _NotesMenu { folders, trash, select }
 ///
 /// The notes are the phone's (J3): everything here works with the computer
 /// off.
+///
+/// J7a: in the desktop layout the list pane of the Notes area (Components →
+/// Notes → “Desktop (Workbench)”, 38-27): the 48 dp header “Notes” with
+/// `add` and ⋯ (Folders, Trash), the 36 dp search (Ctrl+F; Esc clears it),
+/// the folder chips (28, wrapping) – these stay put –, then Pinned / Others
+/// with the cards in one column, 12 from the sides, at most four lines of
+/// text at 13 / 18; [openNote]'s card is `accent-container`. A card opens
+/// its note in the content; J / K step through the notes, Ctrl+R syncs. No
+/// button, no swipe, no pull, no long press (the right click: J7b).
 class NotesScreen extends ConsumerStatefulWidget {
-  const NotesScreen({super.key});
+  const NotesScreen({super.key, this.openNote});
+
+  /// The desktop: the note open in the content (its card is marked).
+  final String? openNote;
 
   @override
   ConsumerState<NotesScreen> createState() => _NotesScreenState();
 }
+
+/// A new note's page in the desktop layout (J7a), in [folder] (null: the
+/// default one): a fresh page for each call – one already open, typed into
+/// or not, gives way to it.
+String desktopNewNoteLocation(String? folder) => Uri(
+  path: '${Routes.notes}/new',
+  queryParameters: {
+    'folder': ?folder,
+    'n': '${DateTime.now().microsecondsSinceEpoch}',
+  },
+).toString();
 
 class _NotesScreenState extends ConsumerState<NotesScreen>
     with TickerProviderStateMixin {
@@ -158,6 +187,12 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   final _chipsBox = GlobalKey(debugLabel: 'notes.chipsBox');
   final _chipKeys = <String, GlobalKey>{};
 
+  /// The desktop (J7a): the window's keys for the list (J / K) and the
+  /// page (Ctrl+R), and the notes in the order shown.
+  late final ListCommandSlot _keys;
+  late final PageCommandSlot _pageKeys;
+  List<String> _order = const [];
+
   @override
   void initState() {
     super.initState();
@@ -165,6 +200,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _focus.addListener(_changed);
     _shift = AnimationController.unbounded(vsync: this);
     _fillShift = AnimationController.unbounded(vsync: this);
+    _keys = ref.read(listCommandSlotProvider);
+    _pageKeys = ref.read(pageCommandSlotProvider);
   }
 
   @override
@@ -190,6 +227,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _shift.dispose();
     _fillShift.dispose();
     _chipScroll.dispose();
+    _keys.unregister(this);
+    _pageKeys.unregister(this);
     super.dispose();
   }
 
@@ -462,13 +501,30 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   }
 
   /// The new-note button: a new note – in a Checklist folder the quick-add
-  /// row instead.
+  /// row instead. The desktop: the header's `add`, a new note's page in the
+  /// content.
   void _new(NoteFolderRow? folder) {
     if (folder != null && NoteKind.of(folder.kind) == NoteKind.checklist) {
       _openQuickAdd();
       return;
     }
+    if (DesktopLayout.of(context)) {
+      context.open(desktopNewNoteLocation(folder?.id));
+      return;
+    }
     context.open(Routes.newNote(folder: folder?.id), from: notesNewSource);
+  }
+
+  /// J / K on the desktop: the next / previous note (the first when none
+  /// is open).
+  void _step(int by) {
+    final order = _order;
+    if (order.isEmpty) return;
+    final open = widget.openNote;
+    final at = open == null ? -1 : order.indexOf(open);
+    final next = at < 0 ? 0 : (at + by).clamp(0, order.length - 1);
+    if (next == at) return;
+    context.open(Routes.note(order[next]));
   }
 
   Future<String?> _newFolder({bool choose = true}) async {
@@ -946,10 +1002,126 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     );
   }
 
+  /// The desktop's list pane (J7a): the 48 dp header – “Notes”, `add` (a
+  /// new note in the chip's folder; in a Checklist folder the quick-add
+  /// row) and ⋯ (Folders, Trash) –, the search and the chips standing over
+  /// [list]; the window's keys go through the notes [shown].
+  Widget _desktopPage(
+    BuildContext context,
+    AppLocalizations l, {
+    required List<NoteFolderRow> folders,
+    required NoteFolderRow? folder,
+    required List<NoteRow> shown,
+    required Widget? scopeRow,
+    required List<Widget> list,
+  }) {
+    _order = [for (final n in shown) n.id];
+    _keys.register(
+      this,
+      ListCommands(
+        next: () => _step(1),
+        previous: () => _step(-1),
+        archive: () {},
+        undo: () {},
+      ),
+    );
+    _pageKeys.register(this, PageCommands(refresh: () => unawaited(_pull())));
+    final background = context.colors.surfaceContainerLow;
+    // a Scaffold: the list pane's snack bars (its own messenger) show here
+    return Scaffold(
+      backgroundColor: background,
+      body: TopLevelPage(
+        title: l.notesTitle,
+        background: background,
+        actions: [
+          IconButton(
+            key: const Key('notes.new'),
+            tooltip: l.notesNew,
+            onPressed: () => _new(folder),
+            icon: const SymbolIcon(
+              DelveIcons.add,
+              size: DelveDesktop.iconButtonIcon,
+            ),
+          ),
+          PopupMenuButton<_NotesMenu>(
+            key: const Key('notes.menu'),
+            tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+            icon: const SymbolIcon(
+              DelveIcons.more,
+              size: DelveDesktop.iconButtonIcon,
+            ),
+            onSelected: _menu,
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                key: const Key('notes.menu.folders'),
+                value: _NotesMenu.folders,
+                child: Text(l.notesFolders),
+              ),
+              PopupMenuItem(
+                key: const Key('notes.menu.trash'),
+                value: _NotesMenu.trash,
+                child: Text(l.notesTrash),
+              ),
+            ],
+          ),
+        ],
+        // the search and the chips stay put over the cards
+        below: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DelveNotes.deskMargin,
+                DelveNotes.deskSearchTop,
+                DelveNotes.deskMargin,
+                0,
+              ),
+              child: _DeskSearch(
+                controller: _query,
+                focus: _focus,
+                onClose: _closeSearch,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DelveNotes.deskMargin,
+                DelveNotes.deskChipsTop,
+                DelveNotes.deskMargin,
+                0,
+              ),
+              child: _DeskChips(
+                folders: folders,
+                selected: folder?.id,
+                onSelect: _select,
+                onAdd: () => unawaited(_newFolder()),
+              ),
+            ),
+            ?scopeRow,
+          ],
+        ),
+        child: KeyedSubtree(
+          // the list's box: a flying task stays inside it (N1138)
+          key: _listArea,
+          child: ListView(
+            key: const Key('notes.list'),
+            padding: const EdgeInsets.only(bottom: DelveTokens.space4),
+            children: list,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final d = context.delve;
+    final desktop = DesktopLayout.of(context);
+    if (desktop) {
+      // Ctrl+F (J7a): the search takes the focus
+      ref.listen(desktopFindProvider, (_, _) => _focus.requestFocus());
+    }
     final folders =
         ref.watch(noteFoldersProvider).value ?? const <NoteFolderRow>[];
     final byId = ref.watch(noteFolderMapProvider);
@@ -982,6 +1154,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     final ids = <String?>[null, for (final f in folders) f.id];
     final index = math.max(0, ids.indexOf(folder?.id));
     _canSwipe =
+        !desktop &&
         notes != null &&
         ids.length > 1 &&
         !searching &&
@@ -994,6 +1167,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     // the page's own)
     Widget card(NoteRow n, String place, {required bool live}) {
       final selected = live && _selecting ? _selected.contains(n.id) : null;
+      // J7a: the desktop's list – dense, the open note marked, nothing grows
+      // out of a card and nothing is held (the right click: J7b)
+      final open = desktop && n.id == widget.openNote;
       // N1141: the note closes into the card a little smaller, and the card
       // grows back (a neighbour's card has an id of its own: it never lands);
       // N1144: on its way to the Trash it slides out to the left and fades
@@ -1001,7 +1177,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         run: live ? _leavingOf(n.id) : null,
         child: NotePress(
           handle: live ? _handle(n.id) : null,
-          enabled: live && !_selecting,
+          enabled: live && !_selecting && !desktop,
           pinned: n.pinned,
           onPick: (a) => _pick(n, a),
           child: ContainerLanding(
@@ -1017,7 +1193,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
           now: now,
           words: live ? words : const [],
           selected: selected,
-          source: live,
+          source: live && !desktop,
+          dense: desktop,
+          open: open,
           done: switch (tick) {
             _Tick.rest || _Tick.down => true,
             _Tick.up => false,
@@ -1025,7 +1203,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
           },
           onTick: _selecting ? null : () => _tick(n, resting: tasks),
           onTap: () => _tap(n),
-          onLongPress: () => _hold(n),
+          onLongPress: desktop ? null : () => _hold(n),
         );
         if (place.isNotEmpty) {
           // its place while it flies: kept, not shown (N1138)
@@ -1059,9 +1237,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
             now: now,
             words: live ? words : const [],
             selected: selected,
-            source: live,
+            source: live && !desktop,
+            dense: desktop,
+            open: open,
             onTap: () => _tap(n),
-            onLongPress: () => _hold(n),
+            onLongPress: desktop ? null : () => _hold(n),
           ),
         ),
       );
@@ -1075,12 +1255,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       required bool live,
       required bool slots,
     }) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: DelveNotes.gridMargin),
+      padding: EdgeInsets.symmetric(
+        horizontal: desktop ? DelveNotes.deskMargin : DelveNotes.gridMargin,
+      ),
       child: NotesMasonry(
         key: Key('notes.grid.$name'),
-        columns: DelveNotes.gridColumns,
-        gap: DelveNotes.gridGap,
-        spacing: DelveNotes.gridGap,
+        columns: desktop ? DelveNotes.deskColumns : DelveNotes.gridColumns,
+        gap: desktop ? DelveNotes.deskCardGap : DelveNotes.gridGap,
+        spacing: desktop ? DelveNotes.deskCardGap : DelveNotes.gridGap,
         // the cards glide as the grid changes; not while the search
         // narrows it down (N1129, N1138)
         glide: live && !searching,
@@ -1089,11 +1271,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         ],
       ),
     );
+    final sectionLeft = desktop
+        ? DelveNotes.deskSectionLeft
+        : DelveNotes.sectionLeft;
     Widget label(String text, String name) => Padding(
-      padding: const EdgeInsets.fromLTRB(
-        DelveNotes.sectionLeft,
-        DelveTokens.space4,
-        DelveNotes.sectionLeft,
+      padding: EdgeInsets.fromLTRB(
+        sectionLeft,
+        desktop ? DelveTokens.space3 : DelveTokens.space4,
+        sectionLeft,
         DelveNotes.sectionBottom,
       ),
       child: Semantics(
@@ -1242,6 +1427,95 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       }
     }
 
+    // the search's count and its scope chip (All folders)
+    final scopeRow = !searching
+        ? null
+        : Padding(
+            padding: EdgeInsets.fromLTRB(
+              sectionLeft,
+              DelveTokens.space2,
+              desktop ? DelveNotes.deskMargin : DelveNotes.searchMargin,
+              0,
+            ),
+            child: SizedBox(
+              height: desktop ? DelveNotes.deskChip : DelveNotes.chipHeight,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      scope == null
+                          ? l.settingsNotesCount(sections.length)
+                          : l.notesFoundIn(sections.length, scope.name),
+                      key: const Key('notes.searchCount'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelMedium!.copyWith(
+                        color: d.textMuted,
+                      ),
+                    ),
+                  ),
+                  // on All there is nothing wider to search
+                  if (folder != null)
+                    DelveFilterChip(
+                      key: const Key('notes.allFolders'),
+                      selected: _allFolders,
+                      icon: null,
+                      label: l.notesAllFolders,
+                      semantics: l.notesAllFolders,
+                      height: desktop ? DelveNotes.deskChip : null,
+                      onTap: () => setState(() => _allFolders = !_allFolders),
+                    ),
+                ],
+              ),
+            ),
+          );
+    final quickRow = taskFolder == null || !_quickAdd
+        ? null
+        : _Opening(
+            // while it grows out of the button: its room opens, the row waits
+            flight: _quickOpening,
+            waiting: _quickPending,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                desktop ? DelveNotes.deskMargin : DelveNotes.gridMargin,
+                DelveNotes.quickAddTop,
+                desktop ? DelveNotes.deskMargin : DelveNotes.gridMargin,
+                0,
+              ),
+              // the desktop: Esc closes it (Back on the phone)
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape):
+                      _closeQuickAdd,
+                },
+                child: _QuickAdd(
+                  key: _quickRow,
+                  controller: _quick,
+                  focus: _quickFocus,
+                  onSubmit: () => unawaited(_addTask(taskFolder.id)),
+                ),
+              ),
+            ),
+          );
+    final folderPages = FolderPages(
+      key: const Key('notes.pages'),
+      shift: _shift,
+      gap: DelveNotes.swipeGap,
+      pages: pages,
+    );
+
+    if (desktop) {
+      return _desktopPage(
+        context,
+        l,
+        folders: folders,
+        folder: folder,
+        shown: shown,
+        scopeRow: scopeRow,
+        list: [?quickRow, folderPages],
+      );
+    }
+
     final children = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -1268,71 +1542,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         row: _chipRow,
         keyOf: _chipKey,
       ),
-      if (searching)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            DelveNotes.sectionLeft,
-            DelveTokens.space2,
-            DelveNotes.searchMargin,
-            0,
-          ),
-          child: SizedBox(
-            height: DelveNotes.chipHeight,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    scope == null
-                        ? l.settingsNotesCount(sections.length)
-                        : l.notesFoundIn(sections.length, scope.name),
-                    key: const Key('notes.searchCount'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.labelMedium!.copyWith(
-                      color: d.textMuted,
-                    ),
-                  ),
-                ),
-                // on All there is nothing wider to search
-                if (folder != null)
-                  DelveFilterChip(
-                    key: const Key('notes.allFolders'),
-                    selected: _allFolders,
-                    icon: null,
-                    label: l.notesAllFolders,
-                    semantics: l.notesAllFolders,
-                    onTap: () => setState(() => _allFolders = !_allFolders),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      if (taskFolder != null && _quickAdd)
-        _Opening(
-          // while it grows out of the button: its room opens, the row waits
-          flight: _quickOpening,
-          waiting: _quickPending,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              DelveNotes.gridMargin,
-              DelveNotes.quickAddTop,
-              DelveNotes.gridMargin,
-              0,
-            ),
-            child: _QuickAdd(
-              key: _quickRow,
-              controller: _quick,
-              focus: _quickFocus,
-              onSubmit: () => unawaited(_addTask(taskFolder.id)),
-            ),
-          ),
-        ),
-      FolderPages(
-        key: const Key('notes.pages'),
-        shift: _shift,
-        gap: DelveNotes.swipeGap,
-        pages: pages,
-      ),
+      ?scopeRow,
+      ?quickRow,
+      folderPages,
     ];
 
     final allPinned =
@@ -2045,6 +2257,143 @@ class _FolderChips extends StatelessWidget {
   }
 }
 
+/// The desktop's search (J7a, Components → Notes → Desktop): 36 high on
+/// `surface-2`, radius 8 – `search` 16, “Search notes” and the key at its
+/// end (Ctrl+F gives it the focus); focused, a 1 dp `signal` border; with
+/// text, `close` instead of the key. Esc clears it and lets go.
+class _DeskSearch extends StatelessWidget {
+  const _DeskSearch({
+    required this.controller,
+    required this.focus,
+    required this.onClose,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focus;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final cs = context.colors;
+    final d = context.delve;
+    final style = context.text.bodyMedium!.copyWith(color: cs.onSurface);
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
+      child: Container(
+        key: const Key('notes.searchBox'),
+        height: DelveNotes.deskSearch,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(DelveDesktop.buttonRadius),
+          border: Border.all(
+            color: focus.hasFocus ? d.signal : Colors.transparent,
+            width: DelveTokens.hairline,
+          ),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(width: 10),
+            SymbolIcon(
+              DelveIcons.search,
+              size: DelveNotes.deskSearchIcon,
+              color: d.textMuted,
+            ),
+            const SizedBox(width: DelveTokens.space2),
+            Expanded(
+              child: TextField(
+                key: const Key('notes.search'),
+                controller: controller,
+                focusNode: focus,
+                textInputAction: TextInputAction.search,
+                style: style,
+                decoration: InputDecoration(
+                  hintText: l.notesSearchHint,
+                  hintStyle: style.copyWith(color: d.textMuted),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+            if (controller.text.isNotEmpty)
+              IconButton(
+                key: const Key('notes.searchClose'),
+                tooltip: l.notesSearchClose,
+                onPressed: onClose,
+                icon: const SymbolIcon(DelveIcons.close, size: 16),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: Text(
+                  DesktopKeys.find,
+                  key: const Key('notes.searchKey'),
+                  style: DelveText.monoSmall.copyWith(color: d.textMuted),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The desktop's folder chips (J7a): 28 high, wrapping – All · the folders
+/// in their order · `+` (New folder); the chosen one `accent-container`, a
+/// Checklist folder's with its glyph. No swimming fill: the Workbench's
+/// chips change at once.
+class _DeskChips extends StatelessWidget {
+  const _DeskChips({
+    required this.folders,
+    required this.selected,
+    required this.onSelect,
+    required this.onAdd,
+  });
+
+  final List<NoteFolderRow> folders;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Wrap(
+      key: const Key('notes.chips'),
+      spacing: DelveNotes.deskChipGap,
+      runSpacing: DelveNotes.deskChipGap,
+      children: [
+        DelveFilterChip(
+          key: const Key('notes.chip.all'),
+          selected: selected == null,
+          icon: null,
+          label: l.notesAll,
+          semantics: l.notesAllLabel,
+          height: DelveNotes.deskChip,
+          onTap: () => onSelect(null),
+        ),
+        for (final f in folders)
+          DelveFilterChip(
+            key: Key('notes.chip.${f.id}'),
+            selected: selected == f.id,
+            icon: NoteKind.of(f.kind) == NoteKind.checklist
+                ? NoteIcons.checklistFolder
+                : null,
+            label: f.name,
+            semantics: l.notesChipLabel(f.name),
+            height: DelveNotes.deskChip,
+            onTap: () => onSelect(f.id),
+          ),
+        _AddChip(onTap: onAdd, height: DelveNotes.deskChip),
+      ],
+    );
+  }
+}
+
 /// The chips' one fill (N1140): `accent-container`, radius 8, at [at] –
 /// in chips from the first, between the two it is on (place and width);
 /// past the ends it slides on by the end chip's pitch (the rubber band, a
@@ -2147,11 +2496,12 @@ class _PageShell extends StatelessWidget {
   );
 }
 
-/// The chip row's `+`: straight to New folder.
+/// The chip row's `+`: straight to New folder ([height]: the desktop's 28).
 class _AddChip extends StatelessWidget {
-  const _AddChip({required this.onTap});
+  const _AddChip({required this.onTap, this.height = DelveNotes.chipHeight});
 
   final VoidCallback onTap;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -2172,8 +2522,8 @@ class _AddChip extends StatelessWidget {
           key: const Key('notes.chip.add'),
           onTap: onTap,
           child: SizedBox(
-            width: DelveNotes.chipHeight + DelveTokens.space2,
-            height: DelveNotes.chipHeight,
+            width: height + DelveTokens.space2,
+            height: height,
             child: Center(
               child: SymbolIcon(
                 DelveIcons.add,

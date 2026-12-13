@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/notes.dart';
+import '../../app/layout.dart';
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../notes/notes_database.dart';
@@ -12,6 +13,7 @@ import '../../notes/notes_providers.dart';
 import '../../notes/notes_repository.dart';
 import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
+import '../desktop/desktop_page.dart' show DesktopSubPage;
 import '../widgets/note_card.dart';
 import '../widgets/notes_sheets.dart';
 import '../widgets/page_scaffolds.dart';
@@ -121,82 +123,88 @@ class _NotesFoldersScreenState extends ConsumerState<NotesFoldersScreen> {
     }
     final fallback = folders.where((f) => f.isDefault).firstOrNull;
     final defaultName = fallback?.name ?? kDefaultNoteFolderName;
-    return Scaffold(
-      appBar: SubPageBar(
-        title: l.notesFolders,
-        actions: [
-          IconButton(
-            key: const Key('notes.folders.add'),
-            tooltip: l.notesNewFolder,
-            icon: const SymbolIcon(DelveIcons.add),
-            onPressed: () => unawaited(_add()),
-          ),
-        ],
+    final desktop = DesktopLayout.of(context);
+    final add = IconButton(
+      key: const Key('notes.folders.add'),
+      tooltip: l.notesNewFolder,
+      icon: SymbolIcon(
+        DelveIcons.add,
+        size: desktop ? DelveDesktop.iconButtonIcon : DelveTokens.iconLg,
       ),
-      body: ListView(
-        key: const Key('notes.folders'),
-        padding: const EdgeInsets.fromLTRB(
-          DelveTokens.space4,
-          SubPageBar.contentTop,
-          DelveTokens.space4,
-          DelveTokens.space8,
-        ),
-        children: [
-          Material(
-            color: cs.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(DelveTokens.rlg),
-            clipBehavior: Clip.antiAlias,
-            child: Listener(
-              onPointerDown: (e) => _downY = e.position.dy,
-              onPointerMove: (e) => _dragged(e, folders.length),
-              child: ReorderableListView(
-                key: const Key('notes.folders.list'),
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                onReorderStart: _started,
-                onReorderEnd: (_) => _dragFrom = null,
-                onReorder: (from, to) => unawaited(_reorder(folders, from, to)),
-                proxyDecorator: (child, _, _) => Material(
-                  color: cs.surfaceContainer,
-                  elevation: DelveTokens.materialElevation1,
-                  borderRadius: BorderRadius.circular(DelveTokens.rmd),
-                  child: child,
-                ),
-                children: [
-                  for (final (i, f) in folders.indexed)
-                    _FolderRow(
-                      key: ValueKey('notes.folder.${f.id}'),
-                      index: i,
-                      folder: f,
-                      notes: counts[f.id] ?? 0,
-                      onRename: () => unawaited(_rename(f)),
-                      onKind: () => unawaited(_kind(f)),
-                      onDelete: f.isDefault
-                          ? null
-                          : () => unawaited(
-                              _delete(f, counts[f.id] ?? 0, defaultName),
-                            ),
-                    ),
-                ],
+      onPressed: () => unawaited(_add()),
+    );
+    final body = ListView(
+      key: const Key('notes.folders'),
+      padding: const EdgeInsets.fromLTRB(
+        DelveTokens.space4,
+        SubPageBar.contentTop,
+        DelveTokens.space4,
+        DelveTokens.space8,
+      ),
+      children: [
+        Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(DelveTokens.rlg),
+          clipBehavior: Clip.antiAlias,
+          child: Listener(
+            onPointerDown: (e) => _downY = e.position.dy,
+            onPointerMove: (e) => _dragged(e, folders.length),
+            child: ReorderableListView(
+              key: const Key('notes.folders.list'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorderStart: _started,
+              onReorderEnd: (_) => _dragFrom = null,
+              onReorder: (from, to) => unawaited(_reorder(folders, from, to)),
+              proxyDecorator: (child, _, _) => Material(
+                color: cs.surfaceContainer,
+                elevation: DelveTokens.materialElevation1,
+                borderRadius: BorderRadius.circular(DelveTokens.rmd),
+                child: child,
               ),
+              children: [
+                for (final (i, f) in folders.indexed)
+                  _FolderRow(
+                    key: ValueKey('notes.folder.${f.id}'),
+                    index: i,
+                    folder: f,
+                    notes: counts[f.id] ?? 0,
+                    onRename: () => unawaited(_rename(f)),
+                    onKind: () => unawaited(_kind(f)),
+                    onDelete: f.isDefault
+                        ? null
+                        : () => unawaited(
+                            _delete(f, counts[f.id] ?? 0, defaultName),
+                          ),
+                  ),
+              ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              DelveTokens.space2,
-              DelveTokens.space3,
-              DelveTokens.space2,
-              0,
-            ),
-            child: Text(
-              l.notesFoldersNote(defaultName),
-              key: const Key('notes.folders.note'),
-              style: context.text.bodySmall!.copyWith(color: d.textMuted),
-            ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            DelveTokens.space2,
+            DelveTokens.space3,
+            DelveTokens.space2,
+            0,
           ),
-        ],
-      ),
+          child: Text(
+            l.notesFoldersNote(defaultName),
+            key: const Key('notes.folders.note'),
+            style: context.text.bodySmall!.copyWith(color: d.textMuted),
+          ),
+        ),
+      ],
+    );
+    // J7a: on the desktop a page of the Notes area's content – the 48 dp
+    // header with its back to the notes, the detail column
+    if (desktop) {
+      return DesktopSubPage(title: l.notesFolders, actions: [add], child: body);
+    }
+    return Scaffold(
+      appBar: SubPageBar(title: l.notesFolders, actions: [add]),
+      body: body,
     );
   }
 }

@@ -9345,6 +9345,18 @@ abstract class AppLocalizations {
   /// **'Pick one from the list'**
   String get desktopWatchesEmptySub;
 
+  /// No description provided for @desktopNotesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No note open'**
+  String get desktopNotesEmpty;
+
+  /// No description provided for @desktopNotesEmptySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick one from the list, or start one with +'**
+  String get desktopNotesEmptySub;
+
   /// No description provided for @desktopWatchNext.
   ///
   /// In en, this message translates to:
@@ -12896,6 +12908,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edited {time}'**
   String notesEdited(String time);
+
+  /// No description provided for @notesEditedSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited {time} · synced'**
+  String notesEditedSynced(String time);
+
+  /// No description provided for @notesEditedLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited {time} · not synced yet'**
+  String notesEditedLocal(String time);
 
   /// No description provided for @notesMissing.
   ///

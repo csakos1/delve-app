@@ -12,6 +12,7 @@ import '../ui/desktop/files_area.dart';
 import '../ui/desktop/inbox_area.dart';
 import '../ui/desktop/inbox_detail.dart';
 import '../ui/desktop/news_area.dart';
+import '../ui/desktop/notes_area.dart';
 import '../ui/desktop/panes.dart';
 import '../ui/desktop/schedules_area.dart';
 import '../ui/desktop/settings_area.dart';
@@ -35,7 +36,6 @@ import '../ui/screens/news_settings_screen.dart';
 import '../ui/screens/news_story_screen.dart';
 import '../ui/screens/note_editor_screen.dart';
 import '../ui/screens/notes_folders_screen.dart';
-import '../ui/screens/notes_screen.dart';
 import '../ui/screens/notes_trash_screen.dart';
 import '../ui/screens/observability_screen.dart';
 import '../ui/screens/pairing_screen.dart';
@@ -93,6 +93,7 @@ GoRouter buildDesktopRouter({
     debugLabel: 'desktop.approvals',
   );
   final inboxKey = GlobalKey<NavigatorState>(debugLabel: 'desktop.inbox');
+  final notesKey = GlobalKey<NavigatorState>(debugLabel: 'desktop.notes');
 
   Widget morePage(MorePage page, GoRouterState state) => switch (page) {
     MorePage.settings => const SettingsScreen(),
@@ -112,8 +113,8 @@ GoRouter buildDesktopRouter({
     MorePage.about => const PersonaScreen(),
     // phone only: the router sends it to the Dashboard
     MorePage.mirroring => const DashboardScreen(),
-    // J4a: the phone's page for now (the rail item and two panes: J7)
-    MorePage.notes => const NotesScreen(),
+    // a shell of its own (NotesArea, J7a)
+    MorePage.notes => const NotesPlaceholder(),
   };
 
   return GoRouter(
@@ -259,6 +260,61 @@ GoRouter buildDesktopRouter({
               state,
               _alone(DesktopArea.dashboard.name, const DashboardScreen()),
             ),
+          ),
+          // Notes (J7a): the list stays while the note in the content
+          // changes. A note, a new note, Folders and Trash stand over the
+          // placeholder: their pages' back leads to it (Folders, Trash), a
+          // deleted note goes back to it
+          ShellRoute(
+            navigatorKey: notesKey,
+            pageBuilder: (context, state, child) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: NotesArea(location: state.uri.toString(), content: child),
+            ),
+            routes: [
+              GoRoute(
+                path: Routes.notes,
+                pageBuilder: (_, state) =>
+                    _flat(state, const NotesPlaceholder()),
+                routes: [
+                  // before ':id' – they are not notes; a new note's page is
+                  // new for each `+` (its query differs)
+                  GoRoute(
+                    path: 'new',
+                    pageBuilder: (_, state) => _flat(
+                      state,
+                      NoteEditorScreen(
+                        key: ValueKey('noteEditor.new.${state.uri.query}'),
+                        folderId: state.uri.queryParameters['folder'],
+                      ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'folders',
+                    pageBuilder: (_, state) =>
+                        _flat(state, const NotesFoldersScreen()),
+                  ),
+                  GoRoute(
+                    path: 'trash',
+                    pageBuilder: (_, state) =>
+                        _flat(state, const NotesTrashScreen()),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    pageBuilder: (_, state) {
+                      final id = state.pathParameters['id']!;
+                      return _flat(
+                        state,
+                        NoteEditorScreen(
+                          key: ValueKey('noteEditor.$id'),
+                          noteId: id,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
           ShellRoute(
             navigatorKey: terminalKey,
@@ -497,7 +553,8 @@ GoRouter buildDesktopRouter({
                 page == MorePage.watches ||
                 page == MorePage.schedules ||
                 page == MorePage.settings ||
-                page == MorePage.about)
+                page == MorePage.about ||
+                page == MorePage.notes)
               ...const <RouteBase>[]
             else
               GoRoute(
@@ -509,46 +566,6 @@ GoRouter buildDesktopRouter({
                     morePage(page, state),
                   ),
                 ),
-                routes: [
-                  if (page == MorePage.notes) ...[
-                    GoRoute(
-                      path: 'new',
-                      pageBuilder: (_, state) => _flat(
-                        state,
-                        _alone(
-                          page.name,
-                          NoteEditorScreen(
-                            folderId: state.uri.queryParameters['folder'],
-                          ),
-                        ),
-                      ),
-                    ),
-                    GoRoute(
-                      path: 'folders',
-                      pageBuilder: (_, state) => _flat(
-                        state,
-                        _alone(page.name, const NotesFoldersScreen()),
-                      ),
-                    ),
-                    GoRoute(
-                      path: 'trash',
-                      pageBuilder: (_, state) => _flat(
-                        state,
-                        _alone(page.name, const NotesTrashScreen()),
-                      ),
-                    ),
-                    GoRoute(
-                      path: ':id',
-                      pageBuilder: (_, state) => _flat(
-                        state,
-                        _alone(
-                          page.name,
-                          NoteEditorScreen(noteId: state.pathParameters['id']),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
               ),
           // after the pages under it: More itself is the phone's
           GoRoute(path: Routes.more, redirect: (_, _) => Routes.dashboard),

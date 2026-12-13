@@ -1348,6 +1348,9 @@ class ChatsFilterChips extends StatelessWidget {
 /// swims from chip to chip – this chip draws none of its own; its outline
 /// fades and its colours turn by how much of the fill is on it (0 – 1).
 /// [selected] still says what is chosen (semantics).
+///
+/// [height]: the chip's own (the desktop's Notes chips are 28, J7a); null:
+/// 32, on the desktop 26.
 class DelveFilterChip extends StatelessWidget {
   const DelveFilterChip({
     super.key,
@@ -1358,6 +1361,7 @@ class DelveFilterChip extends StatelessWidget {
     required this.onTap,
     this.dot,
     this.emphasis,
+    this.height,
   });
 
   final bool selected;
@@ -1372,6 +1376,8 @@ class DelveFilterChip extends StatelessWidget {
 
   /// How much of the row's shared fill is on it; null: it draws its own.
   final double? emphasis;
+
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -1415,7 +1421,7 @@ class DelveFilterChip extends StatelessWidget {
             onTap();
           },
           child: SizedBox(
-            height: desktop ? 26 : 32,
+            height: height ?? (desktop ? 26 : 32),
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 lead == null && dotColor == null

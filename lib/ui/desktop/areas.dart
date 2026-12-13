@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/router.dart';
 import '../../l10n/app_localizations.dart';
 import '../widgets/news_ui.dart';
+import '../widgets/note_card.dart' show NoteIcons;
 import '../widgets/page_scaffolds.dart';
 
 /// The areas of the desktop layout (design 27 Workbench), in rail order.
@@ -15,12 +16,15 @@ import '../widgets/page_scaffolds.dart';
 /// is an area of its own under it, only with a server that has the timeline
 /// (API 27, `timelineSupportedProvider`), without a digit as well. Actions
 /// (C4) closes the machine's group, only with a server that has them (API
-/// 32, `actionsSupportedProvider`), without a digit.
+/// 32, `actionsSupportedProvider`), without a digit. Notes (J7a) comes after
+/// the Dashboard, in its group, without a digit: the notes are this
+/// device's own, with or without the server.
 enum DesktopArea {
   inbox(DelveIcons.inbox, Routes.inbox, digit: '1'),
   chats(DelveIcons.chats, Routes.chats, digit: '2'),
   approvals(DelveIcons.approvals, Routes.approvals, digit: '3'),
   dashboard(DelveIcons.dashboard, Routes.dashboard, digit: '4'),
+  notes(NoteIcons.note, Routes.notes),
   news(NewsIcons.news, Routes.news, digit: '5'),
   watches(DelveIcons.watches, Routes.watches, digit: '6'),
   schedules(DelveIcons.schedules, Routes.schedules, digit: '7'),
@@ -41,8 +45,9 @@ enum DesktopArea {
   /// Where the rail item goes (the area's first page).
   final String route;
 
-  /// Ctrl+digit, if the area has one (Machine, Timeline, Observability and
-  /// About me are in the rail and the palette only, Settings is Ctrl+,).
+  /// Ctrl+digit, if the area has one (Notes, Machine, Timeline,
+  /// Observability and About me are in the rail and the palette only,
+  /// Settings is Ctrl+,).
   final String? digit;
 
   /// Terminal and Files: only with the desktop tools.
@@ -52,7 +57,7 @@ enum DesktopArea {
   /// the tools, then (after the spacer) the foot.
   static const List<List<DesktopArea>> groups = [
     [inbox, chats, approvals],
-    [dashboard, news, watches, schedules],
+    [dashboard, notes, news, watches, schedules],
     [system, machine, timeline, observability, actions],
     [terminal, files],
   ];
@@ -63,6 +68,7 @@ enum DesktopArea {
     chats => l.navChats,
     approvals => l.navApprovals,
     dashboard => l.navDashboard,
+    notes => l.notesTitle,
     news => l.newsTitle,
     watches => l.moreWatches,
     schedules => l.moreSchedules,

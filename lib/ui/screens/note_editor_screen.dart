@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../api/models/notes.dart';
+import '../../app/layout.dart';
+import '../../app/router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../notes/note_blocks.dart';
 import '../../notes/notes_database.dart';
@@ -13,6 +16,8 @@ import '../../notes/notes_providers.dart';
 import '../../notes/notes_repository.dart';
 import '../../theme/delve_notes.dart';
 import '../../theme/delve_theme.dart';
+import '../desktop/areas.dart' show desktopPlacesProvider;
+import '../desktop/notes_area.dart' show notesDeskMadeProvider;
 import '../format.dart';
 import '../widgets/note_blocks_editor.dart';
 import '../widgets/note_card.dart';
@@ -50,6 +55,12 @@ NoteRow? _conflictOriginal(NoteRow copy, String base, List<NoteRow>? notes) {
 ///
 /// [noteId] null: a new note, made in [folderId] (none: the default folder)
 /// with its first letter; one left empty is not kept.
+///
+/// J7a: in the desktop layout the content of the Notes area – the 48 dp
+/// pane header (the folder pill at the left; “Edited 16:48 · synced”, pin
+/// and ⋯ at the right), the title and the body in the 720 dp reading
+/// column, no keyboard bar; the foot keeps the agent's mark. A new note's
+/// page tells the list which note it made ([notesDeskMadeProvider]).
 class NoteEditorScreen extends ConsumerStatefulWidget {
   const NoteEditorScreen({super.key, this.noteId, this.folderId});
 
@@ -122,6 +133,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       unawaited(_load(id));
     } else {
       _loaded = true;
+      // the desktop (J7a): a new note's page has made nothing yet – the
+      // list marks no card until it does
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && DesktopLayout.of(context)) {
+          ref.read(notesDeskMadeProvider.notifier).set(null);
+        }
+      });
     }
     _title.addListener(_typed);
   }
@@ -249,6 +267,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         if (mounted) {
           DelvePageRoute.retarget(context, noteSource(made));
           _watch = _db.watchNote(made).listen(_external);
+          // the desktop (J7a): the list marks its card, and the area comes
+          // back to it (not to an empty new note)
+          if (DesktopLayout.of(context)) {
+            ref.read(notesDeskMadeProvider.notifier).set(made);
+            ref.read(desktopPlacesProvider).remember(Routes.note(made));
+          }
         }
         return;
       }
@@ -408,6 +432,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ref.watch(liveNotesProvider).value,
           );
     final foot = context.text.labelMedium!.copyWith(color: d.textMuted);
+    final desktop = DesktopLayout.of(context);
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -454,7 +479,8 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         const SizedBox(height: DelveNotes.paragraphGap / 2),
       ],
     );
-    final footer = note == null
+    // the desktop: “Edited” is in the pane header – the foot is the agent's
+    final footer = note == null || (desktop && note.updatedBy != kNoteAgent)
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.only(top: DelveTokens.space6),
@@ -474,13 +500,85 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   ),
                 ],
                 const Spacer(),
-                Text(
-                  l.notesEdited(clockTime(note.updatedAt, now)),
-                  style: foot,
-                ),
+                if (!desktop)
+                  Text(
+                    l.notesEdited(clockTime(note.updatedAt, now)),
+                    style: foot,
+                  ),
               ],
             ),
           );
+
+    Widget body(EdgeInsets padding) => _missing
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(DelveTokens.space8),
+              child: Text(
+                l.notesMissing,
+                key: const Key('noteEditor.missing'),
+                textAlign: TextAlign.center,
+                style: context.text.bodyMedium!.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+            ),
+          )
+        : !_loaded
+        ? const SizedBox.shrink()
+        : NoteBlocksEditor(
+            key: _editor,
+            body: _body,
+            autofocus: widget.noteId == null,
+            onChanged: _bodyChanged,
+            header: header,
+            footer: footer,
+            padding: padding,
+          );
+
+    if (desktop) {
+      // synced: nothing of it waits for an upload
+      final status = note == null || _missing
+          ? null
+          : note.pending == 0
+          ? l.notesEditedSynced(clockTime(note.updatedAt, now))
+          : l.notesEditedLocal(clockTime(note.updatedAt, now));
+      return Scaffold(
+        backgroundColor: cs.surface,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _DeskBar(
+              folder: _missing ? null : folder,
+              status: status,
+              pinned: _pinned,
+              onFolder: () => unawaited(_move()),
+              onPin: _missing ? null : () => unawaited(_togglePin()),
+              menu: _missing ? const [] : _menuItems(l),
+              onMenu: _menu,
+            ),
+            Expanded(
+              // the reading column (720), centred, the content's gutters
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final side = math.max(
+                    DelveDesktop.contentGutter,
+                    (box.maxWidth - DelveDesktop.readingColumn) / 2,
+                  );
+                  return body(
+                    EdgeInsets.fromLTRB(
+                      side,
+                      DelveNotes.deskEditorTop,
+                      side,
+                      DelveNotes.footBottom,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: SubPageBar(
@@ -504,33 +602,13 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
             ),
         ],
       ),
-      body: _missing
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(DelveTokens.space8),
-                child: Text(
-                  l.notesMissing,
-                  key: const Key('noteEditor.missing'),
-                  textAlign: TextAlign.center,
-                  style: context.text.bodyMedium!.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            )
-          : !_loaded
-          ? const SizedBox.shrink()
+      body: _missing || !_loaded
+          ? body(EdgeInsets.zero)
           : Column(
               children: [
                 Expanded(
-                  child: NoteBlocksEditor(
-                    key: _editor,
-                    body: _body,
-                    autofocus: widget.noteId == null,
-                    onChanged: _bodyChanged,
-                    header: header,
-                    footer: footer,
-                    padding: const EdgeInsets.fromLTRB(
+                  child: body(
+                    const EdgeInsets.fromLTRB(
                       DelveNotes.editorMargin,
                       DelveNotes.editorTitleTop,
                       DelveNotes.editorMargin,
@@ -620,6 +698,84 @@ class _FolderPill extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The desktop's pane header over a note (J7a; 38-27): 48 high – the folder
+/// pill at the left (Move to); “Edited 16:48 · synced” (labelMedium,
+/// `text-muted`), the pin and ⋯ (the note's menu) at the right.
+class _DeskBar extends StatelessWidget {
+  const _DeskBar({
+    required this.folder,
+    required this.status,
+    required this.pinned,
+    required this.onFolder,
+    required this.onPin,
+    required this.menu,
+    required this.onMenu,
+  });
+
+  final NoteFolderRow? folder;
+  final String? status;
+  final bool pinned;
+  final VoidCallback onFolder;
+
+  /// Null: the note is not there (nothing to pin).
+  final VoidCallback? onPin;
+  final List<PopupMenuEntry<_EditorMenu>> menu;
+  final ValueChanged<_EditorMenu> onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final d = context.delve;
+    final pin = onPin;
+    return SizedBox(
+      key: const Key('noteEditor.deskBar'),
+      height: DelveDesktop.paneHeader,
+      child: Padding(
+        padding: const EdgeInsets.only(left: DelveTokens.space3, right: 10),
+        child: Row(
+          children: [
+            if (folder case final f?) _FolderPill(folder: f, onTap: onFolder),
+            const Spacer(),
+            if (status case final s?)
+              Padding(
+                padding: const EdgeInsets.only(right: DelveTokens.space2),
+                child: Text(
+                  s,
+                  key: const Key('noteEditor.status'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.text.labelMedium!.copyWith(color: d.textMuted),
+                ),
+              ),
+            if (pin != null)
+              IconButton(
+                key: const Key('noteEditor.pin'),
+                tooltip: pinned ? l.notesUnpin : l.notesPin,
+                onPressed: pin,
+                icon: SymbolIcon(
+                  NoteIcons.pin,
+                  filled: pinned,
+                  size: DelveDesktop.iconButtonIcon,
+                ),
+              ),
+            if (menu.isNotEmpty)
+              PopupMenuButton<_EditorMenu>(
+                key: const Key('noteEditor.menu'),
+                tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                icon: const SymbolIcon(
+                  DelveIcons.more,
+                  size: DelveDesktop.iconButtonIcon,
+                ),
+                onSelected: onMenu,
+                itemBuilder: (_) => menu,
+              ),
+          ],
         ),
       ),
     );

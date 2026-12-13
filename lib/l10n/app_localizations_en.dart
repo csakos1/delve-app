@@ -5957,6 +5957,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWatchesEmptySub => 'Pick one from the list';
 
   @override
+  String get desktopNotesEmpty => 'No note open';
+
+  @override
+  String get desktopNotesEmptySub =>
+      'Pick one from the list, or start one with +';
+
+  @override
   String desktopWatchNext(String when) {
     return 'next $when';
   }
@@ -8309,6 +8316,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String notesEdited(String time) {
     return 'Edited $time';
+  }
+
+  @override
+  String notesEditedSynced(String time) {
+    return 'Edited $time · synced';
+  }
+
+  @override
+  String notesEditedLocal(String time) {
+    return 'Edited $time · not synced yet';
   }
 
   @override

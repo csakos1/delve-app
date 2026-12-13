@@ -93,6 +93,10 @@ TextSpan markedSpan(
 /// J4b: in Select mode [selected] is set (the check box at the top right,
 /// `accent-container` when on); in the Trash the card is [dimmed] and its
 /// [foot] says how long it stays.
+///
+/// J7a: in the desktop's list pane it is [dense] (Components → Notes →
+/// “Desktop (Workbench)”): 13 / 18, at most four lines of text and four
+/// open items; the note open in the content is [open] (`accent-container`).
 class NoteCard extends StatelessWidget {
   const NoteCard({
     super.key,
@@ -105,6 +109,8 @@ class NoteCard extends StatelessWidget {
     this.dimmed = false,
     this.foot,
     this.source = true,
+    this.dense = false,
+    this.open = false,
   });
 
   final NoteRow note;
@@ -128,6 +134,12 @@ class NoteCard extends StatelessWidget {
   /// A last line (the Trash: “27 days left”).
   final String? foot;
 
+  /// The desktop's list pane (J7a): 13 / 18, four lines, four items.
+  final bool dense;
+
+  /// The note open in the desktop's content (J7a).
+  final bool open;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -136,7 +148,15 @@ class NoteCard extends StatelessWidget {
     final digest = NoteDigest.of(note.body);
     final title = note.title.trim();
     final ink = dimmed ? cs.onSurfaceVariant : cs.onSurface;
-    final textStyle = DelveNotes.cardPreview.copyWith(color: ink);
+    final textStyle =
+        (dense ? DelveNotes.deskCardPreview : DelveNotes.cardPreview).copyWith(
+          color: ink,
+        );
+    final maxLines = dense
+        ? DelveNotes.deskPreviewLines
+        : DelveNotes.previewMaxLines;
+    final maxItems = dense ? DelveNotes.deskCardItems : kNoteCardItems;
+    final itemGap = dense ? DelveNotes.deskItemGap : DelveNotes.cardItemGap;
     // the corner's mark (the pin, the check box) keeps the first line clear
     final corner = note.pinned || selected != null;
     final children = <Widget>[];
@@ -156,7 +176,8 @@ class NoteCard extends StatelessWidget {
                 context,
                 title,
                 words,
-                style: DelveNotes.cardTitle.copyWith(color: ink),
+                style: (dense ? DelveNotes.deskCardTitle : DelveNotes.cardTitle)
+                    .copyWith(color: ink),
               ),
               key: const Key('note.title'),
             ),
@@ -165,11 +186,7 @@ class NoteCard extends StatelessWidget {
       );
     }
 
-    final from = noteHitLine(
-      digest.text,
-      words,
-      shown: DelveNotes.previewMaxLines,
-    );
+    final from = noteHitLine(digest.text, words, shown: maxLines);
     final lines = from == null ? digest.text : digest.text.sublist(from);
     if (lines.isNotEmpty) {
       final preview = lines.join('\n');
@@ -196,7 +213,7 @@ class NoteCard extends StatelessWidget {
                 style: textStyle,
               ),
               key: const Key('note.preview'),
-              maxLines: DelveNotes.previewMaxLines,
+              maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -204,9 +221,9 @@ class NoteCard extends StatelessWidget {
       );
     }
 
-    final open = digest.open;
-    if (open.isNotEmpty) {
-      final shown = open.take(kNoteCardItems).toList();
+    final items = digest.open;
+    if (items.isNotEmpty) {
+      final shown = items.take(maxItems).toList();
       children.add(
         Padding(
           padding: EdgeInsets.only(
@@ -217,10 +234,9 @@ class NoteCard extends StatelessWidget {
             children: [
               for (var i = 0; i < shown.length; i++)
                 Padding(
-                  padding: EdgeInsets.only(
-                    top: i == 0 ? 0 : DelveNotes.cardItemGap,
-                  ),
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : itemGap),
                   child: _ItemRow(
+                    dense: dense,
                     slot: noteItemSlot(i),
                     text: markedSpan(
                       context,
@@ -236,7 +252,7 @@ class NoteCard extends StatelessWidget {
         ),
       );
     }
-    final hidden = open.length - kNoteCardItems;
+    final hidden = items.length - maxItems;
     final more = [
       if (hidden > 0) l.notesCardMore(hidden),
       if (digest.checked > 0) l.notesCardChecked(digest.checked),
@@ -244,7 +260,7 @@ class NoteCard extends StatelessWidget {
     if (more.isNotEmpty) {
       children.add(
         Padding(
-          padding: const EdgeInsets.only(top: DelveNotes.cardItemGap),
+          padding: EdgeInsets.only(top: itemGap + (dense ? 2 : 0)),
           child: Text(
             '+ ${more.join(' · ')}',
             key: const Key('note.more'),
@@ -313,7 +329,9 @@ class NoteCard extends StatelessWidget {
       selected: selected,
       dimmed: dimmed,
       source: source,
-      padding: DelveNotes.cardPadding,
+      dense: dense,
+      open: open,
+      padding: dense ? DelveNotes.deskCardPadding : DelveNotes.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -326,7 +344,8 @@ class NoteCard extends StatelessWidget {
 /// A task of a Checklist folder (J4b, 2491.): a 26 dp round check at the
 /// left (2 dp `outline`), 12 from the text (14 / 20; struck and
 /// `textDisabled` when done), the task's own items as “2/5”. A tap on the
-/// check ticks it ([onTick]); the card opens the note.
+/// check ticks it ([onTick]); the card opens the note. J7a: [dense] and
+/// [open] in the desktop's list pane, as [NoteCard]'s (a 20 dp check).
 class NoteTaskCard extends StatelessWidget {
   const NoteTaskCard({
     super.key,
@@ -341,6 +360,8 @@ class NoteTaskCard extends StatelessWidget {
     this.dimmed = false,
     this.foot,
     this.source = true,
+    this.dense = false,
+    this.open = false,
   });
 
   final NoteRow note;
@@ -360,6 +381,8 @@ class NoteTaskCard extends StatelessWidget {
   final bool? selected;
   final bool dimmed;
   final String? foot;
+  final bool dense;
+  final bool open;
 
   @override
   Widget build(BuildContext context) {
@@ -369,11 +392,14 @@ class NoteTaskCard extends StatelessWidget {
     final isDone = done ?? note.done;
     final name = noteName(note);
     final (checked, all) = noteItemCount(note.body);
-    final style = DelveNotes.cardPreview.copyWith(
-      color: isDone
-          ? d.textDisabled
-          : (dimmed ? cs.onSurfaceVariant : cs.onSurface),
-    );
+    final check = dense ? DelveNotes.deskTaskCheck : DelveNotes.taskCheck;
+    final line = dense ? 18.0 : 20.0;
+    final style = (dense ? DelveNotes.deskCardPreview : DelveNotes.cardPreview)
+        .copyWith(
+          color: isDone
+              ? d.textDisabled
+              : (dimmed ? cs.onSurfaceVariant : cs.onSurface),
+        );
     final corner = note.pinned || selected != null;
     final text = name.isEmpty ? l.notesCardEmpty : name;
     final mono = DelveText.monoSmall.copyWith(color: d.textMuted);
@@ -385,16 +411,18 @@ class NoteTaskCard extends StatelessWidget {
       dimmed: dimmed,
       inner: onTick != null,
       source: source,
-      padding: DelveNotes.taskPadding,
+      dense: dense,
+      open: open,
+      padding: dense ? DelveNotes.deskCardPadding : DelveNotes.taskPadding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TaskCheck(done: isDone, onTap: onTick),
-          const SizedBox(width: DelveNotes.taskGap),
+          TaskCheck(done: isDone, onTap: onTick, size: check),
+          SizedBox(width: dense ? DelveNotes.deskTaskGap : DelveNotes.taskGap),
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(
-                top: (DelveNotes.taskCheck - 20) / 2,
+                top: (check - line) / 2,
                 right: corner ? DelveNotes.pinClear : 0,
               ),
               child: Column(
@@ -454,13 +482,20 @@ class NoteTaskCard extends StatelessWidget {
   }
 }
 
-/// A task's round check (26 dp, 2 dp `outline`); done: filled
-/// `textDisabled` with a `check` in the page's colour, popping from 0.6.
+/// A task's round check (26 dp, 2 dp `outline`; the desktop's list: 20);
+/// done: filled `textDisabled` with a `check` in the page's colour, popping
+/// from 0.6.
 class TaskCheck extends StatelessWidget {
-  const TaskCheck({super.key, required this.done, this.onTap});
+  const TaskCheck({
+    super.key,
+    required this.done,
+    this.onTap,
+    this.size = DelveNotes.taskCheck,
+  });
 
   final bool done;
   final VoidCallback? onTap;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -480,8 +515,8 @@ class TaskCheck extends StatelessWidget {
           Transform.scale(scale: scale, child: child),
       child: Container(
         key: Key(done ? 'note.check.done' : 'note.check'),
-        width: DelveNotes.taskCheck,
-        height: DelveNotes.taskCheck,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: done ? d.textDisabled : null,
@@ -496,7 +531,7 @@ class TaskCheck extends StatelessWidget {
             ? Center(
                 child: SymbolIcon(
                   DelveIcons.check,
-                  size: 18,
+                  size: size * 18 / DelveNotes.taskCheck,
                   color: cs.surface,
                 ),
               )
@@ -523,7 +558,9 @@ class TaskCheck extends StatelessWidget {
 /// The card's frame (N1): a 1 dp outline, no fill (the page shows), radius
 /// 12 – the [ContainerSource] its note grows out of. Selected:
 /// `accent-container` fill and outline, an 18 dp check box at the top right
-/// (the pin hides); dimmed (the Trash): `outline-variant`.
+/// (the pin hides); dimmed (the Trash): `outline-variant`. J7a: [open] – the
+/// note open in the desktop's content – `accent-container` too, without the
+/// box; [dense] – the desktop's list – a step up under the pointer.
 class NoteCardShell extends StatelessWidget {
   const NoteCardShell({
     super.key,
@@ -536,6 +573,8 @@ class NoteCardShell extends StatelessWidget {
     this.dimmed = false,
     this.inner = false,
     this.source = true,
+    this.dense = false,
+    this.open = false,
   });
 
   final NoteRow note;
@@ -555,12 +594,18 @@ class NoteCardShell extends StatelessWidget {
   /// reachable; otherwise the card is one button.
   final bool inner;
 
+  /// The desktop's list pane: hover is a step up (the Workbench's rows).
+  final bool dense;
+
+  /// The note open in the desktop's content.
+  final bool open;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cs = context.colors;
     final d = context.delve;
-    final on = selected ?? false;
+    final on = (selected ?? false) || (open && selected == null);
     final outline = on
         ? cs.primaryContainer
         : (dimmed ? cs.outlineVariant : cs.outline);
@@ -607,7 +652,9 @@ class NoteCardShell extends StatelessWidget {
             customBorder: shape,
             splashFactory: NoSplash.splashFactory,
             overlayColor: WidgetStateProperty.resolveWith(
-              (s) => s.contains(WidgetState.pressed)
+              (s) =>
+                  s.contains(WidgetState.pressed) ||
+                      (dense && !on && s.contains(WidgetState.hovered))
                   ? cs.surfaceContainer
                   : Colors.transparent,
             ),
@@ -679,11 +726,15 @@ class _ItemRow extends StatelessWidget {
     required this.slot,
     required this.text,
     this.pinClear = false,
+    this.dense = false,
   });
 
   final String slot;
   final TextSpan text;
   final bool pinClear;
+
+  /// The desktop's list (J7a): a 14 dp box in the 18 dp line, two lines.
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -697,12 +748,12 @@ class _ItemRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              // the box in the middle of the first 20 dp line
+              // the box in the middle of the first 20 dp line (18 dense)
               padding: const EdgeInsets.only(top: 2),
               child: Container(
                 key: const Key('note.box'),
-                width: DelveNotes.cardBox,
-                height: DelveNotes.cardBox,
+                width: dense ? DelveNotes.deskCardBox : DelveNotes.cardBox,
+                height: dense ? DelveNotes.deskCardBox : DelveNotes.cardBox,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(DelveNotes.cardBoxRadius),
                   border: Border.all(
@@ -716,7 +767,7 @@ class _ItemRow extends StatelessWidget {
             Expanded(
               child: Text.rich(
                 text,
-                maxLines: 3,
+                maxLines: dense ? 2 : 3,
                 overflow: TextOverflow.ellipsis,
               ),
             ),

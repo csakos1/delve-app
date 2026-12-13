@@ -1024,6 +1024,19 @@ switch, Run now, Edit, the prompt, where it posts, thinking, the last run; Delet
 desktop dialog) and its runs in the Runs inspector (`GET /schedules/{id}/runs`, backend API 22;
 an older server and the brief show only the last run). The editor replaces the page in the
 content: Ctrl+S saves, Esc cancels, both lead back to the page.
+Notes is a list area too (J7a, `notes_area.dart`; Components → Notes → “Desktop (Workbench)”,
+38-27): a rail item after the Dashboard, in its group, without a digit (in the palette too –
+the notes are this device's own, the server or not). The list column: the header “Notes” with
+`add` (a new note in the chip's folder; in a Checklist folder the quick-add row) and ⋯
+(Folders, Trash), the 36 px search (Ctrl+F; Esc clears it) and the folder chips (28, wrapping)
+staying put, then Pinned / Others with the cards in one column, 12 from the sides, at most four
+lines of text at 13 / 18 – the open note's card `accent-container`; a Checklist folder's tasks
+tick and go to Done as on the phone. J / K step through the notes, Ctrl+R syncs. The content:
+the open note's editor in the 720 reading column under a 48 px header – the folder pill at the
+left, “Edited 16:48 · synced” (or “not synced yet” while something of it waits for the
+upload), pin and ⋯ at the right; no keyboard bar. New note, Folders and Trash open in the
+content over the placeholder (their back leads to it); a new note's page stays on
+`/more/notes/new` and tells the list which note it made.
 Settings has its sections in the list column and one section in the content
 (`settings_area.dart`; the Connection log, Terminal and General chat pages open there too).
 Settings → Desktop tools adds, in the desktop layout, Remember pane widths, Open the inspector

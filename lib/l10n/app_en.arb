@@ -4462,6 +4462,8 @@
   "desktopNewsEmptySub": "Pick one from the list",
   "desktopWatchesEmpty": "No watch open",
   "desktopWatchesEmptySub": "Pick one from the list",
+  "desktopNotesEmpty": "No note open",
+  "desktopNotesEmptySub": "Pick one from the list, or start one with +",
   "desktopWatchNext": "next {when}",
   "@desktopWatchNext": {
     "placeholders": {
@@ -6081,6 +6083,22 @@
   "notesBodyHint": "Note",
   "notesEdited": "Edited {time}",
   "@notesEdited": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notesEditedSynced": "Edited {time} · synced",
+  "@notesEditedSynced": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notesEditedLocal": "Edited {time} · not synced yet",
+  "@notesEditedLocal": {
     "placeholders": {
       "time": {
         "type": "String"
