@@ -235,6 +235,11 @@ abstract final class DelveAssistant {
   /// The pill under the finger: lifted, ink.
   static const double folderHot = 1.08;
 
+  /// N1152: a saved text flies into its pill – to [flyTo] of its size,
+  /// fading – over [flyIn]; then the pills go back and the card comes.
+  static const Duration flyIn = Duration(milliseconds: 180);
+  static const double flyTo = 0.6;
+
   /// The saved card: a row of its own above the chips (or the pill),
   /// [gap] apart, as wide as the pill (J6b, Ákos 12-13), for [savedFor];
   /// it rises [savedRise] as it fades in, its row opening over [savedIn].

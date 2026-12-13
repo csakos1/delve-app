@@ -72,7 +72,9 @@ class AssistHold {
     required this.cancel,
   });
 
-  final void Function(Rect disc, Rect pill) start;
+  /// [text]: where the field's text stands (a saved text flies from there
+  /// into its pill – N1152).
+  final void Function(Rect disc, Rect pill, Rect text) start;
   final ValueChanged<Offset> move;
   final ValueChanged<Offset> end;
   final VoidCallback cancel;
@@ -291,6 +293,7 @@ class _AssistPillState extends State<AssistPill> {
                       onPressed: widget.onAction,
                       hold: widget.hold,
                       pill: _rect,
+                      text: _textRect,
                       noting: widget.noting,
                       shakes: widget.shakes,
                     ),
@@ -306,6 +309,15 @@ class _AssistPillState extends State<AssistPill> {
   /// The pill on the screen (where a hold's pills stand above).
   Rect _rect() {
     final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return Rect.zero;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// The field (with its padding) on the screen; empty when it is not
+  /// shown.
+  final _fieldBox = GlobalKey();
+  Rect _textRect() {
+    final box = _fieldBox.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return Rect.zero;
     return box.localToGlobal(Offset.zero) & box.size;
   }
@@ -327,34 +339,40 @@ class _AssistPillState extends State<AssistPill> {
         ),
         const SizedBox(width: DelveTokens.space1),
         Expanded(
-          child: TextField(
-            key: const Key('assist.field'),
-            controller: widget.controller,
-            focusNode: widget.focus,
-            enabled: widget.enabled,
-            minLines: 1,
-            maxLines: 5,
-            keyboardType: TextInputType.multiline,
-            textCapitalization: TextCapitalization.sentences,
-            cursorColor: d.signal,
-            cursorWidth: 2,
-            style: context.text.bodyLarge!.copyWith(fontSize: 16, height: 1.5),
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              filled: false,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 6,
-                vertical: 12,
-              ),
-              hintText: widget.hint,
-              hintStyle: context.text.bodyLarge!.copyWith(
+          child: KeyedSubtree(
+            key: _fieldBox,
+            child: TextField(
+              key: const Key('assist.field'),
+              controller: widget.controller,
+              focusNode: widget.focus,
+              enabled: widget.enabled,
+              minLines: 1,
+              maxLines: 5,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+              cursorColor: d.signal,
+              cursorWidth: 2,
+              style: context.text.bodyLarge!.copyWith(
                 fontSize: 16,
                 height: 1.5,
-                color: d.textMuted,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 12,
+                ),
+                hintText: widget.hint,
+                hintStyle: context.text.bodyLarge!.copyWith(
+                  fontSize: 16,
+                  height: 1.5,
+                  color: d.textMuted,
+                ),
               ),
             ),
           ),
@@ -615,6 +633,7 @@ class _ActionDisc extends StatefulWidget {
     required this.onPressed,
     this.hold,
     required this.pill,
+    required this.text,
     this.noting = false,
     this.shakes = 0,
   });
@@ -624,6 +643,7 @@ class _ActionDisc extends StatefulWidget {
   final VoidCallback? onPressed;
   final AssistHold? hold;
   final ValueGetter<Rect> pill;
+  final ValueGetter<Rect> text;
   final bool noting;
   final int shakes;
 
@@ -749,7 +769,7 @@ class _ActionDiscState extends State<_ActionDisc>
     final disc = box is RenderBox && box.hasSize
         ? box.localToGlobal(Offset.zero) & box.size
         : Rect.zero;
-    hold.start(disc, widget.pill());
+    hold.start(disc, widget.pill(), widget.text());
   }
 
   void _moved(LongPressMoveUpdateDetails d) {

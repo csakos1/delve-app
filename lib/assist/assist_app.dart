@@ -247,6 +247,15 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   Rect? _holdDisc;
   Rect? _holdPill;
 
+  /// Where the field's text stood at the hold (the screen): a saved text
+  /// flies from there into its pill (N1152).
+  Rect? _holdText;
+
+  /// Let go on pill [_landing]: the pills stay out, it lit, until the text
+  /// has flown into it ([_flight]); then they go back and the card comes.
+  int? _landing;
+  _NoteFlight? _flight;
+
   /// The pill under the finger.
   int? _hot;
   final _pills = GlobalKey<AssistFolderPillsState>();
@@ -639,6 +648,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       _offlineHint = false;
       _holding = false;
       _hot = null;
+      _landing = null;
+      _flight = null;
     });
     _startOpening();
     unawaited(_loadScreen());
@@ -926,13 +937,14 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   );
 
   /// The hold fired: the pills come out over the pill.
-  void _holdStart(Rect disc, Rect pill) {
-    if (!mounted || _closing) return;
+  void _holdStart(Rect disc, Rect pill, Rect text) {
+    if (!mounted || _closing || _landing != null) return;
     _finishOpening();
     setState(() {
       _holding = true;
       _holdDisc = disc;
       _holdPill = pill;
+      _holdText = text;
       _hot = null;
     });
   }
@@ -940,7 +952,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   /// The finger on a pill: it lifts, `segment` (the DS's tick, as the
   /// Notes' ticks).
   void _holdMove(Offset at) {
-    if (!_holding) return;
+    if (!_holding || _landing != null) return;
     final hot = _pills.currentState?.pillAt(at);
     if (hot == _hot) return;
     if (hot != null) context.haptic(HapticRecipe.segment);
@@ -948,44 +960,64 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   }
 
   /// Let go on a pill: saved there; on the disc: in the default folder
-  /// (N1105); anywhere else: cancelled – the pills fall back, the text
-  /// stays (`hapticCancel`).
+  /// (N1105) – its pill nearest the disc; anywhere else: cancelled – the
+  /// pills fall back, the text stays (`hapticCancel`).
   void _holdEnd(Offset at) {
-    if (!_holding) return;
+    if (!_holding || _landing != null) return;
     final hot = _pills.currentState?.pillAt(at);
     final onDisc = _holdDisc?.inflate(8).contains(at) ?? false;
+    final int? into;
+    if (hot != null && hot < _folders.length) {
+      into = hot;
+    } else if (onDisc) {
+      into = 0;
+    } else {
+      into = null;
+    }
+    if (into == null) {
+      setState(() {
+        _holding = false;
+        _hot = null;
+      });
+      context.hapticCancel();
+      return;
+    }
+    // N1152: the pills stay out, the one lit, until the text is in it
+    setState(() {
+      _landing = into;
+      _hot = into;
+    });
+    unawaited(_saveNote(_folders[into], into));
+  }
+
+  void _holdCancel() {
+    if (!mounted || !_holding || _landing != null) return;
     setState(() {
       _holding = false;
       _hot = null;
     });
-    final FolderPill? folder;
-    if (hot != null && hot < _folders.length) {
-      folder = _folders[hot];
-    } else if (onDisc) {
-      folder = _folders.first;
-    } else {
-      folder = null;
-    }
-    if (folder == null) {
-      context.hapticCancel();
-      return;
-    }
-    unawaited(_saveNote(folder));
   }
 
-  void _holdCancel() {
-    if (!mounted || !_holding) return;
+  /// The pills go back into the disc (a save done, or failed).
+  void _endLanding() {
+    if (!mounted) return;
     setState(() {
       _holding = false;
       _hot = null;
+      _landing = null;
     });
   }
 
   /// The text into the mailbox as a note of [folder] (a task in a checklist
-  /// folder): `confirm`, the field empties, the card for 4 s.
-  Future<void> _saveNote(FolderPill folder) async {
+  /// folder): `confirm`, the field empties; the text flies into pill [pill]
+  /// (N1152, DS 38 (e): smaller, fading, 180 ms), then the pills go back and
+  /// the card comes for 4 s.
+  Future<void> _saveNote(FolderPill folder, int pill) async {
     final text = _text.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      _endLanding();
+      return;
+    }
     final note = assistNote(
       text,
       folder,
@@ -996,6 +1028,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       await ref.read(notesMailboxProvider).put(note);
     } on Object {
       if (!mounted) return;
+      _endLanding();
       context.haptic(HapticRecipe.reject);
       _say(
         AppLocalizations.of(context).assistNoteFailed,
@@ -1008,9 +1041,32 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     // an earlier note's Undo is over
     _flushSaved();
     _fromVoice = false;
+    final saved = _SavedNote(note, folder.name, text);
+    final from = _holdText;
+    final to = _pills.currentState?.landingOf(pill);
     _text.clear();
+    if (_reduced || from == null || from.isEmpty || to == null) {
+      _endLanding();
+      _showSaved(saved);
+      return;
+    }
+    setState(() => _flight = _NoteFlight(text, from, to, saved));
+  }
+
+  /// The text is in its pill: the pills go back, the card comes.
+  void _flown() {
+    final flight = _flight;
+    if (flight == null || !mounted) return;
+    setState(() => _flight = null);
+    _endLanding();
+    _showSaved(flight.saved);
+  }
+
+  void _showSaved(_SavedNote saved) {
+    if (!mounted) return;
+    _savedTimer?.cancel();
     _savedTimer = Timer(DelveAssistant.savedFor, _flushSaved);
-    setState(() => _saved = _SavedNote(note, folder.name, text));
+    setState(() => _saved = saved);
   }
 
   /// The saved note's Undo is over (its time, the surface closing, a new
@@ -1912,6 +1968,16 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             child: surface,
           ),
         ),
+        // N1152: a saved text on its way into its pill (under the pills)
+        if (_flight case final flight?)
+          AssistTextFlight(
+            key: const Key('assist.flight'),
+            text: flight.text,
+            from: flight.from,
+            to: flight.to,
+            style: context.text.bodyLarge!.copyWith(fontSize: 16, height: 1.5),
+            onDone: _flown,
+          ),
         // J6: the folders' pills while Send is held (and on their way back)
         if ((_holdDisc, _holdPill) case (final disc?, final at?))
           Positioned.fill(
@@ -2172,6 +2238,17 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       },
     );
   }
+}
+
+/// A saved text on its way into its pill (N1152): from where it stood in
+/// the field to the pill's middle; the card after it.
+class _NoteFlight {
+  const _NoteFlight(this.text, this.from, this.to, this.saved);
+
+  final String text;
+  final Rect from;
+  final Offset to;
+  final _SavedNote saved;
 }
 
 /// The note just saved (J6): what its card says, and the text it was (an

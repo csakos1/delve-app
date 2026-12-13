@@ -277,6 +277,19 @@ class AssistFolderPillsState extends State<AssistFolderPills>
     return sim.isDone(s) ? 0 : sim.x(s).clamp(0.0, 2.0);
   }
 
+  /// Where a text lands in pill [i] (N1152): its middle as it stands lit
+  /// (lifted about its right end); null when it is not laid out.
+  Offset? landingOf(int i) {
+    if (i < 0 || i >= _keys.length) return null;
+    final box = _keys[i].currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    final r = box.localToGlobal(Offset.zero) & box.size;
+    return Offset(
+      r.right - r.width * DelveAssistant.folderHot / 2,
+      r.center.dy,
+    );
+  }
+
   /// The pill at [global] (its place, a little around it), or null.
   int? pillAt(Offset global) {
     for (var i = 0; i < widget.folders.length && i < _keys.length; i++) {
@@ -504,6 +517,89 @@ class _FolderPillFaceState extends State<_FolderPillFace>
           ),
         );
       },
+    );
+  }
+}
+
+/// A saved text on its way into its pill (N1152, DS 38 (e)): from where it
+/// stood in the field ([from], the field with its padding) its middle goes
+/// to [to], shrinking to [DelveAssistant.flyTo] and fading over the last
+/// 60 %, in [DelveAssistant.flyIn]; then [onDone]. Takes no touch.
+class AssistTextFlight extends StatefulWidget {
+  const AssistTextFlight({
+    super.key,
+    required this.text,
+    required this.from,
+    required this.to,
+    required this.style,
+    required this.onDone,
+  });
+
+  final String text;
+  final Rect from;
+  final Offset to;
+  final TextStyle style;
+  final VoidCallback onDone;
+
+  @override
+  State<AssistTextFlight> createState() => _AssistTextFlightState();
+}
+
+class _AssistTextFlightState extends State<AssistTextFlight>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _run;
+
+  @override
+  void initState() {
+    super.initState();
+    _run = AnimationController(vsync: this, duration: DelveAssistant.flyIn)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed) widget.onDone();
+      })
+      ..forward();
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final from = widget.from;
+    return Positioned(
+      left: from.left,
+      top: from.top,
+      width: from.width,
+      child: IgnorePointer(
+        child: AnimatedBuilder(
+          animation: _run,
+          builder: (context, child) {
+            final t = Curves.easeInOutCubic.transform(_run.value);
+            return Opacity(
+              opacity: 1 - const Interval(0.4, 1).transform(_run.value),
+              child: Transform.translate(
+                offset: (widget.to - from.center) * t,
+                child: Transform.scale(
+                  scale: lerpDouble(1, DelveAssistant.flyTo, t)!,
+                  child: child,
+                ),
+              ),
+            );
+          },
+          // as the field lays it out (its padding, its style)
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            child: Text(
+              widget.text,
+              style: widget.style,
+              maxLines: 5,
+              overflow: TextOverflow.clip,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

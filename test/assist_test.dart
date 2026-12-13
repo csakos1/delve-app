@@ -2165,6 +2165,38 @@ void main() {
         expect(find.byKey(const Key('assist.saved')), findsNothing);
       });
 
+      // N1152 (DS 38 (e))
+      testWidgets('the text flies into its pill: smaller, fading, the field '
+          'already empty and the pill still lit; then the pills go back and '
+          'the card comes', (t) async {
+        final env = await open(t, folders: snapshot);
+        final g = await hold(t, env, 'tej, vaj');
+        final l = t.getRect(folder(lola));
+        final from = t.getRect(find.text('tej, vaj'));
+        await g.moveTo(l.center);
+        await t.pump();
+        await g.up();
+        await t.pump();
+        await t.pump();
+        expect(find.byKey(const Key('assist.flight')), findsOneWidget);
+        expect(text(t), isEmpty);
+        await t.pump(DelveAssistant.flyIn ~/ 2);
+        // half way: between the field and Lola, smaller; the pills still out
+        final mid = t.getRect(find.text('tej, vaj'));
+        expect(mid.center.dy, lessThan(from.center.dy));
+        expect(mid.center.dy, greaterThan(l.center.dy));
+        expect(mid.height, lessThan(from.height));
+        expect(folder(lola), findsOneWidget);
+        expect(find.byKey(const Key('assist.saved')), findsNothing);
+        expect(env.notesMailbox.notes.values.single.folderId, lola);
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.flight')), findsNothing);
+        expect(find.text('tej, vaj'), findsNothing);
+        expect(folder(lola), findsNothing);
+        expect(find.text('Saved to Lola'), findsOneWidget);
+        expect(find.byKey(const Key('assist.action.mic')), findsOneWidget);
+      });
+
       // J6b (Ákos 12-13): over the chips it covered the Screen chip
       testWidgets('with the Screen chip there, the card stands in a row of '
           'its own above the chips; the chips and the pill stay', (t) async {
