@@ -510,8 +510,9 @@ class _FolderPillFaceState extends State<_FolderPillFace>
 
 /// The saved card (DS 38 (e)): 48 high, radius 16, `surface-3`,
 /// `elevation-1`: `check_circle` 18 `ok` · “Saved to Lola” · Open · Undo
-/// (text buttons, `signal`). It rises [DelveAssistant.savedRise] as it fades
-/// in.
+/// (text buttons, `signal`, at its right end). It rises
+/// [DelveAssistant.savedRise] as it fades in. J6b: as wide as the pill, in
+/// a row of its own above the chips (Ákos 12-13).
 class AssistSavedCard extends StatelessWidget {
   const AssistSavedCard({
     super.key,
@@ -552,11 +553,10 @@ class AssistSavedCard extends StatelessWidget {
         ],
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           SymbolIcon(DelveIcons.ok, size: 18, color: d.okFg, filled: true),
           const SizedBox(width: DelveTokens.space2),
-          Flexible(
+          Expanded(
             child: Text(
               l.assistNoteSaved(folder),
               maxLines: 1,

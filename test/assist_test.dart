@@ -2151,15 +2151,51 @@ void main() {
         expect(find.byKey(const Key('assist.action.mic')), findsOneWidget);
         expect(folder(lola), findsNothing);
         expect(find.text('Saved to Lola'), findsOneWidget);
-        // the card 10 above the pill, at its right
+        // the card in a row of its own, 10 above the pill, as wide as it
+        // (J6b); the pill stays
         final card = t.getRect(find.byKey(const Key('assist.saved')));
-        expect(card.bottom, closeTo(pill.top - DelveAssistant.savedGap, 1));
+        expect(card.bottom, closeTo(pill.top - DelveAssistant.gap, 1));
+        expect(card.left, closeTo(pill.left, 1));
         expect(card.right, closeTo(pill.right, 1));
+        expect(t.getRect(pillBody()), pill);
         await t.tap(find.byKey(const Key('assist.saved.undo')));
         await t.pumpAndSettle();
         expect(env.notesMailbox.notes, isEmpty);
         expect(text(t), 'tej, vaj');
         expect(find.byKey(const Key('assist.saved')), findsNothing);
+      });
+
+      // J6b (Ákos 12-13): over the chips it covered the Screen chip
+      testWidgets('with the Screen chip there, the card stands in a row of '
+          'its own above the chips; the chips and the pill stay', (t) async {
+        window.nextScreen = AssistScreen(
+          state: 'ok',
+          package: 'org.mozilla.firefox',
+          app: 'Firefox',
+          text: 'ASUS Dual RTX 3060 12 GB',
+          jpeg: png,
+        );
+        final env = await open(t, folders: snapshot);
+        Finder chip() => find.byKey(const Key('assist.screen'));
+        expect(chip(), findsOneWidget);
+        final at = t.getRect(chip());
+        final pill = t.getRect(pillBody());
+        final g = await hold(t, env, 'kenyér');
+        await g.up();
+        await t.pumpAndSettle();
+        final card = t.getRect(find.byKey(const Key('assist.saved')));
+        expect(card.bottom, closeTo(at.top - DelveAssistant.gap, 1));
+        expect(card.left, closeTo(pill.left, 1));
+        expect(card.right, closeTo(pill.right, 1));
+        expect(card.overlaps(at), isFalse);
+        expect(t.getRect(chip()), at);
+        expect(t.getRect(pillBody()), pill);
+        // its time over: the row closes, nothing else moved
+        await t.pump(DelveAssistant.savedFor);
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.saved')), findsNothing);
+        expect(t.getRect(chip()), at);
+        expect(t.getRect(pillBody()), pill);
       });
 
       testWidgets('let go on the disc: the default folder; in a checklist '

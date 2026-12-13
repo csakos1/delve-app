@@ -666,7 +666,7 @@ reached over Tailscale only.
   folder; anywhere else: cancelled (the pills fall back, the text stays). In a checklist
   folder the text is a task (its first line the title). Saved, the note goes to the
   mailbox (`notes-inbox/<id>.json`, which the main app takes in) – `confirm`, the field
-  empties, and a card 10 above the pill says “Saved to …” with **Open** (the app opens
+  empties, and a card in a row of its own above the chips (J6b: as wide as the pill) says “Saved to …” with **Open** (the app opens
   the note's page; it takes the mailbox in first) and **Undo** (the text back in the
   field) for 4 s; once that has passed (or the surface closes), with the socket up, the
   server gets it too (`POST /api/v1/notes`) and the mailbox file says so. With no

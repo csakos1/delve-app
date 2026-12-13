@@ -1820,6 +1820,29 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             Opacity(opacity: (chips * fadeOut).clamp(0.0, 1.0), child: note),
             const SizedBox(height: DelveAssistant.gap),
           ],
+          // J6b (Ákos 12-13): the saved card in a row of its own above the
+          // chips – over them it covered the Screen chip; the chips and the
+          // pill stay, an open answer card slides up while it stands
+          AnimatedSize(
+            duration: _reduced ? Duration.zero : DelveAssistant.savedIn,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: switch (_saved) {
+              null => const SizedBox.shrink(),
+              final saved => Padding(
+                padding: const EdgeInsets.only(bottom: DelveAssistant.gap),
+                child: Opacity(
+                  opacity: fadeOut.clamp(0.0, 1.0),
+                  child: AssistSavedCard(
+                    key: ValueKey('assist.saved.${saved.note.id}'),
+                    folder: saved.folder,
+                    onOpen: _openSaved,
+                    onUndo: () => unawaited(_undoSaved()),
+                  ),
+                ),
+              ),
+            },
+          ),
           if (chipRow != null) ...[
             Opacity(opacity: (chips * fadeOut).clamp(0.0, 1.0), child: chipRow),
             const SizedBox(height: DelveAssistant.gap),
@@ -1889,30 +1912,6 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             child: surface,
           ),
         ),
-        // J6: the saved card, 10 above the (one-line) pill, right-aligned
-        if (_saved case final saved?)
-          Positioned(
-            right: DelveAssistant.sideMargin,
-            left: DelveAssistant.sideMargin,
-            bottom:
-                bottom +
-                DelveAssistant.sideMargin +
-                DelveAssistant.pillHeight +
-                DelveAssistant.savedGap -
-                _drag.value,
-            child: Align(
-              alignment: Alignment.bottomRight,
-              child: Opacity(
-                opacity: fadeOut.clamp(0.0, 1.0),
-                child: AssistSavedCard(
-                  key: ValueKey('assist.saved.${saved.note.id}'),
-                  folder: saved.folder,
-                  onOpen: _openSaved,
-                  onUndo: () => unawaited(_undoSaved()),
-                ),
-              ),
-            ),
-          ),
         // J6: the folders' pills while Send is held (and on their way back)
         if ((_holdDisc, _holdPill) case (final disc?, final at?))
           Positioned.fill(

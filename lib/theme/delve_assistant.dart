@@ -235,11 +235,11 @@ abstract final class DelveAssistant {
   /// The pill under the finger: lifted, ink.
   static const double folderHot = 1.08;
 
-  /// The saved card: [savedGap] above the pill, right-aligned, for
-  /// [savedFor]; it rises [savedRise] as it fades in.
+  /// The saved card: a row of its own above the chips (or the pill),
+  /// [gap] apart, as wide as the pill (J6b, Ákos 12-13), for [savedFor];
+  /// it rises [savedRise] as it fades in, its row opening over [savedIn].
   static const double savedHeight = 48;
   static const double savedRadius = 16;
-  static const double savedGap = 10;
   static const double savedRise = 10;
   static const Duration savedFor = Duration(seconds: 4);
   static const Duration savedIn = Duration(milliseconds: 180);
