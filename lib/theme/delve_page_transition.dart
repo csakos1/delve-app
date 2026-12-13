@@ -624,6 +624,9 @@ class _DelveBackTransitionState extends State<DelveBackTransition>
                 // H5a-7: not in the push's first frame (the heroes measure
                 // the page offstage; nothing of it is drawn)
                 title: !widget.route.offstage,
+                // N1141: going back into its source (a button, a released
+                // gesture) – a source that lands gives as the window closes
+                landing: leaving && container != null && !container.fades,
                 child: const FadeForwardsPageTransitionsBuilder()
                     .buildTransitions(
                       widget.route,

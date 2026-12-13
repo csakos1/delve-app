@@ -109,6 +109,16 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
     _id = widget.noteId;
     _folderId = widget.folderId;
     if (_id case final id?) {
+      // J5b-4: a note opened from its card is in the list already – shown
+      // from the first frame, so its title and text are there for the
+      // container's flight; the database follows it from then on
+      final listed = (ref.read(liveNotesProvider).value ?? const <NoteRow>[])
+          .where((n) => n.id == id && !n.purged)
+          .firstOrNull;
+      if (listed != null) {
+        _show(listed);
+        _loaded = true;
+      }
       unawaited(_load(id));
     } else {
       _loaded = true;
@@ -119,6 +129,15 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
   Future<void> _load(String id) async {
     final note = await _db.note(id);
     if (!mounted) return;
+    if (_note != null) {
+      // shown from the list: from here on it is followed as any change
+      if (note == null || note.purged) {
+        setState(() => _missing = true);
+      } else {
+        _watch = _db.watchNote(id).listen(_external);
+      }
+      return;
+    }
     setState(() {
       if (note == null || note.purged) {
         _missing = true;
@@ -406,26 +425,30 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
                   : l.notesConflictOriginal(conflict.by),
             ),
           ),
-        TextField(
-          key: const Key('noteEditor.title'),
-          controller: _title,
-          focusNode: _titleFocus,
-          maxLines: null,
-          maxLength: kNoteTitleMax,
-          textCapitalization: TextCapitalization.sentences,
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => _editor.currentState?.focusFirst(),
-          style: DelveNotes.editorTitle.copyWith(color: cs.onSurface),
-          decoration: InputDecoration(
-            hintText: l.notesTitleHint,
-            hintStyle: DelveNotes.editorTitle.copyWith(color: d.textDisabled),
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-            counterText: '',
+        // J5b-4: the card's title flies to it
+        ContainerText(
+          slot: kNoteTitleSlot,
+          child: TextField(
+            key: const Key('noteEditor.title'),
+            controller: _title,
+            focusNode: _titleFocus,
+            maxLines: null,
+            maxLength: kNoteTitleMax,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _editor.currentState?.focusFirst(),
+            style: DelveNotes.editorTitle.copyWith(color: cs.onSurface),
+            decoration: InputDecoration(
+              hintText: l.notesTitleHint,
+              hintStyle: DelveNotes.editorTitle.copyWith(color: d.textDisabled),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+              counterText: '',
+            ),
           ),
         ),
         const SizedBox(height: DelveNotes.paragraphGap / 2),

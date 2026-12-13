@@ -33,6 +33,18 @@ abstract final class NoteIcons {
 /// and goes back into it (into its new place when the list moved it).
 String noteSource(String id) => 'notes.card.$id';
 
+/// The [ContainerText] slots a note's card shares with its editor (J5b-4,
+/// DS 38 (a)): the title, the text, and the first open items in order.
+const String kNoteTitleSlot = 'note.title';
+const String kNoteTextSlot = 'note.text';
+String noteItemSlot(int i) => 'note.item.$i';
+
+/// A task's text, when it is the note's title: it flies to the editor's
+/// title (J5b-4).
+Widget _titled(NoteRow note, Widget text) => note.title.trim().isEmpty
+    ? text
+    : ContainerText(slot: kNoteTitleSlot, child: text);
+
 /// Who changed a note last when the agent did (J1: `last_by`).
 const String kNoteAgent = 'agent';
 
@@ -132,14 +144,18 @@ class NoteCard extends StatelessWidget {
             right: corner ? DelveNotes.pinClear : 0,
             bottom: DelveNotes.cardTitleBottom,
           ),
-          child: Text.rich(
-            markedSpan(
-              context,
-              title,
-              words,
-              style: DelveNotes.cardTitle.copyWith(color: ink),
+          // J5b-4: it flies to the editor's title
+          child: ContainerText(
+            slot: kNoteTitleSlot,
+            child: Text.rich(
+              markedSpan(
+                context,
+                title,
+                words,
+                style: DelveNotes.cardTitle.copyWith(color: ink),
+              ),
+              key: const Key('note.title'),
             ),
-            key: const Key('note.title'),
           ),
         ),
       );
@@ -158,16 +174,20 @@ class NoteCard extends StatelessWidget {
           padding: EdgeInsets.only(
             right: title.isEmpty && corner ? DelveNotes.pinClear : 0,
           ),
-          child: Text.rich(
-            markedSpan(
-              context,
-              from == null ? preview : '… $preview',
-              words,
-              style: textStyle,
+          // J5b-4: it flies to the editor's first text, in its lines
+          child: ContainerText(
+            slot: kNoteTextSlot,
+            child: Text.rich(
+              markedSpan(
+                context,
+                from == null ? preview : '… $preview',
+                words,
+                style: textStyle,
+              ),
+              key: const Key('note.preview'),
+              maxLines: DelveNotes.previewMaxLines,
+              overflow: TextOverflow.ellipsis,
             ),
-            key: const Key('note.preview'),
-            maxLines: DelveNotes.previewMaxLines,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
       );
@@ -190,6 +210,7 @@ class NoteCard extends StatelessWidget {
                     top: i == 0 ? 0 : DelveNotes.cardItemGap,
                   ),
                   child: _ItemRow(
+                    slot: noteItemSlot(i),
                     text: markedSpan(
                       context,
                       shown[i],
@@ -382,11 +403,14 @@ class NoteTaskCard extends StatelessWidget {
                         decorationColor: d.textDisabled,
                       ),
                     ),
-                    child: Text.rich(
-                      markedSpan(context, text, words, style: style),
-                      key: const Key('note.task'),
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
+                    child: _titled(
+                      note,
+                      Text.rich(
+                        markedSpan(context, text, words, style: style),
+                        key: const Key('note.task'),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                   if (all > 0)
@@ -637,10 +661,16 @@ class _SelectBox extends StatelessWidget {
 }
 
 /// An open item on a card: a 16 dp square box (radius 4, 1.5 dp
-/// `text-secondary`) and the text at 14 / 20.
+/// `text-secondary`) and the text at 14 / 20. J5b-4: it flies to the
+/// editor's item ([slot]), its box too.
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.text, this.pinClear = false});
+  const _ItemRow({
+    required this.slot,
+    required this.text,
+    this.pinClear = false,
+  });
 
+  final String slot;
   final TextSpan text;
   final bool pinClear;
 
@@ -649,34 +679,38 @@ class _ItemRow extends StatelessWidget {
     final cs = context.colors;
     return Padding(
       padding: EdgeInsets.only(right: pinClear ? DelveNotes.pinClear : 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            // the box in the middle of the first 20 dp line
-            padding: const EdgeInsets.only(top: 2),
-            child: Container(
-              key: const Key('note.box'),
-              width: DelveNotes.cardBox,
-              height: DelveNotes.cardBox,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(DelveNotes.cardBoxRadius),
-                border: Border.all(
-                  color: cs.onSurfaceVariant,
-                  width: DelveNotes.cardBoxStroke,
+      child: ContainerText(
+        slot: slot,
+        boxed: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              // the box in the middle of the first 20 dp line
+              padding: const EdgeInsets.only(top: 2),
+              child: Container(
+                key: const Key('note.box'),
+                width: DelveNotes.cardBox,
+                height: DelveNotes.cardBox,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(DelveNotes.cardBoxRadius),
+                  border: Border.all(
+                    color: cs.onSurfaceVariant,
+                    width: DelveNotes.cardBoxStroke,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: DelveTokens.space2),
-          Expanded(
-            child: Text.rich(
-              text,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+            const SizedBox(width: DelveTokens.space2),
+            Expanded(
+              child: Text.rich(
+                text,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -622,6 +622,20 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
       for (final b in _open)
         if (b.leaving) b,
     ];
+    // J5b-4: what this note's card shares with the page (DS 38 (a)) – its
+    // text (the first text that is not blank) and its first open items, in
+    // order; every other block has a slot of its own (nothing flies to it)
+    final slots = <int, String>{};
+    final text = _open
+        .where((b) => !b.item && b.text.trim().isNotEmpty)
+        .firstOrNull;
+    if (text != null) slots[text.id] = kNoteTextSlot;
+    var k = 0;
+    for (final b in _open) {
+      if (!b.item || b.leaving || k >= kNoteCardItems) continue;
+      slots[b.id] = noteItemSlot(k++);
+    }
+    String slotOf(_Block b) => slots[b.id] ?? 'note.block.${b.id}';
     final checked = <Widget>[
       for (final b in leaving.reversed)
         _Landing(key: ValueKey('noteEditor.landing.${b.id}'), block: b),
@@ -631,6 +645,7 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
         _ItemRow(
           key: ValueKey('noteEditor.block.${b.id}'),
           block: b,
+          slot: slotOf(b),
           hint: '',
           onCheck: () => _check(b),
         ),
@@ -709,6 +724,7 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
                     block: b,
                     child: _ItemRow(
                       block: b,
+                      slot: slotOf(b),
                       index: i,
                       handle: dragging,
                       hint: l.notesItemHint,
@@ -718,6 +734,7 @@ class NoteBlocksEditorState extends State<NoteBlocksEditor>
                 : _TextBlock(
                     key: ValueKey('noteEditor.block.${b.id}'),
                     block: b,
+                    slot: slotOf(b),
                     hint: only ? l.notesBodyHint : '',
                     autofocus: widget.autofocus && i == 0,
                   ),
@@ -743,11 +760,15 @@ class _TextBlock extends StatelessWidget {
   const _TextBlock({
     super.key,
     required this.block,
+    required this.slot,
     required this.hint,
     this.autofocus = false,
   });
 
   final _Block block;
+
+  /// Its [ContainerText] slot (J5b-4): the card's text flies to it.
+  final String slot;
   final String hint;
   final bool autofocus;
 
@@ -761,18 +782,21 @@ class _TextBlock extends StatelessWidget {
       ),
       child: KeyedSubtree(
         key: Key('noteEditor.text.${block.id}'),
-        child: TextField(
-          key: block.field,
-          controller: block.controller,
-          focusNode: block.focus,
-          autofocus: autofocus,
-          maxLines: null,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          style: DelveNotes.editorBody.copyWith(color: cs.onSurface),
-          decoration: _plain(
-            hint,
-            DelveNotes.editorBody.copyWith(color: d.textDisabled),
+        child: ContainerText(
+          slot: slot,
+          child: TextField(
+            key: block.field,
+            controller: block.controller,
+            focusNode: block.focus,
+            autofocus: autofocus,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            style: DelveNotes.editorBody.copyWith(color: cs.onSurface),
+            decoration: _plain(
+              hint,
+              DelveNotes.editorBody.copyWith(color: d.textDisabled),
+            ),
           ),
         ),
       ),
@@ -787,6 +811,7 @@ class _ItemRow extends StatelessWidget {
   const _ItemRow({
     super.key,
     required this.block,
+    required this.slot,
     required this.hint,
     required this.onCheck,
     this.index,
@@ -794,6 +819,10 @@ class _ItemRow extends StatelessWidget {
   });
 
   final _Block block;
+
+  /// Its [ContainerText] slot (J5b-4): a card's item flies to it, its box
+  /// too.
+  final String slot;
   final String hint;
   final VoidCallback onCheck;
 
@@ -834,57 +863,61 @@ class _ItemRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(
           vertical: DelveNotes.paragraphGap / 2,
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (handle && i != null) ...[
-              SymbolIcon(
-                DelveIcons.dragIndicator,
-                size: 18,
-                color: d.textDisabled,
-              ),
-              const SizedBox(width: DelveTokens.space1),
-            ],
-            box,
-            const SizedBox(width: DelveNotes.itemGap),
-            Expanded(
-              child: KeyedSubtree(
-                key: Key('noteEditor.item.${block.id}'),
-                // the strike draws over the field's text (DS 38 (d))
-                child: StrikeReveal(
-                  struck: on,
-                  line: ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: block.controller,
-                    builder: (context, v, _) => Padding(
-                      // the field keeps the caret's room at the end of a line
-                      padding: const EdgeInsets.only(right: _caretRoom),
-                      child: Text(
-                        v.text,
-                        style: style.copyWith(
-                          color: Colors.transparent,
-                          decoration: TextDecoration.lineThrough,
-                          decorationColor: d.textDisabled,
+        child: ContainerText(
+          slot: slot,
+          boxed: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (handle && i != null) ...[
+                SymbolIcon(
+                  DelveIcons.dragIndicator,
+                  size: 18,
+                  color: d.textDisabled,
+                ),
+                const SizedBox(width: DelveTokens.space1),
+              ],
+              box,
+              const SizedBox(width: DelveNotes.itemGap),
+              Expanded(
+                child: KeyedSubtree(
+                  key: Key('noteEditor.item.${block.id}'),
+                  // the strike draws over the field's text (DS 38 (d))
+                  child: StrikeReveal(
+                    struck: on,
+                    line: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: block.controller,
+                      builder: (context, v, _) => Padding(
+                        // the field keeps the caret's room at the end of a line
+                        padding: const EdgeInsets.only(right: _caretRoom),
+                        child: Text(
+                          v.text,
+                          style: style.copyWith(
+                            color: Colors.transparent,
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor: d.textDisabled,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  child: TextField(
-                    key: block.field,
-                    controller: block.controller,
-                    focusNode: block.focus,
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: style,
-                    decoration: _plain(
-                      hint,
-                      DelveNotes.editorBody.copyWith(color: d.textDisabled),
+                    child: TextField(
+                      key: block.field,
+                      controller: block.controller,
+                      focusNode: block.focus,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: style,
+                      decoration: _plain(
+                        hint,
+                        DelveNotes.editorBody.copyWith(color: d.textDisabled),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

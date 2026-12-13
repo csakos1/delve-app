@@ -496,6 +496,22 @@ reached over Tailscale only.
   the bottom bar's capsule) – it follows the finger during a swipe and swims for a tap
   too; the chip row scrolls to keep the chosen chip in view. Reduced motion: nothing
   follows the finger, the page and the fill change at once; the haptics stay.
+- A note out of its card (J5b-4, DS 38 (a)): the container (as a More tile's) and,
+  above it, the texts the card and the editor share fly between them – the title, the
+  text (into the editor's first text) and the first open items with their boxes
+  (`ContainerText` in `lib/theme/delve_container.dart`, by slot: `note.title`,
+  `note.text`, `note.item.N`). Each starts as the card's face with the card's line
+  breaks, grows to the editor's size, and over the last 30 % gives way to the editor's
+  face in its own lines; both sides hide meanwhile. The editor shows a note opened from
+  its card from the first frame (from the list; the database follows it). The new-note
+  button is gone by 30 % of the way. Back – by the button or the gesture – the texts
+  fly into the card (its new place if the list moved it). The card gives with the way
+  back, so the note closes into it at 0.96 of its size (the texts land there too), and
+  once the note has landed the card grows back on the bouncy spring
+  (`ContainerLanding`, N1141; no haptic).
+- The round ink buttons click (N1147): the bottom bar's companion (New chat, Upload) and
+  the Notes page's new-note button play `press` (click 0.6; tunable in Settings →
+  Haptics like every recipe).
 - The note editor (J5a, `NoteBlocksEditor`): the body as blocks – text and checklist
   items (`lib/notes/note_blocks.dart` reads and writes the Markdown subset: the open part
   in order, then the checked items). Enter in an item makes the next one, Enter in an

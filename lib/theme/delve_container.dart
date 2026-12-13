@@ -29,8 +29,11 @@ import 'delve_tokens.dart';
 /// [ContainerOrigins] (which source a tap opened a page from),
 /// [ContainerFrame] (the window, in [DelveBackTransition]'s one chain),
 /// [ContainerTitle] (the source's and the page's title: it flies between
-/// them, H5a-7) and [ContainerGlyph] (a source's icon: it grows with the
-/// window, H5a-8).
+/// them, H5a-7), [ContainerGlyph] (a source's icon: it grows with the
+/// window, H5a-8), [ContainerText] (a source's text that flies to the
+/// page's, with the source's own line breaks – a note's card, J5b-4) and
+/// [ContainerLanding] (a source that a page goes back into is already a
+/// little smaller when the window closes on it, then grows back – N1141).
 class ContainerSource extends SingleChildRenderObjectWidget {
   const ContainerSource({
     super.key,
@@ -71,6 +74,32 @@ class ContainerSource extends SingleChildRenderObjectWidget {
   /// The sources whose icon a page draws now as it grows (H5a-8): their own
   /// icons hide meanwhile.
   static final Map<String, int> _glides = {};
+
+  /// The sources' texts a page is flying now ([ContainerText], J5b-4), by
+  /// `id` + `\n` + slot, with how many pages fly each: they hide meanwhile.
+  static final Map<String, int> _textFlights = {};
+
+  /// The sources that give as a page goes back into them and grow back
+  /// when it has landed ([ContainerLanding], N1141), by id (the last one
+  /// attached wins).
+  static final Map<String, _ContainerLandingState> _landings = {};
+
+  static String _textKey(String id, String slot) => '$id\n$slot';
+
+  static void _flyText(String id, String slot, int by) {
+    final key = _textKey(id, slot);
+    final was = _textFlights[key] ?? 0;
+    final now = was + by;
+    if (now > 0) {
+      _textFlights[key] = now;
+    } else {
+      _textFlights.remove(key);
+    }
+    if ((was > 0) != (now > 0)) _shown[id]?._texts[slot]?.markNeedsPaint();
+  }
+
+  /// A page has just gone back into the source [id] (N1141).
+  static void _land(String id) => _landings[id]?._land();
 
   static void _fly(String id, int by) =>
       _count(_flights, id, by, (source) => source._title);
@@ -168,6 +197,9 @@ class _RenderSource extends RenderProxyBox {
 
   /// Its icon (H5a-8, a file's tile), if it has one.
   _RenderTitle? _glyph;
+
+  /// Its texts that fly to a page's ([ContainerText], J5b-4), by slot.
+  final Map<String, _RenderText> _texts = {};
 
   void _enter() {
     if (_enabled) ContainerSource._shown[_id] = this;
@@ -402,7 +434,18 @@ class DelvePageRoute<T> extends PageRoute<T>
   @override
   void install() {
     super.install();
-    if (container) _byTrain[controller!] = this;
+    if (container) {
+      _byTrain[controller!] = this;
+      controller!.addStatusListener(_landed);
+    }
+  }
+
+  /// Gone back all the way into its source (not leaving as any page): the
+  /// source gives a little (N1141, [ContainerLanding]).
+  void _landed(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed || fades) return;
+    final id = target;
+    if (id != null) ContainerSource._land(id);
   }
 
   @override
@@ -451,6 +494,12 @@ class _Gentle extends Curve {
 /// ([ContainerGlyph], H5a-8) hides the same way, and it draws the icon in
 /// the window: it moves with the window's middle and grows to [glyphSize],
 /// giving way to the page's content as it comes in.
+///
+/// J5b-4 (DS 38 (a)): the texts the source and the page share
+/// ([ContainerText], by slot – a note's title, its text, its first items)
+/// hide on both, and it draws each on its way – the source's face with the
+/// source's line breaks, growing to the page's size; from 70 % it gives way
+/// to the page's face, in the page's lines; an item's box goes with it.
 class ContainerFrame extends SingleChildRenderObjectWidget {
   const ContainerFrame({
     super.key,
@@ -459,6 +508,7 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
     required this.page,
     this.dim = 0,
     this.title = true,
+    this.landing = false,
     super.child,
   });
 
@@ -467,6 +517,11 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
   final Color page;
   final double dim;
   final bool title;
+
+  /// It is going back into its source (N1141): a [ContainerLanding] source
+  /// gives with the way – at 0 it is [ContainerLanding.give] small, so the
+  /// window (and the flying texts) close on the smaller source.
+  final bool landing;
 
   /// How dark the screen behind goes at most (DS: brightness 0.7).
   static const double dimmed = 0.3;
@@ -482,6 +537,7 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
         page: page,
         dim: dim,
         title: title,
+        landing: landing,
       );
 
   @override
@@ -494,7 +550,8 @@ class ContainerFrame extends SingleChildRenderObjectWidget {
       ..source = source
       ..page = page
       ..dim = dim
-      ..title = title;
+      ..title = title
+      ..landing = landing;
   }
 }
 
@@ -507,11 +564,13 @@ class RenderContainerFrame extends RenderProxyBox {
     required Color page,
     required double dim,
     bool title = true,
+    bool landing = false,
   }) : _grown = grown,
        _source = source,
        _page = page,
        _dim = dim,
-       _flight = title;
+       _flight = title,
+       _landing = landing;
 
   double _grown;
   set grown(double value) {
@@ -521,6 +580,7 @@ class RenderContainerFrame extends RenderProxyBox {
     if (had != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
     markNeedsPaint();
     _updateFlight();
+    _updateLanding();
   }
 
   String? _source;
@@ -531,6 +591,29 @@ class RenderContainerFrame extends RenderProxyBox {
     if (had != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
     markNeedsPaint();
     _updateFlight();
+    _updateLanding();
+  }
+
+  bool _landing;
+  set landing(bool value) {
+    if (value == _landing) return;
+    _landing = value;
+    _updateLanding();
+  }
+
+  /// The source it closes into now, giving with the way (N1141).
+  String? _closingInto;
+
+  /// N1141: going back into a [ContainerLanding] source, the source gives
+  /// with the way ([_grown] → its size); otherwise it is let go.
+  void _updateLanding() {
+    final into = attached && _landing && _growing ? _source : null;
+    final was = _closingInto;
+    if (was != null && was != into) {
+      ContainerSource._landings[was]?._close(null);
+    }
+    _closingInto = into;
+    if (into != null) ContainerSource._landings[into]?._close(_grown);
   }
 
   bool _flight;
@@ -608,6 +691,20 @@ class RenderContainerFrame extends RenderProxyBox {
   String? _glided;
   _Face? _glyphFace;
 
+  // J5b-4: the page's texts by slot, the source whose texts fly now and
+  // which, and their faces
+  final Map<String, _RenderText> _texts = {};
+  String? _texted;
+  Set<String> _flyingTexts = const <String>{};
+  final Map<String, _TextFaces> _textFaces = {};
+
+  /// Where each flying text was last drawn (its top-left, local
+  /// coordinates) and how much of the page's face showed (J5b-4).
+  @visibleForTesting
+  final Map<String, Offset> debugTextAt = {};
+  @visibleForTesting
+  double debugTextFace = 0;
+
   /// Whether the title flies now: the page grows or goes back, it is not
   /// offstage, and both it and its source have a title.
   bool get _flies => _flown != null;
@@ -624,6 +721,43 @@ class RenderContainerFrame extends RenderProxyBox {
     final glides = moving && shown?._glyph != null;
     _setFlight(flies ? source : null);
     _setGlide(glides ? source : null);
+    final texts = <String>{
+      if (moving && shown != null)
+        for (final slot in _texts.keys)
+          if (shown._texts.containsKey(slot)) slot,
+    };
+    _setTexts(texts.isEmpty ? null : source, texts);
+  }
+
+  void _setTexts(String? to, Set<String> slots) {
+    final was = _texted;
+    final had = _flyingTexts;
+    if (to == was && slots.length == had.length && slots.containsAll(had)) {
+      return;
+    }
+    if (was != null) {
+      for (final slot in had) {
+        ContainerSource._flyText(was, slot, -1);
+      }
+    }
+    _texted = to;
+    _flyingTexts = to == null ? const <String>{} : slots;
+    if (to != null) {
+      for (final slot in slots) {
+        ContainerSource._flyText(to, slot, 1);
+      }
+    }
+    for (final slot in {...had, ...slots}) {
+      _texts[slot]?.markNeedsPaint();
+    }
+    for (final slot in [..._textFaces.keys]) {
+      if (!_flyingTexts.contains(slot)) _textFaces.remove(slot)?.dispose();
+    }
+    if (_flyingTexts.isEmpty) {
+      debugTextAt.clear();
+      debugTextFace = 0;
+    }
+    if (attached) markNeedsPaint();
   }
 
   void _setFlight(String? to) {
@@ -673,12 +807,14 @@ class RenderContainerFrame extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _updateFlight();
+    _updateLanding();
   }
 
   @override
   void detach() {
     super.detach();
     _updateFlight();
+    _updateLanding();
   }
 
   /// The source's rectangle in this page's coordinates (with whatever
@@ -789,6 +925,103 @@ class RenderContainerFrame extends RenderProxyBox {
       oldLayer: _clip.layer,
     );
     if (_flies) _paintTitle(context, offset);
+    if (_flyingTexts.isNotEmpty) _paintTexts(context.canvas, offset);
+  }
+
+  /// The shared texts on their way (J5b-4, DS 38 (a)): each from where it
+  /// is in the source to where it is in the page, with the spring – the
+  /// source's face (its own line breaks) growing to the page's size, then,
+  /// over the last 30 %, giving way to the page's face (the page's lines);
+  /// an item's box between its two boxes. Above everything, as the title.
+  void _paintTexts(Canvas canvas, Offset offset) {
+    final shown = ContainerSource._shown[_texted];
+    final into = Matrix4.tryInvert(getTransformTo(null));
+    if (shown == null || into == null) return;
+    final t = _grown;
+    final c = t.clamp(0.0, 1.0);
+    final face = ((c - 0.7) / 0.3).clamp(0.0, 1.0);
+    debugTextFace = face;
+    Rect? fromRect(RenderBox? box) {
+      if (box == null || !box.attached || !box.hasSize) return null;
+      return MatrixUtils.transformRect(
+        into,
+        MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        ),
+      );
+    }
+
+    Rect? toRect(RenderBox? box) {
+      if (box == null || !box.attached || !box.hasSize) return null;
+      return MatrixUtils.transformRect(
+        box.getTransformTo(this),
+        Offset.zero & box.size,
+      );
+    }
+
+    for (final slot in _flyingTexts) {
+      final from = shown._texts[slot];
+      final to = _texts[slot];
+      if (from == null || to == null) continue;
+      // an item's box
+      final boxA = fromRect(from.mark);
+      final boxZ = toRect(to.mark);
+      final decoration = from.decoration;
+      if (boxA != null && boxZ != null && decoration != null) {
+        _paintMark(canvas, offset, decoration, boxA, boxZ, t, c);
+      }
+      final a = from.text;
+      final z = to.text;
+      final ra = fromRect(a);
+      final rz = toRect(z);
+      if (a == null || z == null || ra == null || rz == null) continue;
+      if (a.size.height <= 0 || z.size.height <= 0) continue;
+      final faces = _textFaces.putIfAbsent(slot, _TextFaces.new);
+      final fa = faces.from = _Face.of(a, faces.from);
+      final fz = faces.to = _Face.of(z, faces.to);
+      final k = _Face.ratio(fa, fz);
+      // each face's own size where it is (a page under a gesture's shrink,
+      // the page under going back)
+      final sa = ra.height / a.size.height;
+      final sz = rz.height / z.size.height;
+      final scale = lerpDouble(sa, k * sz, c)!;
+      final at = Offset.lerp(ra.topLeft, rz.topLeft, t)!;
+      fa.paint(canvas, offset + at, scale, 1 - face);
+      fz.paint(canvas, offset + at, scale / k, face);
+      debugTextAt[slot] = at;
+    }
+  }
+
+  /// An item's box on its way: from the source's box to the page's, in the
+  /// source's colours, its stroke and corners as they grow.
+  void _paintMark(
+    Canvas canvas,
+    Offset offset,
+    BoxDecoration decoration,
+    Rect a,
+    Rect z,
+    double t,
+    double c,
+  ) {
+    final rect = Rect.lerp(a, z, t)!.shift(offset);
+    final grow = a.width > 0 ? rect.width / a.width : 1.0;
+    final corners = decoration.borderRadius?.resolve(TextDirection.ltr);
+    final radius = (corners?.topLeft.x ?? 0) * grow;
+    final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final fill = decoration.color;
+    if (fill != null) canvas.drawRRect(shape, Paint()..color = fill);
+    final border = decoration.border;
+    if (border is Border && border.top.style != BorderStyle.none) {
+      final width = border.top.width * grow;
+      canvas.drawRRect(
+        shape.deflate(width / 2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = border.top.color,
+      );
+    }
   }
 
   /// The source's icon in the window (H5a-8, DS M6 · A, file → preview: the
@@ -876,7 +1109,23 @@ class RenderContainerFrame extends RenderProxyBox {
     _fade.layer = null;
     _forgetFaces();
     _forgetGlyph();
+    for (final f in _textFaces.values) {
+      f.dispose();
+    }
+    _textFaces.clear();
     super.dispose();
+  }
+}
+
+/// A flying text's two faces (J5b-4): the source's and the page's.
+class _TextFaces {
+  _Face? from;
+  _Face? to;
+
+  void dispose() {
+    from?.painter.dispose();
+    to?.painter.dispose();
+    from = to = null;
   }
 }
 
@@ -888,9 +1137,12 @@ class _Face {
   final double width;
   final TextPainter painter;
 
-  /// [paragraph]'s face – [had] again while the text and its width are the
-  /// same.
-  static _Face of(RenderParagraph paragraph, _Face? had) {
+  /// [box]'s face – a paragraph's, or an editable's (a field: its text as it
+  /// lays it out, the caret's room off its width) – [had] again while the
+  /// text and its width are the same.
+  static _Face of(RenderBox box, _Face? had) {
+    if (box is RenderEditable) return _ofField(box, had);
+    final paragraph = box as RenderParagraph;
     final width = paragraph.size.width;
     if (had != null &&
         identical(had.span, paragraph.text) &&
@@ -911,6 +1163,51 @@ class _Face {
       textHeightBehavior: paragraph.textHeightBehavior,
     )..layout(maxWidth: width);
     return _Face(paragraph.text, width, painter);
+  }
+
+  static _Face _ofField(RenderEditable field, _Face? had) {
+    final span = field.text ?? const TextSpan();
+    // a field lays its text out without the caret's room at the end
+    final width = (field.size.width - field.cursorWidth - 1).clamp(
+      0.0,
+      double.infinity,
+    );
+    if (had != null && identical(had.span, span) && had.width == width) {
+      return had;
+    }
+    had?.painter.dispose();
+    final painter = TextPainter(
+      text: span,
+      textAlign: field.textAlign,
+      textDirection: field.textDirection,
+      textScaler: field.textScaler,
+      maxLines: field.maxLines,
+      locale: field.locale,
+      textWidthBasis: field.textWidthBasis,
+      textHeightBehavior: field.textHeightBehavior,
+    )..layout(maxWidth: width);
+    return _Face(span, width, painter);
+  }
+
+  /// How much larger [z]'s letters are than [a]'s: their font sizes (the
+  /// first size a span sets), else their line heights.
+  static double ratio(_Face a, _Face z) {
+    final fa = _fontSize(a.span);
+    final fz = _fontSize(z.span);
+    if (fa != null && fz != null && fa > 0) return fz / fa;
+    final ha = a.painter.preferredLineHeight;
+    return ha > 0 ? z.painter.preferredLineHeight / ha : 1;
+  }
+
+  static double? _fontSize(InlineSpan span) {
+    double? found;
+    span.visitChildren((s) {
+      final size = s.style?.fontSize;
+      if (size == null) return true;
+      found = size;
+      return false;
+    });
+    return found;
   }
 
   /// Draws it with its top-left at [at], [scale]d about there, [alpha] of
@@ -1053,5 +1350,385 @@ class _RenderTitle extends RenderProxyBox {
   @override
   void paint(PaintingContext context, Offset offset) {
     if (!_hidden) super.paint(context, offset);
+  }
+}
+
+/// A text a source and a page share, by [slot] (J5b-4, DS 38 (a): a note's
+/// card and its editor – the title, the text, the first open items): in a
+/// [ContainerSource] (the card's) or under a page's [ContainerFrame] (the
+/// editor's). While the page grows out of the source or goes back into it,
+/// both hide and the frame draws the text on its way – the source's face
+/// with its own line breaks, giving way to the page's in its lines. A
+/// field's text (an editable) counts before any paragraph in it (its hint,
+/// its counter); [boxed]: a checklist item – its box (the first decorated
+/// box in it) flies too.
+class ContainerText extends SingleChildRenderObjectWidget {
+  const ContainerText({
+    super.key,
+    required this.slot,
+    this.boxed = false,
+    super.child,
+  });
+
+  final String slot;
+  final bool boxed;
+
+  /// Whether the text [renderObject] (a [ContainerText]'s) is hidden now:
+  /// a page draws it on its way.
+  @visibleForTesting
+  static bool hidden(RenderObject renderObject) =>
+      (renderObject as _RenderText)._hidden;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderText(slot: slot, boxed: boxed);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderText)
+      ..slot = slot
+      ..boxed = boxed;
+  }
+}
+
+class _RenderText extends RenderProxyBox {
+  _RenderText({required String slot, required this.boxed}) : _slot = slot;
+
+  String _slot;
+  set slot(String value) {
+    if (value == _slot) return;
+    if (attached) _leave();
+    _slot = value;
+    if (attached) _enter();
+  }
+
+  bool boxed;
+
+  // whose text it is: the nearest source above it, or else the nearest
+  // frame (its page's)
+  _RenderSource? _source;
+  RenderContainerFrame? _frame;
+
+  void _enter() {
+    for (RenderObject? o = parent; o != null; o = o.parent) {
+      if (o is _RenderSource) {
+        _source = o.._texts[_slot] = this;
+        break;
+      }
+      if (o is RenderContainerFrame) {
+        _frame = o.._texts[_slot] = this;
+        o._updateFlight();
+        break;
+      }
+    }
+  }
+
+  void _leave() {
+    final source = _source;
+    if (source != null && source._texts[_slot] == this) {
+      source._texts.remove(_slot);
+    }
+    final frame = _frame;
+    _source = null;
+    _frame = null;
+    if (frame != null && frame._texts[_slot] == this) {
+      frame._texts.remove(_slot);
+      frame._updateFlight();
+    }
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _enter();
+  }
+
+  @override
+  void detach() {
+    _leave();
+    super.detach();
+  }
+
+  bool get _hidden {
+    final source = _source;
+    if (source != null) {
+      return ContainerSource._textFlights.containsKey(
+        ContainerSource._textKey(source._id, _slot),
+      );
+    }
+    return _frame?._flyingTexts.contains(_slot) ?? false;
+  }
+
+  /// Its text as laid out: a field's before any paragraph.
+  RenderBox? get text {
+    RenderEditable? field;
+    RenderParagraph? paragraph;
+    void visit(RenderObject o) {
+      if (field != null) return;
+      if (o is RenderEditable) {
+        field = o;
+      } else if (o is RenderParagraph) {
+        paragraph ??= o;
+      } else {
+        o.visitChildren(visit);
+      }
+    }
+
+    visitChildren(visit);
+    return field ?? paragraph;
+  }
+
+  /// A checklist item's box: the first decorated box with a fill or a
+  /// border in it.
+  RenderDecoratedBox? get mark {
+    if (!boxed) return null;
+    RenderDecoratedBox? found;
+    void visit(RenderObject o) {
+      if (found != null) return;
+      if (o is RenderDecoratedBox) {
+        final d = o.decoration;
+        if (d is BoxDecoration && (d.border != null || d.color != null)) {
+          found = o;
+          return;
+        }
+      }
+      o.visitChildren(visit);
+    }
+
+    visitChildren(visit);
+    return found;
+  }
+
+  /// [mark]'s decoration.
+  BoxDecoration? get decoration {
+    final d = mark?.decoration;
+    return d is BoxDecoration ? d : null;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!_hidden) super.paint(context, offset);
+  }
+}
+
+/// N1141 (J5b-4; Ákos, #111): a source that a page goes back into gives
+/// with the way – the window closes on it at [give] of its size (about its
+/// middle; the flying texts land in it so too) – and once the page has
+/// landed it grows back to its size on the bouncy spring. Its child: the
+/// source (a note's card). No haptic. Reduced motion: no container, nothing
+/// here.
+class ContainerLanding extends StatefulWidget {
+  const ContainerLanding({super.key, required this.id, required this.child});
+
+  /// The [ContainerSource] it is.
+  final String id;
+  final Widget child;
+
+  /// How small it is when the window has closed on it.
+  static const double give = 0.96;
+
+  /// Its scale now (a [ContainerLanding]'s render object).
+  @visibleForTesting
+  static double scaleOf(RenderObject renderObject) =>
+      (renderObject as _RenderLanding)._scale.value;
+
+  @override
+  State<ContainerLanding> createState() => _ContainerLandingState();
+}
+
+/// A landing source's scale: with the way of a page closing on it, else
+/// its spring's.
+class _LandingScale extends ChangeNotifier {
+  double? _closing;
+  double _spring = 1;
+
+  double get value {
+    final closing = _closing;
+    if (closing == null) return _spring;
+    return ContainerLanding.give +
+        (1 - ContainerLanding.give) * closing.clamp(0.0, 1.0);
+  }
+
+  set closing(double? value) {
+    if (value == _closing) return;
+    _closing = value;
+    notifyListeners();
+  }
+
+  set spring(double value) {
+    if (value == _spring) return;
+    _spring = value;
+    notifyListeners();
+  }
+}
+
+class _ContainerLandingState extends State<ContainerLanding>
+    with SingleTickerProviderStateMixin {
+  // made in initState: a lazy one would be made (a ticker!) in dispose
+  late final AnimationController _spring;
+  final _LandingScale _scale = _LandingScale();
+
+  /// It has just landed (its spring goes): the frame that closed on it may
+  /// say "closed" once more before it goes.
+  bool _landed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _spring = AnimationController.unbounded(vsync: this, value: 1)
+      ..addListener(() => _scale.spring = _spring.value);
+    ContainerSource._landings[widget.id] = this;
+  }
+
+  @override
+  void didUpdateWidget(ContainerLanding oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id == widget.id) return;
+    if (identical(ContainerSource._landings[oldWidget.id], this)) {
+      ContainerSource._landings.remove(oldWidget.id);
+    }
+    ContainerSource._landings[widget.id] = this;
+  }
+
+  @override
+  void dispose() {
+    if (identical(ContainerSource._landings[widget.id], this)) {
+      ContainerSource._landings.remove(widget.id);
+    }
+    _spring.dispose();
+    _scale.dispose();
+    super.dispose();
+  }
+
+  /// A page closes on it, [grown] of the way out (1 open, 0 closed); null:
+  /// it does not any more (it turned round, it went).
+  void _close(double? grown) {
+    if (_landed && grown != null && grown <= 0) return;
+    if (grown != null) _landed = false;
+    _scale.closing = grown;
+  }
+
+  /// The page has landed in it: from [ContainerLanding.give] back to its
+  /// size on the bouncy spring.
+  void _land() {
+    _scale.closing = null;
+    _landed = true;
+    if (!mounted) return;
+    _spring
+      ..stop()
+      ..value = ContainerLanding.give;
+    _spring.animateWith(
+      SpringSimulation(
+        DelveMotion.bouncy,
+        ContainerLanding.give,
+        1,
+        0,
+        snapToEnd: true,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _LandingBox(scale: _scale, child: widget.child);
+}
+
+/// Scales its child about its middle by [scale] – as it paints, hits and
+/// reports where its child is (a source's rectangle is read through it).
+/// Its scale changes as the window closes, while the transition builds: it
+/// only repaints.
+class _LandingBox extends SingleChildRenderObjectWidget {
+  const _LandingBox({required this.scale, super.child});
+
+  final _LandingScale scale;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderLanding(scale);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderLanding).scale = scale;
+  }
+}
+
+class _RenderLanding extends RenderProxyBox {
+  _RenderLanding(this._scale);
+
+  _LandingScale _scale;
+  set scale(_LandingScale value) {
+    if (identical(value, _scale)) return;
+    if (attached) _scale.removeListener(_changed);
+    _scale = value;
+    if (attached) _scale.addListener(_changed);
+    _changed();
+  }
+
+  final LayerHandle<TransformLayer> _layer = LayerHandle<TransformLayer>();
+
+  void _changed() {
+    markNeedsPaint();
+    markNeedsSemanticsUpdate();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _scale.addListener(_changed);
+  }
+
+  @override
+  void detach() {
+    _scale.removeListener(_changed);
+    super.detach();
+  }
+
+  @override
+  void dispose() {
+    _layer.layer = null;
+    super.dispose();
+  }
+
+  Matrix4 get _matrix {
+    final s = _scale.value;
+    final c = size.center(Offset.zero);
+    return Matrix4.diagonal3Values(s, s, 1)
+      ..setTranslationRaw(c.dx * (1 - s), c.dy * (1 - s), 0);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) return;
+    if (_scale.value == 1) {
+      _layer.layer = null;
+      context.paintChild(child, offset);
+      return;
+    }
+    _layer.layer = context.pushTransform(
+      needsCompositing,
+      offset,
+      _matrix,
+      (context, offset) => context.paintChild(child, offset),
+      oldLayer: _layer.layer,
+    );
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    if (_scale.value != 1) transform.multiply(_matrix);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    if (_scale.value == 1) {
+      return super.hitTestChildren(result, position: position);
+    }
+    return result.addWithPaintTransform(
+      transform: _matrix,
+      position: position,
+      hitTest: (result, position) =>
+          super.hitTestChildren(result, position: position),
+    );
   }
 }

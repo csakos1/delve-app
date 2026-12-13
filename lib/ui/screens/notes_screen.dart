@@ -703,11 +703,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         setState(() => _ticking.remove(id));
         return;
       }
+      // a drawing of the card: not its note's source (the card it lands
+      // on is – J5b-4: a copy that came and went took the card's place)
       final flown = NoteTaskCard(
         key: Key('notes.flight.$id'),
         note: note,
         now: DateTime.now(),
         done: way == _Tick.down,
+        source: false,
         onTap: () {},
       );
       _flights[id] = NoteFlight(
@@ -893,6 +896,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         : [...sections.pinned, ...sections.others];
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final fabShown = !keyboard && !_focus.hasFocus && !_selecting && !_quickAdd;
+    // J5b-4 (DS 38 (a)): a page opening over this one (a note out of its
+    // card) – the new-note button is gone by 30 % of the way
+    final over = ModalRoute.of(context)?.secondaryAnimation;
     final bottom = MediaQuery.paddingOf(context).bottom;
     final now = DateTime.now();
     final ids = <String?>[null, for (final f in folders) f.id];
@@ -910,12 +916,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     // the page's own)
     Widget card(NoteRow n, String place, {required bool live}) {
       final selected = live && _selecting ? _selected.contains(n.id) : null;
+      // N1141: the note closes into the card a little smaller, and the card
+      // grows back (a neighbour's card has an id of its own: it never lands)
       Widget pressed(Widget c) => NotePress(
         handle: live ? _handle(n.id) : null,
         enabled: live && !_selecting,
         pinned: n.pinned,
         onPick: (a) => _pick(n, a),
-        child: c,
+        child: ContainerLanding(
+          id: live ? noteSource(n.id) : 'notes.beside.${n.id}',
+          child: c,
+        ),
       );
       if (NoteKind.of(byId[n.folderId]?.kind) == NoteKind.checklist) {
         final tick = live ? _ticking[n.id] : null;
@@ -1350,19 +1361,22 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
               bottom: DelveNotes.fabBottom + bottom,
               // it leaves while the keyboard is up, in Select mode and while
               // the quick-add row is open
-              child: IgnorePointer(
-                ignoring: !fabShown,
-                child: AnimatedOpacity(
-                  opacity: fabShown ? 1 : 0,
-                  duration: DelveTokens.short,
-                  curve: DelveTokens.shortCurve,
-                  child: AnimatedScale(
-                    scale: fabShown ? 1 : 0.6,
+              child: _CoveredFade(
+                over: over,
+                child: IgnorePointer(
+                  ignoring: !fabShown,
+                  child: AnimatedOpacity(
+                    opacity: fabShown ? 1 : 0,
                     duration: DelveTokens.short,
                     curve: DelveTokens.shortCurve,
-                    child: _NewNoteButton(
-                      key: _fab,
-                      onPressed: () => _new(folder),
+                    child: AnimatedScale(
+                      scale: fabShown ? 1 : 0.6,
+                      duration: DelveTokens.short,
+                      curve: DelveTokens.shortCurve,
+                      child: _NewNoteButton(
+                        key: _fab,
+                        onPressed: () => _new(folder),
+                      ),
                     ),
                   ),
                 ),
@@ -2078,7 +2092,11 @@ class _NewNoteButton extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: const Key('notes.new'),
-              onTap: onPressed,
+              onTap: () {
+                // #111 (N1147): the round ink buttons click
+                context.haptic(HapticRecipe.press);
+                onPressed();
+              },
               child: SizedBox.square(
                 dimension: DelveNotes.fab,
                 child: Center(
@@ -2089,6 +2107,28 @@ class _NewNoteButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// [child] gone by 30 % of the way of a page opening over this one ([over],
+/// the route's secondary animation), back over the last 30 % as it leaves
+/// (DS 38 (a): the new-note button as a note opens out of its card).
+class _CoveredFade extends StatelessWidget {
+  const _CoveredFade({required this.over, required this.child});
+
+  final Animation<double>? over;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = over;
+    if (a == null) return child;
+    return AnimatedBuilder(
+      animation: a,
+      builder: (context, child) =>
+          Opacity(opacity: 1 - (a.value / 0.3).clamp(0.0, 1.0), child: child),
+      child: child,
     );
   }
 }

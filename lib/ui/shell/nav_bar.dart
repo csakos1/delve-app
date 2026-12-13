@@ -316,6 +316,8 @@ class _FloatingNavBarState extends State<FloatingNavBar>
   void _press() {
     final action = widget.action;
     if (action == null) return;
+    // #111 (N1147): the round ink buttons click
+    context.haptic(HapticRecipe.press);
     _motion?.press(_now, reduced: MediaQuery.disableAnimationsOf(context));
     _run();
     action.onPressed();

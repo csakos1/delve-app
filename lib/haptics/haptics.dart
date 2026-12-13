@@ -116,6 +116,10 @@ enum HapticRecipe {
   /// (0.2 – 0.8).
   edge([HapticStep(HapticPrimitive.lowTick, 0.8)]),
   send([HapticStep(HapticPrimitive.click, 0.6)]),
+
+  /// A round ink button is pressed (Ákos, #111): the bottom bar's companion
+  /// (New chat, Upload) and the Notes page's new-note button.
+  press([HapticStep(HapticPrimitive.click, 0.6)]),
   stop([HapticStep(HapticPrimitive.thud, 0.7)]),
 
   /// Success: two clicks, rising.
