@@ -55,6 +55,16 @@ final launchPageProvider = NotifierProvider<LaunchPage, String?>(
   LaunchPage.new,
 );
 
+/// J6: the assistant's saved card asks for a note's page ([notes] is
+/// `Routes.notes`; the page is `$notes/<id>`): the note's id when [target]
+/// is one, else null (a chat's id, as before).
+String? launchedNote(String target, {required String notes}) {
+  final prefix = '$notes/';
+  if (!target.startsWith(prefix)) return null;
+  final id = target.substring(prefix.length);
+  return RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(id) ? id : null;
+}
+
 /// The Linux runner's channel (`linux/runner/my_application.cc`) and the
 /// Android `MainActivity`'s: a running app is told `openChat <id>` when a
 /// later launch asks for a chat (Quick ask's or the assistant's Continue in

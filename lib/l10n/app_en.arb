@@ -5261,6 +5261,17 @@
   "assistServerTooOldTitle": "The server is too old",
   "assistServerTooOldText": "Update the server, then open Delve once.",
   "assistOpenDelve": "Open Delve",
+  "assistOfflineHold": "The computer is off – hold Send to save it as a note",
+  "assistNoteSaved": "Saved to {folder}",
+  "@assistNoteSaved": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "assistNoteOpen": "Open",
+  "assistNoteFailed": "The note could not be saved on this phone.",
   "assistScreenChip": "Screen · {app}",
   "@assistScreenChip": {
     "placeholders": {

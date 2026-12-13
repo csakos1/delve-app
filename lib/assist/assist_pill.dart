@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
@@ -54,6 +56,26 @@ final class PillRecognised extends PillVoice {
   final String text;
   final VoidCallback onEdit;
   final VoidCallback onUndo;
+}
+
+/// Holding the disc while it shows Send (J6, DS 38 (e)): [start] once the
+/// hold fires (450 ms) – with the disc's and the pill's rects on the screen
+/// –, then the finger's [move]s and where it is let go ([end]); [cancel]
+/// when the hold stops without an end (the pointer was taken from it, the
+/// disc went).
+@immutable
+class AssistHold {
+  const AssistHold({
+    required this.start,
+    required this.move,
+    required this.end,
+    required this.cancel,
+  });
+
+  final void Function(Rect disc, Rect pill) start;
+  final ValueChanged<Offset> move;
+  final ValueChanged<Offset> end;
+  final VoidCallback cancel;
 }
 
 /// Where the opening (or closing) motion stands for the pill. [width] runs
@@ -124,14 +146,32 @@ class AssistPill extends StatefulWidget {
     required this.onAction,
     this.reveal = PillReveal.done,
     this.voice,
+    this.live = true,
+    this.hold,
+    this.noting = false,
+    this.shakes = 0,
   });
 
   final TextEditingController controller;
   final FocusNode focus;
 
-  /// False: no connection or not paired – the field takes no focus and the
-  /// disc is inert.
+  /// False: not paired – the field takes no focus and the disc is inert.
   final bool enabled;
+
+  /// False: no connection (J6) – the field and Send still work (Send says
+  /// the computer is off; holding it saves a note), the rest is inert.
+  final bool live;
+
+  /// Holding Send saves the text as a note (J6); null: not now (no text,
+  /// something attached).
+  final AssistHold? hold;
+
+  /// The hold has fired: the disc shows the note glyph.
+  final bool noting;
+
+  /// Bumped for each “no” (Send tapped with the computer off): the disc
+  /// shakes (S1).
+  final int shakes;
   final String hint;
   final bool thinking;
   final VoidCallback? onThinking;
@@ -244,8 +284,15 @@ class _AssistPillState extends State<AssistPill> {
                     scale: r.discScale,
                     child: _ActionDisc(
                       action: widget.action,
-                      enabled: widget.enabled,
+                      // offline only Send stays (it says why it does not go)
+                      enabled:
+                          widget.enabled &&
+                          (widget.live || widget.action == AssistAction.send),
                       onPressed: widget.onAction,
+                      hold: widget.hold,
+                      pill: _rect,
+                      noting: widget.noting,
+                      shakes: widget.shakes,
                     ),
                   ),
                 ),
@@ -254,6 +301,13 @@ class _AssistPillState extends State<AssistPill> {
         );
       },
     );
+  }
+
+  /// The pill on the screen (where a hold's pills stand above).
+  Rect _rect() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return Rect.zero;
+    return box.localToGlobal(Offset.zero) & box.size;
   }
 
   /// “+” · the field · Thinking · the disc's place.
@@ -269,7 +323,7 @@ class _AssistPillState extends State<AssistPill> {
           icon: DelveIcons.add,
           tooltip: l.assistAdd,
           filled: true,
-          onPressed: widget.enabled ? widget.onAdd : null,
+          onPressed: widget.enabled && widget.live ? widget.onAdd : null,
         ),
         const SizedBox(width: DelveTokens.space1),
         Expanded(
@@ -310,7 +364,7 @@ class _AssistPillState extends State<AssistPill> {
           icon: DelveIcons.thinking,
           tooltip: l.assistThinking,
           selected: widget.thinking,
-          onPressed: widget.enabled ? widget.onThinking : null,
+          onPressed: widget.enabled && widget.live ? widget.onThinking : null,
         ),
         const SizedBox(width: DelveTokens.space1),
         // the disc's place: the disc itself is drawn on top (it has a
@@ -548,23 +602,37 @@ class _Recognised extends StatelessWidget {
 /// cross-fade. The other changes (microphone ↔ Stop, the voice states)
 /// swap in place. Half way, as the new face tips over, a `roll` (H4b; with
 /// reduced motion too).
+///
+/// J6: held while it shows Send ([hold]) it gives toward 0.96 from 100 ms
+/// (`charge`); at 450 ms (`fire`) it rolls on to the note glyph (back down
+/// the way Send came – [noting]) and the hold is the surface's; let go
+/// before, it springs back (`hapticCancel`) and a tap still sends. [shakes]
+/// shakes it (S1).
 class _ActionDisc extends StatefulWidget {
   const _ActionDisc({
     required this.action,
     required this.enabled,
     required this.onPressed,
+    this.hold,
+    required this.pill,
+    this.noting = false,
+    this.shakes = 0,
   });
 
   final AssistAction action;
   final bool enabled;
   final VoidCallback? onPressed;
+  final AssistHold? hold;
+  final ValueGetter<Rect> pill;
+  final bool noting;
+  final int shakes;
 
   @override
   State<_ActionDisc> createState() => _ActionDiscState();
 }
 
 class _ActionDiscState extends State<_ActionDisc>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// 0: the empty field's face in front, 1: Send in front (a little past
   /// either while the spring swings).
   late final AnimationController _roll;
@@ -584,29 +652,157 @@ class _ActionDiscState extends State<_ActionDisc>
   static double _target(AssistAction action) =>
       action == AssistAction.send ? 1 : 0;
 
+  /// J6: the face Send rolls back to is the note glyph while the hold has
+  /// fired – and until it has rolled away again.
+  static double _targetOf(_ActionDisc w) => w.noting ? 0 : _target(w.action);
+
+  // --- J6: the hold -----------------------------------------------------------
+
+  /// 0 → 1: the disc giving toward [DelveAssistant.holdGive].
+  late final AnimationController _give;
+  late final AnimationController _shake;
+  Timer? _charge;
+  bool _charged = false;
+
+  /// The hold has fired and not ended yet.
+  bool _holding = false;
+
+  /// The face behind Send is the note glyph.
+  bool _note = false;
+
   @override
   void initState() {
     super.initState();
-    final at = _target(widget.action);
+    final at = _targetOf(widget);
     _sendInFront = at >= 0.5;
+    _note = widget.noting;
     _roll = AnimationController.unbounded(vsync: this, value: at)
-      ..addListener(_rolled);
+      ..addListener(_rolled)
+      ..addStatusListener(_rollDone);
+    _give = AnimationController(
+      vsync: this,
+      duration: DelveAssistant.holdFire - DelveAssistant.holdCharge,
+    );
+    _shake = AnimationController(
+      vsync: this,
+      duration: DelveMotion.shakeDuration,
+    );
   }
 
-  /// Half way the new face tips over: `roll`.
+  /// Half way the new face tips over: `roll` (not the note's: the hold has
+  /// its own).
   void _rolled() {
     final send = _roll.value >= 0.5;
     if (send == _sendInFront) return;
     _sendInFront = send;
-    context.haptic(HapticRecipe.roll);
+    if (!_note) context.haptic(HapticRecipe.roll);
   }
+
+  /// Rolled back to Send after a hold: the face behind it is the field's
+  /// again.
+  void _rollDone(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    if (_note && !widget.noting && _roll.value >= 0.5 && mounted) {
+      setState(() => _note = false);
+    }
+  }
+
+  void _down(LongPressDownDetails _) {
+    _charge?.cancel();
+    _charge = Timer(DelveAssistant.holdCharge, () {
+      if (!mounted) return;
+      _charged = true;
+      context.haptic(HapticRecipe.charge);
+      unawaited(_give.forward(from: 0));
+    });
+  }
+
+  /// Let go (or moved) before it fired: it springs back; a tap still sends.
+  void _cancelled() {
+    _charge?.cancel();
+    _charge = null;
+    if (_charged) {
+      context.hapticCancel();
+      _springBack();
+    }
+    _charged = false;
+  }
+
+  void _springBack() {
+    unawaited(
+      _give.animateWith(
+        SpringSimulation(DelveMotion.snappy, _give.value, 0, 0),
+      ),
+    );
+  }
+
+  void _fired(LongPressStartDetails _) {
+    _charge?.cancel();
+    _charge = null;
+    _charged = false;
+    final hold = widget.hold;
+    if (hold == null) return;
+    _holding = true;
+    context.haptic(HapticRecipe.fire);
+    _springBack();
+    final box = context.findRenderObject();
+    final disc = box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : Rect.zero;
+    hold.start(disc, widget.pill());
+  }
+
+  void _moved(LongPressMoveUpdateDetails d) {
+    if (_holding) widget.hold?.move(d.globalPosition);
+  }
+
+  void _ended(LongPressEndDetails d) {
+    if (!_holding) return;
+    _holding = false;
+    widget.hold?.end(d.globalPosition);
+  }
+
+  /// The pointer was taken after the hold fired (the recognizer says
+  /// nothing then).
+  void _taken() {
+    if (!_holding) return;
+    _holding = false;
+    widget.hold?.cancel();
+  }
+
+  Map<Type, GestureRecognizerFactory> get _gestures => widget.hold == null
+      ? const <Type, GestureRecognizerFactory>{}
+      : {
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                () => LongPressGestureRecognizer(
+                  duration: DelveAssistant.holdFire,
+                  debugOwner: this,
+                ),
+                (r) => r
+                  ..onLongPressDown = _down
+                  ..onLongPressCancel = _cancelled
+                  ..onLongPressStart = _fired
+                  ..onLongPressMoveUpdate = _moved
+                  ..onLongPressEnd = _ended,
+              ),
+        };
 
   @override
   void didUpdateWidget(_ActionDisc oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.action != AssistAction.send) _face = widget.action;
-    final to = _target(widget.action);
-    if (to == _target(oldWidget.action)) return;
+    // J6: the hold fired – the note glyph; saved (the field emptied) – the
+    // field's face at once (it swaps in place, as the other changes do)
+    if (widget.noting) {
+      _note = true;
+    } else if (widget.action != AssistAction.send) {
+      _note = false;
+    }
+    if (widget.shakes != oldWidget.shakes) unawaited(_shake.forward(from: 0));
+    if (widget.hold == null && _charged) _cancelled();
+    final to = _targetOf(widget);
+    if (to == _targetOf(oldWidget)) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _roll.animateTo(to, duration: DelveAssistant.micToSend);
     } else {
@@ -627,7 +823,16 @@ class _ActionDiscState extends State<_ActionDisc>
 
   @override
   void dispose() {
+    _charge?.cancel();
+    // a hold that was going: over (after the frame – the surface may be
+    // building)
+    if (_holding) {
+      final hold = widget.hold;
+      WidgetsBinding.instance.addPostFrameCallback((_) => hold?.cancel());
+    }
     _roll.dispose();
+    _give.dispose();
+    _shake.dispose();
     super.dispose();
   }
 
@@ -662,51 +867,68 @@ class _ActionDiscState extends State<_ActionDisc>
         ? cs.onPrimary
         : d.textDisabled;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final (faceIcon, faceFilled) = _look(_face);
+    final (faceIcon, faceFilled) = _note
+        ? (DelveIcons.note, true)
+        : _look(_face);
     final (sendIcon, _) = _look(AssistAction.send);
     return Semantics(
       button: true,
       label: label,
       child: AnimatedBuilder(
-        animation: _roll,
+        animation: Listenable.merge([_roll, _give, _shake]),
         builder: (context, _) {
           final p = _roll.value;
           // most half way, a little in the spring's swing past the end
           final turning = reduced ? 0.0 : math.sin(p * math.pi).abs();
-          return Transform.scale(
-            scale: 1 - DelveAssistant.discRollDip * turning,
-            child: Material(
-              key: Key('assist.action.${action.name}'),
-              color: neutral
-                  ? cs.surfaceContainerHighest
-                  : on
-                  ? cs.primary
-                  : cs.onSurface.withValues(alpha: 0.12),
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: on ? widget.onPressed : null,
-                child: SizedBox.square(
-                  dimension: DelveAssistant.action,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _DiscFace(
-                        icon: faceIcon,
-                        filled: faceFilled,
-                        color: fg,
-                        at: p,
-                        reduced: reduced,
+          final give = reduced
+              ? 0.0
+              : (1 - DelveAssistant.holdGive) * _give.value.clamp(0.0, 1.0);
+          final shake = !reduced && _shake.isAnimating
+              ? DelveMotion.shake(_shake.value)
+              : 0.0;
+          return Transform.translate(
+            offset: Offset(shake, 0),
+            child: Transform.scale(
+              scale: (1 - DelveAssistant.discRollDip * turning) * (1 - give),
+              child: Listener(
+                onPointerCancel: (_) => _taken(),
+                child: RawGestureDetector(
+                  gestures: _gestures,
+                  child: Material(
+                    key: Key('assist.action.${action.name}'),
+                    color: neutral
+                        ? cs.surfaceContainerHighest
+                        : on
+                        ? cs.primary
+                        : cs.onSurface.withValues(alpha: 0.12),
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: on ? widget.onPressed : null,
+                      child: SizedBox.square(
+                        dimension: DelveAssistant.action,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _DiscFace(
+                              icon: faceIcon,
+                              filled: faceFilled,
+                              color: fg,
+                              at: p,
+                              reduced: reduced,
+                            ),
+                            _DiscFace(
+                              icon: sendIcon,
+                              filled: false,
+                              color: fg,
+                              at: p - 1,
+                              reduced: reduced,
+                            ),
+                            if (turning > 0.001) _BallShade(turning: turning),
+                          ],
+                        ),
                       ),
-                      _DiscFace(
-                        icon: sendIcon,
-                        filled: false,
-                        color: fg,
-                        at: p - 1,
-                        reduced: reduced,
-                      ),
-                      if (turning > 0.001) _BallShade(turning: turning),
-                    ],
+                    ),
                   ),
                 ),
               ),

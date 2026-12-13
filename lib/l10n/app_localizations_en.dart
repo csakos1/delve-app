@@ -7201,6 +7201,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistOpenDelve => 'Open Delve';
 
   @override
+  String get assistOfflineHold =>
+      'The computer is off – hold Send to save it as a note';
+
+  @override
+  String assistNoteSaved(String folder) {
+    return 'Saved to $folder';
+  }
+
+  @override
+  String get assistNoteOpen => 'Open';
+
+  @override
+  String get assistNoteFailed => 'The note could not be saved on this phone.';
+
+  @override
   String assistScreenChip(String app) {
     return 'Screen · $app';
   }

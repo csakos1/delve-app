@@ -15,6 +15,7 @@ import 'app/router.dart';
 import 'assist/assist_app.dart';
 import 'data/db/database.dart';
 import 'haptics/probe.dart';
+import 'notes/notes_providers.dart' show notesSyncProvider;
 import 'quick/quick_app.dart';
 
 void main(List<String> args) {
@@ -84,18 +85,28 @@ void main(List<String> args) {
           PowerWidgetPlace.connectionLog => Routes.connectionLog,
         }),
   );
-  // a chat asked for from outside (Ú2): at the start, or later from the
-  // Linux runner
-  if (openChatArg(args) case final id?) {
-    container.read(launchChatProvider.notifier).request(id);
+  // a chat asked for from outside (Ú2) – or a note's page (J6: the
+  // assistant's saved card; the note is in the mailbox: taken in first)
+  void launch(String target) {
+    final note = launchedNote(target, notes: Routes.notes);
+    if (note == null) {
+      container.read(launchChatProvider.notifier).request(target);
+      return;
+    }
+    unawaited(
+      container.read(notesSyncProvider.notifier).takeMailbox().then((_) {
+        container.read(launchPageProvider.notifier).request(Routes.note(note));
+      }),
+    );
   }
-  listenForLaunches(
-    (id) => container.read(launchChatProvider.notifier).request(id),
-  );
-  // Android: started by the assistant's Continue in Delve
+
+  // at the start, or later from the Linux runner
+  if (openChatArg(args) case final id?) launch(id);
+  listenForLaunches(launch);
+  // Android: started by the assistant's Continue in Delve (or Open)
   unawaited(
     takeLaunchChat().then((id) {
-      if (id != null) container.read(launchChatProvider.notifier).request(id);
+      if (id != null) launch(id);
     }),
   );
   runApp(

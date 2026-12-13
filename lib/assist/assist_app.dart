@@ -18,6 +18,7 @@ import '../api/protocol.dart';
 import '../api/rest_client.dart';
 import '../app/chat.dart';
 import '../app/providers.dart';
+import '../app/router.dart' show Routes;
 import '../app/session.dart';
 import '../app/system.dart';
 import '../attachments/attachment_store.dart';
@@ -28,6 +29,8 @@ import '../data/db/database.dart';
 import '../haptics/haptics.dart';
 import '../haptics/list_edge.dart';
 import '../l10n/app_localizations.dart';
+import '../notes/notes_mailbox.dart';
+import '../notes/notes_providers.dart' show notesMailboxProvider;
 import '../sync/connection_status.dart';
 import '../sync/live_runs.dart';
 import '../sync/sync_lifecycle.dart';
@@ -45,6 +48,7 @@ import '../voice/voice_input.dart';
 import '../voice/voice_take.dart';
 import '../voice/wav.dart';
 import 'assist_card.dart';
+import 'assist_note_save.dart';
 import 'assist_opening.dart';
 import 'assist_pill.dart';
 import 'assist_screen.dart';
@@ -116,6 +120,13 @@ class AssistApp extends StatelessWidget {
 /// what I said; Listen when opened starts it with the opening). The answer
 /// to a spoken question is read aloud (V3c; Read answers aloud), any
 /// finished answer by its meta line's button.
+///
+/// J6: held while it shows Send (text, nothing attached), the disc saves the
+/// text as a note – the folders' pills come out over the pill, let go on
+/// one (or on the disc: the default folder) and it is in the mailbox the
+/// main app takes in, with a “Saved to …” card (Open, Undo) for 4 s; then,
+/// with the socket up, the server gets it too. With no connection the field
+/// still takes text: a tap on Send shakes the disc and says to hold it.
 ///
 /// Its haptics (H4b; none of its own at the opening – the system's power
 /// button already says it): the disc's `roll` half way, the microphone's
@@ -223,6 +234,32 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
 
   /// Answers read aloud by themselves once (or passed over): never again.
   final Set<int> _readOnce = {};
+
+  // --- notes (J6): hold Send to save the text as a note ---------------------
+
+  /// The folders' pills for a hold (read with every call).
+  List<FolderPill> _folders = const [kDefaultFolderPill];
+
+  /// The hold has fired: the pills are out. [_holdDisc] / [_holdPill]:
+  /// where the disc and the pill were (the screen) – until the pills are
+  /// back in the disc.
+  bool _holding = false;
+  Rect? _holdDisc;
+  Rect? _holdPill;
+
+  /// The pill under the finger.
+  int? _hot;
+  final _pills = GlobalKey<AssistFolderPillsState>();
+
+  /// The note just saved: its card (Open, Undo) until [_savedTimer].
+  _SavedNote? _saved;
+  Timer? _savedTimer;
+
+  /// Send tapped with no connection: the disc shakes ([_shakes]), the hint
+  /// stands for a while.
+  int _shakes = 0;
+  bool _offlineHint = false;
+  Timer? _offlineTimer;
 
   /// The socket had its time to come up.
   bool _graceOver = false;
@@ -338,6 +375,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _expand = AnimationController.unbounded(vsync: this);
     widget.window.listen(onShow: _restart, onDisplayed: _displayed);
     unawaited(_loadScreen());
+    unawaited(_loadFolders());
     _graceTimer = Timer(widget.connectionGrace, () {
       if (mounted) setState(() => _graceOver = true);
     });
@@ -367,6 +405,9 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _noteTimer?.cancel();
     _graceTimer?.cancel();
     _openFallback?.cancel();
+    // a saved note's Undo still open: the main app sends it from the mailbox
+    _savedTimer?.cancel();
+    _offlineTimer?.cancel();
     _attachments
       ..removeListener(_attachmentsChanged)
       ..dispose();
@@ -582,6 +623,8 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     _attachments.clear();
     _field.unfocus();
     _noteTimer?.cancel();
+    _flushSaved();
+    _offlineTimer?.cancel();
     _resetScreen();
     _fromVoice = false;
     _spokenIds.clear();
@@ -593,9 +636,13 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       _thinking = false;
       _note = null;
       _overflow = false;
+      _offlineHint = false;
+      _holding = false;
+      _hot = null;
     });
     _startOpening();
     unawaited(_loadScreen());
+    unawaited(_loadFolders());
   }
 
   /// A tap on the scrim, back: the entrance reversed, faster; from the
@@ -608,6 +655,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     }
     _closing = true;
     _stopVoice();
+    _flushSaved();
     _field.unfocus();
     _closeFromLeft = !_open.isCompleted;
     _open.stop();
@@ -684,6 +732,7 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       _closing = true;
       _dragSpringing = false;
       _stopVoice();
+      _flushSaved();
       _field.unfocus();
       final height = MediaQuery.sizeOf(context).height;
       await _drag.animateTo(
@@ -782,6 +831,11 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
   }
 
   Future<void> _send() async {
+    // J6: no connection – nothing goes; hold Send to save it as a note
+    if (_noConnectionNow) {
+      _offline();
+      return;
+    }
     final text = _text.text.trim();
     final actions = ref.read(chatActionsProvider);
     if (!_canSend || actions == null || _sending) return;
@@ -828,6 +882,192 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  // --- notes (J6) ---------------------------------------------------------------
+
+  /// No connection (the socket had its time): as the build says it.
+  bool get _noConnectionNow {
+    if (ref.read(sessionProvider) is! SessionPaired) return false;
+    final phase = ref.read(connectionStatusProvider).value?.phase;
+    return phase == ConnectionPhase.authFailed ||
+        (_graceOver && phase == ConnectionPhase.backoff);
+  }
+
+  /// Send tapped with no connection (DS 38 (g)): the disc shakes, `reject`,
+  /// the hint for a while; the text stays.
+  void _offline() {
+    context.haptic(HapticRecipe.reject);
+    _offlineTimer?.cancel();
+    setState(() {
+      _shakes++;
+      _offlineHint = true;
+    });
+    _offlineTimer = Timer(DelveAssistant.offlineHint, () {
+      if (mounted) setState(() => _offlineHint = false);
+    });
+  }
+
+  Future<void> _loadFolders() async {
+    final live =
+        ref.read(connectionStatusProvider).value?.phase == ConnectionPhase.live;
+    final folders = await loadAssistFolders(
+      ref.read(notesMailboxProvider),
+      api: live ? ref.read(apiProvider) : null,
+    );
+    if (mounted) setState(() => _folders = folders);
+  }
+
+  AssistHold get _hold => AssistHold(
+    start: _holdStart,
+    move: _holdMove,
+    end: _holdEnd,
+    cancel: _holdCancel,
+  );
+
+  /// The hold fired: the pills come out over the pill.
+  void _holdStart(Rect disc, Rect pill) {
+    if (!mounted || _closing) return;
+    _finishOpening();
+    setState(() {
+      _holding = true;
+      _holdDisc = disc;
+      _holdPill = pill;
+      _hot = null;
+    });
+  }
+
+  /// The finger on a pill: it lifts, `segment` (the DS's tick, as the
+  /// Notes' ticks).
+  void _holdMove(Offset at) {
+    if (!_holding) return;
+    final hot = _pills.currentState?.pillAt(at);
+    if (hot == _hot) return;
+    if (hot != null) context.haptic(HapticRecipe.segment);
+    setState(() => _hot = hot);
+  }
+
+  /// Let go on a pill: saved there; on the disc: in the default folder
+  /// (N1105); anywhere else: cancelled – the pills fall back, the text
+  /// stays (`hapticCancel`).
+  void _holdEnd(Offset at) {
+    if (!_holding) return;
+    final hot = _pills.currentState?.pillAt(at);
+    final onDisc = _holdDisc?.inflate(8).contains(at) ?? false;
+    setState(() {
+      _holding = false;
+      _hot = null;
+    });
+    final FolderPill? folder;
+    if (hot != null && hot < _folders.length) {
+      folder = _folders[hot];
+    } else if (onDisc) {
+      folder = _folders.first;
+    } else {
+      folder = null;
+    }
+    if (folder == null) {
+      context.hapticCancel();
+      return;
+    }
+    unawaited(_saveNote(folder));
+  }
+
+  void _holdCancel() {
+    if (!mounted || !_holding) return;
+    setState(() {
+      _holding = false;
+      _hot = null;
+    });
+  }
+
+  /// The text into the mailbox as a note of [folder] (a task in a checklist
+  /// folder): `confirm`, the field empties, the card for 4 s.
+  Future<void> _saveNote(FolderPill folder) async {
+    final text = _text.text.trim();
+    if (text.isEmpty) return;
+    final note = assistNote(
+      text,
+      folder,
+      id: newAssistNoteId(),
+      at: DateTime.now(),
+    );
+    try {
+      await ref.read(notesMailboxProvider).put(note);
+    } on Object {
+      if (!mounted) return;
+      context.haptic(HapticRecipe.reject);
+      _say(
+        AppLocalizations.of(context).assistNoteFailed,
+        kind: StatusKind.alert,
+      );
+      return;
+    }
+    if (!mounted) return;
+    context.haptic(HapticRecipe.confirm);
+    // an earlier note's Undo is over
+    _flushSaved();
+    _fromVoice = false;
+    _text.clear();
+    _savedTimer = Timer(DelveAssistant.savedFor, _flushSaved);
+    setState(() => _saved = _SavedNote(note, folder.name, text));
+  }
+
+  /// The saved note's Undo is over (its time, the surface closing, a new
+  /// call): the card goes; with the socket up the server gets the note too
+  /// (otherwise the main app sends it from the mailbox).
+  void _flushSaved() {
+    _savedTimer?.cancel();
+    _savedTimer = null;
+    final saved = _saved;
+    if (saved == null) return;
+    _saved = null;
+    if (mounted) setState(() {});
+    unawaited(_handOver(saved.note));
+  }
+
+  Future<void> _handOver(MailboxNote note) async {
+    final live =
+        ref.read(connectionStatusProvider).value?.phase == ConnectionPhase.live;
+    final api = ref.read(apiProvider);
+    final mailbox = ref.read(notesMailboxProvider);
+    if (!live || api == null) return;
+    try {
+      await api.createNote(assistNoteNew(note));
+      // the main app takes it as the server's
+      await mailbox.put(assistNoteSent(note));
+    } on Object {
+      // the main app sends it from the mailbox
+    }
+  }
+
+  /// Undo: the note is not saved after all; the text back in the field,
+  /// `snap 0.5`.
+  Future<void> _undoSaved() async {
+    final saved = _saved;
+    if (saved == null) return;
+    _savedTimer?.cancel();
+    _savedTimer = null;
+    setState(() => _saved = null);
+    try {
+      await ref.read(notesMailboxProvider).remove(saved.note.id);
+    } on Object {
+      // gone already
+    }
+    if (!mounted) return;
+    context.haptic(HapticRecipe.snap, strength: 0.5);
+    if (_text.text.trim().isEmpty) _text.text = saved.text;
+  }
+
+  /// Open: the app shows the note (it takes it from the mailbox first);
+  /// the surface goes.
+  void _openSaved() {
+    final saved = _saved;
+    if (saved == null) return;
+    _savedTimer?.cancel();
+    _savedTimer = null;
+    setState(() => _saved = null);
+    unawaited(widget.window.openInDelve(Routes.note(saved.note.id)));
   }
 
   /// The screen went with a question: the chip goes (a follow-up does not
@@ -1292,6 +1532,13 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             ? AssistAction.stop
             : AssistAction.mic,
     };
+    // J6: Send held saves a note – only text, nothing attached
+    final canHold =
+        paired &&
+        !_closing &&
+        action == AssistAction.send &&
+        _attachments.isEmpty &&
+        !_screenAttached;
     final PillVoice? pillVoice = switch (voice) {
       VoicePhase.idle => null,
       VoicePhase.listening => PillListening(
@@ -1334,7 +1581,12 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
               pill: (reveal) => AssistPill(
                 controller: _text,
                 focus: _field,
-                enabled: paired && !noConnection,
+                // J6: the field still takes text with no connection
+                enabled: paired,
+                live: !noConnection,
+                hold: canHold ? _hold : null,
+                noting: _holding,
+                shakes: _shakes,
                 hint: id == null && first == null
                     ? l.assistHint
                     : l.assistFollowUpHint,
@@ -1484,7 +1736,14 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
     }
 
     final failure = paired ? _voice.failure : null;
-    final note = noConnection
+    final note = _offlineHint && paired
+        ? AssistNote(
+            key: const Key('assist.offlineHint'),
+            kind: StatusKind.warn,
+            icon: DelveIcons.power,
+            text: l.assistOfflineHold,
+          )
+        : noConnection
         ? AssistNote(
             key: const Key('assist.noConnection'),
             kind: StatusKind.alert,
@@ -1630,6 +1889,50 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
             child: surface,
           ),
         ),
+        // J6: the saved card, 10 above the (one-line) pill, right-aligned
+        if (_saved case final saved?)
+          Positioned(
+            right: DelveAssistant.sideMargin,
+            left: DelveAssistant.sideMargin,
+            bottom:
+                bottom +
+                DelveAssistant.sideMargin +
+                DelveAssistant.pillHeight +
+                DelveAssistant.savedGap -
+                _drag.value,
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Opacity(
+                opacity: fadeOut.clamp(0.0, 1.0),
+                child: AssistSavedCard(
+                  key: ValueKey('assist.saved.${saved.note.id}'),
+                  folder: saved.folder,
+                  onOpen: _openSaved,
+                  onUndo: () => unawaited(_undoSaved()),
+                ),
+              ),
+            ),
+          ),
+        // J6: the folders' pills while Send is held (and on their way back)
+        if ((_holdDisc, _holdPill) case (final disc?, final at?))
+          Positioned.fill(
+            child: AssistFolderPills(
+              key: _pills,
+              folders: _folders,
+              disc: disc,
+              bottom: at.top - DelveAssistant.folderGap,
+              right: mq.size.width - disc.right,
+              out: _holding,
+              hot: _hot,
+              onGone: () {
+                if (!mounted || _holding) return;
+                setState(() {
+                  _holdDisc = null;
+                  _holdPill = null;
+                });
+              },
+            ),
+          ),
       ],
     );
   }
@@ -1870,6 +2173,16 @@ class _AssistSurfaceState extends ConsumerState<AssistSurface>
       },
     );
   }
+}
+
+/// The note just saved (J6): what its card says, and the text it was (an
+/// Undo puts it back).
+class _SavedNote {
+  const _SavedNote(this.note, this.folder, this.text);
+
+  final MailboxNote note;
+  final String folder;
+  final String text;
 }
 
 /// The computer's side of reading aloud: `/tts/prepare` and `/tts` (API

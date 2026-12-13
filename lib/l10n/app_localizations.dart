@@ -11223,6 +11223,30 @@ abstract class AppLocalizations {
   /// **'Open Delve'**
   String get assistOpenDelve;
 
+  /// No description provided for @assistOfflineHold.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer is off – hold Send to save it as a note'**
+  String get assistOfflineHold;
+
+  /// No description provided for @assistNoteSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {folder}'**
+  String assistNoteSaved(String folder);
+
+  /// No description provided for @assistNoteOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get assistNoteOpen;
+
+  /// No description provided for @assistNoteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The note could not be saved on this phone.'**
+  String get assistNoteFailed;
+
   /// No description provided for @assistScreenChip.
   ///
   /// In en, this message translates to:

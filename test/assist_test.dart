@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:delve/api/models/models.dart';
 import 'package:delve/app/launch.dart';
+import 'package:delve/app/router.dart' show Routes;
 import 'package:delve/assist/assist_app.dart';
+import 'package:delve/assist/assist_note_save.dart';
 import 'package:delve/assist/assist_pill.dart';
 import 'package:delve/assist/assist_screen.dart';
 import 'package:delve/assist/assist_window.dart';
@@ -11,6 +13,7 @@ import 'package:delve/data/db/database.dart';
 import 'package:delve/data/db/store.dart';
 import 'package:delve/haptics/haptics.dart';
 import 'package:delve/l10n/app_localizations.dart';
+import 'package:delve/notes/notes_mailbox.dart';
 import 'package:delve/sync/connection_status.dart';
 import 'package:delve/theme/delve_assistant.dart';
 import 'package:delve/theme/delve_theme.dart';
@@ -97,6 +100,7 @@ void main() {
       FakeVoice? voice,
       FakeSpeech? speech,
       FakeAssistant? assistant,
+      FolderSnapshot? folders,
     }) async {
       final env = TestEnv(
         credentials: paired ? pairedCredentials() : null,
@@ -116,6 +120,8 @@ void main() {
         });
       }
       fake.db = env.db;
+      // J6: the folders' pills the main app wrote
+      env.notesMailbox.folders = folders;
       addTearDown(env.dispose);
       // the Pixel 9 Pro XL in portrait
       setWindowSize(t, const Size(448, 998));
@@ -1431,9 +1437,8 @@ void main() {
       expect(window.opened, [null]);
     });
 
-    testWidgets('no connection: after a moment a note, and the pill is off', (
-      t,
-    ) async {
+    testWidgets('no connection: after a moment a note; the field still takes '
+        'text (J6)', (t) async {
       await open(
         t,
         status: const ConnectionStatus(phase: ConnectionPhase.backoff),
@@ -1444,7 +1449,8 @@ void main() {
       await t.pump(const Duration(seconds: 3));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('assist.noConnection')), findsOneWidget);
-      expect(t.widget<TextField>(field()).enabled, isFalse);
+      // J6: the field still takes text (Send held saves a note)
+      expect(t.widget<TextField>(field()).enabled, isTrue);
     });
 
     testWidgets('it opens once the window shows its first frame: a disc at '
@@ -2064,6 +2070,251 @@ void main() {
       expect(find.text('Ask the agent…'), findsOneWidget);
       await ask(t, 'second');
       expect(fake.calls.last, 'send second null');
+    });
+
+    group('J6: hold Send to save a note', () {
+      const lola = '0190e1a2-0000-7000-8000-00000000000a';
+      const shop = '0190e1a2-0000-7000-8000-00000000000b';
+      const snapshot = FolderSnapshot([
+        FolderPill(
+          id: kDefaultNoteFolderId,
+          name: 'Notes',
+          kind: NoteKind.notes,
+          isDefault: true,
+        ),
+        FolderPill(id: lola, name: 'Lola', kind: NoteKind.notes),
+        FolderPill(id: shop, name: 'Bevásárló', kind: NoteKind.checklist),
+      ]);
+
+      Finder send() => find.byKey(const Key('assist.action.send'));
+      Finder folder(String id) => find.byKey(ValueKey('assist.folder.$id'));
+      String text(WidgetTester t) =>
+          t.widget<TextField>(field()).controller!.text;
+
+      /// Real time past the haptics' gap (a second one within it is
+      /// dropped).
+      Future<void> gap(WidgetTester t) =>
+          t.runAsync(() => Future<void>.delayed(Haptics.minGap * 2));
+
+      /// Types [words], holds Send until it fires and the pills are out.
+      Future<TestGesture> hold(
+        WidgetTester t,
+        TestEnv env,
+        String words,
+      ) async {
+        await t.enterText(field(), words);
+        await t.pumpAndSettle();
+        await gap(t);
+        env.haptics.played.clear();
+        final g = await t.startGesture(t.getCenter(send()));
+        await t.pump(const Duration(milliseconds: 150));
+        expect(env.haptics.names, ['slowRise 0.35']); // charge
+        await gap(t);
+        await t.pump(const Duration(milliseconds: 350));
+        await t.pump();
+        expect(env.haptics.names.last, 'click 1.00'); // fire
+        await t.pump(const Duration(milliseconds: 500));
+        return g;
+      }
+
+      testWidgets('the folders come out over the pill, the default one '
+          'nearest; let go on one: saved there, the card; Undo puts the '
+          'text back', (t) async {
+        final env = await open(t, folders: snapshot);
+        final g = await hold(t, env, 'tej, vaj');
+        // the disc shows the note glyph; the pills in one column above it
+        expect(find.byKey(const Key('assist.action.send')), findsOneWidget);
+        final pill = t.getRect(pillBody());
+        final notes = t.getRect(folder(kDefaultNoteFolderId));
+        final l = t.getRect(folder(lola));
+        expect(notes.bottom, closeTo(pill.top - DelveAssistant.folderGap, 1));
+        expect(l.bottom, closeTo(notes.bottom - DelveAssistant.folderPitch, 1));
+        final disc = t.getRect(send());
+        expect(notes.right, closeTo(disc.right, 1));
+        expect(l.right, closeTo(disc.right, 1));
+        expect(folder(shop), findsOneWidget);
+        // on Lola: a tick
+        await gap(t);
+        await g.moveTo(l.center);
+        await t.pump();
+        expect(env.haptics.names.last, 'tick 0.80');
+        await gap(t);
+        await g.up();
+        await t.pumpAndSettle();
+        final saved = env.notesMailbox.notes.values.single;
+        expect(saved.folderId, lola);
+        expect(saved.title, isEmpty);
+        expect(saved.body, 'tej, vaj');
+        expect(saved.sent, isFalse);
+        expect(env.haptics.names.last, 'click 0.50 + click 1.00'); // confirm
+        expect(text(t), isEmpty);
+        expect(find.byKey(const Key('assist.action.mic')), findsOneWidget);
+        expect(folder(lola), findsNothing);
+        expect(find.text('Saved to Lola'), findsOneWidget);
+        // the card 10 above the pill, at its right
+        final card = t.getRect(find.byKey(const Key('assist.saved')));
+        expect(card.bottom, closeTo(pill.top - DelveAssistant.savedGap, 1));
+        expect(card.right, closeTo(pill.right, 1));
+        await t.tap(find.byKey(const Key('assist.saved.undo')));
+        await t.pumpAndSettle();
+        expect(env.notesMailbox.notes, isEmpty);
+        expect(text(t), 'tej, vaj');
+        expect(find.byKey(const Key('assist.saved')), findsNothing);
+      });
+
+      testWidgets('let go on the disc: the default folder; in a checklist '
+          'folder a task – its first line the title; Open opens the note', (
+        t,
+      ) async {
+        final env = await open(t, folders: snapshot);
+        final g = await hold(t, env, 'kenyér');
+        await g.up();
+        await t.pumpAndSettle();
+        expect(
+          env.notesMailbox.notes.values.single.folderId,
+          kDefaultNoteFolderId,
+        );
+        expect(find.text('Saved to Notes'), findsOneWidget);
+
+        final g2 = await hold(t, env, 'csavar\n10 db, M6');
+        await g2.moveTo(t.getCenter(folder(shop)));
+        await t.pump();
+        await g2.up();
+        await t.pumpAndSettle();
+        final task = env.notesMailbox.notes.values.firstWhere(
+          (n) => n.folderId == shop,
+        );
+        expect(task.title, 'csavar');
+        expect(task.body, '10 db, M6');
+        expect(find.text('Saved to Bevásárló'), findsOneWidget);
+        await t.tap(find.byKey(const Key('assist.saved.open')));
+        await t.pump();
+        expect(window.opened, [Routes.note(task.id)]);
+        // the main app takes it from the mailbox
+        expect(env.notesMailbox.notes.containsKey(task.id), isTrue);
+      });
+
+      testWidgets('let go anywhere else: cancelled – nothing saved, the '
+          'text stays, Send again', (t) async {
+        final env = await open(t, folders: snapshot);
+        final g = await hold(t, env, 'maradjon');
+        await g.moveTo(const Offset(40, 300));
+        await t.pump();
+        await g.up();
+        await t.pumpAndSettle();
+        expect(env.notesMailbox.notes, isEmpty);
+        expect(text(t), 'maradjon');
+        expect(send(), findsOneWidget);
+        expect(folder(lola), findsNothing);
+        expect(env.haptics.cancels, greaterThan(0));
+        expect(fake.calls, isEmpty);
+      });
+
+      testWidgets('let go before it fires: a tap still sends (the charge '
+          'stopped); without the main app\'s file the default folder alone', (
+        t,
+      ) async {
+        final env = await open(t);
+        await t.enterText(field(), 'gyors');
+        await t.pumpAndSettle();
+        final g = await t.startGesture(t.getCenter(send()));
+        await t.pump(const Duration(milliseconds: 200));
+        await g.up();
+        await t.pumpAndSettle();
+        expect(env.haptics.cancels, greaterThan(0));
+        expect(fake.calls, ['send gyors null']);
+        expect(env.notesMailbox.notes, isEmpty);
+
+        final h = await hold(t, env, 'egy jegyzet');
+        expect(folder(kDefaultNoteFolderId), findsOneWidget);
+        expect(find.byType(AssistFolderPills), findsOneWidget);
+        await h.up();
+        await t.pumpAndSettle();
+        expect(
+          env.notesMailbox.notes.values.single.folderId,
+          kDefaultNoteFolderId,
+        );
+      });
+
+      testWidgets('with the socket up the server gets the note once its card '
+          'has gone; the mailbox then says so', (t) async {
+        final env = await open(t, status: liveStatus, folders: snapshot);
+        env.server.json('POST', '/api/v1/notes', {
+          'id': '0190e1a2-0000-7000-8000-0000000000ff',
+          'folder_id': kDefaultNoteFolderId,
+          'title': '',
+          'body': 'x',
+          'rev': 1,
+        });
+        final g = await hold(t, env, 'a szerverre is');
+        await g.up();
+        await t.pumpAndSettle();
+        bool posted() => env.server.requests.any(
+          (r) => r.method == 'POST' && r.path.endsWith('/api/v1/notes'),
+        );
+        expect(posted(), isFalse); // the Undo is still open
+        await t.pump(DelveAssistant.savedFor);
+        await t.pumpAndSettle();
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.saved')), findsNothing);
+        expect(posted(), isTrue);
+        final note = env.notesMailbox.notes.values.single;
+        expect(note.sent, isTrue);
+        expect(note.body, 'a szerverre is');
+      });
+
+      testWidgets('no connection: Send shakes the disc and says to hold it; '
+          'holding saves a note', (t) async {
+        final env = await open(
+          t,
+          status: const ConnectionStatus(phase: ConnectionPhase.backoff),
+          folders: snapshot,
+        );
+        await t.pump(const Duration(seconds: 3));
+        await t.pumpAndSettle();
+        await t.enterText(field(), 'offline');
+        await t.pumpAndSettle();
+        await gap(t);
+        env.haptics.played.clear();
+        await t.tap(send());
+        await t.pump();
+        expect(fake.calls, isEmpty);
+        expect(env.haptics.names, ['click 1.00 + lowTick 0.50']); // reject
+        expect(find.byKey(const Key('assist.offlineHint')), findsOneWidget);
+        expect(
+          find.text('The computer is off – hold Send to save it as a note'),
+          findsOneWidget,
+        );
+        // the disc shakes (an eighth of the way: a swing's top)
+        await t.pump(const Duration(milliseconds: 30));
+        final shaken = t.getRect(send()).left;
+        await t.pumpAndSettle();
+        expect(shaken, isNot(closeTo(t.getRect(send()).left, 0.5)));
+        expect(text(t), 'offline');
+        // the microphone, + and Thinking need the computer; holding does not
+        final g = await hold(t, env, 'offline');
+        await g.up();
+        await t.pumpAndSettle();
+        expect(env.notesMailbox.notes.values.single.body, 'offline');
+        await t.pump(DelveAssistant.offlineHint);
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('assist.offlineHint')), findsNothing);
+        await t.pump(DelveAssistant.savedFor);
+        await t.pumpAndSettle();
+        expect(env.server.requests.where((r) => r.method == 'POST'), isEmpty);
+      });
+
+      test('a note from outside: its page (the saved card\'s Open), else a '
+          'chat', () {
+        const id = '0190e1a2-0000-7000-8000-0000000000aa';
+        expect(launchedNote(Routes.note(id), notes: Routes.notes), id);
+        expect(launchedNote('c_42', notes: Routes.notes), isNull);
+        expect(
+          launchedNote('${Routes.notes}/trash', notes: Routes.notes),
+          isNull,
+        );
+      });
     });
   });
 }

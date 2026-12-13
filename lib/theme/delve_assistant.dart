@@ -207,4 +207,43 @@ abstract final class DelveAssistant {
   /// opened starts with the fade's end; else once the pill has opened).
   static const Duration reducedFade = Duration(milliseconds: 120);
   static const Duration reducedClose = Duration(milliseconds: 100);
+
+  // --- hold Send to save a note (J6, DS 38 (e) – (g)) ------------------------
+
+  /// The hold on the disc: from [holdCharge] it gives toward [holdGive]
+  /// (`charge`), at [holdFire] it rolls to the note glyph (`fire`).
+  static const Duration holdCharge = Duration(milliseconds: 100);
+  static const Duration holdFire = Duration(milliseconds: 450);
+  static const double holdGive = 0.96;
+
+  /// The folders' pills: one column right-aligned to the disc, the first
+  /// [folderGap] above the pill, [folderPitch] apart; at most [folders].
+  static const int folders = 6;
+  static const double folderHeight = 40;
+  static const double folderRadius = 20;
+  static const double folderGap = 8;
+  static const double folderPitch = 48;
+  static const double folderGlyph = 18;
+
+  /// Out of the disc's centre (scale [folderFrom], faded), [folderStagger]
+  /// apart, the nearest first, on the bouncy spring; back into it the
+  /// farthest first, [folderBack] apart, on the snappy one.
+  static const double folderFrom = 0.5;
+  static const Duration folderStagger = Duration(milliseconds: 30);
+  static const Duration folderBack = Duration(milliseconds: 20);
+
+  /// The pill under the finger: lifted, ink.
+  static const double folderHot = 1.08;
+
+  /// The saved card: [savedGap] above the pill, right-aligned, for
+  /// [savedFor]; it rises [savedRise] as it fades in.
+  static const double savedHeight = 48;
+  static const double savedRadius = 16;
+  static const double savedGap = 10;
+  static const double savedRise = 10;
+  static const Duration savedFor = Duration(seconds: 4);
+  static const Duration savedIn = Duration(milliseconds: 180);
+
+  /// Send tapped with the computer off: the hint stands this long.
+  static const Duration offlineHint = Duration(seconds: 4);
 }

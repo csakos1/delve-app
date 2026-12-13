@@ -655,6 +655,24 @@ reached over Tailscale only.
   and closing the surface silence it; typing does not. With Read answers aloud on, the recording already asks the
   computer to load its voice (`/stt?speak=1`), so it is ready when the run ends.
 
+- J6a: **hold Send** in the assistant to save the text as a note (DS 38 (e) – (g),
+  `lib/assist/assist_note_save.dart`). Only while the disc shows Send and nothing is
+  attached: from 100 ms it gives toward 0.96 (`charge`), at 450 ms (`fire`) it rolls on
+  to the note glyph and the folders' pills come out of it over the pill – one column
+  right-aligned to the disc, the default folder nearest, then by last use, at most six
+  (the main app's `notes-folders.json`; without it the server's folders, or the default
+  one alone), 30 ms apart on the bouncy spring. The pill under the finger lifts and
+  turns ink (`segment`). Let go on a pill: saved there; on the disc: in the default
+  folder; anywhere else: cancelled (the pills fall back, the text stays). In a checklist
+  folder the text is a task (its first line the title). Saved, the note goes to the
+  mailbox (`notes-inbox/<id>.json`, which the main app takes in) – `confirm`, the field
+  empties, and a card 10 above the pill says “Saved to …” with **Open** (the app opens
+  the note's page; it takes the mailbox in first) and **Undo** (the text back in the
+  field) for 4 s; once that has passed (or the surface closes), with the socket up, the
+  server gets it too (`POST /api/v1/notes`) and the mailbox file says so. With no
+  connection the field still takes text: a tap on Send shakes the disc (`reject`) and
+  says “The computer is off – hold Send to save it as a note”; holding works.
+
 With A6 the MVP is complete; B1 adds notifications, B2 the dashboard, B3 the system view,
 B4 schedules and the morning brief, B5 observability, B6 attachments and the share
 target, W3 the watches, T2a–T3 the terminal. (The home-screen widget, planned in B7 and
@@ -723,7 +741,8 @@ lib/
                              the Screen chip and screen.md (V1b), Settings → Assistant's
                              channel; its haptics (H4b: the disc's roll, the voice,
                              send, Stop, a run's end, the pull down, the Screen chip)
-                             and the chat's long press on its questions and answers
+                             and the chat's long press on its questions and answers;
+                             holding Send to save a note (J6: assist_note_save.dart)
   voice/                     the microphone (V3): its channel (voice_input.dart), the
                              end of a spoken question by silence (silence.dart), WAV,
                              one take from the microphone to the text (voice_take.dart);
