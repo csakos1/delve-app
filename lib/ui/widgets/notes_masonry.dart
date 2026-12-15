@@ -17,6 +17,9 @@ import '../../theme/delve_motion.dart';
 /// were to their new places and the grid's height follows, on the
 /// `snappy` spring; a new card is at its place at once. Keyed children keep
 /// their cards. Off with reduced motion.
+///
+/// [handle] (J8b-1b): where the grid's render object is found from outside
+/// – the cards a dragged card goes onto.
 class NotesMasonry extends StatefulWidget {
   const NotesMasonry({
     super.key,
@@ -24,6 +27,7 @@ class NotesMasonry extends StatefulWidget {
     this.gap = 8,
     this.spacing = 8,
     this.glide = false,
+    this.handle,
     this.children = const [],
   }) : assert(columns > 0);
 
@@ -36,10 +40,22 @@ class NotesMasonry extends StatefulWidget {
   final double spacing;
 
   final bool glide;
+  final NotesMasonryHandle? handle;
   final List<Widget> children;
 
   @override
   State<NotesMasonry> createState() => _NotesMasonryState();
+}
+
+/// J8b-1b: a [NotesMasonry]'s render object, from outside – null while the
+/// grid is not on the screen.
+class NotesMasonryHandle {
+  RenderNotesMasonry? _box;
+
+  RenderNotesMasonry? get box {
+    final b = _box;
+    return b != null && b.attached && b.hasSize ? b : null;
+  }
 }
 
 class _NotesMasonryState extends State<NotesMasonry>
@@ -69,6 +85,7 @@ class _NotesMasonryState extends State<NotesMasonry>
       gap: widget.gap,
       spacing: widget.spacing,
       glide: glide ? _glide : null,
+      handle: widget.handle,
       children: widget.children,
     );
   }
@@ -80,6 +97,7 @@ class _MasonryLayout extends MultiChildRenderObjectWidget {
     required this.gap,
     required this.spacing,
     required this.glide,
+    required this.handle,
     super.children,
   });
 
@@ -87,6 +105,7 @@ class _MasonryLayout extends MultiChildRenderObjectWidget {
   final double gap;
   final double spacing;
   final AnimationController? glide;
+  final NotesMasonryHandle? handle;
 
   @override
   RenderNotesMasonry createRenderObject(BuildContext context) =>
@@ -95,6 +114,7 @@ class _MasonryLayout extends MultiChildRenderObjectWidget {
         gap: gap,
         spacing: spacing,
         glide: glide,
+        handle: handle,
       );
 
   @override
@@ -106,7 +126,8 @@ class _MasonryLayout extends MultiChildRenderObjectWidget {
       ..columns = columns
       ..gap = gap
       ..spacing = spacing
-      ..glide = glide;
+      ..glide = glide
+      ..handle = handle;
   }
 }
 
@@ -125,10 +146,12 @@ class RenderNotesMasonry extends RenderBox
     required double gap,
     required double spacing,
     AnimationController? glide,
+    NotesMasonryHandle? handle,
   }) : _columns = columns,
        _gap = gap,
        _spacing = spacing,
-       _glide = glide;
+       _glide = glide,
+       _handle = handle;
 
   int get columns => _columns;
   int _columns;
@@ -165,6 +188,16 @@ class RenderNotesMasonry extends RenderBox
     markNeedsLayout();
   }
 
+  /// Where this is found from outside (J8b-1b).
+  NotesMasonryHandle? get handle => _handle;
+  NotesMasonryHandle? _handle;
+  set handle(NotesMasonryHandle? value) {
+    if (identical(value, _handle)) return;
+    if (identical(_handle?._box, this)) _handle!._box = null;
+    _handle = value;
+    if (attached) value?._box = this;
+  }
+
   /// The grid's height: from, to (null: not laid out yet).
   double _fromHeight = 0;
   double? _toHeight;
@@ -174,11 +207,13 @@ class RenderNotesMasonry extends RenderBox
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _listen();
+    _handle?._box = this;
   }
 
   @override
   void detach() {
     _unlisten();
+    if (identical(_handle?._box, this)) _handle!._box = null;
     super.detach();
   }
 

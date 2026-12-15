@@ -12741,6 +12741,18 @@ abstract class AppLocalizations {
   /// **'Others'**
   String get notesOthers;
 
+  /// No description provided for @notesDropToPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop here to pin'**
+  String get notesDropToPin;
+
+  /// No description provided for @notesDropToUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop here to unpin'**
+  String get notesDropToUnpin;
+
   /// No description provided for @notesNew.
   ///
   /// In en, this message translates to:

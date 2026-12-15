@@ -508,6 +508,20 @@ reached over Tailscale only.
   searching, in Select mode and on the desktop (the Workbench's chips). Reduced
   motion: nothing follows the finger, the page and the fill change at once; the
   haptics stay.
+- **Dragging a card** (J8b-1b, phone): lifted (the menu docked), a move of 10 dp drags it –
+  the menu goes (`pickUp`), the card follows the finger lifted (1.02, `surface-2` under it,
+  `elevation-1`; `NoteDragLayer`; the finger routed past the gesture arena, so it keeps
+  going whatever the grid rebuilds), its place stays empty. Its middle onto another card:
+  it takes that card's place (in the other grid: before it) and the cards glide to make
+  room (`segment` 0.4, once a card); onto a pinned card it is pinned, out of Pinned it is
+  unpinned. With no pinned card a dashed “Drop here to pin” zone opens over the grid while
+  it is dragged (no other card: “Drop here to unpin” under Pinned; N1170) – one that
+  opened under the finger takes the card only once the finger has left it. Near the list's
+  top or bottom edge (64 dp) the list scrolls, up to 900 dp/s. Let go (`drop`): the card
+  glides into its place on the snappy spring and `reorderNote` writes only its place (a
+  drop where it began writes nothing); the page keeps the order until the notes stand so
+  (at most 3 s). A Checklist folder's open tasks drag too, Done does not; not while
+  searching, in Select mode or on the desktop.
 - A note out of its card (J5b-4, DS 38 (a)): the container (as a More tile's) and,
   above it, the texts the card and the editor share fly between them – the title, the
   text (into the editor's first text) and the first open items with their boxes

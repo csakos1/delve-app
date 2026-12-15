@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -16,6 +15,10 @@ import 'page_scaffolds.dart';
 /// What a note's menu offers (DS 38 “Card long press and Select mode”), in
 /// its order.
 enum NoteAction { move, pin, duplicate, select, delete }
+
+/// J8b-1b: a lifted card moved: its drag begins – [pointer] holds it, the
+/// finger is at [finger], the card's box at [card] (both global).
+typedef NoteDragStart = void Function(int pointer, Offset finger, Rect card);
 
 /// Opens a [NotePress]'s menu from outside: the card's long-press action
 /// for a screen reader (a finger's long press goes to the press itself).
@@ -47,6 +50,10 @@ class NotePressHandle {
 /// Reduced motion: no give, no growth; the plate and the shadow stay, the
 /// menu fades in 110 ms; the haptics stay. [enabled] off (Select mode):
 /// nothing happens here – the card's own long press works.
+///
+/// J8b-1b (2697.): lifted, a move of 10 dp drags the card – the menu goes
+/// and [onDrag] takes the finger from here on (null: no drag; the menu
+/// stays).
 class NotePress extends StatefulWidget {
   const NotePress({
     super.key,
@@ -55,6 +62,7 @@ class NotePress extends StatefulWidget {
     required this.child,
     this.handle,
     this.enabled = true,
+    this.onDrag,
   });
 
   /// The note is pinned: the menu says Unpin.
@@ -66,6 +74,7 @@ class NotePress extends StatefulWidget {
   final NotePressHandle? handle;
 
   final bool enabled;
+  final NoteDragStart? onDrag;
   final Widget child;
 
   /// The menu's height: its five rows and its padding.
@@ -98,7 +107,12 @@ class _NotePressState extends State<NotePress> with TickerProviderStateMixin {
   double _grow = MessagePress.lift;
 
   /// The open menu.
-  _NoteMenuRoute? _route;
+  _NoteMenu? _route;
+
+  /// Where the finger was when it fired (null: by the handle – no drag),
+  /// and whether this press went on into a drag.
+  Offset? _firedAt;
+  bool _dragged = false;
 
   @override
   void initState() {
@@ -131,7 +145,7 @@ class _NotePressState extends State<NotePress> with TickerProviderStateMixin {
     if (route != null) {
       // the card went with its menu open: the menu goes too, after this
       // frame (the tree is locked now)
-      WidgetsBinding.instance.addPostFrameCallback((_) => route.dismiss());
+      WidgetsBinding.instance.addPostFrameCallback((_) => route.remove());
     }
     if (identical(widget.handle?._state, this)) widget.handle?._state = null;
     _hold.dispose();
@@ -192,8 +206,27 @@ class _NotePressState extends State<NotePress> with TickerProviderStateMixin {
   }
 
   void _move(PointerMoveEvent e) {
-    if (e.pointer != _pointer || _cancelled || _route != null) return;
+    if (e.pointer != _pointer) return;
+    final route = _route;
+    if (route != null) {
+      _drag(e, route);
+      return;
+    }
+    if (_cancelled) return;
     if ((e.position - _down).distance > MessagePress.slop) _letGo();
+  }
+
+  /// J8b-1b: lifted and moved – the menu goes, the card is dragged.
+  void _drag(PointerMoveEvent e, _NoteMenu route) {
+    final drag = widget.onDrag;
+    final at = _firedAt;
+    if (drag == null || at == null || _dragged) return;
+    if ((e.position - at).distance <= MessagePress.slop) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    _dragged = true;
+    route.dismiss();
+    drag(e.pointer, e.position, box.localToGlobal(Offset.zero) & box.size);
   }
 
   void _up(PointerEvent e) {
@@ -215,29 +248,36 @@ class _NotePressState extends State<NotePress> with TickerProviderStateMixin {
   void _fireAt(Offset? touch) {
     if (!widget.enabled || _route != null || !mounted) return;
     if (touch != null && _cancelled) return;
-    final navigator = Navigator.maybeOf(context, rootNavigator: true);
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
     final box = context.findRenderObject();
-    if (navigator == null || box is! RenderBox || !box.hasSize) {
+    if (overlay == null || box is! RenderBox || !box.hasSize) {
       _letGo();
       return;
     }
     if (touch == null) _measure();
     _hold.stop();
     _charged = false;
+    _firedAt = touch;
+    _dragged = false;
     context.haptic(HapticRecipe.fire);
     final reduced = _reduced;
     final rect = box.localToGlobal(Offset.zero) & box.size;
-    final route = _NoteMenuRoute(
+    late final _NoteMenu route;
+    route = _NoteMenu(
       link: _link,
       place: _place(rect, touch ?? rect.center, reduced: reduced),
       reduced: reduced,
       pinned: widget.pinned,
       onPick: _pick,
+      onClosed: () => _closed(route),
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      themes: InheritedTheme.capture(from: context, to: navigator.context),
     );
     _route = route;
-    unawaited(navigator.push(route).then((_) => _closed(route)));
+    route.show(
+      overlay,
+      ModalRoute.of(context),
+      InheritedTheme.capture(from: context, to: overlay.context),
+    );
     if (!reduced) _spring(_scale, 1 + _grow, DelveMotion.bouncy);
     _spring(_lift, 1, DelveMotion.snappy);
   }
@@ -299,7 +339,7 @@ class _NotePressState extends State<NotePress> with TickerProviderStateMixin {
   }
 
   /// The menu went: the card settles back.
-  void _closed(_NoteMenuRoute route) {
+  void _closed(_NoteMenu route) {
     if (!identical(_route, route)) return;
     _route = null;
     if (!mounted) return;
@@ -407,130 +447,195 @@ class _Place {
   final double slide;
 }
 
-/// The menu over the page: no scrim; a tap outside or Back closes it. It
-/// takes no focus.
-class _NoteMenuRoute extends PopupRoute<void> {
-  _NoteMenuRoute({
+/// The menu over the page – an overlay entry, not a route: pushing a route
+/// cancels every finger on the screen, and the finger still holding the
+/// card goes on into its drag (J8b-1b). No scrim; a tap outside closes it,
+/// and Back does (a local history entry of the page's route, which does not
+/// show in the bar). It takes no focus.
+class _NoteMenu {
+  _NoteMenu({
     required this.link,
     required this.place,
     required this.reduced,
     required this.pinned,
     required this.onPick,
+    required this.onClosed,
     required this.barrierLabel,
-    required this.themes,
-  }) : super(requestFocus: false);
+  });
 
   final LayerLink link;
   final _Place place;
   final bool reduced;
   final bool pinned;
   final ValueChanged<NoteAction> onPick;
-  final CapturedThemes themes;
 
-  @override
+  /// It began to close: the card settles back.
+  final VoidCallback onClosed;
   final String barrierLabel;
 
-  @override
-  Color? get barrierColor => null;
+  /// On: closing – the layer fades and shrinks, then [remove]s it.
+  final ValueNotifier<bool> closing = ValueNotifier(false);
 
-  @override
-  bool get barrierDismissible => true;
+  OverlayEntry? _entry;
+  ModalRoute<Object?>? _page;
+  LocalHistoryEntry? _back;
 
-  // the menu's own spring brings it in; this is how long it takes to go
-  @override
-  Duration get transitionDuration => DelveTokens.short;
-
-  @override
-  Duration get reverseTransitionDuration =>
-      reduced ? MessagePress.reducedFade : MessagePress.closing;
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) => themes.wrap(_NoteMenuLayer(route: this));
-
-  /// Closes it (once).
-  void dismiss() {
-    final navigator = this.navigator;
-    if (navigator == null || !isActive) return;
-    if (isCurrent) {
-      navigator.pop();
-    } else {
-      navigator.removeRoute(this);
+  void show(
+    OverlayState overlay,
+    ModalRoute<Object?>? page,
+    CapturedThemes themes,
+  ) {
+    final entry = OverlayEntry(
+      builder: (_) => themes.wrap(_NoteMenuLayer(menu: this)),
+    );
+    _entry = entry;
+    overlay.insert(entry);
+    if (page != null) {
+      final back = LocalHistoryEntry(
+        impliesAppBarDismissal: false,
+        onRemove: () {
+          _back = null;
+          dismiss();
+        },
+      );
+      _page = page;
+      _back = back;
+      page.addLocalHistoryEntry(back);
     }
+  }
+
+  /// Closes it (once): it fades out, then goes.
+  void dismiss() {
+    if (_entry == null || closing.value) return;
+    closing.value = true;
+    _unback();
+    onClosed();
+  }
+
+  /// It goes at once (its layer faded out, or the card went).
+  void remove() {
+    final entry = _entry;
+    _entry = null;
+    _unback();
+    if (entry != null && entry.mounted) entry.remove();
+    if (entry != null) {
+      // after this frame: the layer may still be listening this one
+      WidgetsBinding.instance.addPostFrameCallback((_) => closing.dispose());
+    }
+  }
+
+  void _unback() {
+    final back = _back;
+    _back = null;
+    if (back != null && (_page?.isActive ?? false)) back.remove();
   }
 }
 
 class _NoteMenuLayer extends StatefulWidget {
-  const _NoteMenuLayer({required this.route});
+  const _NoteMenuLayer({required this.menu});
 
-  final _NoteMenuRoute route;
+  final _NoteMenu menu;
 
   @override
   State<_NoteMenuLayer> createState() => _NoteMenuLayerState();
 }
 
 class _NoteMenuLayerState extends State<_NoteMenuLayer>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _in;
+
+  /// 1 → 0 as it closes.
+  late final AnimationController _out;
   bool _picked = false;
 
   @override
   void initState() {
     super.initState();
+    final menu = widget.menu;
     _in = AnimationController.unbounded(vsync: this);
-    if (widget.route.reduced) {
+    _out = AnimationController(vsync: this, value: 1);
+    if (menu.reduced) {
       _in.animateTo(1, duration: MessagePress.reducedFade);
     } else {
       _in.animateWith(
         SpringSimulation(DelveMotion.snappy, 0, 1, 0, snapToEnd: true),
       );
     }
+    menu.closing.addListener(_closing);
   }
 
   @override
   void dispose() {
+    widget.menu.closing.removeListener(_closing);
     _in.dispose();
+    _out.dispose();
     super.dispose();
+  }
+
+  /// It closes: it fades and shrinks, then goes.
+  void _closing() {
+    final menu = widget.menu;
+    if (!menu.closing.value) return;
+    _out
+        .animateTo(
+          0,
+          duration: menu.reduced
+              ? MessagePress.reducedFade
+              : MessagePress.closing,
+        )
+        .whenCompleteOrCancel(menu.remove);
   }
 
   /// Every pick closes it at once (a sheet, Select mode, the card moving).
   void _tap(NoteAction action) {
     if (_picked) return;
     _picked = true;
-    final route = widget.route;
-    route.dismiss();
-    route.onPick(action);
+    final menu = widget.menu;
+    menu.dismiss();
+    menu.onPick(action);
   }
 
   @override
   Widget build(BuildContext context) {
-    final route = widget.route;
-    final place = route.place;
-    final animation = route.animation!;
+    final menu = widget.menu;
+    final place = menu.place;
     return SizedBox.expand(
       child: Stack(
         children: [
+          // a tap outside closes it (no scrim); not while it goes
+          Positioned.fill(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: menu.closing,
+              builder: (context, closing, _) => IgnorePointer(
+                ignoring: closing,
+                child: Semantics(
+                  label: menu.barrierLabel,
+                  onDismiss: menu.dismiss,
+                  child: GestureDetector(
+                    key: const Key('notePress.barrier'),
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: menu.dismiss,
+                  ),
+                ),
+              ),
+            ),
+          ),
           AnimatedBuilder(
-            animation: Listenable.merge([_in, animation]),
+            animation: Listenable.merge([_in, _out]),
             builder: (context, child) {
               final q = _in.value;
-              final going =
-                  animation.status == AnimationStatus.reverse ||
-                  animation.status == AnimationStatus.dismissed;
-              final out = going ? animation.value : 1.0;
+              final out = _out.value;
               final opacity =
-                  (route.reduced ? q : q * 2.2).clamp(0.0, 1.0) * out;
-              final dy = route.reduced
+                  (menu.reduced ? q : q * 2.2).clamp(0.0, 1.0) * out;
+              final dy = menu.reduced
                   ? 0.0
                   : place.slide * MessagePress.slide * (1 - q);
-              final scale = route.reduced
+              final scale = menu.reduced
                   ? 1.0
                   : 1 - MessagePress.closeShrink * (1 - out);
               return CompositedTransformFollower(
-                link: route.link,
+                link: menu.link,
                 showWhenUnlinked: false,
                 targetAnchor: place.target,
                 followerAnchor: place.follower,
@@ -553,7 +658,7 @@ class _NoteMenuLayerState extends State<_NoteMenuLayer>
     final l = AppLocalizations.of(context);
     final cs = context.colors;
     final d = context.delve;
-    final pinned = widget.route.pinned;
+    final pinned = widget.menu.pinned;
     Widget row(NoteAction action) {
       final (icon, label) = switch (action) {
         NoteAction.move => (NoteIcons.move, l.notesMoveToMenu),

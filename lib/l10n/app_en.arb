@@ -5995,6 +5995,8 @@
   },
   "notesPinned": "Pinned",
   "notesOthers": "Others",
+  "notesDropToPin": "Drop here to pin",
+  "notesDropToUnpin": "Drop here to unpin",
   "notesNew": "New note",
   "notesCardEmpty": "Empty note",
   "notesCardMore": "{count} more",

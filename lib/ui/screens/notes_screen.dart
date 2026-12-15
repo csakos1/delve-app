@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,6 +29,7 @@ import '../general/general_widgets.dart' show DelveFilterChip;
 import '../widgets/delve_refresh.dart';
 import '../widgets/folder_pages.dart';
 import '../widgets/note_card.dart';
+import '../widgets/note_drag.dart';
 import '../widgets/note_flight.dart';
 import '../widgets/note_press.dart';
 import '../widgets/notes_masonry.dart';
@@ -194,6 +196,37 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   bool _placing = false;
   bool _placeAgain = false;
 
+  /// J8b-1b: the card being dragged; the order the page shows for it (kept
+  /// after the drop until the notes stand so, at most [_orderHeld]); the
+  /// drop's glide into the place.
+  NoteDrag? _carry;
+  NoteHandOrder? _hand;
+  Timer? _orderTimer;
+  static const Duration _orderHeld = Duration(seconds: 3);
+  late final AnimationController _landing;
+
+  /// The drag's finger is routed here ([_dragPointer]).
+  bool _routed = false;
+
+  /// The live page's grids (where a dragged card goes), the ids each was
+  /// last built with, and the empty grids' zones (N1170).
+  final _grids = {
+    NoteHandOrder.pinnedGrid: NotesMasonryHandle(),
+    NoteHandOrder.othersGrid: NotesMasonryHandle(),
+  };
+  final _builtIds = <String, List<String>>{};
+
+  /// N1170: the zone over the top of the list – the grid it drops into (the
+  /// empty one while a card is dragged; null: none), what it said last.
+  final _zone = GlobalKey(debugLabel: 'notes.zone');
+  String? _zoneGrid;
+  bool _zonePin = true;
+
+  /// Near the list's edges a drag scrolls it ([_edgeScroll]).
+  Ticker? _scroller;
+  Duration _scrolled = Duration.zero;
+  double _scrollSpeed = 0;
+
   /// J8a: a chip's tap runs the pages over as a swipe does, every folder's
   /// page between the chip left and the chosen one passing on the way
   /// ([FolderPages] builds only those in view): they are drawn from
@@ -228,6 +261,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _focus.addListener(_changed);
     _shift = AnimationController.unbounded(vsync: this);
     _fillShift = AnimationController.unbounded(vsync: this);
+    _landing = AnimationController.unbounded(vsync: this);
     _keys = ref.read(listCommandSlotProvider);
     _pageKeys = ref.read(pageCommandSlotProvider);
     // J8b: a note without a place in the hand-made order (the agent's, an
@@ -259,6 +293,252 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     }
   }
 
+  // ---- J8b-1b: a card dragged on the grid
+
+  /// [n] lifted and moved (NotePress): the drag begins – the page's order
+  /// as it stands, the finger routed here.
+  void _dragStart(NoteRow n, int pointer, Offset finger, Rect card) {
+    if (_carry != null || !mounted) return;
+    final pinned = _builtIds[NoteHandOrder.pinnedGrid] ?? const <String>[];
+    final others = _builtIds[NoteHandOrder.othersGrid] ?? const <String>[];
+    if (!pinned.contains(n.id) && !others.contains(n.id)) return;
+    NoteHandOrder order() =>
+        NoteHandOrder(folder: _folder, pinned: pinned, others: others);
+    final now = order();
+    _orderTimer?.cancel();
+    _landing.value = 0;
+    final drag = NoteDrag(
+      id: n.id,
+      pointer: pointer,
+      grab: finger - card.topLeft,
+      size: card.size,
+      from: now.gridOf(n.id),
+      was: order(),
+      finger: finger,
+    );
+    WidgetsBinding.instance.pointerRouter.addRoute(pointer, _dragPointer);
+    _routed = true;
+    context.haptic(HapticRecipe.pickUp);
+    setState(() {
+      _carry = drag;
+      _hand = now;
+    });
+  }
+
+  void _dragPointer(PointerEvent e) {
+    final drag = _carry;
+    if (drag == null || e.pointer != drag.pointer || drag.to != null) return;
+    if (e is PointerMoveEvent) {
+      drag.finger.value = e.position;
+      _hover();
+      _edgeScroll();
+    } else if (e is PointerUpEvent || e is PointerCancelEvent) {
+      unawaited(_letCardGo());
+    }
+  }
+
+  void _unroute() {
+    final drag = _carry;
+    if (!_routed || drag == null) return;
+    _routed = false;
+    WidgetsBinding.instance.pointerRouter.removeRoute(
+      drag.pointer,
+      _dragPointer,
+    );
+  }
+
+  /// The dragged card's middle onto a card of the live page's grids – or an
+  /// empty grid's zone (N1170): it moves there, once a card (`segment`).
+  void _hover() {
+    final drag = _carry;
+    final order = _hand;
+    if (drag == null || order == null || drag.to != null) return;
+    final middle = drag.held + drag.size.center(Offset.zero);
+    String? grid;
+    String? over;
+    final zoneGrid = _zoneGrid;
+    final zone = zoneGrid == null ? null : globalRectOf(_zone);
+    if (zoneGrid != null && zone != null) {
+      if (!zone.contains(middle)) {
+        // a zone that came under the finger takes the card only once the
+        // finger has left it (a card that just went in stays)
+        drag.armed.add(zoneGrid);
+      } else if (drag.armed.contains(zoneGrid)) {
+        grid = zoneGrid;
+        over = '';
+      }
+    }
+    for (final name in const [
+      NoteHandOrder.pinnedGrid,
+      NoteHandOrder.othersGrid,
+    ]) {
+      if (over != null) break;
+      final box = _grids[name]!.box;
+      if (box == null) continue;
+      final ids = _builtIds[name] ?? const <String>[];
+      final origin = box.localToGlobal(Offset.zero);
+      var child = box.firstChild;
+      for (var k = 0; child != null && k < ids.length; k++) {
+        final pd = child.parentData! as NotesMasonryParentData;
+        final rect = (origin + (pd.to ?? pd.offset)) & child.size;
+        if (ids[k] != drag.id && rect.contains(middle)) {
+          grid = name;
+          over = ids[k];
+          break;
+        }
+        child = box.childAfter(child);
+      }
+      if (over != null) break;
+    }
+    if (grid == null || over == null) {
+      drag.over = null;
+      return;
+    }
+    if (over == drag.over) return;
+    drag.over = over;
+    if (!order.move(drag.id, grid, over.isEmpty ? null : over)) return;
+    context.haptic(HapticRecipe.segment, strength: 0.4);
+    setState(() {});
+  }
+
+  /// Near the list's top or bottom edge the list scrolls on its own, the
+  /// faster the closer.
+  void _edgeScroll() {
+    final drag = _carry;
+    final area = globalRectOf(_listArea);
+    if (drag == null || area == null || drag.to != null) {
+      _stopScroll();
+      return;
+    }
+    const edge = 64.0;
+    const fastest = 900.0;
+    final y = drag.finger.value.dy;
+    final bottom = area.bottom - MediaQuery.paddingOf(context).bottom;
+    // over the zone (at the top): it does not scroll
+    final zone = _zoneGrid == null ? null : globalRectOf(_zone);
+    final middle = drag.held + drag.size.center(Offset.zero);
+    var speed = 0.0;
+    if (zone != null && zone.contains(middle)) {
+      speed = 0;
+    } else if (y < area.top + edge) {
+      speed = -fastest * ((area.top + edge - y) / edge).clamp(0.0, 1.0);
+    } else if (y > bottom - edge) {
+      speed = fastest * ((y - bottom + edge) / edge).clamp(0.0, 1.0);
+    }
+    _scrollSpeed = speed;
+    if (speed == 0) {
+      _stopScroll();
+      return;
+    }
+    final scroller = _scroller ??= createTicker(_scrollTick);
+    if (!scroller.isActive) {
+      _scrolled = Duration.zero;
+      unawaited(scroller.start());
+    }
+  }
+
+  void _scrollTick(Duration elapsed) {
+    final dt = (elapsed - _scrolled).inMicroseconds / 1e6;
+    _scrolled = elapsed;
+    // the list scrolls with the page's primary controller (the phone's)
+    final list = mounted ? PrimaryScrollController.maybeOf(context) : null;
+    if (_carry == null || list == null || list.positions.length != 1) {
+      _stopScroll();
+      return;
+    }
+    if (dt <= 0) return;
+    final p = list.position;
+    final to = (p.pixels + _scrollSpeed * dt).clamp(
+      p.minScrollExtent,
+      p.maxScrollExtent,
+    );
+    if (to == p.pixels) {
+      // at the end: nothing more to scroll (the next move looks again)
+      _stopScroll();
+      return;
+    }
+    list.jumpTo(to);
+    _hover();
+  }
+
+  void _stopScroll() {
+    _scrollSpeed = 0;
+    final s = _scroller;
+    if (s != null && s.isActive) s.stop();
+  }
+
+  /// Where card [id]'s place in [grid] is (global top left), as the grid
+  /// last laid out – where a drop lands.
+  Offset? _slotOf(String id, String grid) {
+    final box = _grids[grid]!.box;
+    if (box == null) return null;
+    final ids = _builtIds[grid] ?? const <String>[];
+    var child = box.firstChild;
+    for (var k = 0; child != null && k < ids.length; k++) {
+      if (ids[k] == id) {
+        final pd = child.parentData! as NotesMasonryParentData;
+        return box.localToGlobal(pd.to ?? pd.offset);
+      }
+      child = box.childAfter(child);
+    }
+    return null;
+  }
+
+  /// Where [id] stands in [order] goes to the notes.
+  Future<void> _writePlace(String id, NoteHandOrder order) async {
+    final place = order.placeOf(id);
+    try {
+      await _repo.reorderNote(
+        id,
+        after: place.after,
+        before: place.before,
+        pinned: place.pinned,
+      );
+    } on Object {
+      // not written: the order held goes, the cards stand as the notes do
+    }
+  }
+
+  /// Let go (`drop`): the card glides into its place; where it stands goes
+  /// to the notes if it moved (the order held until they stand so).
+  Future<void> _letCardGo() async {
+    final drag = _carry;
+    final order = _hand;
+    if (drag == null || order == null || drag.to != null) return;
+    _stopScroll();
+    _unroute();
+    context.haptic(HapticRecipe.drop);
+    final moved = !order.sameAs(drag.was);
+    drag.to = _slotOf(drag.id, order.gridOf(drag.id)) ?? drag.held;
+    if (moved) {
+      unawaited(_writePlace(drag.id, order));
+      _orderTimer = Timer(_orderHeld, () {
+        if (mounted && _carry == null && identical(_hand, order)) {
+          setState(() => _hand = null);
+        }
+      });
+    }
+    if (!_reduced) {
+      setState(() {});
+      try {
+        await _landing
+            .animateWith(
+              SpringSimulation(DelveMotion.snappy, 0, 1, 0, snapToEnd: true),
+            )
+            .orCancel;
+      } on TickerCanceled {
+        // the page went
+      }
+    }
+    if (!mounted || !identical(_carry, drag)) return;
+    setState(() {
+      _carry = null;
+      if (!moved) _hand = null;
+    });
+    // its layer leaves with this frame
+    WidgetsBinding.instance.addPostFrameCallback((_) => drag.dispose());
+  }
+
   @override
   void dispose() {
     for (final t in _tickTimers.values) {
@@ -281,6 +561,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _quickFocus.dispose();
     _shift.dispose();
     _fillShift.dispose();
+    _unroute();
+    _carry?.dispose();
+    _orderTimer?.cancel();
+    _landing.dispose();
+    _scroller?.dispose();
     _chipScroll.dispose();
     _keys.unregister(this);
     _pageKeys.unregister(this);
@@ -1402,7 +1687,32 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     final folder = _folder == null ? null : byId[_folder];
     final words = noteSearchWords(_query.text);
     final searching = words.isNotEmpty;
-    final page = _pageOf(folder, notes, byId, words: words, live: true);
+    final natural = _pageOf(folder, notes, byId, words: words, live: true);
+    // J8b-1b: a drag's order – after the drop until the notes stand so; a
+    // chip changed or a search: it goes
+    final kept = _hand;
+    if (kept != null &&
+        _carry == null &&
+        (kept.folder != _folder || searching || kept.standsIn(natural.open))) {
+      _hand = null;
+      _orderTimer?.cancel();
+    }
+    final hand = _hand;
+    final page = hand == null
+        ? natural
+        : natural.withOpen(hand.arrange(natural.open));
+    _builtIds
+      ..[NoteHandOrder.pinnedGrid] = [for (final n in page.open.pinned) n.id]
+      ..[NoteHandOrder.othersGrid] = [for (final n in page.open.others) n.id];
+    // N1170: while a card is dragged, an empty grid's zone
+    _zoneGrid = _carry == null || _carry!.to != null
+        ? null
+        : page.open.pinned.isEmpty
+        ? NoteHandOrder.pinnedGrid
+        : page.open.others.isEmpty
+        ? NoteHandOrder.othersGrid
+        : null;
+    if (_zoneGrid case final z?) _zonePin = z == NoteHandOrder.pinnedGrid;
     final scope = page.scope;
     final taskFolder = page.taskFolder;
     final tasks = page.tasks;
@@ -1432,6 +1742,16 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         !_focus.hasFocus &&
         !_selecting &&
         !_quickAdd;
+    // J8b-1b: a lifted card can be dragged – the phone, no search, no Select
+    // mode, the pages at rest
+    final canDrag =
+        !desktop &&
+        notes != null &&
+        !searching &&
+        !_selecting &&
+        !_swiping &&
+        _carry == null;
+    final dragging = _carry?.id;
 
     // [live]: the chosen page's card; off – a neighbour's, drawn while a
     // swipe moves (the same widgets, nothing of it reachable, no keys of
@@ -1445,17 +1765,27 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       // grows back (a neighbour's card has an id of its own: it never lands);
       // N1144: on its way to the Trash it slides out to the left and fades
       // J7b: on the desktop a right click is the card's menu
+      // J8b-1b: the dragged card's place – kept, not shown
+      final held = live && n.id == dragging;
       Widget pressed(Widget c) {
         final inner = _Leaving(
           run: live ? _leavingOf(n.id) : null,
-          child: NotePress(
-            handle: live ? _handle(n.id) : null,
-            enabled: live && !_selecting && !desktop,
-            pinned: n.pinned,
-            onPick: (a) => _pick(n, a),
-            child: ContainerLanding(
-              id: live ? noteSource(n.id) : 'notes.beside.${n.id}',
-              child: c,
+          child: _TaskSlot(
+            hidden: held,
+            child: NotePress(
+              handle: live ? _handle(n.id) : null,
+              enabled:
+                  live && !_selecting && !desktop && (dragging == null || held),
+              pinned: n.pinned,
+              onPick: (a) => _pick(n, a),
+              onDrag: live && canDrag && place != 'done'
+                  ? (pointer, finger, rect) =>
+                        _dragStart(n, pointer, finger, rect)
+                  : null,
+              child: ContainerLanding(
+                id: live ? noteSource(n.id) : 'notes.beside.${n.id}',
+                child: c,
+              ),
             ),
           ),
         );
@@ -1544,6 +1874,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         // the cards glide as the grid changes; not while the search
         // narrows it down (N1129, N1138)
         glide: live && !searching,
+        // where a dragged card goes (J8b-1b)
+        handle: live && !desktop ? _grids[name] : null,
         children: [
           for (final n in list) card(n, slots ? name : '', live: live),
         ],
@@ -1961,6 +2293,29 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
                 ),
               ),
             ),
+            // N1170: while a card is dragged, an empty grid's zone over the
+            // top of the list
+            if (_carry != null)
+              Positioned(
+                left: DelveNotes.gridMargin,
+                right: DelveNotes.gridMargin,
+                top: DelveTokens.space2,
+                child: NoteDropZone(
+                  shown: _zoneGrid != null,
+                  pin: _zonePin,
+                  zone: _zone,
+                ),
+              ),
+            // J8b-1b: the dragged card over the page
+            if (_carry case final drag?)
+              if (notes?.where((n) => n.id == drag.id).firstOrNull
+                  case final n?)
+                NoteDragLayer(
+                  drag: drag,
+                  landing: _landing,
+                  origin: () => globalRectOf(_listArea)?.topLeft ?? Offset.zero,
+                  child: card(n, '', live: false),
+                ),
           ],
         ),
       ),
@@ -2897,6 +3252,19 @@ class _PageData {
   final TaskSections taskList;
 
   bool get tasks => taskFolder != null;
+
+  /// The grids a card can be dragged in (J8b-1b): Pinned and Others – a
+  /// Checklist folder's open tasks.
+  NotesSections get open => tasks ? taskList.open : sections;
+
+  /// The same page, [s] for its [open] grids.
+  _PageData withOpen(NotesSections s) => _PageData(
+    folder: folder,
+    scope: scope,
+    taskFolder: taskFolder,
+    sections: tasks ? sections : s,
+    taskList: tasks ? TaskSections(open: s, done: taskList.done) : taskList,
+  );
 }
 
 /// A folder's page in [FolderPages]: the chosen one ([live]) as it is; a

@@ -1,0 +1,280 @@
+import 'package:delve/api/models/notes.dart';
+import 'package:delve/notes/notes_database.dart';
+import 'package:delve/notes/notes_repository.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/harness.dart';
+
+// J8b-1b: a card dragged on the Notes grid – lifted (the menu docked), a
+// move of 10 dp drags it: the menu goes, the card follows the finger, onto
+// another card it takes its place and the cards make room; let go, it
+// lands in its place and only its place is written (2697.). Onto a pinned
+// card it is pinned; with no pinned card a zone opens to drop it in
+// (N1170). Near the list's edge the list scrolls. Not while searching.
+
+final DateTime t0 = DateTime.utc(2026, 12, 15, 21);
+
+/// A repository on [db] whose clock moves a minute per write.
+NotesRepository seeder(NotesDatabase db) {
+  var minutes = 0;
+  return NotesRepository(db, clock: () => t0.add(Duration(minutes: minutes++)));
+}
+
+void main() {
+  late String todo;
+  late String lola;
+  late String paint;
+  late String net;
+  late String shopping;
+  late String sails;
+  late String ropes;
+
+  /// All (the newest made first): Bevásárló · Háló / Festés · …, the tasks
+  /// last (To do: Vitorla · Kötelek); [pinned]: Bevásárló pinned; [more]: so
+  /// many more notes before the tasks.
+  Future<TestEnv> openNotes(
+    WidgetTester t, {
+    bool pinned = false,
+    bool pinLola = false,
+    int more = 0,
+  }) async {
+    final env = await pumpDelve(
+      t,
+      before: (env) async {
+        final repo = seeder(env.notes);
+        lola = await repo.createFolder('Lola');
+        todo = await repo.createFolder('To do', kind: NoteKind.checklist);
+        ropes = await repo.createNote(folderId: todo, title: 'Kötelek');
+        sails = await repo.createNote(folderId: todo, title: 'Vitorla');
+        for (var i = 0; i < more; i++) {
+          await repo.createNote(title: 'Régi $i', body: 'egy\nkettő\nhárom');
+        }
+        paint = await repo.createNote(
+          folderId: lola,
+          title: 'Festés',
+          pinned: pinLola,
+        );
+        net = await repo.createNote(
+          folderId: lola,
+          title: 'Háló',
+          pinned: pinLola,
+        );
+        shopping = await repo.createNote(title: 'Bevásárló', pinned: pinned);
+        repo.dispose();
+      },
+    );
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('more.tile.notes')));
+    await t.pumpAndSettle();
+    return env;
+  }
+
+  Finder card(String id) => find.byKey(ValueKey('note.$id'));
+  final menu = find.byKey(const Key('notePress.menu'));
+  final lifted = find.byKey(const Key('notes.dragCard'));
+
+  /// Holds [of] until its menu shows; the finger stays down.
+  Future<TestGesture> lift(WidgetTester t, Finder of) async {
+    final g = await t.startGesture(t.getCenter(of));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 460));
+    expect(menu, findsOneWidget);
+    return g;
+  }
+
+  /// Lifts [of] and moves past the slop: it is dragged.
+  Future<TestGesture> pickUp(WidgetTester t, Finder of) async {
+    final g = await lift(t, of);
+    await g.moveBy(const Offset(0, -14));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(lifted, findsOneWidget);
+    return g;
+  }
+
+  Future<NoteRow> row(WidgetTester t, TestEnv env, String id) async =>
+      (await t.runAsync(() => env.notes.note(id)))!;
+
+  testWidgets('lifted and moved: the menu goes, the card follows the finger; '
+      'let go where it began – it lands, nothing written', (t) async {
+    final env = await openNotes(t);
+    final start = t.getRect(card(net));
+    final g = await pickUp(t, card(net));
+    expect(menu, findsNothing);
+    final a = t.getRect(lifted);
+    await g.moveBy(const Offset(10, 12));
+    await t.pump();
+    final b = t.getRect(lifted);
+    expect(b.left - a.left, moreOrLessEquals(10, epsilon: 0.01));
+    expect(b.top - a.top, moreOrLessEquals(12, epsilon: 0.01));
+    // back over its own place, let go
+    await g.moveBy(const Offset(-10, -12));
+    await t.pump();
+    await g.up();
+    await t.pumpAndSettle();
+    expect(lifted, findsNothing);
+    expect(t.getRect(card(net)), start);
+    expect((await row(t, env, net)).edits, 1);
+  });
+
+  testWidgets('onto another card: it takes its place, the cards make room; '
+      'let go: it lands there, only its place written', (t) async {
+    final env = await openNotes(t);
+    // All: Bevásárló, Háló (the first row), Festés, …
+    final right = t.getTopLeft(card(net));
+    final g = await pickUp(t, card(paint));
+    await t.pumpAndSettle();
+    final first = t.getTopLeft(card(shopping));
+    expect(t.getTopLeft(card(net)).dy, first.dy);
+    await g.moveTo(t.getCenter(card(net)));
+    await t.pump();
+    await t.pumpAndSettle();
+    // Festés took Háló's place: Háló went on, to the left column
+    expect(t.getTopLeft(card(net)).dx, first.dx);
+    expect(t.getTopLeft(card(net)).dy, greaterThan(first.dy));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(lifted, findsNothing);
+    expect(t.getTopLeft(card(paint)), right);
+    // between Bevásárló (-5120) and Háló (-4096)
+    expect((await row(t, env, paint)).position, -4608);
+    expect((await row(t, env, net)).edits, 1);
+    // the notes stand so: the page keeps it
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(card(paint)), right);
+  });
+
+  double zoneShown(WidgetTester t) =>
+      t.widget<Opacity>(find.byKey(const Key('notes.zone'))).opacity;
+
+  testWidgets('no pinned card: a zone comes over the top of the list while a '
+      'card is dragged – nothing under it moves; dropped on it, the card is '
+      'pinned; the zone goes', (t) async {
+    final env = await openNotes(t);
+    final before = t.getTopLeft(card(net));
+    expect(find.byKey(const Key('notes.zone')), findsNothing);
+    final g = await pickUp(t, card(paint));
+    await t.pumpAndSettle();
+    expect(zoneShown(t), 1);
+    final zone = find.text('Drop here to pin');
+    expect(zone, findsOneWidget);
+    expect(t.getTopLeft(card(net)), before);
+    // on its way up, then onto it
+    await g.moveBy(const Offset(0, -4));
+    await t.pump();
+    await g.moveTo(t.getCenter(zone));
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('notes.section.pinned')), findsOneWidget);
+    expect(zoneShown(t), 0);
+    await g.up();
+    await t.pumpAndSettle();
+    expect((await row(t, env, paint)).pinned, isTrue);
+    expect(find.byKey(const Key('notes.zone')), findsNothing);
+  });
+
+  testWidgets('every card of the folder pinned: “Drop here to unpin”; '
+      'dropped on it, unpinned', (t) async {
+    final env = await openNotes(t, pinLola: true);
+    await t.tap(find.byKey(Key('notes.chip.$lola')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('notes.section.others')), findsNothing);
+    final g = await pickUp(t, card(net));
+    await t.pumpAndSettle();
+    final zone = find.text('Drop here to unpin');
+    expect(zone, findsOneWidget);
+    await g.moveBy(const Offset(0, -4));
+    await t.pump();
+    await g.moveTo(t.getCenter(zone));
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('notes.section.others')), findsOneWidget);
+    await g.up();
+    await t.pumpAndSettle();
+    expect((await row(t, env, net)).pinned, isFalse);
+    expect((await row(t, env, paint)).pinned, isTrue);
+  });
+
+  testWidgets('onto a pinned card: pinned, before it; then onto another '
+      'card: unpinned', (t) async {
+    final env = await openNotes(t, pinned: true);
+    final g = await pickUp(t, card(net));
+    await g.moveTo(t.getCenter(card(shopping)));
+    await t.pump();
+    await t.pumpAndSettle();
+    await g.up();
+    await t.pumpAndSettle();
+    final pinnedNet = await row(t, env, net);
+    expect(pinnedNet.pinned, isTrue);
+    expect(
+      pinnedNet.position,
+      lessThan((await row(t, env, shopping)).position),
+    );
+    final h = await pickUp(t, card(net));
+    await h.moveTo(t.getCenter(card(sails)));
+    await t.pump();
+    await t.pumpAndSettle();
+    await h.up();
+    await t.pumpAndSettle();
+    expect((await row(t, env, net)).pinned, isFalse);
+  });
+
+  testWidgets('near the bottom edge the list scrolls on its own', (t) async {
+    await openNotes(t, more: 20);
+    final list = find.byKey(const Key('notes.list'));
+    double offset() => t
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .pixels;
+    final area = t.getRect(list);
+    expect(offset(), 0);
+    final g = await pickUp(t, card(net));
+    await g.moveTo(Offset(area.center.dx, area.bottom - 16));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(offset(), greaterThan(0));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(lifted, findsNothing);
+  });
+
+  testWidgets('a checklist folder: an open task onto another', (t) async {
+    final env = await openNotes(t);
+    await t.tap(find.byKey(Key('notes.chip.$todo')));
+    await t.pumpAndSettle();
+    // the newest made first: Vitorla, Kötelek
+    final g = await pickUp(t, card(ropes));
+    await g.moveTo(t.getCenter(card(sails)));
+    await t.pump();
+    await t.pumpAndSettle();
+    await g.up();
+    await t.pumpAndSettle();
+    expect(
+      (await row(t, env, ropes)).position,
+      lessThan((await row(t, env, sails)).position),
+    );
+    expect(
+      t.getTopLeft(card(ropes)).dx,
+      lessThan(t.getTopLeft(card(sails)).dx),
+    );
+  });
+
+  testWidgets('while searching: no drag – the menu stays', (t) async {
+    await openNotes(t);
+    await t.enterText(find.byKey(const Key('notes.search')), 'Háló');
+    await t.pumpAndSettle();
+    final g = await lift(t, card(net));
+    await g.moveBy(const Offset(0, 30));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(lifted, findsNothing);
+    expect(menu, findsOneWidget);
+    await g.up();
+    await t.pumpAndSettle();
+  });
+}

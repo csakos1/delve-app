@@ -8216,6 +8216,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notesOthers => 'Others';
 
   @override
+  String get notesDropToPin => 'Drop here to pin';
+
+  @override
+  String get notesDropToUnpin => 'Drop here to unpin';
+
+  @override
   String get notesNew => 'New note';
 
   @override
