@@ -343,6 +343,136 @@ void main() {
     );
   });
 
+  // ---- J8b-2: onto a folder's chip
+
+  final chipTarget = find.byKey(const Key('notes.chipTarget'));
+  Finder chip(String id) => find.byKey(Key('notes.chip.$id'));
+
+  testWidgets('onto a folder chip: it lifts with “→ Lola” over it, the card '
+      'goes small; let go: it flies in, the note goes on top of Lola, the '
+      'page stays; Undo gives its folder and place back', (t) async {
+    final env = await openNotes(t);
+    final was = await row(t, env, shopping);
+    final width = t.getRect(card(net)).width;
+    final g = await pickUp(t, card(shopping));
+    await g.moveTo(t.getCenter(chip(lola)));
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(chipTarget, findsOneWidget);
+    expect(find.text('→ Lola'), findsOneWidget);
+    expect(t.getRect(lifted).width, lessThan(width * 0.7));
+    await g.up();
+    await t.pumpAndSettle();
+    expect(lifted, findsNothing);
+    expect(chipTarget, findsNothing);
+    final moved = await row(t, env, shopping);
+    expect(moved.folderId, lola);
+    for (final id in [net, paint, sails, ropes]) {
+      expect(moved.position, lessThan((await row(t, env, id)).position));
+    }
+    // All stays: the card is on top of it
+    expect(card(net), findsOneWidget);
+    expect(find.text('Moved to Lola'), findsOneWidget);
+    await t.tap(find.byKey(const Key('notes.undo')));
+    await t.pumpAndSettle();
+    final back = await row(t, env, shopping);
+    expect(back.folderId, was.folderId);
+    expect(back.position, was.position);
+  });
+
+  testWidgets('All and the page\'s own folder are no chips to drop on – let go '
+      'there, nothing is written', (t) async {
+    final env = await openNotes(t);
+    await t.tap(chip(lola));
+    await t.pumpAndSettle();
+    final g = await pickUp(t, card(net));
+    await g.moveTo(t.getCenter(chip(lola)));
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(chipTarget, findsNothing);
+    await g.moveTo(t.getCenter(find.byKey(const Key('notes.chip.all'))));
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(chipTarget, findsNothing);
+    await g.up();
+    await t.pumpAndSettle();
+    final n = await row(t, env, net);
+    expect(n.folderId, lola);
+    expect(n.edits, 1);
+  });
+
+  testWidgets('a list scrolled away: while a card is dragged the list\'s top '
+      'comes down over it – onto a chip from far below', (t) async {
+    final env = await openNotes(t, more: 20);
+    final list = find.byKey(const Key('notes.list'));
+    double offset() => t
+        .state<ScrollableState>(
+          find.descendant(of: list, matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .pixels;
+    await t.drag(list, const Offset(0, -600));
+    await t.pumpAndSettle();
+    expect(offset(), greaterThan(300));
+    final top = t.getRect(list).top;
+    // the card nearest the top: lifted under the list's top coming down, it
+    // does not scroll the list by itself
+    final g = await pickUp(t, find.textContaining('Régi').hitTestable().first);
+    await t.pumpAndSettle();
+    expect(offset(), greaterThan(300));
+    final search = t.getRect(find.byKey(const Key('notes.searchBox')));
+    expect(search.top, moreOrLessEquals(top + 4, epsilon: 0.5));
+    await g.moveTo(t.getCenter(chip(lola)));
+    await t.pump();
+    await t.pumpAndSettle();
+    expect(chipTarget, findsOneWidget);
+    await g.up();
+    await t.pumpAndSettle();
+    final inLola = (await t.runAsync(
+      env.notes.liveNotesNow,
+    ))!.where((n) => n.folderId == lola);
+    expect(inLola.length, 3);
+    // the list stays where it was; its top went back into it
+    expect(offset(), greaterThan(300));
+  });
+
+  testWidgets('the finger at the end of the chip row: the row scrolls on its '
+      'own', (t) async {
+    late String note;
+    await pumpDelve(
+      t,
+      before: (env) async {
+        final repo = seeder(env.notes);
+        for (var i = 0; i < 8; i++) {
+          await repo.createFolder('Hosszú mappa $i');
+        }
+        note = await repo.createNote(title: 'Egy jegyzet');
+        repo.dispose();
+      },
+    );
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('more.tile.notes')));
+    await t.pumpAndSettle();
+    final chips = find.byKey(const Key('notes.chips'));
+    double chipOffset() => t
+        .state<ScrollableState>(
+          find.descendant(of: chips, matching: find.byType(Scrollable)),
+        )
+        .position
+        .pixels;
+    expect(chipOffset(), 0);
+    final strip = t.getRect(chips);
+    final g = await pickUp(t, card(note));
+    await g.moveTo(Offset(strip.right - 8, strip.center.dy));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(chipOffset(), greaterThan(0));
+    await g.up();
+    await t.pumpAndSettle();
+  });
+
   testWidgets('while searching: no drag – the menu stays', (t) async {
     await openNotes(t);
     await t.enterText(find.byKey(const Key('notes.search')), 'Háló');

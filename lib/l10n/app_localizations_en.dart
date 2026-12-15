@@ -8222,6 +8222,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notesDropToUnpin => 'Drop here to unpin';
 
   @override
+  String notesDragToFolder(String folder) {
+    return '→ $folder';
+  }
+
+  @override
   String get notesNew => 'New note';
 
   @override

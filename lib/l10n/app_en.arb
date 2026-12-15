@@ -5997,6 +5997,14 @@
   "notesOthers": "Others",
   "notesDropToPin": "Drop here to pin",
   "notesDropToUnpin": "Drop here to unpin",
+  "notesDragToFolder": "→ {folder}",
+  "@notesDragToFolder": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
   "notesNew": "New note",
   "notesCardEmpty": "Empty note",
   "notesCardMore": "{count} more",

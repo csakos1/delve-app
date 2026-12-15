@@ -188,6 +188,35 @@ class NotesRepository {
     if (changed) _changed();
   }
 
+  /// J8b-2: note [id] into folder [folderId] (a gone one: the default
+  /// folder) on top of the hand-made order – a card dropped on a folder's
+  /// chip goes on top of that folder ([position]: at that place instead –
+  /// the drop's Undo). The folder and the place in one write, an edit.
+  Future<void> moveNoteTo(String id, String folderId, {int? position}) async {
+    final changed = await db.transaction(() async {
+      final n = await db.note(id);
+      if (n == null || n.purged) return false;
+      final to = await _liveFolder(folderId);
+      var at = position == null ? await _top() : _position(position);
+      if (at == null) {
+        await _renumber(await db.liveNotesNow());
+        at = await _top() ?? 0;
+      }
+      final fresh = (await db.note(id))!;
+      var mask = 0;
+      if (to != fresh.folderId) mask |= NoteFields.folder;
+      if (at != fresh.position) mask |= NoteFields.position;
+      if (mask == 0) return false;
+      await _writeNote(
+        fresh,
+        mask,
+        NotesCompanion(folderId: Value(to), position: Value(at)),
+      );
+      return true;
+    });
+    if (changed) _changed();
+  }
+
   /// Into the Trash (kept 30 days, then gone everywhere – the server's
   /// cleanup).
   Future<void> trashNote(String id) => _trash(id, true);

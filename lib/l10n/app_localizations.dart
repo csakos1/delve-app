@@ -12753,6 +12753,12 @@ abstract class AppLocalizations {
   /// **'Drop here to unpin'**
   String get notesDropToUnpin;
 
+  /// No description provided for @notesDragToFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'→ {folder}'**
+  String notesDragToFolder(String folder);
+
   /// No description provided for @notesNew.
   ///
   /// In en, this message translates to:

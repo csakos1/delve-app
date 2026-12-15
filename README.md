@@ -526,6 +526,20 @@ reached over Tailscale only.
   drop where it began writes nothing); the page keeps the order until the notes stand so
   (at most 3 s). A Checklist folder's open tasks drag too, Done does not; not while
   searching, in Select mode or on the desktop.
+- **Onto a folder's chip** (J8b-2, phone): while a card is dragged the list's top (search,
+  chips) stands over the list – the same widgets moved out of it (a gap as high stays),
+  coming down from where the list has it on the snappy spring, on the page's colour with
+  a short fade under it once cards are under it; the list scrolls under it, its top edge
+  under the chips. An edge scrolls only once the finger came into it – from the other side
+  or 16 dp on towards it: a card lifted near the top does not scroll the list by itself. The finger in the chips' band (12 dp over and under them) on a folder's
+  chip – not All, not the page's folder, not the note's own – picks it (`segment` each new
+  one): over it a copy of the chip 1.2×, filled, lifted 2 dp (`elevation-1`), above that a
+  “→ Lola” pill (`surface-3`, 28 high), and the card goes down to 0.6 round the finger; at
+  the ends of the row (40 dp) the chip row scrolls, up to 600 dp/s; in the band no card
+  moves. Let go there: the card flies into the chip (180 ms, down to 0.1, fading over the
+  last 60 %), `moveNoteTo` writes the folder and the top of the hand-made order in one
+  edit, the page stays, “Moved to Lola · Undo” – the Undo gives the note its folder and
+  its place back. Then the list's top slides back into the list.
 - A note out of its card (J5b-4, DS 38 (a)): the container (as a More tile's) and,
   above it, the texts the card and the editor share fly between them – the title, the
   text (into the editor's first text) and the first open items with their boxes

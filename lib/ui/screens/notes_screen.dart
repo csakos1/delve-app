@@ -226,6 +226,36 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   /// much nearer the card's middle.
   static const double _nearerBy = DelveTokens.space3;
 
+  /// J8b-2: while a card is dragged the list's top (search, chips) stands
+  /// over the list – the same widgets ([_listTop]), moved; [_topPin] 0 → 1
+  /// brings it from where the list has it to the top of the list's box;
+  /// [_topOver]: it is there (until it has gone back).
+  final _listTop = GlobalKey(debugLabel: 'notes.listTop');
+  late final AnimationController _topPin;
+  bool _topOver = false;
+  static const double _topHeight =
+      DelveNotes.searchTop +
+      DelveNotes.searchHeight +
+      DelveNotes.chipsTop +
+      DelveNotes.chipHeight;
+
+  /// Its fade over the cards under it (a list scrolled away).
+  static const double _topFade = DelveTokens.space4;
+
+  /// J8b-2: the chip shown lifted (the one under the finger, or the last one
+  /// while it settles), its lift; the dragged card's shrink over a chip; the
+  /// chip row's scroll at its ends; the band over and under the chips where
+  /// the finger is on them.
+  String? _liftChip;
+  late final AnimationController _chipLift;
+  late final AnimationController _shrink;
+  double _chipSpeed = 0;
+  static const double _chipBand = DelveTokens.space3;
+
+  /// J8b-2: how far on towards an edge the finger goes before a card lifted
+  /// at the edge scrolls the list.
+  static const double _edgeArm = DelveTokens.space4;
+
   /// N1170: the zone over the top of the list – the grid it drops into (the
   /// empty one while a card is dragged; null: none), what it said last.
   final _zone = GlobalKey(debugLabel: 'notes.zone');
@@ -272,6 +302,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _shift = AnimationController.unbounded(vsync: this);
     _fillShift = AnimationController.unbounded(vsync: this);
     _landing = AnimationController.unbounded(vsync: this);
+    _topPin = AnimationController.unbounded(vsync: this);
+    _chipLift = AnimationController.unbounded(vsync: this);
+    _shrink = AnimationController.unbounded(vsync: this);
     _keys = ref.read(listCommandSlotProvider);
     _pageKeys = ref.read(pageCommandSlotProvider);
     // J8b: a note without a place in the hand-made order (the agent's, an
@@ -329,6 +362,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     WidgetsBinding.instance.pointerRouter.addRoute(pointer, _dragPointer);
     _routed = true;
     context.haptic(HapticRecipe.pickUp);
+    // J8b-2: no chip yet; the list's top stands over the list
+    _liftChip = null;
+    _chipLift.value = 0;
+    _shrink.value = 0;
+    _pinTop();
     setState(() {
       _carry = drag;
       _hand = now;
@@ -337,7 +375,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
 
   void _dragPointer(PointerEvent e) {
     final drag = _carry;
-    if (drag == null || e.pointer != drag.pointer || drag.to != null) return;
+    if (drag == null || e.pointer != drag.pointer || drag.dropped) return;
     if (e is PointerMoveEvent) {
       drag.finger.value = e.position;
       _hover();
@@ -359,13 +397,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
 
   /// The dragged card's middle onto a card of the live page's grids – or an
   /// empty grid's zone (N1170): it moves there, once a card (`segment`). In
-  /// its own grid only if its place comes nearer the middle (fix4).
+  /// its own grid only if its place comes nearer the middle (fix4). J8b-2:
+  /// the finger on a folder's chip comes first.
   void _hover() {
     final drag = _carry;
     final order = _hand;
-    if (drag == null || order == null || drag.to != null) return;
+    if (drag == null || order == null || drag.dropped) return;
     // a move not laid out yet: the cards' places are the old ones
     if (_builtMoves != _handMoves) return;
+    final chip = _chipUnder(drag);
+    if (chip != drag.chip) _liftTo(drag, chip);
+    if (chip != null) return;
     final middle = drag.held + drag.size.center(Offset.zero);
     String? grid;
     String? over;
@@ -381,11 +423,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         over = '';
       }
     }
+    // J8b-2: the cards under the list's top standing over them are hidden;
+    // the finger in the chips' band (between two chips, on All) moves none
+    final topEdge = _topBottom();
+    final underTop =
+        (topEdge != null && middle.dy < topEdge) ||
+        _inChipBand(drag.finger.value);
     for (final name in const [
       NoteHandOrder.pinnedGrid,
       NoteHandOrder.othersGrid,
     ]) {
-      if (over != null) break;
+      if (over != null || underTop) break;
       final box = _grids[name]!.box;
       if (box == null) continue;
       final ids = _builtIds[name] ?? const <String>[];
@@ -461,32 +509,196 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
         (now + half - middle).distance - _nearerBy;
   }
 
+  /// J8b-2: the folder chip the finger is on – in the chip row's band
+  /// ([_chipBand] over and under it), half a gap either side of a chip; not
+  /// All, not the page's folder, not the note's own.
+  String? _chipUnder(NoteDrag drag) {
+    final finger = drag.finger.value;
+    final area = globalRectOf(_listArea);
+    if (!_inChipBand(finger) ||
+        area == null ||
+        finger.dx < area.left ||
+        finger.dx > area.right) {
+      return null;
+    }
+    final own = ref
+        .read(liveNotesProvider)
+        .value
+        ?.where((n) => n.id == drag.id)
+        .firstOrNull
+        ?.folderId;
+    const half = DelveNotes.chipGap / 2;
+    for (final f
+        in ref.read(noteFoldersProvider).value ?? const <NoteFolderRow>[]) {
+      if (f.id == _folder || f.id == own) continue;
+      final r = globalRectOf(_chipKey(f.id));
+      if (r != null &&
+          finger.dx >= r.left - half &&
+          finger.dx < r.right + half) {
+        return f.id;
+      }
+    }
+    return null;
+  }
+
+  /// J8b-2: [finger] in the chip row's band – [_chipBand] over and under it.
+  bool _inChipBand(Offset finger) {
+    final row = globalRectOf(_chipRow);
+    return row != null &&
+        finger.dy >= row.top - _chipBand &&
+        finger.dy <= row.bottom + _chipBand;
+  }
+
+  /// J8b-2: [chip] (null: none) is the one under the finger now – it lifts
+  /// (`segment`), the card goes down to 0.6; off it, both go back.
+  void _liftTo(NoteDrag drag, String? chip) {
+    drag.chip = chip;
+    if (chip != null) {
+      context.haptic(HapticRecipe.segment);
+      _liftChip = chip;
+      _springTo(_chipLift, 1, from: 0);
+    } else {
+      _springTo(_chipLift, 0);
+    }
+    _springTo(_shrink, chip == null ? 0 : 1);
+    setState(() {});
+  }
+
+  /// [c] to [to] on the snappy spring (reduced motion: there).
+  void _springTo(AnimationController c, double to, {double? from}) {
+    if (_reduced) {
+      c.value = to;
+      return;
+    }
+    c.animateWith(
+      SpringSimulation(
+        DelveMotion.snappy,
+        from ?? c.value,
+        to,
+        from == null ? _velocityOf(c) : 0,
+        snapToEnd: true,
+      ),
+    );
+  }
+
+  /// J8b-2: how far the list is scrolled past its top (search, chips) – at
+  /// most its height and fade.
+  double _topAway() {
+    final list = PrimaryScrollController.maybeOf(context);
+    if (list == null || list.positions.length != 1) return 0;
+    return list.position.pixels.clamp(0.0, _topHeight + _topFade);
+  }
+
+  /// Where the list's top standing over it is now (from its box's top).
+  double _topOffset() => -_topAway() * (1 - _topPin.value);
+
+  /// Its bottom edge (global); null: it is in the list.
+  double? _topBottom() {
+    final area = globalRectOf(_listArea);
+    if (!_topOver || area == null) return null;
+    return area.top + _topOffset() + _topHeight;
+  }
+
+  /// J8b-2: a drag begins – the list's top stands over the list, coming
+  /// down from where the list has it.
+  void _pinTop() {
+    final away = _topAway();
+    final was = _topOver;
+    _topOver = true;
+    if (_reduced || away <= 0) {
+      _topPin.value = 1;
+      return;
+    }
+    if (!was) _topPin.value = 0;
+    _springTo(_topPin, 1);
+  }
+
+  /// J8b-2: the drag over – the list's top goes back into the list (on a
+  /// list scrolled away it slides up first).
+  void _unpinTop() {
+    if (!_topOver || _carry != null) return;
+    if (_reduced || _topAway() <= 0) {
+      _topPin.value = 0;
+      setState(() => _topOver = false);
+      return;
+    }
+    unawaited(() async {
+      try {
+        await _topPin
+            .animateWith(
+              SpringSimulation(
+                DelveMotion.snappy,
+                _topPin.value,
+                0,
+                0,
+                snapToEnd: true,
+              ),
+            )
+            .orCancel;
+      } on TickerCanceled {
+        // a new drag took it, or the page went
+        return;
+      }
+      if (mounted && _carry == null) setState(() => _topOver = false);
+    }());
+  }
+
   /// Near the list's top or bottom edge the list scrolls on its own, the
-  /// faster the closer.
+  /// faster the closer. J8b-2: the top edge is under the list's top standing
+  /// over it; with the finger in the chips' band the chip row scrolls at its
+  /// ends.
   void _edgeScroll() {
     final drag = _carry;
     final area = globalRectOf(_listArea);
-    if (drag == null || area == null || drag.to != null) {
+    if (drag == null || area == null || drag.dropped) {
       _stopScroll();
       return;
     }
     const edge = 64.0;
     const fastest = 900.0;
-    final y = drag.finger.value.dy;
+    final finger = drag.finger.value;
+    final y = finger.dy;
     final bottom = area.bottom - MediaQuery.paddingOf(context).bottom;
+    // under the list's top standing over the list – where it comes to, not
+    // where it is on its way down
+    final top = _topOver ? area.top + _topHeight : area.top;
+    // an edge scrolls once the finger came into it: from the other side,
+    // or 16 dp on towards it (a card lifted there does not scroll the list)
+    if (y >= top + edge || drag.start.dy - y >= _edgeArm) drag.topArmed = true;
+    if (y <= bottom - edge || y - drag.start.dy >= _edgeArm) {
+      drag.bottomArmed = true;
+    }
     // over the zone (at the top): it does not scroll
     final zone = _zoneGrid == null ? null : globalRectOf(_zone);
     final middle = drag.held + drag.size.center(Offset.zero);
     var speed = 0.0;
     if (zone != null && zone.contains(middle)) {
       speed = 0;
-    } else if (y < area.top + edge) {
-      speed = -fastest * ((area.top + edge - y) / edge).clamp(0.0, 1.0);
-    } else if (y > bottom - edge) {
+    } else if (drag.topArmed &&
+        !_inChipBand(finger) &&
+        y >= top &&
+        y < top + edge) {
+      speed = -fastest * ((top + edge - y) / edge).clamp(0.0, 1.0);
+    } else if (drag.bottomArmed && y > bottom - edge) {
       speed = fastest * ((y - bottom + edge) / edge).clamp(0.0, 1.0);
     }
+    const chipEdge = 40.0;
+    const chipFastest = 600.0;
+    var chipSpeed = 0.0;
+    if (_inChipBand(finger)) {
+      if (finger.dx < area.left + chipEdge) {
+        chipSpeed =
+            -chipFastest *
+            ((area.left + chipEdge - finger.dx) / chipEdge).clamp(0.0, 1.0);
+      } else if (finger.dx > area.right - chipEdge) {
+        chipSpeed =
+            chipFastest *
+            ((finger.dx - area.right + chipEdge) / chipEdge).clamp(0.0, 1.0);
+      }
+    }
     _scrollSpeed = speed;
-    if (speed == 0) {
+    _chipSpeed = chipSpeed;
+    if (speed == 0 && chipSpeed == 0) {
       _stopScroll();
       return;
     }
@@ -500,29 +712,51 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   void _scrollTick(Duration elapsed) {
     final dt = (elapsed - _scrolled).inMicroseconds / 1e6;
     _scrolled = elapsed;
-    // the list scrolls with the page's primary controller (the phone's)
-    final list = mounted ? PrimaryScrollController.maybeOf(context) : null;
-    if (_carry == null || list == null || list.positions.length != 1) {
+    if (_carry == null || !mounted) {
       _stopScroll();
       return;
     }
     if (dt <= 0) return;
-    final p = list.position;
-    final to = (p.pixels + _scrollSpeed * dt).clamp(
-      p.minScrollExtent,
-      p.maxScrollExtent,
-    );
-    if (to == p.pixels) {
+    var moved = false;
+    // the list scrolls with the page's primary controller (the phone's)
+    final list = PrimaryScrollController.maybeOf(context);
+    if (_scrollSpeed != 0 && list != null && list.positions.length == 1) {
+      final p = list.position;
+      final to = (p.pixels + _scrollSpeed * dt).clamp(
+        p.minScrollExtent,
+        p.maxScrollExtent,
+      );
       // at the end: nothing more to scroll (the next move looks again)
+      if (to == p.pixels) {
+        _scrollSpeed = 0;
+      } else {
+        list.jumpTo(to);
+        moved = true;
+      }
+    }
+    if (_chipSpeed != 0 && _chipScroll.hasClients) {
+      final p = _chipScroll.position;
+      final to = (p.pixels + _chipSpeed * dt).clamp(
+        p.minScrollExtent,
+        p.maxScrollExtent,
+      );
+      if (to == p.pixels) {
+        _chipSpeed = 0;
+      } else {
+        _chipScroll.jumpTo(to);
+        moved = true;
+      }
+    }
+    if (!moved) {
       _stopScroll();
       return;
     }
-    list.jumpTo(to);
     _hover();
   }
 
   void _stopScroll() {
     _scrollSpeed = 0;
+    _chipSpeed = 0;
     final s = _scroller;
     if (s != null && s.isActive) s.stop();
   }
@@ -564,10 +798,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   Future<void> _letCardGo() async {
     final drag = _carry;
     final order = _hand;
-    if (drag == null || order == null || drag.to != null) return;
+    if (drag == null || order == null || drag.dropped) return;
     _stopScroll();
     _unroute();
     context.haptic(HapticRecipe.drop);
+    if (drag.chip case final folder?) {
+      await _dropOnChip(drag, folder);
+      return;
+    }
     final moved = !order.sameAs(drag.was);
     drag.to = _slotOf(drag.id, order.gridOf(drag.id)) ?? drag.held;
     if (moved) {
@@ -597,6 +835,59 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     });
     // its layer leaves with this frame
     WidgetsBinding.instance.addPostFrameCallback((_) => drag.dispose());
+    _unpinTop();
+  }
+
+  /// J8b-2: let go on a folder's chip – the card flies into it (down to a
+  /// point, fading), the note goes on top of that folder in one write (the
+  /// page stays where it is; the order the drag made on it goes), then
+  /// “Moved to Lola · Undo” – the Undo gives it its folder and place back.
+  Future<void> _dropOnChip(NoteDrag drag, String folderId) async {
+    final l = AppLocalizations.of(context);
+    final note = ref
+        .read(liveNotesProvider)
+        .value
+        ?.where((n) => n.id == drag.id)
+        .firstOrNull;
+    final name = ref.read(noteFolderMapProvider)[folderId]?.name ?? '';
+    drag.into = globalRectOf(_chipKey(folderId))?.center ?? drag.finger.value;
+    _orderTimer?.cancel();
+    setState(() => _hand = null);
+    final repo = _repo;
+    if (note != null) {
+      final wasFolder = note.folderId;
+      final wasPlace = note.position;
+      unawaited(() async {
+        try {
+          await repo.moveNoteTo(note.id, folderId);
+        } on Object {
+          // not written: the note stays where it was
+          return;
+        }
+        if (!mounted) return;
+        _snack(
+          l.notesMovedTo(name),
+          undo: () => unawaited(
+            repo.moveNoteTo(note.id, wasFolder, position: wasPlace),
+          ),
+        );
+      }());
+    }
+    if (!_reduced) {
+      _landing.value = 0;
+      try {
+        await _landing.animateTo(1, duration: NoteDragLayer.flight).orCancel;
+      } on TickerCanceled {
+        // the page went
+      }
+    }
+    if (!mounted || !identical(_carry, drag)) return;
+    // the chip takes it and settles back
+    _springTo(_chipLift, 0);
+    _shrink.value = 0;
+    setState(() => _carry = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => drag.dispose());
+    _unpinTop();
   }
 
   @override
@@ -625,6 +916,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _carry?.dispose();
     _orderTimer?.cancel();
     _landing.dispose();
+    _topPin.dispose();
+    _chipLift.dispose();
+    _shrink.dispose();
     _scroller?.dispose();
     _chipScroll.dispose();
     _keys.unregister(this);
@@ -1766,7 +2060,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       ..[NoteHandOrder.othersGrid] = [for (final n in page.open.others) n.id];
     _builtMoves = _handMoves;
     // N1170: while a card is dragged, an empty grid's zone
-    _zoneGrid = _carry == null || _carry!.to != null
+    _zoneGrid = _carry == null || _carry!.dropped
         ? null
         : page.open.pinned.isEmpty
         ? NoteHandOrder.pinnedGrid
@@ -2194,36 +2488,48 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       );
     }
 
+    // the list's top: search, chips – J8b-2: over the list while a card is
+    // dragged (the same widgets, moved; in the list a gap as high)
+    final listTop = Column(
+      key: _listTop,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            DelveNotes.searchMargin,
+            DelveNotes.searchTop,
+            DelveNotes.searchMargin,
+            0,
+          ),
+          child: _SearchField(
+            controller: _query,
+            focus: _focus,
+            onClose: _closeSearch,
+          ),
+        ),
+        const SizedBox(height: DelveNotes.chipsTop),
+        _FolderChips(
+          key: _chipsBox,
+          folders: folders,
+          selected: folder?.id,
+          onSelect: _select,
+          onAdd: () => unawaited(_newFolder()),
+          fill: _fillShift,
+          scroll: _chipScroll,
+          row: _chipRow,
+          keyOf: _chipKey,
+        ),
+      ],
+    );
     final children = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          DelveNotes.searchMargin,
-          DelveNotes.searchTop,
-          DelveNotes.searchMargin,
-          0,
-        ),
-        child: _SearchField(
-          controller: _query,
-          focus: _focus,
-          onClose: _closeSearch,
-        ),
-      ),
-      const SizedBox(height: DelveNotes.chipsTop),
-      _FolderChips(
-        key: _chipsBox,
-        folders: folders,
-        selected: folder?.id,
-        onSelect: _select,
-        onAdd: () => unawaited(_newFolder()),
-        fill: _fillShift,
-        scroll: _chipScroll,
-        row: _chipRow,
-        keyOf: _chipKey,
-      ),
+      if (_topOver) const SizedBox(height: _topHeight) else listTop,
       ?scopeRow,
       ?quickRow,
       folderPages,
     ];
+    final scroller = PrimaryScrollController.maybeOf(context);
+    final pageColor = Theme.of(context).scaffoldBackgroundColor;
 
     final allPinned =
         _selected.isNotEmpty &&
@@ -2354,6 +2660,55 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
                 ),
               ),
             ),
+            // J8b-2: while a card is dragged, the list's top stands over the
+            // list (from where the list has it; on the page's colour, a
+            // short fade under it over the cards)
+            if (_topOver)
+              AnimatedBuilder(
+                animation: Listenable.merge([_topPin, ?scroller]),
+                builder: (context, child) {
+                  final k = (_topAway() / _topFade).clamp(0.0, 1.0);
+                  return Positioned(
+                    left: 0,
+                    right: 0,
+                    top: _topOffset(),
+                    child: IgnorePointer(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ColoredBox(
+                            color: pageColor,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: DelveTokens.space2 * k,
+                              ),
+                              child: child,
+                            ),
+                          ),
+                          Opacity(
+                            opacity: k,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    pageColor,
+                                    pageColor.withValues(alpha: 0),
+                                  ],
+                                ),
+                              ),
+                              child: const SizedBox(height: _topFade),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                child: listTop,
+              ),
             // N1170: while a card is dragged, an empty grid's zone over the
             // top of the list – the search field's box (fix4: clear of the
             // chips)
@@ -2375,8 +2730,40 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
                 NoteDragLayer(
                   drag: drag,
                   landing: _landing,
+                  shrink: _shrink,
                   origin: () => globalRectOf(_listArea)?.topLeft ?? Offset.zero,
                   child: card(n, '', live: false),
+                ),
+            // J8b-2: the chip the card would go into – lifted, its label
+            // (it settles back after the drop)
+            if (_liftChip case final id?)
+              if (byId[id] case final f?)
+                AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _chipLift,
+                    _chipScroll,
+                    _topPin,
+                  ]),
+                  builder: (context, _) {
+                    final lift = _chipLift.value;
+                    final chip = globalRectOf(_chipKey(id));
+                    final origin = globalRectOf(_listArea)?.topLeft;
+                    if (lift <= 0.001 || chip == null || origin == null) {
+                      return const Positioned(
+                        left: 0,
+                        top: 0,
+                        child: SizedBox.shrink(),
+                      );
+                    }
+                    return NoteChipTarget(
+                      rect: chip.shift(-origin),
+                      lift: lift,
+                      name: f.name,
+                      icon: NoteKind.of(f.kind) == NoteKind.checklist
+                          ? NoteIcons.checklistFolder
+                          : null,
+                    );
+                  },
                 ),
           ],
         ),
