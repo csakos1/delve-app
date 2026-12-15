@@ -514,9 +514,13 @@ reached over Tailscale only.
   going whatever the grid rebuilds), its place stays empty. Its middle onto another card:
   it takes that card's place (in the other grid: before it) and the cards glide to make
   room (`segment` 0.4, once a card); onto a pinned card it is pinned, out of Pinned it is
-  unpinned. With no pinned card a dashed “Drop here to pin” zone opens over the grid while
-  it is dragged (no other card: “Drop here to unpin” under Pinned; N1170) – one that
-  opened under the finger takes the card only once the finger has left it. Near the list's
+  unpinned. In its own grid a move waits until the card's place comes nearer its middle
+  (by 12 dp): a short card moved past a tall one sends the cards after it to the other
+  column, and without this the card that came under it took it back – the cards shook
+  (fix4). With no pinned card a dashed “Drop here to pin” zone floats over the top of the
+  list in the search field's box (clear of the chips) while it is dragged (no other card:
+  “Drop here to unpin”; N1170) – one that opened under the finger takes the card only once
+  the finger has left it. Near the list's
   top or bottom edge (64 dp) the list scrolls, up to 900 dp/s. Let go (`drop`): the card
   glides into its place on the snappy spring and `reorderNote` writes only its place (a
   drop where it began writes nothing); the page keeps the order until the notes stand so

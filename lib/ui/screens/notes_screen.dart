@@ -216,6 +216,16 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   };
   final _builtIds = <String, List<String>>{};
 
+  /// J8b-1b-fix4: the moves of the drag's order so far, and how many of them
+  /// the grids were last built with – a move looks again only at grids laid
+  /// out as the order stands.
+  int _handMoves = 0;
+  int _builtMoves = 0;
+
+  /// J8b-1b-fix4: a move in a card's own grid only when its place comes so
+  /// much nearer the card's middle.
+  static const double _nearerBy = DelveTokens.space3;
+
   /// N1170: the zone over the top of the list – the grid it drops into (the
   /// empty one while a card is dragged; null: none), what it said last.
   final _zone = GlobalKey(debugLabel: 'notes.zone');
@@ -348,11 +358,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   }
 
   /// The dragged card's middle onto a card of the live page's grids – or an
-  /// empty grid's zone (N1170): it moves there, once a card (`segment`).
+  /// empty grid's zone (N1170): it moves there, once a card (`segment`). In
+  /// its own grid only if its place comes nearer the middle (fix4).
   void _hover() {
     final drag = _carry;
     final order = _hand;
     if (drag == null || order == null || drag.to != null) return;
+    // a move not laid out yet: the cards' places are the old ones
+    if (_builtMoves != _handMoves) return;
     final middle = drag.held + drag.size.center(Offset.zero);
     String? grid;
     String? over;
@@ -395,10 +408,57 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       return;
     }
     if (over == drag.over) return;
+    if (over.isNotEmpty &&
+        order.gridOf(drag.id) == grid &&
+        !_comesNearer(drag, order, grid, over, middle)) {
+      // not yet: the next move of the finger looks again
+      return;
+    }
     drag.over = over;
     if (!order.move(drag.id, grid, over.isEmpty ? null : over)) return;
+    _handMoves++;
     context.haptic(HapticRecipe.segment, strength: 0.4);
     setState(() {});
+  }
+
+  /// J8b-1b-fix4: [drag] onto [over] in its own [grid] – whether its place
+  /// there comes nearer [middle] (by [_nearerBy]) than where it stands. In
+  /// the masonry a card as short as a line moved past a tall one sends the
+  /// cards after it to the other column: the card that came under its
+  /// middle took it back, and so on – the cards shook. A move must bring
+  /// the place nearer, so neither goes back while the finger stays.
+  bool _comesNearer(
+    NoteDrag drag,
+    NoteHandOrder order,
+    String grid,
+    String over,
+    Offset middle,
+  ) {
+    final box = _grids[grid]!.box;
+    final ids = _builtIds[grid] ?? const <String>[];
+    final now = _slotOf(drag.id, grid);
+    if (box == null || now == null) return true;
+    final sizes = <String, Size>{};
+    var child = box.firstChild;
+    for (var k = 0; child != null && k < ids.length; k++) {
+      sizes[ids[k]] = child.size;
+      child = box.childAfter(child);
+    }
+    final trial = order.copy();
+    if (!trial.move(drag.id, grid, over)) return true;
+    final then = trial.of(grid);
+    final heights = <double>[];
+    for (final id in then) {
+      final s = sizes[id];
+      // a card the grid did not lay out: as before the fix
+      if (s == null) return true;
+      heights.add(s.height);
+    }
+    final places = box.placesFor(heights);
+    final half = sizes[drag.id]!.center(Offset.zero);
+    final at = box.localToGlobal(places[then.indexOf(drag.id)]);
+    return (at + half - middle).distance <
+        (now + half - middle).distance - _nearerBy;
   }
 
   /// Near the list's top or bottom edge the list scrolls on its own, the
@@ -1704,6 +1764,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _builtIds
       ..[NoteHandOrder.pinnedGrid] = [for (final n in page.open.pinned) n.id]
       ..[NoteHandOrder.othersGrid] = [for (final n in page.open.others) n.id];
+    _builtMoves = _handMoves;
     // N1170: while a card is dragged, an empty grid's zone
     _zoneGrid = _carry == null || _carry!.to != null
         ? null
@@ -2294,12 +2355,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
               ),
             ),
             // N1170: while a card is dragged, an empty grid's zone over the
-            // top of the list
+            // top of the list – the search field's box (fix4: clear of the
+            // chips)
             if (_carry != null)
               Positioned(
-                left: DelveNotes.gridMargin,
-                right: DelveNotes.gridMargin,
-                top: DelveTokens.space2,
+                left: DelveNotes.searchMargin,
+                right: DelveNotes.searchMargin,
+                top: DelveNotes.searchTop,
                 child: NoteDropZone(
                   shown: _zoneGrid != null,
                   pin: _zonePin,

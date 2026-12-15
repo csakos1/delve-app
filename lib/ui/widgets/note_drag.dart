@@ -106,6 +106,10 @@ class NoteHandOrder {
     );
   }
 
+  /// A copy to try a move on.
+  NoteHandOrder copy() =>
+      NoteHandOrder(folder: folder, pinned: pinned, others: others);
+
   /// The same order as [o].
   bool sameAs(NoteHandOrder o) =>
       listEquals(pinned, o.pinned) && listEquals(others, o.others);
@@ -231,9 +235,12 @@ class NoteDragLayer extends StatelessWidget {
 /// J8b-1b (N1170): where a dragged card goes when the page has no pinned
 /// card ([pin]: “Drop here to pin”) or no other one (“Drop here to
 /// unpin”) – over the top of the list (nothing under the finger moves),
-/// there while a card is dragged: it comes in ([shown]) sliding 8 dp and
-/// fading on the snappy spring, and goes the same way. [zone]: the key of
-/// the box to drop on.
+/// there while a card is dragged: it comes in ([shown]) sliding 8 dp down
+/// and fading on the snappy spring, and goes the same way. [zone]: the key
+/// of the box to drop on.
+///
+/// J8b-1b-fix4: the search field's box – as high, where it stands on a list
+/// scrolled to the top: clear of the chips under it.
 class NoteDropZone extends StatefulWidget {
   const NoteDropZone({
     super.key,
@@ -246,8 +253,8 @@ class NoteDropZone extends StatefulWidget {
   final bool pin;
   final GlobalKey zone;
 
-  /// The zone's height.
-  static const double height = 56;
+  /// The zone's height: the search field's.
+  static const double height = DelveNotes.searchHeight;
 
   @override
   State<NoteDropZone> createState() => _NoteDropZoneState();

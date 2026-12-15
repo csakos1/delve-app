@@ -175,6 +175,85 @@ void main() {
     expect(find.byKey(const Key('notes.zone')), findsNothing);
   });
 
+  testWidgets('the zone stands in the search field\'s box – clear of the chips '
+      'under it (fix4)', (t) async {
+    await openNotes(t);
+    final search = t.getRect(find.byKey(const Key('notes.searchBox')));
+    final chips = t.getRect(find.byKey(const Key('notes.chips')));
+    final g = await pickUp(t, card(paint));
+    await t.pumpAndSettle();
+    final zone = t.getRect(find.byKey(const Key('notes.zone')));
+    expect(zone.left, moreOrLessEquals(search.left, epsilon: 0.5));
+    expect(zone.right, moreOrLessEquals(search.right, epsilon: 0.5));
+    expect(zone.top, moreOrLessEquals(search.top, epsilon: 0.5));
+    expect(zone.bottom, moreOrLessEquals(search.bottom, epsilon: 0.5));
+    expect(zone.bottom, lessThan(chips.top));
+    await g.up();
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a card as short as a line moved slowly down past a tall one: '
+      'the cards go over to the other column once – they do not shake '
+      '(fix4)', (t) async {
+    late String short;
+    late String first;
+    late String second;
+    await pumpDelve(
+      t,
+      before: (env) async {
+        final repo = seeder(env.notes);
+        const long = 'egy\nkettő\nhárom\nnégy\nöt\nhat\nhét';
+        await repo.createNote(title: 'Harmadik', body: long);
+        second = await repo.createNote(title: 'Második', body: long);
+        first = await repo.createNote(title: 'Első', body: long);
+        short = await repo.createNote(title: 'Rövid');
+        repo.dispose();
+      },
+    );
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('more.tile.notes')));
+    await t.pumpAndSettle();
+    // Rövid · Első / Második under Rövid · Harmadik under Első
+    final left = t.getTopLeft(card(short)).dx;
+    expect(t.getTopLeft(card(first)).dx, greaterThan(left));
+    final below = t.getRect(card(second));
+    expect(below.left, left);
+    final g = await pickUp(t, card(short));
+    await t.pumpAndSettle();
+    double firstAt() => t.getTopLeft(card(first)).dx;
+    var was = firstAt();
+    var flips = 0;
+    Future<void> step(Offset by) async {
+      await g.moveBy(by);
+      await t.pump();
+      await t.pumpAndSettle();
+      final x = firstAt();
+      if (x != was) flips++;
+      was = x;
+    }
+
+    // down over Második in small steps, past the middle of its place
+    for (
+      var i = 0;
+      i < 60 && t.getCenter(lifted).dy < below.center.dy + 8;
+      i++
+    ) {
+      await step(const Offset(0, 6));
+    }
+    expect(t.getCenter(lifted).dy, greaterThanOrEqualTo(below.center.dy + 8));
+    // and a few small moves where it stands
+    for (var i = 0; i < 6; i++) {
+      await step(Offset(0, i.isEven ? 2 : -2));
+    }
+    // Rövid went after Második: Első over to the left column, once
+    expect(flips, 1);
+    expect(firstAt(), left);
+    await g.up();
+    await t.pumpAndSettle();
+    expect(lifted, findsNothing);
+  });
+
   testWidgets('every card of the folder pinned: “Drop here to unpin”; '
       'dropped on it, unpinned', (t) async {
     final env = await openNotes(t, pinLola: true);

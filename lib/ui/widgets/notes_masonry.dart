@@ -248,6 +248,22 @@ class RenderNotesMasonry extends RenderBox
     return col;
   }
 
+  /// J8b-1b-fix4: where cards as tall as [heights] would stand in this grid,
+  /// in that order (the grid's own top left; as [performLayout] places them)
+  /// – a dragged card's place before it moves there.
+  List<Offset> placesFor(List<double> heights) {
+    final width = hasSize ? size.width : 0.0;
+    final column = math.max(0.0, (width - gap * (columns - 1)) / columns);
+    final tops = List<double>.filled(columns, 0);
+    final places = <Offset>[];
+    for (final h in heights) {
+      final col = _shortest(tops);
+      places.add(Offset(col * (column + gap), tops[col]));
+      tops[col] += h + spacing;
+    }
+    return places;
+  }
+
   /// Where the glide is: 0 → 1 (a spring may pass 1 a little).
   double get _t {
     final g = _glide;
