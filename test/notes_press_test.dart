@@ -15,7 +15,9 @@ import 'support/harness.dart';
 // docks its menu (M2 · B: Move to…, Pin, Duplicate, Select, Delete;
 // N1130), a sideways swipe on the notes goes to the next or the previous
 // chip with the page following the finger (N1139), and the chips' one fill
-// swims to the chosen chip (N1140).
+// swims to the chosen chip (N1140). J8a: a tap on a chip runs the pages
+// over as a swipe does, every page between on the way, in the time one
+// page takes.
 
 final DateTime t0 = DateTime.utc(2026, 12, 13, 9);
 
@@ -342,8 +344,8 @@ void main() {
   });
 
   group('N1140: the fill', () {
-    testWidgets('a tap: the fill swims over on the bouncy spring, the page '
-        'is there at once', (t) async {
+    testWidgets('a tap: the fill swims over on the bouncy spring (the '
+        'pages run over: J8a)', (t) async {
       await openNotes(t);
       expect(fillOn(t, null), 1);
       await t.tap(chip(lola));
@@ -352,11 +354,137 @@ void main() {
       // on its way: not yet on Lola
       expect(fillOn(t, lola), lessThan(1));
       expect(chosen(t, lola), isTrue);
-      expect(card(net), findsOneWidget);
       await t.pumpAndSettle();
       expect(fillOn(t, lola), 1);
       expect(fillOn(t, null), 0);
       expect(fillOn(t, kDefaultNoteFolderId), 0);
+      expect(card(net), findsOneWidget);
+      expect(card(shopping), findsNothing);
+    });
+  });
+
+  group('J8a: a tap runs the pages', () {
+    testWidgets('the next chip: the page goes out as a swipe takes it, the '
+        'next one comes in beside it; back the other way', (t) async {
+      await openNotes(t);
+      await t.tap(chip(kDefaultNoteFolderId));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 40));
+      expect(chosen(t, kDefaultNoteFolderId), isTrue);
+      // All on its way out to the left, Notes coming in, 16 dp apart
+      final all = t.getTopLeft(page(null)).dx;
+      expect(all, inExclusiveRange(-448, 0));
+      expect(
+        t.getTopLeft(page(kDefaultNoteFolderId)).dx,
+        moreOrLessEquals(all + 448 + 16, epsilon: 0.5),
+      );
+      await t.pumpAndSettle();
+      expect(page(null), findsNothing);
+      expect(page(lola), findsNothing);
+      expect(t.getTopLeft(page(kDefaultNoteFolderId)).dx, 0);
+      expect(card(shopping), findsOneWidget);
+      // back to All: Notes goes out to the right
+      await t.tap(chip(null));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 40));
+      expect(t.getTopLeft(page(kDefaultNoteFolderId)).dx, greaterThan(0));
+      expect(t.getTopLeft(page(null)).dx, lessThan(0));
+      await t.pumpAndSettle();
+      expect(page(kDefaultNoteFolderId), findsNothing);
+      expect(t.getTopLeft(page(null)).dx, 0);
+    });
+
+    testWidgets('a far chip: every page between passes on the way, only '
+        'those in view built; in the time the next chip takes', (t) async {
+      await openNotes(t);
+      // All → To do: three pages over
+      await t.tap(chip(todo));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 40));
+      expect(chosen(t, todo), isTrue);
+      // Notes and Lola on the screen, All gone by, To do still to come
+      expect(page(kDefaultNoteFolderId), findsOneWidget);
+      expect(page(lola), findsOneWidget);
+      expect(page(null), findsNothing);
+      expect(t.getTopLeft(page(todo)).dx, greaterThan(448));
+      await t.pumpAndSettle();
+      expect(page(lola), findsNothing);
+      expect(page(kDefaultNoteFolderId), findsNothing);
+      expect(t.getTopLeft(page(todo)).dx, 0);
+      expect(fillOn(t, todo), 1);
+
+      // the frames to 90 % of the way: the same three pages back as one
+      Future<int> framesOf(String? to, int pages) async {
+        await t.tap(chip(to));
+        await t.pump();
+        for (var f = 1; f <= 60; f++) {
+          await t.pump(const Duration(milliseconds: 8));
+          if (t.getTopLeft(page(to)).dx.abs() <= 0.1 * pages * (448 + 16)) {
+            return f;
+          }
+        }
+        return -1;
+      }
+
+      final far = await framesOf(null, 3);
+      await t.pumpAndSettle();
+      final near = await framesOf(kDefaultNoteFolderId, 1);
+      await t.pumpAndSettle();
+      expect(far, greaterThan(1));
+      expect((near - far).abs(), lessThanOrEqualTo(1));
+    });
+
+    testWidgets('a second tap on the way: the pages go on from where they '
+        'stand', (t) async {
+      await openNotes(t);
+      await t.tap(chip(todo));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 40));
+      final x = t.getTopLeft(page(lola)).dx;
+      await t.tap(chip(kDefaultNoteFolderId));
+      await t.pump();
+      expect(chosen(t, kDefaultNoteFolderId), isTrue);
+      expect(t.getTopLeft(page(lola)).dx, moreOrLessEquals(x, epsilon: 1));
+      await t.pumpAndSettle();
+      expect(page(lola), findsNothing);
+      expect(t.getTopLeft(page(kDefaultNoteFolderId)).dx, 0);
+      expect(card(shopping), findsOneWidget);
+    });
+
+    testWidgets('at once while searching and in Select mode', (t) async {
+      await openNotes(t);
+      await t.enterText(find.byKey(const Key('notes.search')), 'Festés');
+      await t.pump();
+      await t.tap(chip(lola));
+      await t.pump();
+      expect(chosen(t, lola), isTrue);
+      expect(page(null), findsNothing);
+      expect(t.getTopLeft(page(lola)).dx, 0);
+      await t.tap(find.byKey(const Key('notes.searchClose')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('notes.menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('notes.menu.select')));
+      await t.pumpAndSettle();
+      await t.tap(chip(null));
+      await t.pump();
+      expect(chosen(t, null), isTrue);
+      expect(page(lola), findsNothing);
+      expect(t.getTopLeft(page(null)).dx, 0);
+      expect(find.byKey(const Key('notes.selectBar')), findsOneWidget);
+    });
+
+    testWidgets('reduced motion: at once', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await openNotes(t);
+      await t.tap(chip(todo));
+      await t.pump();
+      expect(chosen(t, todo), isTrue);
+      expect(page(null), findsNothing);
+      expect(page(lola), findsNothing);
+      expect(t.getTopLeft(page(todo)).dx, 0);
     });
   });
 }

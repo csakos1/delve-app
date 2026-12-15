@@ -189,6 +189,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   /// more than one chip) – as last built.
   bool _canSwipe = false;
 
+  /// J8a: a chip's tap runs the pages over as a swipe does, every folder's
+  /// page between the chip left and the chosen one passing on the way
+  /// ([FolderPages] builds only those in view): they are drawn from
+  /// [_runFrom] (pages from the chosen one; -3: three before) to it. 0:
+  /// only the neighbours.
+  int _runFrom = 0;
+
   /// The chip row: its scroll, its row (the fill's frame), its chips.
   final _chipScroll = ScrollController();
   final _chipRow = GlobalKey(debugLabel: 'notes.chipRow');
@@ -294,13 +301,20 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     context.open(Routes.note(note.id), from: noteSource(note.id));
   }
 
-  /// The chip [folder] (null: All) is chosen. By a tap the page is there
-  /// at once and the fill swims over (N1140); [swiped] – the pages are on
-  /// their way already (N1139).
+  /// The chip [folder] (null: All) is chosen. By a tap the pages run over
+  /// to it as a swipe's do, every folder's page between passing on the way,
+  /// in the time one page takes (J8a; where [_canRun] says no, the page is
+  /// there at once), and the fill swims over (N1140); [swiped] – the pages
+  /// are on their way already (N1139).
   void _select(String? folder, {bool swiped = false}) {
     final ids = _chipIds();
     final from = _chipIndex(ids);
     final to = ids.indexOf(folder);
+    final moved = to >= 0 && to != from;
+    final run = !swiped && moved && _canRun;
+    // the pages stay where they stand, now counted from the new chip
+    final shift = moved ? _shift.value + from - to : 0.0;
+    final speed = _velocityOf(_shift);
     _landAll();
     setState(() {
       _stopQuickOpening();
@@ -308,19 +322,48 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       _folder = folder;
       _quickAdd = false;
       _doneOpen = false;
-      if (!swiped) {
+      if (swiped || run) {
+        _swiping = true;
+        // every page from where they stand now to the chosen one
+        _runFrom = shift < 0 ? shift.floor() : shift.ceil();
+      } else {
         _shift.stop();
         _shift.value = 0;
         _swiping = false;
+        _runFrom = 0;
       }
     });
-    if (!swiped && to >= 0 && to != from) {
+    if (run) _runPages(shift, speed);
+    if (!swiped && moved) {
       _swim(_fillShift.value + from - to, velocity: _velocityOf(_fillShift));
     }
     _revealChip(folder);
   }
 
   bool get _reduced => MediaQuery.disableAnimationsOf(context);
+
+  /// A tap may run the pages over (J8a): not while searching, in Select
+  /// mode, on the desktop (the Workbench's chips change at once) or with
+  /// reduced motion. The quick-add row closes and they run; a focused
+  /// empty search keeps its focus.
+  bool get _canRun =>
+      !_reduced &&
+      !DesktopLayout.of(context) &&
+      !_selecting &&
+      noteSearchWords(_query.text).isEmpty &&
+      ref.read(liveNotesProvider).value != null;
+
+  /// J8a: the pages run from [shift] (pages from the chosen one) to it on
+  /// the snappy spring, in the time one page takes ([_PagesRun]); then the
+  /// others go.
+  void _runPages(double shift, double speed) {
+    _shift.value = shift;
+    if (shift.abs() < 1e-6) {
+      _settled();
+      return;
+    }
+    _shift.animateWith(_PagesRun(shift, speed)).whenCompleteOrCancel(_settled);
+  }
 
   /// The chips in order: All (null), then the folders.
   List<String?> _chipIds() => [
@@ -402,6 +445,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   /// system-gesture edges (the back gesture), while the page can swipe.
   bool _swipeAllowedAt(Offset at) {
     if (!_canSwipe || !mounted) return false;
+    // J8a: not while a tap's run is more than a page away
+    if (_shift.value.abs() >= 1) return false;
     final chips = globalRectOf(_chipsBox);
     if (chips != null && at.dy < chips.bottom) return false;
     final edges = MediaQuery.systemGestureInsetsOf(context);
@@ -491,7 +536,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     if (_reduced) {
       _shift.value = 0;
       _fillShift.value = 0;
-      setState(() => _swiping = false);
+      setState(() {
+        _swiping = false;
+        _runFrom = 0;
+      });
       return;
     }
     _shift.value = shift;
@@ -514,7 +562,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
 
   void _settled() {
     if (!mounted || _dragging || _shift.isAnimating || !_swiping) return;
-    setState(() => _swiping = false);
+    setState(() {
+      _swiping = false;
+      _runFrom = 0;
+    });
   }
 
   /// The new-note button: a new note – in a Checklist folder the quick-add
@@ -1599,7 +1650,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       );
     }
 
-    // the chosen page; while a swipe is on, its neighbours beside it
+    // the chosen page; while a swipe is on, its neighbours beside it – and
+    // while a tap's run is on, every page from the chip left (J8a)
     final pages = <FolderPage>[
       FolderPage(
         id: 'notes.page.${folder?.id ?? ''}',
@@ -1608,7 +1660,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
       ),
     ];
     if (_swiping && !searching) {
-      for (final way in const [-1, 1]) {
+      final last = math.max(1, _runFrom);
+      for (var way = math.min(-1, _runFrom); way <= last; way++) {
+        if (way == 0) continue;
         final i = index + way;
         if (i < 0 || i >= ids.length) continue;
         final id = ids[i];
@@ -2736,6 +2790,56 @@ class _ChipFill extends CustomPainter {
       !Iterable<int>.generate(
         boxes.length,
       ).every((i) => identical(old.boxes[i], boxes[i]));
+}
+
+/// J8a: a chip's tap runs the pages from [from] (pages from the chosen
+/// one) to it on the snappy spring in the time one page takes – the spring
+/// runs from 1 to 0 as for one page and the pages go [from] times as far,
+/// every page between passing on the way. Past the chosen page they go no
+/// farther than one page's run would ([over], softly bound), so a far run
+/// lands as a near one does.
+class _PagesRun extends Simulation {
+  _PagesRun(this.from, double velocity)
+    : _spring = SpringSimulation(DelveMotion.snappy, 1, 0, velocity / from);
+
+  final double from;
+  final SpringSimulation _spring;
+
+  /// How far past the chosen page the pages may go (pages); one page's run
+  /// on the snappy spring goes ~1.5 % over.
+  static const double over = 0.03;
+
+  static double _tanh(double x) {
+    final e = math.exp(2 * x.clamp(-20.0, 20.0));
+    return (e - 1) / (e + 1);
+  }
+
+  double _at(double time) {
+    final at = _spring.x(time) * from;
+    // short of the chosen page as the spring goes; past it, bound
+    return at * from >= 0 ? at : over * _tanh(at / over);
+  }
+
+  double _speed(double time) {
+    final at = _spring.x(time) * from;
+    final v = _spring.dx(time) * from;
+    if (at * from >= 0) return v;
+    final th = _tanh(at / over);
+    return v * (1 - th * th);
+  }
+
+  bool _rest(double time) =>
+      _at(time).abs() < tolerance.distance &&
+      _speed(time).abs() < tolerance.velocity;
+
+  @override
+  double x(double time) => _rest(time) ? 0 : _at(time);
+
+  @override
+  double dx(double time) => _rest(time) ? 0 : _speed(time);
+
+  @override
+  bool isDone(double time) => _rest(time);
 }
 
 /// What a folder's page shows ([_NotesScreenState._pageOf]).

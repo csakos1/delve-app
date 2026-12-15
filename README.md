@@ -494,8 +494,15 @@ reached over Tailscale only.
   that swims from chip to chip on the bouncy spring (`accent-container`, its place and
   width between the two chips it is on; each chip's outline and colours follow it, as
   the bottom bar's capsule) – it follows the finger during a swipe and swims for a tap
-  too; the chip row scrolls to keep the chosen chip in view. Reduced motion: nothing
-  follows the finger, the page and the fill change at once; the haptics stay.
+  too; the chip row scrolls to keep the chosen chip in view. A **tap on a chip** (J8a)
+  runs the pages over as a swipe does, on the same snappy spring and in the time one
+  page takes however far the chip is: every folder's page between passes on the way
+  (`FolderPages` builds only the pages in view), and past the chosen page they go no
+  farther than a one-page run would; a second tap on the way goes on from where they
+  stand, a swipe can take them again once they are within a page. At once while
+  searching, in Select mode and on the desktop (the Workbench's chips). Reduced
+  motion: nothing follows the finger, the page and the fill change at once; the
+  haptics stay.
 - A note out of its card (J5b-4, DS 38 (a)): the container (as a More tile's) and,
   above it, the texts the card and the editor share fly between them – the title, the
   text (into the editor's first text) and the first open items with their boxes

@@ -25,6 +25,10 @@ class FolderPage {
 /// on) are laid out as wide and drawn over the same top, as tall as they
 /// are (the scroll view clips them). Moving only repaints: a page is laid
 /// out when it changes.
+///
+/// J8a: only the pages in view are built – the chosen one always – so a
+/// tap's run past many folders builds their pages one by one as they come
+/// in, and drops them as they go.
 class FolderPages extends StatelessWidget {
   const FolderPages({
     super.key,
@@ -43,15 +47,25 @@ class FolderPages extends StatelessWidget {
     final children = [
       for (final p in pages) KeyedSubtree(key: ValueKey(p.id), child: p.child),
     ];
-    final places = [for (final p in pages) p.place];
     return AnimatedBuilder(
       animation: shift,
-      builder: (context, _) => _PagesLayout(
-        shift: shift.value,
-        places: places,
-        gap: gap,
-        children: children,
-      ),
+      builder: (context, _) {
+        final at = shift.value;
+        final shown = <Widget>[];
+        final places = <double>[];
+        for (final (i, p) in pages.indexed) {
+          // a page a whole page or more away is out of view
+          if (i > 0 && (p.place - at).abs() >= 1) continue;
+          shown.add(children[i]);
+          places.add(p.place);
+        }
+        return _PagesLayout(
+          shift: at,
+          places: places,
+          gap: gap,
+          children: shown,
+        );
+      },
     );
   }
 }
