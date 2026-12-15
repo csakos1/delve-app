@@ -189,6 +189,11 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
   /// more than one chip) – as last built.
   bool _canSwipe = false;
 
+  /// J8b: the notes without a place are being given theirs; [_placeAgain]:
+  /// more came meanwhile.
+  bool _placing = false;
+  bool _placeAgain = false;
+
   /// J8a: a chip's tap runs the pages over as a swipe does, every folder's
   /// page between the chip left and the chosen one passing on the way
   /// ([FolderPages] builds only those in view): they are drawn from
@@ -225,6 +230,33 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     _fillShift = AnimationController.unbounded(vsync: this);
     _keys = ref.read(listCommandSlotProvider);
     _pageKeys = ref.read(pageCommandSlotProvider);
+    // J8b: a note without a place in the hand-made order (the agent's, an
+    // older app's; before J8b all of them) gets one as the page shows it
+    ref.listenManual(liveNotesProvider, (_, next) {
+      if (next.value?.any((n) => n.position == 0) ?? false) {
+        unawaited(_placeNotes());
+      }
+    }, fireImmediately: true);
+  }
+
+  /// J8b: gives the notes without a place theirs, one run at a time.
+  Future<void> _placeNotes() async {
+    if (_placing) {
+      _placeAgain = true;
+      return;
+    }
+    _placing = true;
+    final repo = ref.read(notesRepositoryProvider);
+    try {
+      do {
+        _placeAgain = false;
+        await repo.placeNotes();
+      } while (_placeAgain && mounted);
+    } on Object {
+      // the next change of the notes tries again
+    } finally {
+      _placing = false;
+    }
   }
 
   @override

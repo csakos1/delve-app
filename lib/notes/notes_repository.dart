@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../api/models/notes.dart';
+import 'note_text.dart' show byHand, byNewestMade;
 import 'notes_database.dart';
 import 'notes_mailbox.dart';
 
@@ -92,8 +94,8 @@ class NotesRepository {
 
   // ---- notes
 
-  /// A new note in [folderId] (none or a gone one: the default folder);
-  /// returns its id (UUIDv7).
+  /// A new note in [folderId] (none or a gone one: the default folder), on
+  /// top of the hand-made order (J8b); returns its id (UUIDv7).
   Future<String> createNote({
     String? folderId,
     String title = '',
@@ -104,6 +106,11 @@ class NotesRepository {
     final id = _newId();
     final now = _now();
     await db.transaction(() async {
+      var top = await _top();
+      if (top == null) {
+        await _renumber(await db.liveNotesNow());
+        top = await _top() ?? 0;
+      }
       await db
           .into(db.notes)
           .insert(
@@ -113,6 +120,7 @@ class NotesRepository {
               title: Value(_line(title, kNoteTitleMax)),
               body: Value(body),
               pinned: Value(pinned),
+              position: Value(top),
               createdAt: now,
               updatedAt: now,
               pending: const Value(NoteFields.all),
@@ -262,6 +270,187 @@ class NotesRepository {
     if (gone > 0) _changed();
     return gone;
   }
+
+  // ---- the hand-made order (J8b)
+
+  /// The step between two places in the hand-made order: the newest made on
+  /// top, every place below 0 (0 is no place), [placeStep] apart until a
+  /// drag lands between two.
+  static const int placeStep = 1024;
+
+  /// The farthest a place goes (the wire's limit, [_position]).
+  static const int _placeMax = 1000000;
+
+  /// Gives every live note without a place one, on top of the placed ones,
+  /// in the order the lists show them (see [_place]) – the page calls it when
+  /// such a note is there.
+  Future<void> placeNotes() async {
+    final changed = await db.transaction(_place);
+    if (changed) _changed();
+  }
+
+  /// Note [id] between the notes [after] and [before] in the hand-made order
+  /// (the cards on either side of where it was dropped; null: none that
+  /// side – the top, the end). [pinned]: dropped among the pinned or among
+  /// the others. Only its place is written, unless it was pinned or unpinned
+  /// too; there is room made when there is none between the two (every
+  /// live note placed anew, in the same order).
+  Future<void> reorderNote(
+    String id, {
+    String? after,
+    String? before,
+    bool? pinned,
+  }) async {
+    final changed = await db.transaction(() async {
+      var wrote = await _place();
+      final n = await db.note(id);
+      if (n == null || n.purged || n.trashedAt != null) return wrote;
+      Future<int?> where() async {
+        final p = after == null ? null : (await db.note(after))?.position;
+        final q = before == null ? null : (await db.note(before))?.position;
+        return _between(p, q);
+      }
+
+      var to = await where();
+      if (to == null) {
+        await _renumber(await db.liveNotesNow());
+        wrote = true;
+        to = await where();
+        if (to == null) return wrote;
+      }
+      final fresh = (await db.note(id))!;
+      if (pinned != null && pinned != fresh.pinned) {
+        await _writeNote(
+          fresh,
+          NoteFields.pinned | (to == fresh.position ? 0 : NoteFields.position),
+          NotesCompanion(pinned: Value(pinned), position: Value(to)),
+        );
+        return true;
+      }
+      if (to == fresh.position) return wrote;
+      await _placeNote(fresh, to);
+      return true;
+    });
+    if (changed) _changed();
+  }
+
+  /// The place on top of every placed live note – a new note's; null when
+  /// there is no room left there (then [_renumber] first).
+  Future<int?> _top() async {
+    final first = await db.firstPlace();
+    if (first == null) return -placeStep;
+    final at = first - placeStep;
+    if (at < -_placeMax) return null;
+    return at == 0 ? -1 : at;
+  }
+
+  /// A place between [p] and [q] (null: no bound that side) – never 0 (no
+  /// place); null when there is no room between them.
+  static int? _between(int? p, int? q) {
+    int at;
+    if (p == null) {
+      at = (q ?? 0) - placeStep;
+    } else if (q == null) {
+      at = p + placeStep;
+    } else {
+      if (q - p < 2) return null;
+      at = p + (q - p) ~/ 2;
+    }
+    if (at == 0) {
+      // 0 is no place: the next one inward
+      bool fits(int x) => (p == null || p < x) && (q == null || x < q);
+      if (fits(-1)) {
+        at = -1;
+      } else if (fits(1)) {
+        at = 1;
+      } else {
+        return null;
+      }
+    }
+    return at.abs() > _placeMax ? null : at;
+  }
+
+  /// Every live note without a place (0 – made by the agent, by an older
+  /// app; before J8b all of them) gets one on top of the placed ones, in the
+  /// order the lists show them: the newest change first, a checklist
+  /// folder's tasks the newest made first among their places (#110) – so
+  /// nothing moves. Returns whether any was written.
+  Future<bool> _place() async {
+    final live = await db.liveNotesNow();
+    if (!live.any((n) => n.position == 0)) return false;
+    final order = byHand(_placingOrder(live, await _checklists()));
+    final none = [
+      for (final n in order)
+        if (n.position == 0) n,
+    ];
+    final first = await db.firstPlace() ?? 0;
+    if (first - placeStep * none.length < -_placeMax) {
+      await _renumber(live);
+      return true;
+    }
+    for (var k = 0; k < none.length; k++) {
+      final at = first - placeStep * (none.length - k);
+      await _placeNote(none[k], at == 0 ? -1 : at);
+    }
+    return true;
+  }
+
+  /// Every live note in [live] a place anew, in the order the lists show
+  /// them: [placeStep] apart (closer when there are many), the last at
+  /// -step. A note already in its place is not written.
+  Future<void> _renumber(List<NoteRow> live) async {
+    final order = byHand(_placingOrder(live, await _checklists()));
+    final n = order.length;
+    final step = math.max(1, math.min(placeStep, _placeMax ~/ (n + 1)));
+    for (var k = 0; k < n; k++) {
+      final at = -step * (n - k);
+      if (order[k].position != at) await _placeNote(order[k], at);
+    }
+  }
+
+  /// The checklist folders' ids.
+  Future<Set<String>> _checklists() async => {
+    for (final f in await db.select(db.noteFolders).get())
+      if (NoteKind.of(f.kind) == NoteKind.checklist) f.id,
+  };
+
+  /// [live] (the newest change first) as the lists show the notes without a
+  /// place: a checklist folder's tasks the newest made first among their
+  /// places (#110).
+  static List<NoteRow> _placingOrder(
+    List<NoteRow> live,
+    Set<String> checklists,
+  ) {
+    final order = List<NoteRow>.of(live);
+    final slots = <String, List<int>>{};
+    for (var i = 0; i < order.length; i++) {
+      final n = order[i];
+      if (n.position == 0 && checklists.contains(n.folderId)) {
+        (slots[n.folderId] ??= []).add(i);
+      }
+    }
+    for (final at in slots.values) {
+      final made = byNewestMade([for (final i in at) order[i]]);
+      for (var k = 0; k < at.length; k++) {
+        order[at[k]] = made[k];
+      }
+    }
+    return order;
+  }
+
+  /// Only note [n]'s place: its time a second on – the server's rows keep
+  /// finer times than ours, and the last write wins (2547.) – so the order
+  /// is no edit (the time shown stays, to the minute).
+  Future<void> _placeNote(NoteRow n, int position) =>
+      (db.update(db.notes)..where((t) => t.id.equals(n.id))).write(
+        NotesCompanion(
+          position: Value(_position(position)),
+          updatedAt: Value(n.updatedAt.toUtc().add(const Duration(seconds: 1))),
+          updatedBy: const Value(''),
+          pending: Value(n.pending | NoteFields.position),
+          edits: Value(n.edits + 1),
+        ),
+      );
 
   Future<void> _writeNote(NoteRow n, int mask, NotesCompanion values) =>
       (db.update(db.notes)..where((t) => t.id.equals(n.id))).write(

@@ -82,6 +82,31 @@ class NotesDatabase extends _$NotesDatabase {
             ]))
           .watch();
 
+  /// The live notes now, the newest change first (J8b: the hand-made
+  /// order's writes).
+  Future<List<NoteRow>> liveNotesNow() =>
+      (select(notes)
+            ..where((t) => t.trashedAt.isNull() & t.purged.equals(false))
+            ..orderBy([
+              (t) => OrderingTerm.desc(t.updatedAt),
+              (t) => OrderingTerm.desc(t.id),
+            ]))
+          .get();
+
+  /// J8b: the first place in the hand-made order among the live notes that
+  /// have one (position 0: none) – null when none has.
+  Future<int?> firstPlace() async {
+    final first = notes.position.min();
+    final q = selectOnly(notes)
+      ..addColumns([first])
+      ..where(
+        notes.trashedAt.isNull() &
+            notes.purged.equals(false) &
+            notes.position.equals(0).not(),
+      );
+    return (await q.getSingle()).read(first);
+  }
+
   /// The notes in the Trash, the last one thrown away first.
   Stream<List<NoteRow>> watchTrash() =>
       (select(notes)

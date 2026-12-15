@@ -267,8 +267,37 @@ int? noteHitLine(List<String> lines, List<String> words, {int shown = 9}) {
 
 // ---- the list
 
+/// J8b: the hand-made order – every list goes by the place a note was put
+/// (`position`: the newest made on top, then where a drag left it; an edit
+/// does not move it). A note without a place yet (0 – made elsewhere: the
+/// agent, an older app; before J8b all of them, until the page gives them
+/// one) comes first, as [notes] come; equal places the newest made first.
+List<NoteRow> byHand(List<NoteRow> notes) {
+  final indexed = [for (var i = 0; i < notes.length; i++) (i, notes[i])];
+  indexed.sort((a, b) {
+    final c = compareByHand(a.$2, b.$2);
+    return c != 0 ? c : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
+}
+
+/// [byHand]'s order of two notes (0: as they come).
+int compareByHand(NoteRow a, NoteRow b) {
+  final none = a.position == 0;
+  if (none || b.position == 0) {
+    return none == (b.position == 0) ? 0 : (none ? -1 : 1);
+  }
+  final c = a.position.compareTo(b.position);
+  return c != 0 ? c : b.createdAt.compareTo(a.createdAt);
+}
+
+/// [notes] the newest made first; equal times keep their order (J8b: a
+/// checklist folder's tasks without a place).
+List<NoteRow> byNewestMade(List<NoteRow> notes) =>
+    _newestFirst(notes, (n) => n.createdAt);
+
 /// The notes a list shows, in two sections: the pinned ones and the others,
-/// each the newest change first (as [notes] come).
+/// each in the hand-made order ([byHand]).
 @immutable
 class NotesSections {
   const NotesSections({this.pinned = const [], this.others = const []});
@@ -281,10 +310,10 @@ class NotesSections {
 }
 
 /// [notes] (the newest change first) in [folder] (null: all of them) that
-/// have every word, in their sections. [folders] names the folders for the
-/// search. [held]: notes ticked on the page – they keep the time of their
-/// change before, so a tick does not move their card while the page is
-/// open (#110).
+/// have every word, in their sections, in the hand-made order (J8b). [folders]
+/// names the folders for the search. [held]: notes ticked on the page – they
+/// keep the time of their change before, so a tick does not move a card
+/// without a place while the page is open (#110).
 NotesSections notesSections(
   List<NoteRow> notes, {
   String? folder,
@@ -304,7 +333,7 @@ NotesSections notesSections(
     }
     (n.pinned ? pinned : others).add(n);
   }
-  return NotesSections(pinned: pinned, others: others);
+  return NotesSections(pinned: byHand(pinned), others: byHand(others));
 }
 
 /// A Checklist folder (J4b): the open tasks in their sections, then the
@@ -321,10 +350,10 @@ class TaskSections {
 
 /// [notes] (the newest change first) of the checklist folder [folder].
 /// [ticking]: tasks ticked here a moment ago – still with the open ones
-/// until they leave (their rest, 2491.). The open tasks go the newest made
-/// first – a tick or an untick changes a task but does not move it, and an
-/// unticked one comes back to its own place (#110); the done ones the
-/// newest change first.
+/// until they leave (their rest, 2491.). The open tasks go in the hand-made
+/// order (J8b; those without a place the newest made first) – a tick or an
+/// untick changes a task but does not move it, and an unticked one comes
+/// back to its own place (#110); the done ones the newest change first.
 TaskSections taskSections(
   List<NoteRow> notes, {
   required String folder,
@@ -341,11 +370,10 @@ TaskSections taskSections(
       (n.pinned ? pinned : others).add(n);
     }
   }
-  DateTime made(NoteRow n) => n.createdAt;
   return TaskSections(
     open: NotesSections(
-      pinned: _newestFirst(pinned, made),
-      others: _newestFirst(others, made),
+      pinned: byHand(byNewestMade(pinned)),
+      others: byHand(byNewestMade(others)),
     ),
     done: done,
   );

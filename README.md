@@ -450,7 +450,12 @@ reached over Tailscale only.
   Checklist). The notes stand in a two-column staggered grid of outlined cards (the
   title, nine lines of text, the open items with their boxes and “+ 2 checked”, a
   pinned card's pin, the agent's mark when it changed the note last) – “Pinned” first,
-  then “Others”, the newest change first; each card goes to the shorter column
+  then “Others”, in the hand-made order (J8b: one order for All and the folders – a new
+  note on top, an edit moves nothing; the order is `position`, synced; a note made
+  elsewhere – the agent, an older app – gets its place on top when the page sees it, and
+  at the start the order stood as the lists did, the newest change first, a checklist
+  folder's tasks the newest made first; a place written alone moves the note's time on
+  by a second, not to now); each card goes to the shorter column
   (`NotesMasonry`, all laid out, so the two grids in one list never jump). The ink
   new-note button grows a new note (made with its first letter, in the chip's folder; one
   left empty is not kept) and a card grows into its note; the editor is plain text for
@@ -474,7 +479,7 @@ reached over Tailscale only.
   new-note button opens the quick-add row – it grows out of the button (its ink disc
   turning into the row's outline on the container's spring, the cards making room;
   J5b) – Enter adds a task (it drops in under the row) and stays open, an empty
-  Enter or Back closes it. A tick pops the check and draws the strike left → right. The open tasks go the newest made first, so a tick or an
+  Enter or Back closes it. A tick pops the check and draws the strike left → right. The open tasks go in the hand-made order (new ones on top), so a tick or an
   untick never moves a task (an unticked one comes back to its own place); in All a
   ticked card keeps its place while the page is open. The quick-add row stands as far
   under the chips as the cards (12 dp; the DS has 6).
