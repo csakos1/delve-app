@@ -254,6 +254,62 @@ void main() {
     expect(lifted, findsNothing);
   });
 
+  testWidgets('a two-line card moved down its own column: it goes to the '
+      'place nearest it there, though the cards before it change columns '
+      '(J8b-2-fix2)', (t) async {
+    late String two;
+    late String tall;
+    late String short;
+    late String fifth;
+    final env = await pumpDelve(
+      t,
+      before: (env) async {
+        final repo = seeder(env.notes);
+        const three = 'egy\nkettő\nhárom';
+        await repo.createNote(title: 'Hetedik', body: three);
+        await repo.createNote(title: 'Hatodik', body: three);
+        fifth = await repo.createNote(title: 'Ötödik', body: three);
+        await repo.createNote(title: 'Negyedik', body: three);
+        short = await repo.createNote(title: 'Rövid');
+        tall = await repo.createNote(title: 'Második', body: three);
+        two = await repo.createNote(title: 'Két sor', body: 'egy');
+        repo.dispose();
+      },
+    );
+    await t.tap(find.text('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('more.tile.notes')));
+    await t.pumpAndSettle();
+    // Két sor · Második / Rövid under Két sor
+    final left = t.getTopLeft(card(two)).dx;
+    final first = t.getTopLeft(card(two)).dy;
+    expect(t.getTopLeft(card(short)).dx, left);
+    expect(t.getTopLeft(card(tall)).dx, greaterThan(left));
+    // as far down as the tall card and a gap: the left column's next place
+    final down = t.getRect(card(tall)).height + 8;
+    final g = await pickUp(t, card(two));
+    await t.pumpAndSettle();
+    final from = t.getCenter(lifted).dy;
+    for (var i = 0; i < 60 && t.getCenter(lifted).dy < from + down; i++) {
+      await g.moveBy(const Offset(0, 6));
+      await t.pump();
+      await t.pumpAndSettle();
+    }
+    // its place (in the grid – the card over the page has its key too): the
+    // left column, under the first row
+    final place = find.descendant(
+      of: find.byKey(const Key('notes.list')),
+      matching: card(two),
+    );
+    expect(t.getTopLeft(place).dx, left);
+    expect(t.getTopLeft(place).dy, greaterThan(first));
+    await g.up();
+    await t.pumpAndSettle();
+    final at = (await row(t, env, two)).position;
+    expect(at, greaterThan((await row(t, env, short)).position));
+    expect(at, lessThan((await row(t, env, fifth)).position));
+  });
+
   testWidgets('every card of the folder pinned: “Drop here to unpin”; '
       'dropped on it, unpinned', (t) async {
     final env = await openNotes(t, pinLola: true);

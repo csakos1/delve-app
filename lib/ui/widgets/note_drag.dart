@@ -110,9 +110,13 @@ class NoteHandOrder {
     );
   }
 
-  /// A copy to try a move on.
-  NoteHandOrder copy() =>
-      NoteHandOrder(folder: folder, pinned: pinned, others: others);
+  /// J8b-2-fix2: [id] in its own [grid] right after [after] (null: first; a
+  /// card the order does not know: last).
+  void putAfter(String id, String grid, String? after) {
+    final list = of(grid)..remove(id);
+    final i = after == null ? 0 : list.indexOf(after) + 1;
+    list.insert(after != null && i == 0 ? list.length : i, id);
+  }
 
   /// The same order as [o].
   bool sameAs(NoteHandOrder o) =>

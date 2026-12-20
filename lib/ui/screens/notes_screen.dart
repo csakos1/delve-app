@@ -395,10 +395,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     );
   }
 
-  /// The dragged card's middle onto a card of the live page's grids – or an
-  /// empty grid's zone (N1170): it moves there, once a card (`segment`). In
-  /// its own grid only if its place comes nearer the middle (fix4). J8b-2:
-  /// the finger on a folder's chip comes first.
+  /// The dragged card's middle: in its own grid the card goes to the place
+  /// nearest it (fix2); onto a card of the other grid it goes in before it
+  /// (Pinned ↔ Others), onto an empty grid's zone into that grid (N1170) –
+  /// once a card (`segment`). J8b-2: the finger on a folder's chip first.
   void _hover() {
     final drag = _carry;
     final order = _hand;
@@ -429,84 +429,126 @@ class _NotesScreenState extends ConsumerState<NotesScreen>
     final underTop =
         (topEdge != null && middle.dy < topEdge) ||
         _inChipBand(drag.finger.value);
-    for (final name in const [
-      NoteHandOrder.pinnedGrid,
-      NoteHandOrder.othersGrid,
-    ]) {
-      if (over != null || underTop) break;
-      final box = _grids[name]!.box;
-      if (box == null) continue;
-      final ids = _builtIds[name] ?? const <String>[];
-      final origin = box.localToGlobal(Offset.zero);
-      var child = box.firstChild;
-      for (var k = 0; child != null && k < ids.length; k++) {
-        final pd = child.parentData! as NotesMasonryParentData;
-        final rect = (origin + (pd.to ?? pd.offset)) & child.size;
-        if (ids[k] != drag.id && rect.contains(middle)) {
-          grid = name;
-          over = ids[k];
-          break;
+    final own = order.gridOf(drag.id);
+    if (over == null && !underTop) {
+      // the other grid: onto one of its cards it goes in before it
+      for (final name in const [
+        NoteHandOrder.pinnedGrid,
+        NoteHandOrder.othersGrid,
+      ]) {
+        if (name == own || over != null) continue;
+        final box = _grids[name]!.box;
+        if (box == null) continue;
+        final ids = _builtIds[name] ?? const <String>[];
+        final origin = box.localToGlobal(Offset.zero);
+        var child = box.firstChild;
+        for (var k = 0; child != null && k < ids.length; k++) {
+          final pd = child.parentData! as NotesMasonryParentData;
+          final rect = (origin + (pd.to ?? pd.offset)) & child.size;
+          if (rect.contains(middle)) {
+            grid = name;
+            over = ids[k];
+            break;
+          }
+          child = box.childAfter(child);
         }
-        child = box.childAfter(child);
       }
-      if (over != null) break;
+      // its own grid: the place nearest the middle
+      if (over == null) {
+        drag.over = null;
+        if (_overGrid(own, middle) && _moveNearest(drag, order, own, middle)) {
+          _handMoved();
+        }
+        return;
+      }
     }
     if (grid == null || over == null) {
       drag.over = null;
       return;
     }
     if (over == drag.over) return;
-    if (over.isNotEmpty &&
-        order.gridOf(drag.id) == grid &&
-        !_comesNearer(drag, order, grid, over, middle)) {
-      // not yet: the next move of the finger looks again
-      return;
-    }
     drag.over = over;
     if (!order.move(drag.id, grid, over.isEmpty ? null : over)) return;
+    _handMoved();
+  }
+
+  /// The drag's order changed: the grids show it (`segment` 0.4).
+  void _handMoved() {
     _handMoves++;
     context.haptic(HapticRecipe.segment, strength: 0.4);
     setState(() {});
   }
 
-  /// J8b-1b-fix4: [drag] onto [over] in its own [grid] – whether its place
-  /// there comes nearer [middle] (by [_nearerBy]) than where it stands. In
-  /// the masonry a card as short as a line moved past a tall one sends the
-  /// cards after it to the other column: the card that came under its
-  /// middle took it back, and so on – the cards shook. A move must bring
-  /// the place nearer, so neither goes back while the finger stays.
-  bool _comesNearer(
+  /// J8b-2-fix2: [middle] over [grid]'s box – a gap's breadth over and under
+  /// it; the page's last grid: anything under it too (the list's end).
+  bool _overGrid(String grid, Offset middle) {
+    final box = _grids[grid]!.box;
+    if (box == null) return false;
+    final top = box.localToGlobal(Offset.zero).dy;
+    const gap = DelveNotes.gridGap;
+    if (middle.dy < top - gap) return false;
+    final last =
+        grid == NoteHandOrder.othersGrid ||
+        (_builtIds[NoteHandOrder.othersGrid]?.isEmpty ?? true);
+    return last || middle.dy <= top + box.size.height + gap;
+  }
+
+  /// J8b-2-fix2 (fix4's successor): [drag] in its own [grid] goes to the
+  /// place there nearest [middle] – of every place it can have, the other
+  /// cards keeping their order (the masonry puts each in the shortest
+  /// column, so a card may land in the other column, and one moved past a
+  /// tall one sends the cards after it over) – once that place is
+  /// [_nearerBy] nearer than where it stands. The places it can have do not
+  /// change as it moves, only the middle does: nothing goes back and forth.
+  /// Before, only the place of the card under the middle was tried – a
+  /// place in the finger's own column could be out of reach. Returns
+  /// whether it moved.
+  bool _moveNearest(
     NoteDrag drag,
     NoteHandOrder order,
     String grid,
-    String over,
     Offset middle,
   ) {
     final box = _grids[grid]!.box;
     final ids = _builtIds[grid] ?? const <String>[];
-    final now = _slotOf(drag.id, grid);
-    if (box == null || now == null) return true;
-    final sizes = <String, Size>{};
+    final at = ids.indexOf(drag.id);
+    if (box == null || at < 0) return false;
+    final sizes = <Size>[];
     var child = box.firstChild;
     for (var k = 0; child != null && k < ids.length; k++) {
-      sizes[ids[k]] = child.size;
+      sizes.add(child.size);
       child = box.childAfter(child);
     }
-    final trial = order.copy();
-    if (!trial.move(drag.id, grid, over)) return true;
-    final then = trial.of(grid);
-    final heights = <double>[];
-    for (final id in then) {
-      final s = sizes[id];
-      // a card the grid did not lay out: as before the fix
-      if (s == null) return true;
-      heights.add(s.height);
+    if (sizes.length != ids.length) return false;
+    final half = sizes[at].center(Offset.zero);
+    final mine = sizes[at].height;
+    final heights = [
+      for (var k = 0; k < sizes.length; k++)
+        if (k != at) sizes[k].height,
+    ];
+    final others = [...ids]..removeAt(at);
+    double away(int k) {
+      final places = box.placesFor([
+        ...heights.sublist(0, k),
+        mine,
+        ...heights.sublist(k),
+      ]);
+      return (box.localToGlobal(places[k]) + half - middle).distance;
     }
-    final places = box.placesFor(heights);
-    final half = sizes[drag.id]!.center(Offset.zero);
-    final at = box.localToGlobal(places[then.indexOf(drag.id)]);
-    return (at + half - middle).distance <
-        (now + half - middle).distance - _nearerBy;
+
+    var best = at;
+    var bestAway = away(at) - _nearerBy;
+    for (var k = 0; k <= others.length; k++) {
+      if (k == at) continue;
+      final d = away(k);
+      if (d < bestAway) {
+        best = k;
+        bestAway = d;
+      }
+    }
+    if (best == at) return false;
+    order.putAfter(drag.id, grid, best == 0 ? null : others[best - 1]);
+    return true;
   }
 
   /// J8b-2: the folder chip the finger is on – in the chip row's band

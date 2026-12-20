@@ -511,13 +511,15 @@ reached over Tailscale only.
 - **Dragging a card** (J8b-1b, phone): lifted (the menu docked), a move of 10 dp drags it –
   the menu goes (`pickUp`), the card follows the finger lifted (1.02, `surface-2` under it,
   `elevation-1`; `NoteDragLayer`; the finger routed past the gesture arena, so it keeps
-  going whatever the grid rebuilds), its place stays empty. Its middle onto another card:
-  it takes that card's place (in the other grid: before it) and the cards glide to make
-  room (`segment` 0.4, once a card); onto a pinned card it is pinned, out of Pinned it is
-  unpinned. In its own grid a move waits until the card's place comes nearer its middle
-  (by 12 dp): a short card moved past a tall one sends the cards after it to the other
-  column, and without this the card that came under it took it back – the cards shook
-  (fix4). With no pinned card a dashed “Drop here to pin” zone floats over the top of the
+  going whatever the grid rebuilds), its place stays empty. In its own grid the card goes
+  to the place nearest its middle – of every place it can have there, the other cards
+  keeping their order (the masonry puts each in the shortest column) – once that place is
+  12 dp nearer than where it stands, and the cards glide to make room (`segment` 0.4); the
+  places do not change as it moves, so nothing goes back and forth (J8b-2-fix2; fix4 tried
+  only the place of the card under the middle – the cards shook before it, and a place in
+  the finger's own column could be out of reach). Its middle onto a card of the other grid:
+  it goes in before it – onto a pinned card it is pinned, out of Pinned it is unpinned.
+  With no pinned card a dashed “Drop here to pin” zone floats over the top of the
   list in the search field's box (clear of the chips) while it is dragged (no other card:
   “Drop here to unpin”; N1170) – one that opened under the finger takes the card only once
   the finger has left it. Near the list's
