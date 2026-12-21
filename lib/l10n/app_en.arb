@@ -6460,5 +6460,87 @@
         "type": "int"
       }
     }
-  }
+  },
+  "memoryAdd": "Add",
+  "memoryAddHint": "Accepted at once",
+  "memoryAddTo": "Add to project memory",
+  "memoryAdded": "Added to the memory as #{no}",
+  "@memoryAdded": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryAccept": "Accept",
+  "memoryAcceptAll": "Accept all",
+  "memoryReject": "Reject",
+  "memoryEdit": "Edit",
+  "memoryFold": "Fold the suggestions",
+  "memoryNew": "New entry",
+  "memoryEntry": "Entry",
+  "memorySuggestion": "Suggestion",
+  "memoryText": "Text",
+  "memoryKind": "Kind",
+  "memoryFact": "fact",
+  "memoryDecision": "decision",
+  "memoryOpen": "open",
+  "memoryPreference": "preference",
+  "memoryTodo": "to do",
+  "memoryClose": "close",
+  "memoryClosed": "closed",
+  "memoryFacts": "Facts",
+  "memoryDecisions": "Decisions",
+  "memoryOpens": "Open",
+  "memoryPreferences": "Preferences",
+  "memoryTodos": "To do",
+  "memoryClosedHead": "Closed",
+  "memoryCloud": "Cloud",
+  "memoryCloudSub": "Goes to General chats of this project",
+  "memoryCloudLocalOnly": "The project is Local only",
+  "memorySourceYou": "you",
+  "memorySourceAgent": "agent",
+  "memorySourceHandoff": "handoff",
+  "memorySourceDigest": "digest",
+  "memoryFromAgent": "from the agent",
+  "memoryFromHandoff": "from the handoff of {date}",
+  "@memoryFromHandoff": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryFromDigest": "from the digest",
+  "memoryClosesNo": "Closes #{no}",
+  "@memoryClosesNo": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryCloseMore": "Close…",
+  "memoryClosingNote": "Closing note",
+  "memoryCloseEntry": "Close entry",
+  "memoryReopen": "Reopen",
+  "memoryDeleteTitle": "Delete #{no}?",
+  "@memoryDeleteTitle": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryDeleteBody": "The entry leaves the memory for good. To keep it as done, close it.",
+  "memorySaveFailed": "Couldn't save the entry: {reason}",
+  "@memorySaveFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryEmpty": "No memory yet",
+  "memoryEmptyBody": "What the project should remember: facts, decisions, open items. Tap +, or long-press a message in a chat."
 }

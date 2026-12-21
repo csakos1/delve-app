@@ -354,6 +354,7 @@ class SubPageBar extends StatefulWidget implements PreferredSizeWidget {
   const SubPageBar({
     super.key,
     this.title = '',
+    this.over,
     this.actions = const [],
     this.fade = true,
   });
@@ -363,6 +364,10 @@ class SubPageBar extends StatefulWidget implements PreferredSizeWidget {
   static const double contentTop = DelveTokens.space6;
 
   final String title;
+
+  /// Whose page it is, small over a smaller title (a project's pages,
+  /// round 20: labelMedium `text-muted` over Jost 24 / 30); the phone's.
+  final String? over;
   final List<Widget> actions;
 
   /// Off where something fixed stands under the bar (the page then fades
@@ -405,9 +410,35 @@ class _SubPageBarState extends State<SubPageBar> {
   Widget build(BuildContext context) {
     final cs = context.colors;
     // H5a-7: a page grown out of a More tile flies the tile's title here
-    final title = ContainerTitle(
-      child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    final over = widget.over;
+    final name = ContainerTitle(
+      child: Text(
+        widget.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: over == null
+            ? null
+            : const TextStyle(fontSize: 24, height: 30 / 24),
+      ),
     );
+    final title = over == null
+        ? name
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                over,
+                key: const Key('subPage.over'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.labelMedium!.copyWith(
+                  color: context.delve.textMuted,
+                ),
+              ),
+              name,
+            ],
+          );
     if (DesktopLayout.of(context)) {
       return AppBar(
         key: const Key('subPage.bar'),

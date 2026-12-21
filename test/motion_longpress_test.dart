@@ -82,7 +82,13 @@ void main() {
 
   /// A phone chat: the answer at the foot, the question above it; [top]: the
   /// question first, at the top of the list.
-  Widget chat({bool top = false, bool scope = true, bool shown = true}) {
+  /// [remember]: a project's chat.
+  Widget chat({
+    bool top = false,
+    bool scope = true,
+    bool shown = true,
+    ValueChanged<String>? remember,
+  }) {
     final list = ListView(
       reverse: !top,
       padding: const EdgeInsets.all(16),
@@ -99,7 +105,11 @@ void main() {
       ],
     );
     return scope
-        ? MessageMenuScope(onQuote: (q) => quoted = q, child: list)
+        ? MessageMenuScope(
+            onQuote: (q) => quoted = q,
+            onRemember: remember,
+            child: list,
+          )
         : list;
   }
 
@@ -298,6 +308,35 @@ void main() {
         MessageAction.copy,
         MessageAction.quote,
       ]);
+      // PR2b-1: only in a project's chat
+      expect(find.byKey(const Key('msgPress.remember')), findsNothing);
+    });
+
+    testWidgets('PR2b-1: in a project\'s chat Add to project memory is last; '
+        'it takes the plain words and the menu goes at once', (t) async {
+      String? remembered;
+      await t.pumpWidget(app(chat(remember: (text) => remembered = text)));
+      await hold(t, reply);
+      final last = find.byKey(const Key('msgPress.remember'));
+      expect(
+        t.getRect(last).top,
+        greaterThan(t.getRect(find.byKey(const Key('msgPress.quote'))).top),
+      );
+      expect(
+        t.getRect(menu).height,
+        MessagePress.menuHeightOf(markdown: true, remember: true),
+      );
+      expect(
+        MessagePress.actionsOf(markdown: false, remember: true).last,
+        MessageAction.remember,
+      );
+      await t.tap(last);
+      await t.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(
+        remembered,
+        'The curve has a floor of 40 %.\n\n• below 50 °C\n• at night',
+      );
     });
 
     testWidgets('N982 Select text: the menu goes at once, the answer opens in '

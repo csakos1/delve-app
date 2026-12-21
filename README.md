@@ -431,7 +431,7 @@ reached over Tailscale only.
 - A project's page (PR2a-2; round 20, PP3; the phone; `/chats/p/<id>`,
   `lib/ui/screens/project_screen.dart`): it grows out of its row; under the bar the
   project's line and the size of its context, four tiles – Memory, Files, Timeline,
-  Settings, dim until their pages come (PR2b and after) – and its agent chats as in
+  Settings, the last three dim until their pages come – and its agent chats as in
   Chats, live first. `projectPageProvider` loads the project (`GET /projects/{id}`) and
   puts its newest chats into the app's own list, which the page shows them from. ⋮ has
   Edit (the New project sheet without the templates), Archive with Undo – Restore on an
@@ -440,6 +440,18 @@ reached over Tailscale only.
   (`NewChatDraft.projectId` → `ChatActions.send` → the outbox), so a message written
   offline still lands there. In the list of all chats a project's chat has the project's
   name on its meta line.
+- A project's memory (PR2b-1; round 20; the phone; `/chats/p/<id>/memory`,
+  `lib/ui/screens/project_memory_screen.dart`): it grows out of the Memory tile. The size
+  of the project's context, the suggestions in a card – folded; open, each has reject,
+  edit and accept, and the head Accept all –, the entries by kind (Open, To do,
+  Decisions, Preferences, Facts; the newest number first) and the closed ones, folded,
+  with Reopen. A suggestion that closes an entry names it; accepted, it is not an entry
+  itself. A tap opens an entry (`memory_sheets.dart`): text, kind, Cloud, delete, Close…
+  with a note (`memoryCloses`: what is done with once). The ink button adds one, and in a
+  project's chat a long press on a message has Add to project memory
+  (`MessageMenuScope.onRemember`). Server first: the sheets stay until the server has the
+  change, the page follows `projectPageProvider`. What changed since the last answer
+  moves (`MemoryMotion`, `MemoryLight`), also when another device or the agent changed it.
 - Projects and handoffs, the data (PR2a-1a, backend API 36 – 39 – `kProjectsRevision`,
   `kHandoffsRevision`; the pages come with PR2a-1b and after): the wire shapes
   (`lib/api/models/projects.dart`, `handoffs.dart`), every route of `/projects…` and

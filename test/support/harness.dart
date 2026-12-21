@@ -275,11 +275,14 @@ class TestEnv {
     return c;
   }
 
+  /// N1183: a failed test leaves its widgets up, and with them queries that
+  /// never end – closing would wait the test's ten minutes, and the rest of
+  /// the file with it. A test that passed closes at once.
   Future<void> dispose() async {
     openRouter.close();
-    await general.close();
-    await notes.close();
-    await db.close();
+    for (final close in [general.close, notes.close, db.close]) {
+      await close().timeout(const Duration(seconds: 3), onTimeout: () {});
+    }
   }
 }
 

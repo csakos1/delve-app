@@ -37,11 +37,16 @@ class MessageMenuScope extends InheritedWidget {
   const MessageMenuScope({
     super.key,
     required this.onQuote,
+    this.onRemember,
     this.screen = false,
     required super.child,
   });
 
   final ValueChanged<String> onQuote;
+
+  /// A project's chat (PR2b-1): the menu has Add to project memory, which
+  /// hands the message's text on. Null: no such row.
+  final ValueChanged<String>? onRemember;
 
   /// The menu docks anywhere on the screen (less its insets and the
   /// keyboard), not only inside the messages' list – the assistant (H4b):
@@ -57,7 +62,7 @@ class MessageMenuScope extends InheritedWidget {
 }
 
 /// What the message menu does.
-enum MessageAction { copy, markdown, select, quote }
+enum MessageAction { copy, markdown, select, quote, remember }
 
 /// H2b (M2 · B “Lift and dock”, round 16): a long press on a message in a
 /// phone chat. 100 ms in, the charge starts (`charge`) and the message
@@ -74,7 +79,9 @@ enum MessageAction { copy, markdown, select, quote }
 /// - **Select text** – the answer in a sheet, one selection across its
 ///   blocks ([showSelectText]; an answer only – N982: the long press here
 ///   lifts the message, it no longer starts a selection);
-/// - **Quote** – "> …" into the composer ([MessageMenuScope]), `segment`.
+/// - **Quote** – "> …" into the composer ([MessageMenuScope]), `segment`;
+/// - **Add to project memory** – in a project's chat
+///   ([MessageMenuScope.onRemember]): a sheet with the text.
 ///
 /// A copy turns its icon into a check and the menu goes 520 ms later; Quote
 /// and Select text close it at once. A tap outside or Back closes it; the message settles
@@ -153,19 +160,21 @@ class MessagePress extends StatefulWidget {
 
   /// The menu's rows: an answer (Markdown) has Copy, Copy as Markdown,
   /// Select text and Quote; the user's own words (not Markdown) Copy and
-  /// Quote.
-  static List<MessageAction> actionsOf({required bool markdown}) => markdown
-      ? const [
-          MessageAction.copy,
-          MessageAction.markdown,
-          MessageAction.select,
-          MessageAction.quote,
-        ]
-      : const [MessageAction.copy, MessageAction.quote];
+  /// Quote; in a project's chat ([remember]) Add to project memory last.
+  static List<MessageAction> actionsOf({
+    required bool markdown,
+    bool remember = false,
+  }) => [
+    MessageAction.copy,
+    if (markdown) ...[MessageAction.markdown, MessageAction.select],
+    MessageAction.quote,
+    if (remember) MessageAction.remember,
+  ];
 
   /// The menu's height with the rows of [actionsOf].
-  static double menuHeightOf({required bool markdown}) =>
-      2 * menuPad + actionsOf(markdown: markdown).length * menuRow;
+  static double menuHeightOf({required bool markdown, bool remember = false}) =>
+      2 * menuPad +
+      actionsOf(markdown: markdown, remember: remember).length * menuRow;
 
   /// How far the menu slides in.
   static const double slide = 10;
@@ -234,6 +243,9 @@ class _MessagePressState extends State<MessagePress>
   }
 
   bool get _reduced => MediaQuery.disableAnimationsOf(context);
+
+  /// The chat is a project's: its memory can take the message.
+  bool get _remembers => MessageMenuScope.maybeOf(context)?.onRemember != null;
 
   void _spring(AnimationController c, double to, SpringDescription spring) {
     if (_reduced) {
@@ -315,7 +327,10 @@ class _MessagePressState extends State<MessagePress>
       link: _link,
       place: _place(box, details.globalPosition, reduced: reduced),
       reduced: reduced,
-      actions: MessagePress.actionsOf(markdown: widget.markdown),
+      actions: MessagePress.actionsOf(
+        markdown: widget.markdown,
+        remember: _remembers,
+      ),
       onPick: _pick,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
@@ -335,7 +350,10 @@ class _MessagePressState extends State<MessagePress>
     // the lifted message is a touch larger than its box
     final growX = reduced ? 0.0 : _grow * box.size.width / 2;
     final growY = reduced ? 0.0 : _grow * box.size.height / 2;
-    final h = MessagePress.menuHeightOf(markdown: widget.markdown);
+    final h = MessagePress.menuHeightOf(
+      markdown: widget.markdown,
+      remember: _remembers,
+    );
     final gap = MessagePress.gap + growY;
     final end = widget.end;
     final x = end ? growX : -growX;
@@ -403,6 +421,11 @@ class _MessagePressState extends State<MessagePress>
       case MessageAction.quote:
         context.haptic(HapticRecipe.segment);
         MessageMenuScope.maybeOf(context)?.onQuote(quoteOf(widget.source));
+      case MessageAction.remember:
+        // a sheet opens, as for Select text
+        MessageMenuScope.maybeOf(context)?.onRemember?.call(
+          widget.markdown ? plainText(widget.source) : widget.source,
+        );
     }
   }
 
@@ -645,8 +668,11 @@ class _MenuLayerState extends State<_MenuLayer> with TickerProviderStateMixin {
   void _tap(MessageAction action) {
     if (_picked != null) return;
     final route = widget.route;
-    // Quote and Select text close it at once (the composer, a sheet)
-    if (action == MessageAction.quote || action == MessageAction.select) {
+    // Quote, Select text and Add to project memory close it at once (the
+    // composer, a sheet)
+    if (action == MessageAction.quote ||
+        action == MessageAction.select ||
+        action == MessageAction.remember) {
       route.dismiss();
       route.onPick(action);
       return;
@@ -709,6 +735,7 @@ class _MenuLayerState extends State<_MenuLayer> with TickerProviderStateMixin {
         MessageAction.markdown => (DelveIcons.markdown, l.chatCopyMarkdown),
         MessageAction.select => (DelveIcons.selectText, l.chatSelectText),
         MessageAction.quote => (DelveIcons.quote, l.chatQuote),
+        MessageAction.remember => (DelveIcons.projectMemory, l.memoryAddTo),
       };
       final done = _picked == action;
       return InkWell(

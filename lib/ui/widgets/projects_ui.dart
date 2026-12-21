@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/models.dart';
 import '../../app/layout.dart';
+import '../../app/platform.dart';
+import '../../app/project_page.dart';
 import '../../app/projects.dart';
 import '../../app/router.dart';
+import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_projects.dart';
 import '../../theme/delve_theme.dart';
@@ -15,6 +18,7 @@ import '../format.dart';
 import 'delve_refresh.dart';
 import 'more_tiles.dart';
 import 'page_scaffolds.dart';
+import 'rolling_text.dart';
 import 'status_ui.dart';
 
 /// The line under a project's name: “12 chats · 2 live · 3 suggestions ·
@@ -397,6 +401,172 @@ class ProjectMessage extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// A project's page, or one of its own pages, while there is nothing to
+/// show: it loads, the load failed ([onRetry]), or the project is gone.
+class ProjectWait extends StatelessWidget {
+  const ProjectWait({super.key, required this.view, required this.onRetry});
+
+  final ProjectPageView view;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    if (view.gone) {
+      return Center(
+        key: const Key('project.gone'),
+        child: SingleChildScrollView(
+          child: ProjectMessage(
+            icon: DelveIcons.files,
+            title: l.projectGone,
+            body: l.projectGoneBody,
+          ),
+        ),
+      );
+    }
+    final error = view.error;
+    if (error == null) {
+      return const Align(
+        alignment: Alignment.topCenter,
+        child: LinearProgressIndicator(key: Key('project.progress')),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.all(DelveTokens.space4),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: StatusBanner(
+          key: const Key('project.failed'),
+          kind: StatusKind.alert,
+          icon: DelveIcons.error,
+          text: l.projectsLoadFailed(apiErrorText(l, error)),
+          actionLabel: l.retry,
+          onAction: onRetry,
+        ),
+      ),
+    );
+  }
+}
+
+/// “Project context · 6.2k tokens”: what every chat of the project starts
+/// with ([block] null: not known yet) – `warn-fg` over the budget; the
+/// number rolls as the memory changes.
+class ProjectContextLine extends StatelessWidget {
+  const ProjectContextLine({super.key, required this.block});
+
+  final ProjectBlockSize? block;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final d = context.delve;
+    final size = block;
+    final color = size != null && size.warn ? d.warnFg : d.textMuted;
+    final style = context.text.labelMedium!.copyWith(color: color);
+    return MergeSemantics(
+      child: Row(
+        key: const Key('project.context'),
+        children: [
+          SymbolIcon(
+            DelveIcons.projectContext,
+            size: DelveProjects.contextIcon,
+            color: color,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              size == null ? l.projectContext : '${l.projectContext} · ',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          if (size != null) ...[
+            RollingText(
+              compactCount(size.tokens),
+              textKey: const Key('project.context.tokens'),
+              style: DelveText.monoSmall.copyWith(color: color),
+            ),
+            Text(' ${l.projectContextUnit}', style: style),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// How far a project page's ink button stands above the screen's bottom:
+/// where the bar's button does on the tabs.
+double projectInkBottom(BuildContext context, WidgetRef ref) =>
+    DelveNavBar.bottomFor(
+      MediaQuery.viewPaddingOf(context).bottom,
+      homeIndicator: ref.watch(platformCapsProvider).homeIndicator,
+    );
+
+/// The ink button of a project's pages – the disc of the bottom bar's
+/// button: New chat (`edit_square`) on the project's page, + where it adds
+/// something (round 20, 2805, 2814). [source]: the [ContainerSource] id the
+/// page it opens grows out of; null: it opens a sheet.
+class ProjectInkButton extends StatelessWidget {
+  const ProjectInkButton({
+    super.key,
+    required this.icon,
+    required this.iconSize,
+    required this.label,
+    required this.onPressed,
+    this.source,
+  });
+
+  final IconData icon;
+  final double iconSize;
+  final String label;
+  final VoidCallback onPressed;
+  final String? source;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colors;
+    final id = source;
+    final disc = Material(
+      color: cs.primary,
+      shape: const CircleBorder(),
+      elevation: DelveTokens.materialElevation1,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          // #111 (N1147): the round ink buttons click
+          context.haptic(HapticRecipe.press);
+          onPressed();
+        },
+        child: SizedBox.square(
+          dimension: DelveNavBar.button,
+          child: Center(
+            child: SymbolIcon(icon, size: iconSize, color: cs.onPrimary),
+          ),
+        ),
+      ),
+    );
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: id == null
+            ? disc
+            : ContainerSource(
+                id: id,
+                radius: DelveNavBar.button / 2,
+                // the window is the page's colour at once (as New watch's,
+                // 2335)
+                color: cs.surface,
+                child: disc,
+              ),
       ),
     );
   }

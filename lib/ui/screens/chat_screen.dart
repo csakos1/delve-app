@@ -47,6 +47,7 @@ import '../general/general_widgets.dart'
     show ChatKind, ChatKindSwitch, GeneralThinkingPill, chatKindOf;
 import '../widgets/chat_row.dart';
 import '../widgets/delve_mark.dart';
+import '../widgets/memory_sheets.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/status_ui.dart';
 import 'general_chat_screen.dart';
@@ -759,6 +760,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _field.requestFocus();
   }
 
+  /// A message into the memory of the chat's project: the sheet has its
+  /// text, to be cut to what matters.
+  Future<void> _remember(String project, String chat, String text) async {
+    final l = AppLocalizations.of(context);
+    _dropIdleFocus();
+    final added = await showAddMemory(
+      context,
+      projectId: project,
+      text: memoryTextOf(text),
+      conversationId: chat,
+    );
+    if (added != null && mounted) _snack(l.memoryAdded(added.entry.no));
+  }
+
   /// An example fills the composer; a `<film>` placeholder is selected.
   void _fillExample(String text) {
     final at = text.indexOf('<');
@@ -790,6 +805,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
 
     final conversation = data?.conversation;
+    final project = conversation?.projectId;
     final firstUser = data?.messages
         .where((m) => m.role == 'user')
         .firstOrNull
@@ -883,6 +899,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
       body: MessageMenuScope(
         onQuote: _quote,
+        // PR2b-1: a project's chat – its messages can go into the memory
+        onRemember: project == null
+            ? null
+            : (text) => unawaited(_remember(project, id, text)),
         child: DesktopDropZone(
           onPaths: _dropped,
           child: ReadingColumn(

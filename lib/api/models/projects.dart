@@ -450,6 +450,25 @@ class ProjectMemory {
   final DateTime? decidedAt;
   final DateTime? closedAt;
 
+  /// It once a proposal to close it was accepted ([note]: its text).
+  ProjectMemory closedBy(String note, DateTime? at) => ProjectMemory(
+    id: id,
+    projectId: projectId,
+    no: no,
+    kind: kind,
+    text: text,
+    state: MemoryState.closed,
+    closedNote: note,
+    cloud: cloud,
+    source: source,
+    conversationId: conversationId,
+    by: by,
+    createdAt: createdAt,
+    updatedAt: at ?? updatedAt,
+    decidedAt: decidedAt,
+    closedAt: at,
+  );
+
   Map<String, Object?> toJson() => {
     'id': id,
     'project_id': projectId,
@@ -888,6 +907,15 @@ class ProjectDetail {
   final List<ProjectFile> files;
   final List<Conversation> chats;
   final ProjectBlockSize block;
+
+  ProjectDetail copyWith({Project? project, List<ProjectMemory>? memory}) =>
+      ProjectDetail(
+        project: project ?? this.project,
+        memory: memory ?? this.memory,
+        files: files,
+        chats: chats,
+        block: block,
+      );
 
   Map<String, Object?> toJson() => {
     'project': project.toJson(),

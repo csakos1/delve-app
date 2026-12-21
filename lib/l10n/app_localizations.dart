@@ -13634,6 +13634,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 folder} other{{count} folders}}'**
   String projectFolders(int count);
+
+  /// No description provided for @memoryAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get memoryAdd;
+
+  /// No description provided for @memoryAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted at once'**
+  String get memoryAddHint;
+
+  /// No description provided for @memoryAddTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to project memory'**
+  String get memoryAddTo;
+
+  /// No description provided for @memoryAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to the memory as #{no}'**
+  String memoryAdded(int no);
+
+  /// No description provided for @memoryAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get memoryAccept;
+
+  /// No description provided for @memoryAcceptAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept all'**
+  String get memoryAcceptAll;
+
+  /// No description provided for @memoryReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get memoryReject;
+
+  /// No description provided for @memoryEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get memoryEdit;
+
+  /// No description provided for @memoryFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold the suggestions'**
+  String get memoryFold;
+
+  /// No description provided for @memoryNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get memoryNew;
+
+  /// No description provided for @memoryEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry'**
+  String get memoryEntry;
+
+  /// No description provided for @memorySuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion'**
+  String get memorySuggestion;
+
+  /// No description provided for @memoryText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get memoryText;
+
+  /// No description provided for @memoryKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get memoryKind;
+
+  /// No description provided for @memoryFact.
+  ///
+  /// In en, this message translates to:
+  /// **'fact'**
+  String get memoryFact;
+
+  /// No description provided for @memoryDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'decision'**
+  String get memoryDecision;
+
+  /// No description provided for @memoryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'open'**
+  String get memoryOpen;
+
+  /// No description provided for @memoryPreference.
+  ///
+  /// In en, this message translates to:
+  /// **'preference'**
+  String get memoryPreference;
+
+  /// No description provided for @memoryTodo.
+  ///
+  /// In en, this message translates to:
+  /// **'to do'**
+  String get memoryTodo;
+
+  /// No description provided for @memoryClose.
+  ///
+  /// In en, this message translates to:
+  /// **'close'**
+  String get memoryClose;
+
+  /// No description provided for @memoryClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'closed'**
+  String get memoryClosed;
+
+  /// No description provided for @memoryFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Facts'**
+  String get memoryFacts;
+
+  /// No description provided for @memoryDecisions.
+  ///
+  /// In en, this message translates to:
+  /// **'Decisions'**
+  String get memoryDecisions;
+
+  /// No description provided for @memoryOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get memoryOpens;
+
+  /// No description provided for @memoryPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get memoryPreferences;
+
+  /// No description provided for @memoryTodos.
+  ///
+  /// In en, this message translates to:
+  /// **'To do'**
+  String get memoryTodos;
+
+  /// No description provided for @memoryClosedHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get memoryClosedHead;
+
+  /// No description provided for @memoryCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get memoryCloud;
+
+  /// No description provided for @memoryCloudSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes to General chats of this project'**
+  String get memoryCloudSub;
+
+  /// No description provided for @memoryCloudLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The project is Local only'**
+  String get memoryCloudLocalOnly;
+
+  /// No description provided for @memorySourceYou.
+  ///
+  /// In en, this message translates to:
+  /// **'you'**
+  String get memorySourceYou;
+
+  /// No description provided for @memorySourceAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'agent'**
+  String get memorySourceAgent;
+
+  /// No description provided for @memorySourceHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'handoff'**
+  String get memorySourceHandoff;
+
+  /// No description provided for @memorySourceDigest.
+  ///
+  /// In en, this message translates to:
+  /// **'digest'**
+  String get memorySourceDigest;
+
+  /// No description provided for @memoryFromAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'from the agent'**
+  String get memoryFromAgent;
+
+  /// No description provided for @memoryFromHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'from the handoff of {date}'**
+  String memoryFromHandoff(String date);
+
+  /// No description provided for @memoryFromDigest.
+  ///
+  /// In en, this message translates to:
+  /// **'from the digest'**
+  String get memoryFromDigest;
+
+  /// No description provided for @memoryClosesNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Closes #{no}'**
+  String memoryClosesNo(int no);
+
+  /// No description provided for @memoryCloseMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Close…'**
+  String get memoryCloseMore;
+
+  /// No description provided for @memoryClosingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing note'**
+  String get memoryClosingNote;
+
+  /// No description provided for @memoryCloseEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Close entry'**
+  String get memoryCloseEntry;
+
+  /// No description provided for @memoryReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen'**
+  String get memoryReopen;
+
+  /// No description provided for @memoryDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete #{no}?'**
+  String memoryDeleteTitle(int no);
+
+  /// No description provided for @memoryDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The entry leaves the memory for good. To keep it as done, close it.'**
+  String get memoryDeleteBody;
+
+  /// No description provided for @memorySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the entry: {reason}'**
+  String memorySaveFailed(String reason);
+
+  /// No description provided for @memoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No memory yet'**
+  String get memoryEmpty;
+
+  /// No description provided for @memoryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What the project should remember: facts, decisions, open items. Tap +, or long-press a message in a chat.'**
+  String get memoryEmptyBody;
 }
 
 class _AppLocalizationsDelegate

@@ -290,8 +290,8 @@ void main() {
       );
     });
 
-    testWidgets('its line, the context, dim tiles and its chats, live '
-        'first', (t) async {
+    testWidgets('its line, the context, the tiles (dim without a page) and '
+        'its chats, live first', (t) async {
       await open(
         t,
         // one the phone has not seen yet
@@ -306,15 +306,19 @@ void main() {
       );
       expect(onPage(find.text('Delve')), findsOneWidget);
       expect(find.text('Mobil + desktop app'), findsOneWidget);
+      expect(find.text('Project context · '), findsOneWidget);
       expect(
-        find.text('Project context · 6.2k tokens', findRichText: true),
-        findsOneWidget,
+        t.widget<Text>(find.byKey(const Key('project.context.tokens'))).data,
+        '6.2k',
       );
       expect(find.text('14 entries · 3 suggestions'), findsOneWidget);
       expect(find.text('8 · 3.4 MB'), findsOneWidget);
       for (final tile in ['memory', 'files', 'timeline', 'settings']) {
         final f = find.byKey(Key('project.tile.$tile'));
-        expect(t.widget<MoreTile>(f).onTap, isNull);
+        expect(
+          t.widget<MoreTile>(f).onTap,
+          tile == 'memory' ? isNotNull : isNull,
+        );
         expect(t.getSize(f), const Size(205, 76));
       }
 

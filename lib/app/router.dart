@@ -34,6 +34,7 @@ import '../ui/screens/notes_trash_screen.dart';
 import '../ui/screens/observability_screen.dart';
 import '../ui/screens/pairing_screen.dart';
 import '../ui/screens/persona_screen.dart';
+import '../ui/screens/project_memory_screen.dart';
 import '../ui/screens/project_screen.dart';
 import '../ui/screens/schedule_editor_screen.dart';
 import '../ui/screens/schedules_screen.dart';
@@ -94,6 +95,9 @@ abstract final class Routes {
   /// A project's page (PR2a-2), from the Projects list. The desktop has none
   /// yet (PR3).
   static String project(String id) => '/chats/p/${Uri.encodeComponent(id)}';
+
+  /// Its memory (PR2b-1), from its Memory tile.
+  static String projectMemory(String id) => '${project(id)}/memory';
   static const system = '/more/system';
 
   /// The machine's own state (C1): from the Dashboard's Machine card and
@@ -335,6 +339,19 @@ GoRouter buildRouter({
                       state,
                       ProjectScreen(projectId: state.pathParameters['id']!),
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'memory',
+                        parentNavigatorKey: rootKey,
+                        // it grows out of its tile
+                        pageBuilder: (_, state) => _page(
+                          state,
+                          ProjectMemoryScreen(
+                            projectId: state.pathParameters['id']!,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'approvals',

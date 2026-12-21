@@ -6,12 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/models/models.dart';
 import '../../app/chat_list.dart';
 import '../../app/layout.dart';
-import '../../app/platform.dart';
 import '../../app/project_page.dart';
 import '../../app/projects.dart';
 import '../../app/router.dart';
 import '../../data/db/database.dart';
-import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_projects.dart';
 import '../../theme/delve_theme.dart';
@@ -22,18 +20,21 @@ import '../widgets/more_tiles.dart';
 import '../widgets/page_scaffolds.dart';
 import '../widgets/projects_sheets.dart';
 import '../widgets/projects_ui.dart';
-import '../widgets/status_ui.dart';
 import 'chat_screen.dart' show NewChatDraft;
 
 /// The [ContainerSource] id of a project page's New chat button: the new
 /// chat grows out of it.
 const projectNewChatSource = 'project.newChat';
 
+/// The [ContainerSource] id of the tile [key] (`memory`) on the page of the
+/// project [id].
+String projectTileSource(String id, String key) => 'project:$id/$key';
+
 /// A project's page (PR2a-2; round 20, PP3; the phone): its line and the
 /// size of its context, four tiles – Memory, Files, Timeline, Settings, dim
-/// until their pages are there (2817) – and its chats as in Chats (R6 · Live
-/// first), each with its kind. ⋮: Edit, Archive or Restore, Delete. The ink
-/// button starts an Agent chat in the project (2819).
+/// while their pages are not there (2817) – and its chats as in Chats (R6 ·
+/// Live first), each with its kind. ⋮: Edit, Archive or Restore, Delete. The
+/// ink button starts an Agent chat in the project (2819).
 class ProjectScreen extends ConsumerStatefulWidget {
   const ProjectScreen({super.key, required this.projectId});
 
@@ -285,52 +286,14 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
   );
 
   Widget _body(AppLocalizations l, ProjectPageView view, Project? project) {
-    if (view.gone) {
-      return Center(
-        key: const Key('project.gone'),
-        child: SingleChildScrollView(
-          child: ProjectMessage(
-            icon: DelveIcons.files,
-            title: l.projectGone,
-            body: l.projectGoneBody,
-          ),
-        ),
-      );
-    }
-    final error = view.error;
-    if (project == null) {
-      if (error == null) {
-        return const Align(
-          alignment: Alignment.topCenter,
-          child: LinearProgressIndicator(key: Key('project.progress')),
-        );
-      }
-      return Padding(
-        padding: const EdgeInsets.all(DelveTokens.space4),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: StatusBanner(
-            key: const Key('project.failed'),
-            kind: StatusKind.alert,
-            icon: DelveIcons.error,
-            text: l.projectsLoadFailed(apiErrorText(l, error)),
-            actionLabel: l.retry,
-            onAction: _reload,
-          ),
-        ),
-      );
-    }
+    if (project == null) return ProjectWait(view: view, onRetry: _reload);
 
     final chats = [
       for (final c
           in ref.watch(chatListProvider(false)).value ?? const <ChatListItem>[])
         if (c.conversation.projectId == _id) c,
     ];
-    // the button stands where the bar's does on the tabs
-    final bottom = DelveNavBar.bottomFor(
-      MediaQuery.viewPaddingOf(context).bottom,
-      homeIndicator: ref.watch(platformCapsProvider).homeIndicator,
-    );
+    final bottom = projectInkBottom(context, ref);
     // no chat can start in an archived project
     final starts = !project.archived;
     final items = [
@@ -367,8 +330,12 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
           Positioned(
             right: DelveNavBar.bottom,
             bottom: bottom,
-            child: _NewChatButton(
+            child: ProjectInkButton(
+              key: const Key('project.newChat'),
+              icon: DelveIcons.edit,
+              iconSize: DelveNavBar.buttonIcon,
               label: l.projectNewChat(project.name),
+              source: projectNewChatSource,
               onPressed: () => context.open(
                 Routes.newChat,
                 extra: NewChatDraft(
@@ -402,16 +369,37 @@ class _ProjectHead extends StatelessWidget {
       if (project.description.isNotEmpty) project.description,
       if (project.localOnly) l.projectLocalOnly,
     ].join(' · ');
-    MoreTile tile(String key, IconData icon, String title, MoreLine line) =>
-        MoreTile(
-          key: Key('project.tile.$key'),
-          icon: icon,
-          title: title,
-          description: '',
-          line: line,
-          // PR2b and after
-          onTap: null,
-        );
+    // a tile is where its page grows from and goes back into, as More's;
+    // without a [route] its page is still to come
+    Widget tile(
+      String key,
+      IconData icon,
+      String title,
+      MoreLine line, {
+      String? route,
+    }) {
+      final source = projectTileSource(project.id, key);
+      final tile = MoreTile(
+        key: Key('project.tile.$key'),
+        icon: icon,
+        title: title,
+        description: '',
+        line: line,
+        onTap: route == null ? null : () => context.open(route, from: source),
+      );
+      if (route == null) return tile;
+      return ContainerLanding(
+        id: source,
+        child: ContainerSource(
+          id: source,
+          radius: MoreTile.radius,
+          color: context.colors.surfaceContainerLow,
+          border: context.colors.outline,
+          child: tile,
+        ),
+      );
+    }
+
     Widget pair(Widget a, Widget b) => Row(
       children: [
         Expanded(child: a),
@@ -444,7 +432,7 @@ class _ProjectHead extends StatelessWidget {
             DelveTokens.space4,
             DelveProjects.contextBottom,
           ),
-          child: _ContextLine(block: block),
+          child: ProjectContextLine(block: block),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -458,6 +446,7 @@ class _ProjectHead extends StatelessWidget {
                   DelveIcons.projectMemory,
                   l.projectMemory,
                   projectMemoryLine(l, project),
+                  route: Routes.projectMemory(project.id),
                 ),
                 tile(
                   'files',
@@ -485,105 +474,6 @@ class _ProjectHead extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// “Project context · 6.2k tokens”: what every chat of the project starts
-/// with.
-class _ContextLine extends StatelessWidget {
-  const _ContextLine({required this.block});
-
-  final ProjectBlockSize? block;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final d = context.delve;
-    final size = block;
-    final color = size != null && size.warn ? d.warnFg : d.textMuted;
-    return Row(
-      key: const Key('project.context'),
-      children: [
-        SymbolIcon(
-          DelveIcons.projectContext,
-          size: DelveProjects.contextIcon,
-          color: color,
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text.rich(
-            TextSpan(
-              text: l.projectContext,
-              children: [
-                if (size != null) ...[
-                  const TextSpan(text: ' · '),
-                  TextSpan(
-                    text: compactCount(size.tokens),
-                    style: DelveText.monoSmall.copyWith(color: color),
-                  ),
-                  TextSpan(text: ' ${l.projectContextUnit}'),
-                ],
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.labelMedium!.copyWith(color: color),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The page's ink button: New chat in the project – the disc of the bottom
-/// bar's button, at its place, which the new chat grows out of.
-class _NewChatButton extends StatelessWidget {
-  const _NewChatButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = context.colors;
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        label: label,
-        excludeSemantics: true,
-        child: ContainerSource(
-          id: projectNewChatSource,
-          radius: DelveNavBar.button / 2,
-          // the window is the page's colour at once (as New watch's, 2335)
-          color: cs.surface,
-          child: Material(
-            color: cs.primary,
-            shape: const CircleBorder(),
-            elevation: DelveTokens.materialElevation1,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const Key('project.newChat'),
-              onTap: () {
-                // #111 (N1147): the round ink buttons click
-                context.haptic(HapticRecipe.press);
-                onPressed();
-              },
-              child: SizedBox.square(
-                dimension: DelveNavBar.button,
-                child: Center(
-                  child: SymbolIcon(
-                    DelveIcons.edit,
-                    size: DelveNavBar.buttonIcon,
-                    color: cs.onPrimary,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

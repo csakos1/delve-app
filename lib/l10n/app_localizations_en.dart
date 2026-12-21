@@ -8845,4 +8845,157 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get memoryAdd => 'Add';
+
+  @override
+  String get memoryAddHint => 'Accepted at once';
+
+  @override
+  String get memoryAddTo => 'Add to project memory';
+
+  @override
+  String memoryAdded(int no) {
+    return 'Added to the memory as #$no';
+  }
+
+  @override
+  String get memoryAccept => 'Accept';
+
+  @override
+  String get memoryAcceptAll => 'Accept all';
+
+  @override
+  String get memoryReject => 'Reject';
+
+  @override
+  String get memoryEdit => 'Edit';
+
+  @override
+  String get memoryFold => 'Fold the suggestions';
+
+  @override
+  String get memoryNew => 'New entry';
+
+  @override
+  String get memoryEntry => 'Entry';
+
+  @override
+  String get memorySuggestion => 'Suggestion';
+
+  @override
+  String get memoryText => 'Text';
+
+  @override
+  String get memoryKind => 'Kind';
+
+  @override
+  String get memoryFact => 'fact';
+
+  @override
+  String get memoryDecision => 'decision';
+
+  @override
+  String get memoryOpen => 'open';
+
+  @override
+  String get memoryPreference => 'preference';
+
+  @override
+  String get memoryTodo => 'to do';
+
+  @override
+  String get memoryClose => 'close';
+
+  @override
+  String get memoryClosed => 'closed';
+
+  @override
+  String get memoryFacts => 'Facts';
+
+  @override
+  String get memoryDecisions => 'Decisions';
+
+  @override
+  String get memoryOpens => 'Open';
+
+  @override
+  String get memoryPreferences => 'Preferences';
+
+  @override
+  String get memoryTodos => 'To do';
+
+  @override
+  String get memoryClosedHead => 'Closed';
+
+  @override
+  String get memoryCloud => 'Cloud';
+
+  @override
+  String get memoryCloudSub => 'Goes to General chats of this project';
+
+  @override
+  String get memoryCloudLocalOnly => 'The project is Local only';
+
+  @override
+  String get memorySourceYou => 'you';
+
+  @override
+  String get memorySourceAgent => 'agent';
+
+  @override
+  String get memorySourceHandoff => 'handoff';
+
+  @override
+  String get memorySourceDigest => 'digest';
+
+  @override
+  String get memoryFromAgent => 'from the agent';
+
+  @override
+  String memoryFromHandoff(String date) {
+    return 'from the handoff of $date';
+  }
+
+  @override
+  String get memoryFromDigest => 'from the digest';
+
+  @override
+  String memoryClosesNo(int no) {
+    return 'Closes #$no';
+  }
+
+  @override
+  String get memoryCloseMore => 'Close…';
+
+  @override
+  String get memoryClosingNote => 'Closing note';
+
+  @override
+  String get memoryCloseEntry => 'Close entry';
+
+  @override
+  String get memoryReopen => 'Reopen';
+
+  @override
+  String memoryDeleteTitle(int no) {
+    return 'Delete #$no?';
+  }
+
+  @override
+  String get memoryDeleteBody =>
+      'The entry leaves the memory for good. To keep it as done, close it.';
+
+  @override
+  String memorySaveFailed(String reason) {
+    return 'Couldn\'t save the entry: $reason';
+  }
+
+  @override
+  String get memoryEmpty => 'No memory yet';
+
+  @override
+  String get memoryEmptyBody =>
+      'What the project should remember: facts, decisions, open items. Tap +, or long-press a message in a chat.';
 }
