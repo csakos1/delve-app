@@ -35,9 +35,15 @@ class ChatRow extends StatelessWidget {
     this.archived = false,
     this.card = false,
     this.source = false,
+    this.label,
   });
 
   final ChatListItem item;
+
+  /// The phone: what else the meta line says, after the level and the state
+  /// – its project in the list of all chats, its kind on the project's own
+  /// page ([ChatMetaLabel], PR2a-2).
+  final Widget? label;
 
   /// The phone: a card under Now (it runs, waits or needs an approval).
   final bool card;
@@ -92,6 +98,7 @@ class ChatRow extends StatelessWidget {
       pct: pct,
       warn: c.contextWarn,
       meta: marker,
+      label: label,
       card: card,
       source: source ? chatSource(c.id) : null,
       onTap: onTap,
@@ -276,6 +283,7 @@ class ChatTile extends StatelessWidget {
     this.pct,
     this.warn = false,
     this.meta,
+    this.label,
     this.card = false,
     this.source,
   });
@@ -289,6 +297,9 @@ class ChatTile extends StatelessWidget {
   final double? pct;
   final bool warn;
   final Widget? meta;
+
+  /// The last of the meta line (a project, a kind).
+  final Widget? label;
   final bool card;
 
   /// The [ContainerSource] id it is (H5a-8); null: none.
@@ -323,6 +334,7 @@ class ChatTile extends StatelessWidget {
           ),
         ),
       ?meta,
+      ?label,
     ];
     final content = Stack(
       children: [
@@ -505,6 +517,67 @@ class ChatTile extends StatelessWidget {
   /// frame for its own.
   Widget _titled(Widget title) =>
       source == null ? title : ContainerTitle(child: title);
+}
+
+/// A word on a chat's meta line with its glyph (13, `text-muted`): the
+/// chat's project (`folder`) or its kind (`computer`).
+class ChatMetaLabel extends StatelessWidget {
+  const ChatMetaLabel({super.key, required this.icon, required this.text});
+
+  static const double glyph = 13;
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.delve.textMuted;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SymbolIcon(icon, size: glyph, color: color),
+        const SizedBox(width: DelveTokens.space1),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.labelSmall!.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// “Now · 3” (8 above, 6 below) and “Recent” (12 under the last card's
+/// 8, 6 below): labelMedium `text-muted`, 16 from the edge, as the rows
+/// (R6; the design had 18). [now]: how many are live; null: Recent.
+class ChatSectionHead extends StatelessWidget {
+  const ChatSectionHead({super.key, this.now});
+
+  final int? now;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final count = now;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        ChatTile.rowInset,
+        count != null ? 8 : 12,
+        ChatTile.rowInset,
+        6,
+      ),
+      child: Text(
+        count != null ? l.chatsSectionNow(count) : l.chatsSectionRecent,
+        key: Key(count != null ? 'chats.now' : 'chats.recent'),
+        style: context.text.labelMedium!.copyWith(
+          color: context.delve.textMuted,
+        ),
+      ),
+    );
+  }
 }
 
 /// A context percentage: `64%`, one decimal below 1 % (`0.4%`).

@@ -427,8 +427,19 @@ reached over Tailscale only.
   starts General chats, so its instruction is marked Cloud. The projects are kept in
   memory only (`projectsProvider`), read again on `projects.updated`, when the socket is
   back and when a chat of one goes live or ends. That the server has projects is
-  remembered (`GeneralMetaKeys.projects`), so the segment is there before it answers. A
-  project's page comes with PR2a-2; until then a row does not open.
+  remembered (`GeneralMetaKeys.projects`), so the segment is there before it answers.
+- A project's page (PR2a-2; round 20, PP3; the phone; `/chats/p/<id>`,
+  `lib/ui/screens/project_screen.dart`): it grows out of its row; under the bar the
+  project's line and the size of its context, four tiles – Memory, Files, Timeline,
+  Settings, dim until their pages come (PR2b and after) – and its agent chats as in
+  Chats, live first. `projectPageProvider` loads the project (`GET /projects/{id}`) and
+  puts its newest chats into the app's own list, which the page shows them from. ⋮ has
+  Edit (the New project sheet without the templates), Archive with Undo – Restore on an
+  archived one – and Delete, which leaves its chats without a project. The ink button
+  starts an Agent chat in the project: the first message carries `project_id`
+  (`NewChatDraft.projectId` → `ChatActions.send` → the outbox), so a message written
+  offline still lands there. In the list of all chats a project's chat has the project's
+  name on its meta line.
 - Projects and handoffs, the data (PR2a-1a, backend API 36 – 39 – `kProjectsRevision`,
   `kHandoffsRevision`; the pages come with PR2a-1b and after): the wire shapes
   (`lib/api/models/projects.dart`, `handoffs.dart`), every route of `/projects…` and

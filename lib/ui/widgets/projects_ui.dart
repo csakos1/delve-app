@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/models/models.dart';
+import '../../app/layout.dart';
 import '../../app/projects.dart';
+import '../../app/router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/delve_projects.dart';
 import '../../theme/delve_theme.dart';
 import '../format.dart';
 import 'delve_refresh.dart';
+import 'more_tiles.dart';
 import 'page_scaffolds.dart';
 import 'status_ui.dart';
 
@@ -152,20 +155,27 @@ class _ProjectsBodyState extends ConsumerState<ProjectsBody> {
         itemBuilder: (context, i) => ProjectRow(
           key: ValueKey('project.${shown[i].id}'),
           project: shown[i],
+          onTap: () => context.open(
+            Routes.project(shown[i].id),
+            from: projectSource(shown[i].id),
+          ),
         ),
       ),
     );
   }
 }
 
+/// The [ContainerSource] id of a project's row: its page grows out of it.
+String projectSource(String id) => 'project:$id';
+
 /// A project in the list: the folder, its name – with the `signal` dot while
-/// a chat of it runs or waits – and its line. [onTap] null: it does not open
-/// (its page comes with PR2a-2), so it shows no chevron.
+/// a chat of it runs or waits – and its line. Its page grows out of the
+/// row's pressed shape, the name flies to the bar.
 class ProjectRow extends ConsumerWidget {
-  const ProjectRow({super.key, required this.project, this.onTap});
+  const ProjectRow({super.key, required this.project, required this.onTap});
 
   final Project project;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,87 +184,57 @@ class ProjectRow extends ConsumerWidget {
     final live = ref.watch(
       liveProjectChatsProvider.select((m) => m[project.id] ?? 0),
     );
+    const inset = EdgeInsets.symmetric(
+      horizontal: DelveProjects.rowInsetH,
+      vertical: DelveProjects.rowInsetV,
+    );
     return MergeSemantics(
       child: Material(
         color: cs.surface,
-        child: InkWell(
-          onTap: onTap,
-          splashFactory: NoSplash.splashFactory,
-          highlightColor: cs.surfaceContainerLow,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: DelveProjects.rowHeight,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DelveProjects.rowPaddingLeft,
-                DelveTokens.space2,
-                DelveProjects.rowPaddingRight,
-                DelveTokens.space2,
+        child: Padding(
+          padding: inset,
+          child: ContainerSource(
+            id: projectSource(project.id),
+            radius: DelveProjects.rowRadius,
+            color: cs.surfaceContainerLow,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(DelveProjects.rowRadius),
+              splashFactory: NoSplash.splashFactory,
+              overlayColor: WidgetStateProperty.resolveWith(
+                (s) => s.contains(WidgetState.pressed)
+                    ? cs.surfaceContainerLow
+                    : Colors.transparent,
               ),
-              child: Row(
-                children: [
-                  SymbolIcon(
-                    DelveIcons.files,
-                    size: DelveProjects.rowIcon,
-                    color: cs.onSurfaceVariant,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: DelveProjects.rowHeight - inset.vertical,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    DelveProjects.rowPaddingLeft - DelveProjects.rowInsetH,
+                    DelveTokens.space2,
+                    DelveProjects.rowPaddingRight - DelveProjects.rowInsetH,
+                    DelveTokens.space2,
                   ),
-                  const SizedBox(width: DelveProjects.rowGap),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                project.name,
-                                key: const Key('project.name'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.text.titleSmall!.copyWith(
-                                  fontSize: 16,
-                                  height: 22 / 16,
-                                ),
-                              ),
-                            ),
-                            if (live > 0) ...[
-                              const SizedBox(width: DelveTokens.space2),
-                              Container(
-                                key: const Key('project.live'),
-                                width: DelveProjects.liveDot,
-                                height: DelveProjects.liveDot,
-                                decoration: BoxDecoration(
-                                  color: context.delve.signal,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: DelveTokens.space1),
-                        Text(
-                          projectLine(l, project, live: live),
-                          key: const Key('project.line'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.text.labelMedium!.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Row(
+                    children: [
+                      SymbolIcon(
+                        DelveIcons.files,
+                        size: DelveProjects.rowIcon,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: DelveProjects.rowGap),
+                      Expanded(child: _words(context, l, live)),
+                      const SizedBox(width: DelveTokens.space2),
+                      SymbolIcon(
+                        DelveIcons.chevronRight,
+                        size: DelveProjects.rowChevron,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
                   ),
-                  if (onTap != null) ...[
-                    const SizedBox(width: DelveTokens.space2),
-                    SymbolIcon(
-                      DelveIcons.chevronRight,
-                      size: DelveProjects.rowChevron,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -262,6 +242,90 @@ class ProjectRow extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _words(BuildContext context, AppLocalizations l, int live) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Flexible(
+            child: ContainerTitle(
+              child: Text(
+                project.name,
+                key: const Key('project.name'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.titleSmall!.copyWith(
+                  fontSize: 16,
+                  height: 22 / 16,
+                ),
+              ),
+            ),
+          ),
+          if (live > 0) ...[
+            const SizedBox(width: DelveTokens.space2),
+            Container(
+              key: const Key('project.live'),
+              width: DelveProjects.liveDot,
+              height: DelveProjects.liveDot,
+              decoration: BoxDecoration(
+                color: context.delve.signal,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: DelveTokens.space1),
+      Text(
+        projectLine(l, project, live: live),
+        key: const Key('project.line'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.text.labelMedium!.copyWith(
+          color: context.colors.onSurfaceVariant,
+        ),
+      ),
+    ],
+  );
+}
+
+/// The Memory tile's line: “14 entries”; with suggestions waiting something
+/// new: “14 entries · 3 suggestions”.
+MoreLine projectMemoryLine(AppLocalizations l, Project project) {
+  final entries = l.projectEntries(project.memory);
+  return project.proposals > 0
+      ? MoreLine(
+          '$entries · ${l.projectSuggestions(project.proposals)}',
+          MoreLineKind.fresh,
+        )
+      : MoreLine(entries);
+}
+
+/// The Files tile's line: “8 · 3.4 MB”.
+MoreLine projectFilesLine(AppLocalizations l, Project project) => MoreLine(
+  project.files == 0
+      ? l.projectNoFiles
+      : '${project.files} · ${byteSize(project.bytes)}',
+);
+
+/// The Settings tile's line: “Instruction · 2 folders” (the bound Notes and
+/// computer folders).
+MoreLine projectSettingsLine(AppLocalizations l, Project project) {
+  final folders = [
+    project.notesFolderId,
+    project.machinePath,
+  ].where((f) => f != null).length;
+  return MoreLine(
+    [
+      if (project.instructions.trim().isEmpty)
+        l.projectNoInstruction
+      else
+        l.projectInstruction,
+      if (folders > 0) l.projectFolders(folders),
+    ].join(' · '),
+  );
 }
 
 /// No projects yet (the bar's + makes the first one), or none archived.
@@ -276,34 +340,63 @@ class ProjectsEmpty extends StatelessWidget {
     return Center(
       key: Key(archived ? 'projects.archiveEmpty' : 'projects.empty'),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(32, 36, 32, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SymbolIcon(
-              archived ? DelveIcons.archived : DelveIcons.files,
-              size: DelveProjects.emptyIcon,
-              color: context.delve.textDisabled,
+        child: ProjectMessage(
+          icon: archived ? DelveIcons.archived : DelveIcons.files,
+          title: archived ? l.projectsArchivedEmpty : l.projectsEmpty,
+          body: archived ? l.projectsArchivedEmptyBody : l.projectsEmptyBody,
+        ),
+      ),
+    );
+  }
+}
+
+/// An empty place in Projects: the glyph (48, `textDisabled`), a title
+/// (Jost 500, 18 / 24) and a line.
+class ProjectMessage extends StatelessWidget {
+  const ProjectMessage({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? body;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = body;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 36, 32, 40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SymbolIcon(
+            icon,
+            size: DelveProjects.emptyIcon,
+            color: context.delve.textDisabled,
+          ),
+          const SizedBox(height: DelveTokens.space4),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: context.text.titleLarge!.copyWith(
+              fontSize: 18,
+              height: 24 / 18,
             ),
-            const SizedBox(height: DelveTokens.space4),
-            Text(
-              archived ? l.projectsArchivedEmpty : l.projectsEmpty,
-              textAlign: TextAlign.center,
-              style: context.text.titleLarge!.copyWith(
-                fontSize: 18,
-                height: 24 / 18,
-              ),
-            ),
+          ),
+          if (text != null) ...[
             const SizedBox(height: DelveTokens.space2),
             Text(
-              archived ? l.projectsArchivedEmptyBody : l.projectsEmptyBody,
+              text,
               textAlign: TextAlign.center,
               style: context.text.bodyMedium!.copyWith(
                 color: context.colors.onSurfaceVariant,
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }

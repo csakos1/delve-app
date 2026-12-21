@@ -482,6 +482,22 @@ void main() {
       await eventually(() async => (await db.select(db.outbox).get()).isEmpty);
     });
 
+    test('a new chat\'s project: kept in the outbox, sent as project_id '
+        '(PR2a-2)', () async {
+      ws.refuse = true;
+      await engine.start();
+      await engine.sendMessage('szia', projectId: 'p_1');
+      final row = await db.select(db.outbox).getSingle();
+      expect((row.projectId, row.handoffId), ('p_1', null));
+      ws.refuse = false;
+      final send = await (await ws.nextConnection()).next('chat.send');
+      final data = send['data']! as Map<String, Object?>;
+      expect(data['project_id'], 'p_1');
+      expect(data.containsKey('conversation_id'), isFalse);
+      expect(data.containsKey('handoff_id'), isFalse);
+      await eventually(() async => (await db.select(db.outbox).get()).isEmpty);
+    });
+
     test(
       'the phone screen: kept in the outbox, sent as context (V2b)',
       () async {

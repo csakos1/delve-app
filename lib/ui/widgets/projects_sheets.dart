@@ -22,30 +22,44 @@ const int kProjectDescriptionMax = 500;
 /// stays until the server has the project, so a failure loses nothing; the
 /// made project, or null.
 Future<Project?> showNewProject(BuildContext context) =>
+    _showSheet(context, const _ProjectSheet());
+
+/// Edit project (its page's ⋮): the same sheet without the templates – what
+/// a template filled in is the project's own by now. Cancel · Save; the
+/// project as it is then, or null.
+Future<Project?> showEditProject(BuildContext context, Project project) =>
+    _showSheet(context, _ProjectSheet(project: project));
+
+Future<Project?> _showSheet(BuildContext context, _ProjectSheet sheet) =>
     showModalBottomSheet<Project>(
       context: context,
       // over the floating bar (opened from the Chats tab)
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const _NewProjectSheet(),
+      builder: (_) => sheet,
     );
 
-class _NewProjectSheet extends ConsumerStatefulWidget {
-  const _NewProjectSheet();
+class _ProjectSheet extends ConsumerStatefulWidget {
+  const _ProjectSheet({this.project});
+
+  /// The one that is edited; null: a new one.
+  final Project? project;
 
   @override
-  ConsumerState<_NewProjectSheet> createState() => _NewProjectSheetState();
+  ConsumerState<_ProjectSheet> createState() => _ProjectSheetState();
 }
 
-class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
+class _ProjectSheetState extends ConsumerState<_ProjectSheet> {
   /// Made here, so that a second try after a lost answer gives the same
   /// project.
   final String _id = const Uuid().v7();
-  final _name = TextEditingController();
-  final _description = TextEditingController();
+  late final _name = TextEditingController(text: widget.project?.name);
+  late final _description = TextEditingController(
+    text: widget.project?.description,
+  );
   ProjectTemplate _template = ProjectTemplate.none;
-  bool _localOnly = false;
+  late bool _localOnly = widget.project?.localOnly ?? false;
   bool _busy = false;
   Object? _error;
 
@@ -56,23 +70,40 @@ class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
     super.dispose();
   }
 
-  Future<void> _create() async {
-    if (_busy || projectLineOf(_name.text).isEmpty) return;
-    final project = newProjectIn(
-      id: _id,
+  /// The server makes or changes it.
+  Future<Project?> _ask() async {
+    final projects = ref.read(projectsProvider.notifier);
+    final project = widget.project;
+    if (project == null) {
+      return projects.create(
+        newProjectIn(
+          id: _id,
+          name: _name.text,
+          description: _description.text,
+          template: _template,
+          localOnly: _localOnly,
+          generalKey: ref.read(generalKeyProvider).value != null,
+        ),
+      );
+    }
+    final changes = projectChanges(
+      project,
       name: _name.text,
       description: _description.text,
-      template: _template,
       localOnly: _localOnly,
-      generalKey: ref.read(generalKeyProvider).value != null,
     );
+    return changes == null ? project : projects.patch(project.id, changes);
+  }
+
+  Future<void> _submit() async {
+    if (_busy || projectLineOf(_name.text).isEmpty) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final made = await ref.read(projectsProvider.notifier).create(project);
-      if (mounted) Navigator.of(context).pop(made);
+      final project = await _ask();
+      if (mounted) Navigator.of(context).pop(project);
     } on Exception catch (e) {
       if (!mounted) return;
       setState(() {
@@ -104,6 +135,7 @@ class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
     final cs = context.colors;
     final d = context.delve;
     final general = ref.watch(generalKeyProvider).value != null && !_localOnly;
+    final editing = widget.project != null;
     final error = _error;
     final ready = !_busy && projectLineOf(_name.text).isNotEmpty;
     return SingleChildScrollView(
@@ -114,12 +146,12 @@ class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
         DelveTokens.space6 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
-        key: const Key('projects.new'),
+        key: Key(editing ? 'projects.edit' : 'projects.new'),
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            l.projectNew,
+            editing ? l.projectEdit : l.projectNew,
             style: context.text.titleLarge!.copyWith(
               fontSize: 22,
               height: 28 / 22,
@@ -129,7 +161,7 @@ class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
           TextField(
             key: const Key('projects.new.name'),
             controller: _name,
-            autofocus: true,
+            autofocus: !editing,
             maxLength: kProjectNameMax,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
@@ -152,42 +184,46 @@ class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
               counterText: '',
             ),
           ),
-          const SizedBox(height: DelveTokens.space4),
-          Text(
-            l.projectTemplate,
-            style: context.text.labelMedium!.copyWith(color: d.textMuted),
-          ),
-          const SizedBox(height: DelveTokens.space2),
-          Wrap(
-            spacing: DelveTokens.space2,
-            runSpacing: DelveTokens.space2,
-            children: [
-              for (final t in ProjectTemplate.values)
-                DelveFilterChip(
-                  key: Key('projects.new.template.${t.name}'),
-                  selected: _template == t,
-                  icon: null,
-                  label: _label(l, t),
-                  semantics: l.projectTemplateLabel(_label(l, t)),
-                  onTap: () => setState(() => _template = t),
-                ),
-            ],
-          ),
-          const SizedBox(height: DelveTokens.space2),
-          Text(
-            _presets(l, general: general),
-            key: const Key('projects.new.presets'),
-            style: context.text.bodySmall!.copyWith(color: cs.onSurfaceVariant),
-          ),
-          if (_template.instructions.isNotEmpty) ...[
-            const SizedBox(height: DelveTokens.space1),
-            // it goes with every chat of the project: shown before it is
-            // made
+          if (!editing) ...[
+            const SizedBox(height: DelveTokens.space4),
             Text(
-              _template.instructions,
-              key: const Key('projects.new.instructions'),
-              style: context.text.bodySmall!.copyWith(color: d.textMuted),
+              l.projectTemplate,
+              style: context.text.labelMedium!.copyWith(color: d.textMuted),
             ),
+            const SizedBox(height: DelveTokens.space2),
+            Wrap(
+              spacing: DelveTokens.space2,
+              runSpacing: DelveTokens.space2,
+              children: [
+                for (final t in ProjectTemplate.values)
+                  DelveFilterChip(
+                    key: Key('projects.new.template.${t.name}'),
+                    selected: _template == t,
+                    icon: null,
+                    label: _label(l, t),
+                    semantics: l.projectTemplateLabel(_label(l, t)),
+                    onTap: () => setState(() => _template = t),
+                  ),
+              ],
+            ),
+            const SizedBox(height: DelveTokens.space2),
+            Text(
+              _presets(l, general: general),
+              key: const Key('projects.new.presets'),
+              style: context.text.bodySmall!.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            if (_template.instructions.isNotEmpty) ...[
+              const SizedBox(height: DelveTokens.space1),
+              // it goes with every chat of the project: shown before it is
+              // made
+              Text(
+                _template.instructions,
+                key: const Key('projects.new.instructions'),
+                style: context.text.bodySmall!.copyWith(color: d.textMuted),
+              ),
+            ],
           ],
           const SizedBox(height: DelveTokens.space2),
           SwitchListTile(
@@ -203,7 +239,9 @@ class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
           if (error != null) ...[
             const SizedBox(height: DelveTokens.space2),
             Text(
-              l.projectCreateFailed(apiErrorText(l, error)),
+              editing
+                  ? l.projectSaveFailed(apiErrorText(l, error))
+                  : l.projectCreateFailed(apiErrorText(l, error)),
               key: const Key('projects.new.error'),
               style: context.text.bodySmall!.copyWith(color: d.alertFg),
             ),
@@ -220,8 +258,8 @@ class _NewProjectSheetState extends ConsumerState<_NewProjectSheet> {
               const SizedBox(width: DelveTokens.space2),
               FilledButton(
                 key: const Key('projects.new.create'),
-                onPressed: ready ? () => unawaited(_create()) : null,
-                child: Text(l.projectCreate),
+                onPressed: ready ? () => unawaited(_submit()) : null,
+                child: Text(editing ? l.projectSave : l.projectCreate),
               ),
             ],
           ),

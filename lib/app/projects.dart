@@ -63,6 +63,14 @@ class ProjectsView {
   Object? error({required bool archived}) =>
       archived ? archivedError : activeError;
 
+  /// The project [id], if one of the lists has it.
+  Project? find(String id) {
+    for (final p in [...?active, ...?archived]) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
   /// The list was asked for at least once (it has an answer or an error).
   bool asked({required bool archived}) =>
       list(archived: archived) != null || error(archived: archived) != null;
@@ -80,6 +88,25 @@ class ProjectsView {
           archivedError: archivedError,
         );
 
+  /// [project] as it is now, in the list it belongs to (a list that is not
+  /// loaded stays so); null: [id] is gone.
+  ProjectsView withProject(String id, Project? project) {
+    List<Project>? put(List<Project>? list, {required bool here}) =>
+        list == null
+        ? null
+        : [
+            if (here) ?project,
+            for (final p in list)
+              if (p.id != id) p,
+          ];
+    return ProjectsView(
+      active: put(active, here: project?.archived == false),
+      archived: put(archived, here: project?.archived ?? false),
+      activeError: activeError,
+      archivedError: archivedError,
+    );
+  }
+
   ProjectsView failed(Object error, {required bool archived}) => ProjectsView(
     active: active,
     archived: this.archived,
@@ -89,9 +116,12 @@ class ProjectsView {
 }
 
 /// Loads the projects over REST, reads them again on `projects.updated` and
-/// when the socket is back, and makes one.
+/// when the socket is back; makes, changes and deletes one.
 class ProjectsController extends Notifier<ProjectsView> {
   Timer? _soon;
+
+  /// The lists a screen has asked for (the archived ones: their mode).
+  final _wanted = <bool>{false};
 
   /// Answers of requests older than a list's last one are dropped.
   int _activeSeq = 0;
@@ -123,6 +153,12 @@ class ProjectsController extends Notifier<ProjectsView> {
       _soon?.cancel();
       _soon = null;
     });
+    // the chats' rows need the names before anyone opens the list
+    unawaited(
+      Future<void>.microtask(() async {
+        if (ref.mounted) await refreshQuietly(archived: false);
+      }),
+    );
     return const ProjectsView();
   }
 
@@ -131,10 +167,8 @@ class ProjectsController extends Notifier<ProjectsView> {
     _soon?.cancel();
     _soon = Timer(const Duration(milliseconds: 250), () {
       _soon = null;
-      for (final archived in const [false, true]) {
-        if (state.asked(archived: archived)) {
-          unawaited(refreshQuietly(archived: archived));
-        }
+      for (final archived in [..._wanted]) {
+        unawaited(refreshQuietly(archived: archived));
       }
     });
   }
@@ -153,6 +187,7 @@ class ProjectsController extends Notifier<ProjectsView> {
   Future<void> refresh({required bool archived}) async {
     final api = ref.read(apiProvider);
     if (api == null || !ref.read(projectsSupportedProvider)) return;
+    _wanted.add(archived);
     final n = archived ? ++_archivedSeq : ++_activeSeq;
     bool last() => ref.mounted && n == (archived ? _archivedSeq : _activeSeq);
     try {
@@ -181,11 +216,47 @@ class ProjectsController extends Notifier<ProjectsView> {
     }
     return made;
   }
+
+  /// Changes [id] (only what is set; `archived` hides or restores it). The
+  /// server's error is rethrown unchanged; null: not paired.
+  Future<Project?> patch(String id, ProjectIn changes) async {
+    final api = ref.read(apiProvider);
+    if (api == null) return null;
+    final project = await api.patchProject(id, changes);
+    _changed(id, project);
+    return project;
+  }
+
+  /// Deletes [id] with its memory and files; its chats stay, without a
+  /// project (2754).
+  Future<void> delete(String id) async {
+    final api = ref.read(apiProvider);
+    if (api == null) return;
+    await api.deleteProject(id);
+    _changed(id, null);
+  }
+
+  void _changed(String id, Project? project) {
+    if (!ref.mounted) return;
+    // loads on their way may not know of it yet
+    _activeSeq++;
+    _archivedSeq++;
+    state = state.withProject(id, project);
+    reloadSoon();
+  }
 }
 
 final projectsProvider = NotifierProvider<ProjectsController, ProjectsView>(
   ProjectsController.new,
 );
+
+/// The projects' names by id, for the rows of their chats.
+final projectNamesProvider = Provider<Map<String, String>>((ref) {
+  final view = ref.watch(projectsProvider);
+  return {
+    for (final p in [...?view.archived, ...?view.active]) p.id: p.name,
+  };
+});
 
 /// How many chats of each project are live now – one runs, waits in the
 /// queue or for an approval (R6's Now). From the chats the app has: the
@@ -197,12 +268,7 @@ final liveProjectChatsProvider = Provider<Map<String, int>>((ref) {
   final live = <String, int>{};
   for (final item in items) {
     final project = item.conversation.projectId;
-    if (project == null) continue;
-    if (item.approvalCommand == null &&
-        item.activeRuns == 0 &&
-        item.queuedRuns == 0) {
-      continue;
-    }
+    if (project == null || liveRankOf(item) == null) continue;
     live[project] = (live[project] ?? 0) + 1;
   }
   return live;
@@ -279,4 +345,25 @@ ProjectIn newProjectIn({
     defaultKind: kind,
     localOnly: localOnly ? true : null,
   );
+}
+
+/// What editing [project] changes; null: nothing. A project that becomes
+/// Local only starts its chats as Agent.
+ProjectIn? projectChanges(
+  Project project, {
+  required String name,
+  required String description,
+  required bool localOnly,
+}) {
+  final called = projectLineOf(name);
+  final about = projectLineOf(description);
+  final changes = ProjectIn(
+    name: called == project.name ? null : called,
+    description: about == project.description ? null : about,
+    localOnly: localOnly == project.localOnly ? null : localOnly,
+    defaultKind: localOnly && project.defaultKind == ProjectChatKind.general
+        ? ProjectChatKind.agent
+        : null,
+  );
+  return changes.body().isEmpty ? null : changes;
 }

@@ -884,13 +884,15 @@ class SyncEngine {
   /// `client_msg_id`; the message itself arrives as `message.created`.
   /// [attachments] are already uploaded (the server keeps an unsent upload
   /// for an hour, so a short wait in the outbox is fine). [context]: the
-  /// phone screen that goes with it (API 29, V2b).
+  /// phone screen that goes with it (API 29, V2b). [projectId]: a new
+  /// chat's project (API 36).
   Future<String> sendMessage(
     String text, {
     String? conversationId,
     bool? thinking,
     List<Attachment> attachments = const [],
     MessageContext? context,
+    String? projectId,
   }) async {
     final clientMsgId = const Uuid().v4();
     await db
@@ -904,6 +906,7 @@ class SyncEngine {
             createdAt: _now().toUtc(),
             attachments: Value(attachments),
             context: Value(context),
+            projectId: Value(projectId),
           ),
         );
     unawaited(_flushOutbox());
@@ -990,6 +993,8 @@ class SyncEngine {
               thinking: row.thinking,
               attachmentIds: [for (final a in row.attachments) a.id],
               context: row.context?.toJson(),
+              projectId: row.projectId,
+              handoffId: row.handoffId,
             ),
           );
           await _acknowledged(row.clientMsgId);

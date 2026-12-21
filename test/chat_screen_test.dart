@@ -48,14 +48,16 @@ class FakeChatActions implements ChatActions {
     bool? thinking,
     List<Attachment> attachments = const [],
     MessageContext? context,
+    String? projectId,
   }) async {
     final files = attachments.isEmpty
         ? ''
         : ' [${attachments.map((a) => a.id).join(',')}]';
     final screen = context == null ? '' : ' screen:${context.app}';
+    final project = projectId == null ? '' : ' project:$projectId';
     calls.add(
       'send $text $conversationId${thinking ?? false ? ' thinking' : ''}'
-      '$files$screen',
+      '$files$screen$project',
     );
     final id = 'cm_${++_n}';
     await db
@@ -68,6 +70,7 @@ class FakeChatActions implements ChatActions {
             createdAt: t0,
             attachments: Value(attachments),
             context: Value(context),
+            projectId: Value(projectId),
           ),
         );
     return id;

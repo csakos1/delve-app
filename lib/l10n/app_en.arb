@@ -6366,5 +6366,99 @@
         "type": "String"
       }
     }
+  },
+  "projectNewChat": "New chat in {project}",
+  "@projectNewChat": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "projectSearch": "Search in the project",
+  "projectMenu": "Project menu",
+  "projectMenuEdit": "Edit",
+  "projectEdit": "Edit project",
+  "projectSave": "Save",
+  "projectSaveFailed": "Couldn't save the project: {reason}",
+  "@projectSaveFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "projectArchived": "Project archived",
+  "projectArchiveFailed": "Couldn't archive the project: {reason}",
+  "@projectArchiveFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "projectRestored": "Project restored",
+  "projectRestoreFailed": "Couldn't restore the project: {reason}",
+  "@projectRestoreFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "projectDelete": "Delete",
+  "projectDeleteTitle": "Delete {project}?",
+  "@projectDeleteTitle": {
+    "placeholders": {
+      "project": {
+        "type": "String"
+      }
+    }
+  },
+  "projectDeleteBody": "{count, plural, =0{Its memory and files are deleted. This can't be undone.} =1{Its memory and files are deleted. Its chat stays, without a project. This can't be undone.} other{Its memory and files are deleted. Its {count} chats stay, without a project. This can't be undone.}}",
+  "@projectDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectDeleted": "Project deleted",
+  "projectDeleteFailed": "Couldn't delete the project: {reason}",
+  "@projectDeleteFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "projectGone": "This project is gone",
+  "projectGoneBody": "It was deleted. Its chats are in Chats, without a project.",
+  "projectNoChats": "No chats in this project",
+  "projectNoChatsBody": "Start the first one with the New chat button.",
+  "projectContext": "Project context",
+  "projectContextUnit": "tokens",
+  "projectMemory": "Memory",
+  "projectEntries": "{count, plural, =0{No entries} =1{1 entry} other{{count} entries}}",
+  "@projectEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectNoFiles": "No files",
+  "projectTimeline": "Timeline",
+  "projectTimelineLine": "What happened in it",
+  "projectSettings": "Settings",
+  "projectInstruction": "Instruction",
+  "projectNoInstruction": "No instruction",
+  "projectFolders": "{count, plural, =1{1 folder} other{{count} folders}}",
+  "@projectFolders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

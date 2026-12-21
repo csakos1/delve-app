@@ -338,8 +338,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('project.live')), findsOneWidget);
-      // its page comes with the next package: no chevron, no tap
-      expect(find.byIcon(DelveIcons.chevronRight), findsNothing);
+      expect(find.byIcon(DelveIcons.chevronRight), findsNWidgets(2));
       expect(
         await t.runAsync(() => env.general.meta(GeneralMetaKeys.chatsFilter)),
         'projects',

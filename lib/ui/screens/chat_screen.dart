@@ -65,12 +65,20 @@ final _outboxRowProvider = StreamProvider.autoDispose
 
 /// A new chat opened with something to say (design 21g): [text] fills the
 /// composer ("Change the watch …"), [watchHint] shows how to describe a
-/// watch with two examples that fill it.
+/// watch with two examples that fill it. [projectId]: it starts in that
+/// project ([projectName], PR2a-2) – an Agent chat for now (2819).
 @immutable
 class NewChatDraft {
-  const NewChatDraft({this.text = '', this.watchHint = false});
+  const NewChatDraft({
+    this.text = '',
+    this.watchHint = false,
+    this.projectId,
+    this.projectName,
+  });
   final String text;
   final bool watchHint;
+  final String? projectId;
+  final String? projectName;
 }
 
 /// 03–10 Chat (detail, no bottom nav). [conversationId] is null for a new
@@ -305,6 +313,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       conversationId: widget.conversationId,
       thinking: widget.conversationId == null ? _newThinking : null,
       attachments: attachments,
+      projectId: widget.conversationId == null ? widget.draft?.projectId : null,
     );
     if (widget.conversationId == null && mounted) {
       setState(() {
@@ -696,8 +705,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // the first message showing: what comes below it in the chat unfolds
     _arrivals.update([if (sent != null && first != null) _sendKey(first)]);
 
+    final project = widget.draft?.projectName;
     return Scaffold(
-      appBar: _ChatAppBar(title: l.newChat, desktop: DesktopLayout.of(context)),
+      appBar: _ChatAppBar(
+        title: project == null ? l.newChat : l.projectNewChat(project),
+        desktop: DesktopLayout.of(context),
+      ),
       body: MessageMenuScope(
         onQuote: _quote,
         child: DesktopDropZone(

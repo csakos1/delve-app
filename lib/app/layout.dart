@@ -110,13 +110,15 @@ void leavePage(BuildContext context, {required String fallback}) {
 
 /// Where the desktop router goes for a phone [location] (when the window
 /// grows past 720 dp): More and the phone-only pages become the Dashboard,
-/// Share becomes Chats.
+/// Share and a project's page become Chats.
 String desktopLocation(String location) {
   final path = Uri.parse(location).path;
   if (path == Routes.more || path.startsWith(Routes.mirroring)) {
     return Routes.dashboard;
   }
-  if (path.startsWith(Routes.share)) return Routes.chats;
+  if (path.startsWith(Routes.share) || path.startsWith(Routes.project(''))) {
+    return Routes.chats;
+  }
   return location;
 }
 

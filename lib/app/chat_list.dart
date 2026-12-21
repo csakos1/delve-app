@@ -14,6 +14,16 @@ final chatListProvider = StreamProvider.family<List<ChatListItem>, bool>(
       ref.watch(databaseProvider).watchChatList(archived: archived),
 );
 
+/// R6: where a chat stands under Now – an approval first, then running,
+/// then waiting in the queue; null: not live.
+int? liveRankOf(ChatListItem item) => item.approvalCommand != null
+    ? 0
+    : item.activeRuns > 0
+    ? 1
+    : item.queuedRuns > 0
+    ? 2
+    : null;
+
 /// The conversations this phone sent a message to since the app started
 /// (H2a, Ákos 12-06): when a run there ends while the Chats list is in
 /// sight, the row that settles under Recent says so with a `confirm`. The

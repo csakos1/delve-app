@@ -13448,6 +13448,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t make the project: {reason}'**
   String projectCreateFailed(String reason);
+
+  /// No description provided for @projectNewChat.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat in {project}'**
+  String projectNewChat(String project);
+
+  /// No description provided for @projectSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in the project'**
+  String get projectSearch;
+
+  /// No description provided for @projectMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Project menu'**
+  String get projectMenu;
+
+  /// No description provided for @projectMenuEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get projectMenuEdit;
+
+  /// No description provided for @projectEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit project'**
+  String get projectEdit;
+
+  /// No description provided for @projectSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get projectSave;
+
+  /// No description provided for @projectSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the project: {reason}'**
+  String projectSaveFailed(String reason);
+
+  /// No description provided for @projectArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Project archived'**
+  String get projectArchived;
+
+  /// No description provided for @projectArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t archive the project: {reason}'**
+  String projectArchiveFailed(String reason);
+
+  /// No description provided for @projectRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Project restored'**
+  String get projectRestored;
+
+  /// No description provided for @projectRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t restore the project: {reason}'**
+  String projectRestoreFailed(String reason);
+
+  /// No description provided for @projectDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get projectDelete;
+
+  /// No description provided for @projectDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {project}?'**
+  String projectDeleteTitle(String project);
+
+  /// No description provided for @projectDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Its memory and files are deleted. This can\'t be undone.} =1{Its memory and files are deleted. Its chat stays, without a project. This can\'t be undone.} other{Its memory and files are deleted. Its {count} chats stay, without a project. This can\'t be undone.}}'**
+  String projectDeleteBody(int count);
+
+  /// No description provided for @projectDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Project deleted'**
+  String get projectDeleted;
+
+  /// No description provided for @projectDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the project: {reason}'**
+  String projectDeleteFailed(String reason);
+
+  /// No description provided for @projectGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This project is gone'**
+  String get projectGone;
+
+  /// No description provided for @projectGoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It was deleted. Its chats are in Chats, without a project.'**
+  String get projectGoneBody;
+
+  /// No description provided for @projectNoChats.
+  ///
+  /// In en, this message translates to:
+  /// **'No chats in this project'**
+  String get projectNoChats;
+
+  /// No description provided for @projectNoChatsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the first one with the New chat button.'**
+  String get projectNoChatsBody;
+
+  /// No description provided for @projectContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Project context'**
+  String get projectContext;
+
+  /// No description provided for @projectContextUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'tokens'**
+  String get projectContextUnit;
+
+  /// No description provided for @projectMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get projectMemory;
+
+  /// No description provided for @projectEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No entries} =1{1 entry} other{{count} entries}}'**
+  String projectEntries(int count);
+
+  /// No description provided for @projectNoFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No files'**
+  String get projectNoFiles;
+
+  /// No description provided for @projectTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get projectTimeline;
+
+  /// No description provided for @projectTimelineLine.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened in it'**
+  String get projectTimelineLine;
+
+  /// No description provided for @projectSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get projectSettings;
+
+  /// No description provided for @projectInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruction'**
+  String get projectInstruction;
+
+  /// No description provided for @projectNoInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'No instruction'**
+  String get projectNoInstruction;
+
+  /// No description provided for @projectFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 folder} other{{count} folders}}'**
+  String projectFolders(int count);
 }
 
 class _AppLocalizationsDelegate

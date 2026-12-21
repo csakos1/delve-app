@@ -133,11 +133,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   /// then waiting in the queue; null: not live (General never is).
   static int? _liveRank(_Entry e) {
     final item = e.agent;
-    if (item == null) return null;
-    if (item.approvalCommand != null) return 0;
-    if (item.activeRuns > 0) return 1;
-    if (item.queuedRuns > 0) return 2;
-    return null;
+    return item == null ? null : liveRankOf(item);
   }
 
   static int _byLive(_Entry a, _Entry b) {
@@ -677,6 +673,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     final generalItems = filter == ChatsFilter.agent || projectsOn
         ? const <GeneralChatRow>[]
         : general;
+    // a project's chat says whose it is (PR2a-2)
+    final projectNames =
+        hasProjects && agentItems.any((i) => i.conversation.projectId != null)
+        ? ref.watch(projectNamesProvider)
+        : const <String, String>{};
     final agentMore =
         !paging.exhausted && agentItems.length >= ChatListPager.pageSize;
     final skeleton =
@@ -821,7 +822,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               final slot = slots[i];
               final head = slot.head;
               if (head != null) {
-                return _SectionHeadRow(head: head, count: slot.count);
+                return ChatSectionHead(
+                  now: head == _SectionHead.now ? slot.count : null,
+                );
               }
               final entry = slot.entry!;
               final tile = _entryTile(
@@ -831,6 +834,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 card: slot.card,
                 ghost: slot.move == _SectionMove.leave,
                 models: models,
+                projectNames: projectNames,
               );
               if (desktop) return tile;
               return _SectionMotion(
@@ -981,6 +985,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     required bool card,
     required bool ghost,
     required Map<String, OrModelRow> models,
+    required Map<String, String> projectNames,
   }) {
     final l = AppLocalizations.of(context);
     Widget swipe(String key, Future<bool> Function() action, Widget child) {
@@ -1031,6 +1036,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     }
     final item = entry.agent!;
     final id = item.conversation.id;
+    final project = projectNames[item.conversation.projectId];
     final row = swipe(
       'chat.$id',
       () => archive ? _restoreRow(id) : _archive(id),
@@ -1042,6 +1048,13 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
         // archive) open their chat as a container – not a card leaving Now
         // (the row it became is the source)
         source: !ghost,
+        label: project == null
+            ? null
+            : ChatMetaLabel(
+                key: const Key('chats.project'),
+                icon: DelveIcons.files,
+                text: project,
+              ),
         selected: widget.selected == 'c:$id',
         onArchive: desktop && !archive ? () => unawaited(_archive(id)) : null,
         onUnarchive: archive ? () => unawaited(_unarchive(id)) : null,
@@ -1554,37 +1567,6 @@ class _Slot {
     '${slot.move == _SectionMove.leave ? '-out' : ''}'
     ':${slot.entry!.id}',
   );
-}
-
-/// “Now · 3” (8 above, 6 below) and “Recent” (12 under the last card's
-/// 8, 6 below): labelMedium `text-muted`, 16 from the edge, as the rows
-/// (R6; the design had 18).
-class _SectionHeadRow extends StatelessWidget {
-  const _SectionHeadRow({required this.head, required this.count});
-
-  final _SectionHead head;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final now = head == _SectionHead.now;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        ChatTile.rowInset,
-        now ? 8 : 12,
-        ChatTile.rowInset,
-        6,
-      ),
-      child: Text(
-        now ? l.chatsSectionNow(count) : l.chatsSectionRecent,
-        key: Key(now ? 'chats.now' : 'chats.recent'),
-        style: context.text.labelMedium!.copyWith(
-          color: context.delve.textMuted,
-        ),
-      ),
-    );
-  }
 }
 
 /// A chat changing side (R6): it grows in at its new place and shrinks

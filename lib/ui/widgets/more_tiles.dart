@@ -289,7 +289,8 @@ MoreLine? settingsLine(
 /// title (titleSmall, one line) over the live line; [wide] (the odd tile of
 /// a section, full width): min height 64, one row with a chevron. Pressed
 /// surface-2 (the outline stays), focused a 2 dp signal ring 2 dp outside;
-/// the whole tile is the target.
+/// the whole tile is the target. Without [onTap] it is dim: a page that is
+/// not there yet (a project's tiles until PR2b, 2817).
 class MoreTile extends StatefulWidget {
   const MoreTile({
     super.key,
@@ -308,7 +309,9 @@ class MoreTile extends StatefulWidget {
   /// Shown while [line] is null.
   final String description;
   final MoreLine? line;
-  final VoidCallback onTap;
+
+  /// Null: it does not open.
+  final VoidCallback? onTap;
   final bool wide;
   final Key? lineKey;
 
@@ -332,17 +335,24 @@ class _MoreTileState extends State<MoreTile> {
     final cs = context.colors;
     final d = context.delve;
     final line = widget.line ?? MoreLine(widget.description);
-    final lineText = _MoreLineText(key: widget.lineKey, line: line);
-    final icon = SymbolIcon(widget.icon, size: 22, color: cs.onSurfaceVariant);
-    // H5a-7: the title flies to the bar of the page the tile opens
-    final title = ContainerTitle(
-      child: Text(
-        widget.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: context.text.titleSmall,
-      ),
+    final on = widget.onTap != null;
+    final lineText = _MoreLineText(key: widget.lineKey, line: line, dim: !on);
+    final icon = SymbolIcon(
+      widget.icon,
+      size: 22,
+      color: on ? cs.onSurfaceVariant : d.textDisabled,
     );
+    final name = Text(
+      widget.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: on
+          ? context.text.titleSmall
+          : context.text.titleSmall!.copyWith(color: d.textDisabled),
+    );
+    // H5a-7: the title flies to the bar of the page the tile opens (one that
+    // opens nothing is no source: its title would be taken for its page's)
+    final title = on ? ContainerTitle(child: name) : name;
     final Widget content = widget.wide
         ? Row(
             children: [
@@ -376,12 +386,17 @@ class _MoreTileState extends State<MoreTile> {
           );
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(MoreTile.radius),
-      side: BorderSide(color: cs.outline, width: DelveTokens.hairline),
+      side: BorderSide(
+        color: on ? cs.outline : cs.outlineVariant,
+        width: DelveTokens.hairline,
+      ),
     );
     // H1b: the tile gives under the finger
     final tile = Pressable(
+      enabled: on,
       child: Semantics(
         button: true,
+        enabled: on,
         label: '${widget.title}, ${line.text}',
         onTap: widget.onTap,
         excludeSemantics: true,
@@ -440,9 +455,12 @@ class _MoreTileState extends State<MoreTile> {
 /// with its filled 15 dp icon and the words in the status colour (500);
 /// something new after a 6 dp signal dot in text-primary (500).
 class _MoreLineText extends StatelessWidget {
-  const _MoreLineText({super.key, required this.line});
+  const _MoreLineText({super.key, required this.line, this.dim = false});
 
   final MoreLine line;
+
+  /// The tile does not open: the words alone, `text-disabled`.
+  final bool dim;
 
   @override
   Widget build(BuildContext context) {
@@ -452,7 +470,7 @@ class _MoreLineText extends StatelessWidget {
       fontSize: 13,
       height: 18 / 13,
       letterSpacing: 0,
-      color: cs.onSurfaceVariant,
+      color: dim ? d.textDisabled : cs.onSurfaceVariant,
     );
     Text words(TextStyle style) => Text(
       line.text,
@@ -467,6 +485,7 @@ class _MoreLineText extends StatelessWidget {
         Flexible(child: words(style)),
       ],
     );
+    if (dim) return words(base);
     final strong = base.copyWith(fontWeight: FontWeight.w500);
     return switch (line.kind) {
       MoreLineKind.plain => words(base),

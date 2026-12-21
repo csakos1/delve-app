@@ -8710,4 +8710,139 @@ class AppLocalizationsEn extends AppLocalizations {
   String projectCreateFailed(String reason) {
     return 'Couldn\'t make the project: $reason';
   }
+
+  @override
+  String projectNewChat(String project) {
+    return 'New chat in $project';
+  }
+
+  @override
+  String get projectSearch => 'Search in the project';
+
+  @override
+  String get projectMenu => 'Project menu';
+
+  @override
+  String get projectMenuEdit => 'Edit';
+
+  @override
+  String get projectEdit => 'Edit project';
+
+  @override
+  String get projectSave => 'Save';
+
+  @override
+  String projectSaveFailed(String reason) {
+    return 'Couldn\'t save the project: $reason';
+  }
+
+  @override
+  String get projectArchived => 'Project archived';
+
+  @override
+  String projectArchiveFailed(String reason) {
+    return 'Couldn\'t archive the project: $reason';
+  }
+
+  @override
+  String get projectRestored => 'Project restored';
+
+  @override
+  String projectRestoreFailed(String reason) {
+    return 'Couldn\'t restore the project: $reason';
+  }
+
+  @override
+  String get projectDelete => 'Delete';
+
+  @override
+  String projectDeleteTitle(String project) {
+    return 'Delete $project?';
+  }
+
+  @override
+  String projectDeleteBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Its memory and files are deleted. Its $count chats stay, without a project. This can\'t be undone.',
+      one:
+          'Its memory and files are deleted. Its chat stays, without a project. This can\'t be undone.',
+      zero: 'Its memory and files are deleted. This can\'t be undone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get projectDeleted => 'Project deleted';
+
+  @override
+  String projectDeleteFailed(String reason) {
+    return 'Couldn\'t delete the project: $reason';
+  }
+
+  @override
+  String get projectGone => 'This project is gone';
+
+  @override
+  String get projectGoneBody =>
+      'It was deleted. Its chats are in Chats, without a project.';
+
+  @override
+  String get projectNoChats => 'No chats in this project';
+
+  @override
+  String get projectNoChatsBody =>
+      'Start the first one with the New chat button.';
+
+  @override
+  String get projectContext => 'Project context';
+
+  @override
+  String get projectContextUnit => 'tokens';
+
+  @override
+  String get projectMemory => 'Memory';
+
+  @override
+  String projectEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+      zero: 'No entries',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get projectNoFiles => 'No files';
+
+  @override
+  String get projectTimeline => 'Timeline';
+
+  @override
+  String get projectTimelineLine => 'What happened in it';
+
+  @override
+  String get projectSettings => 'Settings';
+
+  @override
+  String get projectInstruction => 'Instruction';
+
+  @override
+  String get projectNoInstruction => 'No instruction';
+
+  @override
+  String projectFolders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count folders',
+      one: '1 folder',
+    );
+    return '$_temp0';
+  }
 }

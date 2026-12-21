@@ -523,6 +523,13 @@ abstract final class DelveIcons {
   static const IconData chats = Symbols.chat_bubble_rounded;
   static const IconData dashboard = Symbols.dashboard_rounded;
   static const IconData files = Symbols.folder_rounded;
+
+  /// A project's tiles and its context line (round 20).
+  static const IconData projectMemory = Symbols.psychology_alt_rounded;
+  static const IconData projectFiles = Symbols.folder_open_rounded;
+  static const IconData projectTimeline = Symbols.timeline_rounded;
+  static const IconData projectSettings = Symbols.tune_rounded;
+  static const IconData projectContext = Symbols.data_usage_rounded;
   static const IconData approvals = Symbols.gpp_maybe_rounded;
   static const IconData more = Symbols.more_horiz_rounded;
   static const IconData system = Symbols.memory_rounded;

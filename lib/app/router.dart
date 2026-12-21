@@ -34,6 +34,7 @@ import '../ui/screens/notes_trash_screen.dart';
 import '../ui/screens/observability_screen.dart';
 import '../ui/screens/pairing_screen.dart';
 import '../ui/screens/persona_screen.dart';
+import '../ui/screens/project_screen.dart';
 import '../ui/screens/schedule_editor_screen.dart';
 import '../ui/screens/schedules_screen.dart';
 import '../ui/screens/server_too_old_screen.dart';
@@ -89,6 +90,10 @@ abstract final class Routes {
 
   /// 24: a General chat (on this phone).
   static String generalChat(String id) => '/chats/g/${Uri.encodeComponent(id)}';
+
+  /// A project's page (PR2a-2), from the Projects list. The desktop has none
+  /// yet (PR3).
+  static String project(String id) => '/chats/p/${Uri.encodeComponent(id)}';
   static const system = '/more/system';
 
   /// The machine's own state (C1): from the Dashboard's Machine card and
@@ -320,6 +325,15 @@ GoRouter buildRouter({
                           chatId: state.pathParameters['id'],
                         ),
                       ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'p/:id',
+                    parentNavigatorKey: rootKey,
+                    // opened from its row it grows out of it
+                    pageBuilder: (_, state) => _page(
+                      state,
+                      ProjectScreen(projectId: state.pathParameters['id']!),
                     ),
                   ),
                   GoRoute(
