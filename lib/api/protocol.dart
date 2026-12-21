@@ -74,6 +74,17 @@ const int kPowerRevision = 34;
 /// phone and the strip says “On”.
 const int kNotesRevision = 35;
 
+/// The revision that has the projects (PR1, API 36): `/projects…`, a chat's
+/// `project_id`, `chat.send`'s `project_id`, `projects.updated`; with an
+/// older server Chats shows no Projects.
+const int kProjectsRevision = 36;
+
+/// The revision whose handoffs are whole (AT1, API 39): a handoff of a chat
+/// (`POST /conversations/{id}/handoff`, `handoffs.updated`), a new chat from
+/// one (`chat.send`'s `handoff_id`, API 38), the plan before asking and the
+/// memory proposals; with an older server a chat has no “Write handoff”.
+const int kHandoffsRevision = 39;
+
 /// REST routes the app calls (method + path template); checked against the
 /// backend contract in `test/contract_test.dart`.
 abstract final class ApiRoutes {
@@ -220,6 +231,86 @@ abstract final class ApiRoutes {
   static const uploadNotes = ('POST', '/api/v1/notes/changes');
   static const createNote = ('POST', '/api/v1/notes');
   static const noteFolders = ('GET', '/api/v1/notes/folders');
+
+  /// Projects (PR1, API 36): the list, one with its memory and files, its
+  /// making, change and end; what an agent chat of it starts with (`block`),
+  /// what a cloud chat may send (`context`), and a search in it.
+  static const projects = ('GET', '/api/v1/projects');
+  static const createProject = ('POST', '/api/v1/projects');
+  static const project = ('GET', '/api/v1/projects/{project_id}');
+  static const patchProject = ('PATCH', '/api/v1/projects/{project_id}');
+  static const deleteProject = ('DELETE', '/api/v1/projects/{project_id}');
+  static const projectBlock = ('GET', '/api/v1/projects/{project_id}/block');
+  static const projectContext = (
+    'GET',
+    '/api/v1/projects/{project_id}/context',
+  );
+  static const projectSearch = ('GET', '/api/v1/projects/{project_id}/search');
+
+  /// A project's memory: the entries, a new one, a change (also accepting,
+  /// rejecting, closing and reopening), a removal.
+  static const projectMemory = ('GET', '/api/v1/projects/{project_id}/memory');
+  static const createProjectMemory = (
+    'POST',
+    '/api/v1/projects/{project_id}/memory',
+  );
+  static const patchProjectMemory = (
+    'PATCH',
+    '/api/v1/projects/{project_id}/memory/{memory_id}',
+  );
+  static const deleteProjectMemory = (
+    'DELETE',
+    '/api/v1/projects/{project_id}/memory/{memory_id}',
+  );
+
+  /// A project's files: the list, an upload (the raw body), a link to a
+  /// path on the computer, a link's fresh copy, the bytes, the extracted
+  /// text, a change, a removal.
+  static const projectFiles = ('GET', '/api/v1/projects/{project_id}/files');
+  static const uploadProjectFile = (
+    'POST',
+    '/api/v1/projects/{project_id}/files',
+  );
+  static const linkProjectFile = (
+    'POST',
+    '/api/v1/projects/{project_id}/files/link',
+  );
+  static const putProjectFileContent = (
+    'PUT',
+    '/api/v1/projects/{project_id}/files/{file_id}/content',
+  );
+  static const projectFile = (
+    'GET',
+    '/api/v1/projects/{project_id}/files/{file_id}',
+  );
+  static const projectFileText = (
+    'GET',
+    '/api/v1/projects/{project_id}/files/{file_id}/text',
+  );
+  static const patchProjectFile = (
+    'PATCH',
+    '/api/v1/projects/{project_id}/files/{file_id}',
+  );
+  static const deleteProjectFile = (
+    'DELETE',
+    '/api/v1/projects/{project_id}/files/{file_id}',
+  );
+
+  /// Handoffs (AT1, API 37 – 39): asking for one of a chat, what it would
+  /// be (`plan`), a chat's or a project's handoffs, one with its text,
+  /// cancelling, and the prompts for a client that writes one itself.
+  static const requestHandoff = (
+    'POST',
+    '/api/v1/conversations/{conversation_id}/handoff',
+  );
+  static const handoffPlan = (
+    'GET',
+    '/api/v1/conversations/{conversation_id}/handoff/plan',
+  );
+  static const handoffs = ('GET', '/api/v1/handoffs');
+  static const handoff = ('GET', '/api/v1/handoffs/{handoff_id}');
+  static const cancelHandoff = ('POST', '/api/v1/handoffs/{handoff_id}/cancel');
+  static const handoffTemplate = ('GET', '/api/v1/handoff/template');
   static const ws = ('WS', '/api/v1/ws');
 
   static const List<(String, String)> all = <(String, String)>[
@@ -306,6 +397,32 @@ abstract final class ApiRoutes {
     uploadNotes,
     createNote,
     noteFolders,
+    projects,
+    createProject,
+    project,
+    patchProject,
+    deleteProject,
+    projectBlock,
+    projectContext,
+    projectSearch,
+    projectMemory,
+    createProjectMemory,
+    patchProjectMemory,
+    deleteProjectMemory,
+    projectFiles,
+    uploadProjectFile,
+    linkProjectFile,
+    putProjectFileContent,
+    projectFile,
+    projectFileText,
+    patchProjectFile,
+    deleteProjectFile,
+    requestHandoff,
+    handoffPlan,
+    handoffs,
+    handoff,
+    cancelHandoff,
+    handoffTemplate,
     ws,
   ];
 
@@ -359,7 +476,10 @@ abstract final class ClientFrames {
 
   /// Idempotent on [clientMsgId] (UUIDv4); a new conversation when
   /// [conversationId] is null. [attachmentIds]: uploads to bind (at most 4);
-  /// with them [text] may be empty.
+  /// with them [text] may be empty. A new chat may go into a project
+  /// ([projectId], API 36) and may start from a finished handoff
+  /// ([handoffId], API 38); the server refuses a handoff for an existing
+  /// chat and ignores a project for one.
   static Map<String, Object?> chatSend({
     required String id,
     required String text,
@@ -368,6 +488,8 @@ abstract final class ClientFrames {
     bool? thinking,
     List<String> attachmentIds = const [],
     Map<String, Object?>? context,
+    String? projectId,
+    String? handoffId,
   }) => _frame('chat.send', id, {
     'text': text,
     'client_msg_id': clientMsgId,
@@ -375,6 +497,8 @@ abstract final class ClientFrames {
     'thinking': thinking,
     'attachment_ids': attachmentIds.isEmpty ? null : attachmentIds,
     'context': context,
+    'project_id': projectId,
+    'handoff_id': handoffId,
   });
 
   static Map<String, Object?> conversationSet({

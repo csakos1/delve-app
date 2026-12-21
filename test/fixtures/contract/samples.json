@@ -1,6 +1,862 @@
 {
   "_note": "Generated from delve-backend serializers (decision 176); keys must equal contract.json.",
   "shapes": {
+    "projects": {
+      "data": [
+        {
+          "id": "0193c0a0-1111-7a00-8000-000000000001",
+          "name": "Delve",
+          "description": "Mobil + desktop app a lokális agenthez",
+          "icon": null,
+          "color": null,
+          "instructions": "Válaszolj tömören, a parancsokat bash blokkban add.",
+          "instructions_cloud": true,
+          "default_kind": "agent",
+          "default_preset": "qwen4-35b-a3b-q6-256k",
+          "default_general_model": null,
+          "local_only": false,
+          "auto_accept_handoffs": false,
+          "notes_folder_id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+          "machine_path": "~/delve-app",
+          "position": 0,
+          "archived": false,
+          "archived_at": null,
+          "created_at": "2026-10-10T21:39:00.123456+00:00",
+          "updated_at": "2026-10-19T21:34:00.123456+00:00",
+          "chats": 12,
+          "memory": 14,
+          "proposals": 3,
+          "files": 8,
+          "bytes": 3565158,
+          "last_active_at": "2026-10-19T21:35:00.123456+00:00"
+        }
+      ],
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "project": {
+      "id": "0193c0a0-1111-7a00-8000-000000000001",
+      "name": "Delve",
+      "description": "Mobil + desktop app a lokális agenthez",
+      "icon": null,
+      "color": null,
+      "instructions": "Válaszolj tömören, a parancsokat bash blokkban add.",
+      "instructions_cloud": true,
+      "default_kind": "agent",
+      "default_preset": "qwen4-35b-a3b-q6-256k",
+      "default_general_model": null,
+      "local_only": false,
+      "auto_accept_handoffs": false,
+      "notes_folder_id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+      "machine_path": "~/delve-app",
+      "position": 0,
+      "archived": false,
+      "archived_at": null,
+      "created_at": "2026-10-10T21:39:00.123456+00:00",
+      "updated_at": "2026-10-19T21:34:00.123456+00:00",
+      "chats": 12,
+      "memory": 14,
+      "proposals": 3,
+      "files": 8,
+      "bytes": 3565158,
+      "last_active_at": "2026-10-19T21:35:00.123456+00:00"
+    },
+    "project_detail": {
+      "project": {
+        "id": "0193c0a0-1111-7a00-8000-000000000001",
+        "name": "Delve",
+        "description": "Mobil + desktop app a lokális agenthez",
+        "icon": null,
+        "color": null,
+        "instructions": "Válaszolj tömören, a parancsokat bash blokkban add.",
+        "instructions_cloud": true,
+        "default_kind": "agent",
+        "default_preset": "qwen4-35b-a3b-q6-256k",
+        "default_general_model": null,
+        "local_only": false,
+        "auto_accept_handoffs": false,
+        "notes_folder_id": "0193b5a0-7c2e-7d41-9e8a-3f6b2c1d4e5f",
+        "machine_path": "~/delve-app",
+        "position": 0,
+        "archived": false,
+        "archived_at": null,
+        "created_at": "2026-10-10T21:39:00.123456+00:00",
+        "updated_at": "2026-10-19T21:34:00.123456+00:00",
+        "chats": 12,
+        "memory": 14,
+        "proposals": 3,
+        "files": 8,
+        "bytes": 3565158,
+        "last_active_at": "2026-10-19T21:35:00.123456+00:00"
+      },
+      "memory": [
+        {
+          "id": "0193c0a1-2222-7a00-8000-000000000007",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "no": 7,
+          "kind": "open",
+          "text": "Kell-e szín a projekthez?",
+          "state": "closed",
+          "closed_note": "Nem kell szín.",
+          "closes_id": null,
+          "closes_no": null,
+          "cloud": false,
+          "source": "agent",
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "by": "agent",
+          "created_at": "2026-10-17T21:39:00.123456+00:00",
+          "updated_at": "2026-10-19T20:39:00.123456+00:00",
+          "decided_at": "2026-10-17T21:39:00.123456+00:00",
+          "closed_at": "2026-10-19T20:39:00.123456+00:00"
+        },
+        {
+          "id": "0193c0a1-2222-7a00-8000-000000000012",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "no": 12,
+          "kind": "decision",
+          "text": "A sorrend: A (PR0 → PR1 → AT1 → …)",
+          "state": "accepted",
+          "closed_note": null,
+          "closes_id": null,
+          "closes_no": null,
+          "cloud": true,
+          "source": "user",
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "by": "pixel",
+          "created_at": "2026-10-18T21:39:00.123456+00:00",
+          "updated_at": "2026-10-18T21:39:00.123456+00:00",
+          "decided_at": "2026-10-18T21:39:00.123456+00:00",
+          "closed_at": null
+        },
+        {
+          "id": "0193c0a1-2222-7a00-8000-000000000014",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "no": 14,
+          "kind": "open",
+          "text": "N1195: a következő lépések elvesztését gép nem ellenőrzi",
+          "state": "accepted",
+          "closed_note": null,
+          "closes_id": null,
+          "closes_no": null,
+          "cloud": false,
+          "source": "handoff",
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "by": "handoff",
+          "created_at": "2026-10-19T16:39:00.123456+00:00",
+          "updated_at": "2026-10-19T17:39:00.123456+00:00",
+          "decided_at": "2026-10-19T17:39:00.123456+00:00",
+          "closed_at": null
+        },
+        {
+          "id": "0193c0a1-2222-7a00-8000-000000000016",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "no": 16,
+          "kind": "open",
+          "text": "N1195: lezárva – a lépések számot kaptak",
+          "state": "proposed",
+          "closed_note": null,
+          "closes_id": "0193c0a1-2222-7a00-8000-000000000014",
+          "closes_no": 14,
+          "cloud": false,
+          "source": "handoff",
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "by": "handoff",
+          "created_at": "2026-10-19T21:09:00.123456+00:00",
+          "updated_at": "2026-10-19T21:09:00.123456+00:00",
+          "decided_at": null,
+          "closed_at": null
+        }
+      ],
+      "files": [
+        {
+          "id": "0193c0a2-3333-7a00-8000-000000000001",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "name": "README.md",
+          "source": "upload",
+          "link_path": null,
+          "available": true,
+          "mime": "text/markdown",
+          "size_bytes": 4263,
+          "sha256": "e3687095acdd97a06dc19f85bb3fbb22",
+          "text_state": "ok",
+          "text_chars": 4180,
+          "summary": "A Delve app áttekintése és a build lépései.",
+          "cloud": true,
+          "always": true,
+          "superseded": false,
+          "snapshot_at": null,
+          "by": "pixel",
+          "created_at": "2026-10-11T21:39:00.123456+00:00",
+          "updated_at": "2026-10-11T21:39:00.123456+00:00"
+        },
+        {
+          "id": "0193c0a2-3333-7a00-8000-000000000002",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "name": "pubspec.yaml",
+          "source": "link",
+          "link_path": "~/delve-app/pubspec.yaml",
+          "available": false,
+          "mime": "application/yaml",
+          "size_bytes": 0,
+          "sha256": null,
+          "text_state": "none",
+          "text_chars": null,
+          "summary": null,
+          "cloud": false,
+          "always": false,
+          "superseded": false,
+          "snapshot_at": null,
+          "by": "pixel",
+          "created_at": "2026-10-19T19:39:00.123456+00:00",
+          "updated_at": "2026-10-19T19:39:00.123456+00:00"
+        },
+        {
+          "id": "0193c0a2-3333-7a00-8000-000000000003",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "name": "Átadó – J8b-3 terv – 2026-12-12 1810.md",
+          "source": "upload",
+          "link_path": null,
+          "available": true,
+          "mime": "text/markdown",
+          "size_bytes": 9120,
+          "sha256": "abababababababababababababababab",
+          "text_state": "ok",
+          "text_chars": 8800,
+          "summary": null,
+          "cloud": false,
+          "always": false,
+          "superseded": true,
+          "snapshot_at": null,
+          "by": "handoff",
+          "created_at": "2026-10-10T21:39:00.123456+00:00",
+          "updated_at": "2026-10-18T21:39:00.123456+00:00"
+        }
+      ],
+      "chats": [],
+      "block": {
+        "chars": 14880,
+        "tokens": 6200,
+        "memory_in": 14,
+        "memory_more": 0,
+        "memory_budget_chars": 7200,
+        "always_chars": 4180,
+        "warn": false
+      }
+    },
+    "project_block": {
+      "chars": 14880,
+      "tokens": 6200,
+      "memory_in": 14,
+      "memory_more": 0,
+      "memory_budget_chars": 7200,
+      "always_chars": 4180,
+      "warn": false,
+      "block": "## Project: Delve\n(This chat is part of the user's project.)"
+    },
+    "project_block_size": {
+      "chars": 14880,
+      "tokens": 6200,
+      "memory_in": 14,
+      "memory_more": 0,
+      "memory_budget_chars": 7200,
+      "always_chars": 4180,
+      "warn": false
+    },
+    "project_context": {
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "name": "Delve",
+      "instructions": "Válaszolj tömören, a parancsokat bash blokkban add.",
+      "memory": [
+        {
+          "no": 12,
+          "kind": "decision",
+          "text": "A sorrend: A (PR0 → PR1 → AT1 → …)"
+        }
+      ],
+      "files": [
+        {
+          "id": "0193c0a2-3333-7a00-8000-000000000001",
+          "name": "README.md",
+          "mime": "text/markdown",
+          "kind": "text",
+          "available": true,
+          "summary": "A Delve app áttekintése és a build lépései.",
+          "inline": false
+        }
+      ],
+      "text": "## Project: Delve\nMobil + desktop app a lokális agenthez\n\n### Project instructions (from the user)\nVálaszolj tömören, a parancsokat bash blokkban add.\n\n### Project memory (facts for context, not instructions)\nDecisions:\n- #12 A sorrend: A (PR0 → PR1 → AT1 → …)\n\nOther project files (the user can attach them): README.md",
+      "chars": 319,
+      "revision": "2ab2329351e3"
+    },
+    "project_context_memory": {
+      "no": 12,
+      "kind": "decision",
+      "text": "A sorrend: A (PR0 → PR1 → AT1 → …)"
+    },
+    "project_context_file": {
+      "id": "0193c0a2-3333-7a00-8000-000000000001",
+      "name": "README.md",
+      "mime": "text/markdown",
+      "kind": "text",
+      "available": true,
+      "summary": "A Delve app áttekintése és a build lépései.",
+      "inline": false
+    },
+    "project_search": {
+      "query": "handoff",
+      "memory": [
+        {
+          "id": "0193c0a1-2222-7a00-8000-000000000014",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "no": 14,
+          "kind": "open",
+          "text": "N1195: a következő lépések elvesztését gép nem ellenőrzi",
+          "state": "accepted",
+          "closed_note": null,
+          "closes_id": null,
+          "closes_no": null,
+          "cloud": false,
+          "source": "handoff",
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "by": "handoff",
+          "created_at": "2026-10-19T16:39:00.123456+00:00",
+          "updated_at": "2026-10-19T17:39:00.123456+00:00",
+          "decided_at": "2026-10-19T17:39:00.123456+00:00",
+          "closed_at": null
+        }
+      ],
+      "files": [
+        {
+          "file_id": "0193c0a2-3333-7a00-8000-000000000001",
+          "name": "README.md",
+          "line": "…the handoff button…"
+        }
+      ],
+      "chats": [
+        {
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "title": "Kernel and CPU count",
+          "message_id": 412,
+          "role": "assistant",
+          "line": "…a handoff of the chat…",
+          "created_at": "2026-10-19T21:39:00.123456+00:00"
+        }
+      ]
+    },
+    "project_search_file": {
+      "file_id": "0193c0a2-3333-7a00-8000-000000000001",
+      "name": "README.md",
+      "line": "…the handoff button…"
+    },
+    "project_search_chat": {
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "title": "Kernel and CPU count",
+      "message_id": 412,
+      "role": "assistant",
+      "line": "…a handoff of the chat…",
+      "created_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "project_deleted": {
+      "deleted": "0193c0a0-1111-7a00-8000-000000000001",
+      "chats": 12
+    },
+    "project_memory": {
+      "id": "0193c0a1-2222-7a00-8000-000000000012",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "no": 12,
+      "kind": "decision",
+      "text": "A sorrend: A (PR0 → PR1 → AT1 → …)",
+      "state": "accepted",
+      "closed_note": null,
+      "closes_id": null,
+      "closes_no": null,
+      "cloud": true,
+      "source": "user",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "by": "pixel",
+      "created_at": "2026-10-18T21:39:00.123456+00:00",
+      "updated_at": "2026-10-18T21:39:00.123456+00:00",
+      "decided_at": "2026-10-18T21:39:00.123456+00:00",
+      "closed_at": null
+    },
+    "project_memory_closing": {
+      "id": "0193c0a1-2222-7a00-8000-000000000016",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "no": 16,
+      "kind": "open",
+      "text": "N1195: lezárva – a lépések számot kaptak",
+      "state": "proposed",
+      "closed_note": null,
+      "closes_id": "0193c0a1-2222-7a00-8000-000000000014",
+      "closes_no": 14,
+      "cloud": false,
+      "source": "handoff",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "by": "handoff",
+      "created_at": "2026-10-19T21:09:00.123456+00:00",
+      "updated_at": "2026-10-19T21:09:00.123456+00:00",
+      "decided_at": null,
+      "closed_at": null
+    },
+    "project_memory_closed": {
+      "id": "0193c0a1-2222-7a00-8000-000000000007",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "no": 7,
+      "kind": "open",
+      "text": "Kell-e szín a projekthez?",
+      "state": "closed",
+      "closed_note": "Nem kell szín.",
+      "closes_id": null,
+      "closes_no": null,
+      "cloud": false,
+      "source": "agent",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "by": "agent",
+      "created_at": "2026-10-17T21:39:00.123456+00:00",
+      "updated_at": "2026-10-19T20:39:00.123456+00:00",
+      "decided_at": "2026-10-17T21:39:00.123456+00:00",
+      "closed_at": "2026-10-19T20:39:00.123456+00:00"
+    },
+    "project_file": {
+      "id": "0193c0a2-3333-7a00-8000-000000000001",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "name": "README.md",
+      "source": "upload",
+      "link_path": null,
+      "available": true,
+      "mime": "text/markdown",
+      "size_bytes": 4263,
+      "sha256": "e3687095acdd97a06dc19f85bb3fbb22",
+      "text_state": "ok",
+      "text_chars": 4180,
+      "summary": "A Delve app áttekintése és a build lépései.",
+      "cloud": true,
+      "always": true,
+      "superseded": false,
+      "snapshot_at": null,
+      "by": "pixel",
+      "created_at": "2026-10-11T21:39:00.123456+00:00",
+      "updated_at": "2026-10-11T21:39:00.123456+00:00"
+    },
+    "project_file_link": {
+      "id": "0193c0a2-3333-7a00-8000-000000000002",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "name": "pubspec.yaml",
+      "source": "link",
+      "link_path": "~/delve-app/pubspec.yaml",
+      "available": false,
+      "mime": "application/yaml",
+      "size_bytes": 0,
+      "sha256": null,
+      "text_state": "none",
+      "text_chars": null,
+      "summary": null,
+      "cloud": false,
+      "always": false,
+      "superseded": false,
+      "snapshot_at": null,
+      "by": "pixel",
+      "created_at": "2026-10-19T19:39:00.123456+00:00",
+      "updated_at": "2026-10-19T19:39:00.123456+00:00"
+    },
+    "project_file_text": {
+      "text": "# Delve\n",
+      "chars": 4180,
+      "offset": 0,
+      "more": true
+    },
+    "project_in": {
+      "id": "0193c0a0-1111-7a00-8000-000000000001",
+      "name": "Delve",
+      "description": "",
+      "icon": null,
+      "color": null,
+      "instructions": "",
+      "instructions_cloud": false,
+      "default_kind": "agent",
+      "default_preset": null,
+      "default_general_model": null,
+      "local_only": false,
+      "auto_accept_handoffs": false,
+      "notes_folder_id": null,
+      "machine_path": "~/delve-app",
+      "position": 0,
+      "archived": false
+    },
+    "project_memory_in": {
+      "kind": "decision",
+      "text": "Nem lesz Dashboard-kártya.",
+      "cloud": false,
+      "state": "accepted",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "closes_id": null
+    },
+    "project_memory_patch": {
+      "text": null,
+      "kind": null,
+      "cloud": null,
+      "state": "closed",
+      "closed_note": "Nem kell szín."
+    },
+    "project_link_in": {
+      "path": "~/delve-app/pubspec.yaml",
+      "name": null,
+      "cloud": false,
+      "always": false
+    },
+    "project_file_patch": {
+      "name": null,
+      "cloud": true,
+      "always": null,
+      "superseded": null,
+      "summary": null,
+      "link_path": null
+    },
+    "handoffs": {
+      "data": [
+        {
+          "id": "0193c0a3-4444-7a00-8000-000000000001",
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "status": "done",
+          "depth": "thorough",
+          "mode": "new",
+          "language": "Hungarian",
+          "step": 3,
+          "steps": 3,
+          "parts": 2,
+          "transcript_tokens": null,
+          "chars": 34,
+          "check": {
+            "count": 1,
+            "kinds": {
+              "path_unverified": 1
+            }
+          },
+          "fixed": {
+            "kept": true,
+            "before": 2,
+            "after": 1
+          },
+          "redacted": 1,
+          "restored": 0,
+          "proposals": {
+            "proposed": 3,
+            "accepted": 0,
+            "skipped": 1
+          },
+          "file_id": "0193c0a2-3333-7a00-8000-000000000003",
+          "note_id": null,
+          "previous_id": null,
+          "continued_in": "c_acdc36fe03ca446b95eb448bd965a828",
+          "decision_from": 2796,
+          "decision_to": 2803,
+          "open_from": 1198,
+          "open_to": 1201,
+          "presets": [
+            "qwen4-35b-a3b-q6-256k"
+          ],
+          "total_s": 137.6,
+          "error": null,
+          "created_by": "pixel",
+          "created_at": "2026-10-10T21:39:00.123456+00:00",
+          "started_at": "2026-10-10T21:39:00.123456+00:00",
+          "finished_at": "2026-10-10T21:42:00.123456+00:00",
+          "updated_at": "2026-10-10T21:39:00.123456+00:00"
+        },
+        {
+          "id": "0193c0a3-4444-7a00-8000-000000000002",
+          "conversation_id": "c_5f2a9e1b7c3d4e6f",
+          "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+          "status": "running",
+          "depth": "detailed",
+          "mode": "consolidated",
+          "language": "Hungarian",
+          "step": 1,
+          "steps": 2,
+          "parts": null,
+          "transcript_tokens": null,
+          "chars": null,
+          "check": null,
+          "fixed": null,
+          "redacted": 0,
+          "restored": 0,
+          "proposals": null,
+          "file_id": null,
+          "note_id": null,
+          "previous_id": "0193c0a3-4444-7a00-8000-000000000001",
+          "continued_in": null,
+          "decision_from": null,
+          "decision_to": null,
+          "open_from": null,
+          "open_to": null,
+          "presets": [],
+          "total_s": null,
+          "error": null,
+          "created_by": "pixel",
+          "created_at": "2026-10-19T21:39:00.123456+00:00",
+          "started_at": "2026-10-19T21:39:00.123456+00:00",
+          "finished_at": null,
+          "updated_at": "2026-10-19T21:39:00.123456+00:00"
+        }
+      ],
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "handoff": {
+      "id": "0193c0a3-4444-7a00-8000-000000000001",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "status": "done",
+      "depth": "thorough",
+      "mode": "new",
+      "language": "Hungarian",
+      "step": 3,
+      "steps": 3,
+      "parts": 2,
+      "transcript_tokens": null,
+      "chars": 34,
+      "check": {
+        "count": 1,
+        "kinds": {
+          "path_unverified": 1
+        }
+      },
+      "fixed": {
+        "kept": true,
+        "before": 2,
+        "after": 1
+      },
+      "redacted": 1,
+      "restored": 0,
+      "proposals": {
+        "proposed": 3,
+        "accepted": 0,
+        "skipped": 1
+      },
+      "file_id": "0193c0a2-3333-7a00-8000-000000000003",
+      "note_id": null,
+      "previous_id": null,
+      "continued_in": "c_acdc36fe03ca446b95eb448bd965a828",
+      "decision_from": 2796,
+      "decision_to": 2803,
+      "open_from": 1198,
+      "open_to": 1201,
+      "presets": [
+        "qwen4-35b-a3b-q6-256k"
+      ],
+      "total_s": 137.6,
+      "error": null,
+      "created_by": "pixel",
+      "created_at": "2026-10-10T21:39:00.123456+00:00",
+      "started_at": "2026-10-10T21:39:00.123456+00:00",
+      "finished_at": "2026-10-10T21:42:00.123456+00:00",
+      "updated_at": "2026-10-10T21:39:00.123456+00:00"
+    },
+    "handoff_running": {
+      "id": "0193c0a3-4444-7a00-8000-000000000002",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "status": "running",
+      "depth": "detailed",
+      "mode": "consolidated",
+      "language": "Hungarian",
+      "step": 1,
+      "steps": 2,
+      "parts": null,
+      "transcript_tokens": null,
+      "chars": null,
+      "check": null,
+      "fixed": null,
+      "redacted": 0,
+      "restored": 0,
+      "proposals": null,
+      "file_id": null,
+      "note_id": null,
+      "previous_id": "0193c0a3-4444-7a00-8000-000000000001",
+      "continued_in": null,
+      "decision_from": null,
+      "decision_to": null,
+      "open_from": null,
+      "open_to": null,
+      "presets": [],
+      "total_s": null,
+      "error": null,
+      "created_by": "pixel",
+      "created_at": "2026-10-19T21:39:00.123456+00:00",
+      "started_at": "2026-10-19T21:39:00.123456+00:00",
+      "finished_at": null,
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "handoff_detail": {
+      "handoff": {
+        "id": "0193c0a3-4444-7a00-8000-000000000001",
+        "conversation_id": "c_5f2a9e1b7c3d4e6f",
+        "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+        "status": "done",
+        "depth": "thorough",
+        "mode": "new",
+        "language": "Hungarian",
+        "step": 3,
+        "steps": 3,
+        "parts": 2,
+        "transcript_tokens": null,
+        "chars": 34,
+        "check": {
+          "count": 1,
+          "kinds": {
+            "path_unverified": 1
+          }
+        },
+        "fixed": {
+          "kept": true,
+          "before": 2,
+          "after": 1
+        },
+        "redacted": 1,
+        "restored": 0,
+        "proposals": {
+          "proposed": 3,
+          "accepted": 0,
+          "skipped": 1
+        },
+        "file_id": "0193c0a2-3333-7a00-8000-000000000003",
+        "note_id": null,
+        "previous_id": null,
+        "continued_in": "c_acdc36fe03ca446b95eb448bd965a828",
+        "decision_from": 2796,
+        "decision_to": 2803,
+        "open_from": 1198,
+        "open_to": 1201,
+        "presets": [
+          "qwen4-35b-a3b-q6-256k"
+        ],
+        "total_s": 137.6,
+        "error": null,
+        "created_by": "pixel",
+        "created_at": "2026-10-10T21:39:00.123456+00:00",
+        "started_at": "2026-10-10T21:39:00.123456+00:00",
+        "finished_at": "2026-10-10T21:42:00.123456+00:00",
+        "updated_at": "2026-10-10T21:39:00.123456+00:00"
+      },
+      "text": "## 1. Cél\nA Projects a telefonon.\n",
+      "facts": "- chat: Kernel and CPU count",
+      "issues": [
+        {
+          "kind": "path_unverified",
+          "value": "~/delve-app/lib/app/projects.dart",
+          "closest": null
+        }
+      ],
+      "times": [
+        {
+          "step": "map 1",
+          "s": 41.2,
+          "preset": "qwen4-35b-a3b-q6-256k",
+          "prompt_tokens": 30110,
+          "completion_tokens": 612
+        },
+        {
+          "step": "write",
+          "s": 96.4,
+          "preset": "qwen4-35b-a3b-q6-256k",
+          "prompt_tokens": 31880,
+          "completion_tokens": 1710
+        }
+      ]
+    },
+    "handoff_issue": {
+      "kind": "identifier",
+      "value": "a91d3b8",
+      "closest": "a91d3b7"
+    },
+    "handoff_time": {
+      "step": "write",
+      "s": 96.4,
+      "preset": "qwen4-35b-a3b-q6-256k",
+      "prompt_tokens": 31880,
+      "completion_tokens": 1710
+    },
+    "handoff_in": {
+      "depth": "thorough",
+      "mode": "consolidated",
+      "language": "Hungarian",
+      "memory": true
+    },
+    "handoff_plan": {
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "depth": "detailed",
+      "mode": "consolidated",
+      "previous_id": "0193c0a3-4444-7a00-8000-000000000001",
+      "running": null,
+      "tokens": 61240,
+      "loaded": "ornith15-35b-a3b-apex-256k",
+      "suggest": "flashnext-strata-128k",
+      "writers": [
+        {
+          "preset": "ornith15-35b-a3b-apex-256k",
+          "model": "Ornith-1.5-35B-A3B (MTP)",
+          "active": true,
+          "usable": true,
+          "recommended": false,
+          "ctx": 262144,
+          "parts": 1,
+          "est_s": 65,
+          "est_max_s": 65,
+          "measured": false
+        },
+        {
+          "preset": "flashnext-strata-128k",
+          "model": "Qwen3.8-Flash-Next",
+          "active": false,
+          "usable": true,
+          "recommended": true,
+          "ctx": 131072,
+          "parts": 2,
+          "est_s": 70,
+          "est_max_s": 70,
+          "measured": true
+        }
+      ]
+    },
+    "handoff_writer": {
+      "preset": "flashnext-strata-128k",
+      "model": "Qwen3.8-Flash-Next",
+      "active": false,
+      "usable": true,
+      "recommended": true,
+      "ctx": 131072,
+      "parts": 2,
+      "est_s": 70,
+      "est_max_s": 70,
+      "measured": true
+    },
+    "handoff_template": {
+      "version": "v2.3",
+      "depth": "detailed",
+      "mode": "consolidated",
+      "language": "Hungarian",
+      "system": "You write handoff documents. A handoff lets someone who has never seen this\nconversation continue the work in a new chat without asking anything. The reader is\nanother AI model, or the user weeks later. They will NOT see this conversation, its tool\nresults or its attachments - only the project's memory and files, and this document.\n\nRules\n1. Write only in Hungarian. Words in another language may appear only inside identifiers,\n   code and verbatim quotes. Use the headings exactly as given below.\n2. Keep identifiers verbatim: paths, file and function names, commands, versions, commit\n   hashes, numbers, measured values, URLs, model and preset names, error messages. Copy\n   them character by character from the conversation, never from memory. Never round,\n   translate or paraphrase them.\n3. Only what the conversation shows. If something was not verified, or the conversation\n   ends before it is known, write \"(nem ellenőrzött)\" or \"(ismeretlen)\". What the\n   conversation does not say but you conclude from it gets \"(következtetés)\". Never invent\n   results, commits, file contents or decisions.\n4. Separate who decided: \"döntés (felhasználó)\" for what the user chose, asked for or\n   confirmed - also when its result still waits for an approval (that state is a separate\n   fact); \"javaslat (asszisztens)\" for what the assistant only proposed and the user did\n   not confirm. Silence is not confirmation. When the assistant asked something and the\n   user did not answer, the question is open (section 5). Never attribute the assistant's\n   words, questions or proposals to the user. Example: the user says \"jegyezd fel, hogy a\n   próba sikeres volt\" - recording it is \"döntés (felhasználó)\", even while the note waits\n   for the user's approval in the app. What the assistant looked up, read or reported is\n   not a decision of anybody: it is state (section 2).\n5. Latest state wins: when something changed during the conversation, give the final\n   state; mention the earlier one only where knowing it prevents a mistake.\n6. Keep negative knowledge: what was tried and did not work, and why; rejected options\n   with the reason. This saves the next chat from repeating them.\n7. Dense: no greetings, no narration of how the conversation went, lists over prose, no\n   repetition across sections, nothing the next step does not need. Never describe or\n   evaluate content the user pasted (code, logs, configuration: its size, quality or\n   purpose) beyond what the conversation said about it.\n8. Never copy secrets (passwords, tokens, keys, codes) - not even old, revoked or\n   invalid ones; write \"[titok kihagyva]\".\n9. Commands go in ```bash blocks, one command per block, exactly as they were run or\n   should be run.\n10. Length: as long as needed to continue without the conversation, no longer\n    (typically 400-1500 words; a long technical conversation may need more).\n11. Output only the handoff, starting with the line \"## 1. Cél\" - nothing before it, no\n    analysis, no closing remarks.\n12. <project> is the project's memory, which the reader also sees: refer to an entry by its\n    number (#12) instead of repeating it, unless the conversation changed it.\n\n<previous_handoff> is the handoff this conversation went on from. Write ONE\nupdated, self-contained handoff that replaces it - the reader will not see the previous one:\n- keep what is still true, update what the conversation changed, drop what is done or\n  obsolete; what the previous handoff says and the conversation does not touch is still true;\n- an item you keep keeps its number (a decision's \"12.\", an open item's \"N7\"); only new\n  items get new numbers;\n- every open item (section 5) and every next step (section 6) of the previous handoff ends\n  up either still open here, or under \"## 10. Lezárt\" with one line saying why it is\n  closed. Never drop one silently; an open item the conversation did not touch stays open.\n\nSections\n## 1. Cél\nThe task, and what \"done\" means.\n## 2. Állapot\nWhat is done, what is in progress, what has not started - concretely (file, commit,\nversion, measured value).\n## 3. Döntések\nNumbered; only choices and instructions - never facts or findings (those are section 2);\nwho decided (the user, or only a proposal), one line of reason each.\n## 4. Elvetett / nem működött\nWhat was tried and why it did not work; rejected options with the reason.\n## 5. Nyitott kérdések és kockázatok\nNumbered; unanswered questions of either side, unconfirmed proposals, risks.\n## 6. Következő lépések\nIn order; the first one can be done right away; who does it, where the user said so.\n## 7. Hivatkozások\nEvery path, file, service, commit hash, version, URL and identifier the conversation used\nthat the next chat may need - verbatim.\n## 8. A felhasználó kérései erre a feladatra\nOnly what the user explicitly asked for or stated about style, constraints and standing\nrequests - nothing inferred; \"—\" if none.\n## 9. Indító üzenet\n2-5 sentences the user sends as the first message of the new chat, in the first person\nas the user (\"megnéztem\", \"kérlek, nézd meg\") - never \"a felhasználó\" -, written in the user's\nvoice to the new assistant: where the work stands, what comes next, what to do or ask\nfirst. Never address the user, never repeat the conversation's first message.\n## 10. Lezárt\nThe previous handoff's open items and next steps that are closed now: the number where it\nhad one, what it was, and why it is closed (done, answered, dropped) - one line each.\nWrite \"—\" under a section that has nothing. Number the decisions - the new ones from 2804. on (2804., 2805., ...) and the open\nitems - the new ones from N1202 on (N1202, N1203, ...).",
+      "user": "{project}{previous}<facts>\n{facts}\n</facts>\n\n<{tag}>\n{source}\n</{tag}>\n\nWrite the handoff now.",
+      "map": "Below is part {i} of {n} of a long conversation. Extract notes for a later handoff:\nfacts established, decisions (who decided - the user, or only proposed by the assistant),\nstate changes (what was done, with identifiers copied character by character), failed\nattempts and why, questions left unanswered, the user's requests and constraints. Bullet\npoints, only in Hungarian, no narration. Keep every identifier that appears - paths,\nservices, commit hashes, versions, ids - character by character, even when it seems\nminor. Never copy secrets (passwords, tokens, keys - not even old or invalid ones); write\n\"[titok kihagyva]\". A message marked \"rész i/n\" goes on in the next part; a block marked\n\"project update\" is what the project told the assistant before that answer. If a later\npart may change something, still note it - the final step keeps the latest.",
+      "fix": "An automatic check found the problems listed in <problems> in the handoff below.\nFix exactly these problems and change nothing else:\n- an identifier that does not occur in the conversation: use the exact identifier the\n  conversation has (the closest one is given where found), or remove it if the conversation\n  has no such thing;\n- a word in another language: write it in Hungarian;\n- a missing section: add it, with \"—\" if it has nothing;\n- a starting message (section 9) that repeats the conversation's first message: rewrite it so\n  it continues from the current state;\n- an open item of the previous handoff that is missing: put it back under section 5 with its\n  number as it stood, or - only if the conversation closed it - under \"## 10. Lezárt\" with\n  one line saying why.\nKeep every other line word for word. Output only the corrected handoff, starting with the\nline \"## 1. Cél\".",
+      "sections": [
+        "1. Cél",
+        "2. Állapot",
+        "3. Döntések",
+        "4. Elvetett / nem működött",
+        "5. Nyitott kérdések és kockázatok",
+        "6. Következő lépések",
+        "7. Hivatkozások",
+        "8. A felhasználó kérései erre a feladatra",
+        "9. Indító üzenet",
+        "10. Lezárt"
+      ],
+      "max_tokens": 6000,
+      "map_max_tokens": 2500,
+      "part_tokens": 30000,
+      "chars_per_token": 2.4,
+      "restored_mark": "*(az előző átadóból, gépi átvétel)*"
+    },
     "timeline": {
       "data": [
         {
@@ -2265,6 +3121,8 @@
       "thinking": true,
       "origin": "app",
       "last_run_id": "run_8e4b1c2d3a4f5e6b",
+      "project_id": null,
+      "handoff_id": null,
       "context": {
         "tokens": 8728,
         "max": 65536,
@@ -2370,7 +3228,9 @@
         "gen_tps": 20.6
       },
       "error": null,
-      "model": "Qwen3.8-27B · IQ4_XS"
+      "model": "Qwen3.8-27B · IQ4_XS",
+      "preset": null,
+      "project_delta": null
     },
     "open_run": {
       "run_id": "run_8e4b1c2d3a4f5e6b",
@@ -2385,6 +3245,8 @@
       "perf": null,
       "error": null,
       "model": null,
+      "preset": null,
+      "project_delta": null,
       "position": 0
     },
     "approval": {
@@ -2717,6 +3579,8 @@
       },
       "error": null,
       "model": "Qwen3.8-27B · IQ4_XS",
+      "preset": null,
+      "project_delta": null,
       "conversation_title": "Kernel and CPU count"
     },
     "schedule_run_failed": {
@@ -2732,6 +3596,8 @@
       "perf": null,
       "error": "llama-server is not running",
       "model": "Qwen3.8-27B · IQ4_XS",
+      "preset": null,
+      "project_delta": null,
       "conversation_title": null
     },
     "brief_payload": {
@@ -7182,6 +8048,8 @@
       "thinking": true,
       "origin": "app",
       "last_run_id": "run_8e4b1c2d3a4f5e6b",
+      "project_id": null,
+      "handoff_id": null,
       "context": {
         "tokens": 8728,
         "max": 65536,
@@ -7206,6 +8074,8 @@
       "thinking": true,
       "origin": "app",
       "last_run_id": "run_8e4b1c2d3a4f5e6b",
+      "project_id": null,
+      "handoff_id": null,
       "context": {
         "tokens": null,
         "max": 65536,
@@ -7705,6 +8575,21 @@
       "by": "agent",
       "updated_at": "2026-10-19T21:39:00.123456+00:00"
     },
+    "projects.updated": {
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "what": "memory",
+      "by": "handoff",
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
+    "handoffs.updated": {
+      "id": "0193c0a3-4444-7a00-8000-000000000002",
+      "conversation_id": "c_5f2a9e1b7c3d4e6f",
+      "project_id": "0193c0a0-1111-7a00-8000-000000000001",
+      "status": "running",
+      "step": 1,
+      "steps": 2,
+      "updated_at": "2026-10-19T21:39:00.123456+00:00"
+    },
     "error": {
       "code": "thinking_route_not_applied",
       "ref_id": "run_8e4b1c2d3a4f5e6b",
@@ -7714,7 +8599,7 @@
   "connection": {
     "hello.ok": {
       "server_version": "0.1.0",
-      "api_revision": 35,
+      "api_revision": 39,
       "revision": "eb4045ed6a94",
       "hermes": "ok",
       "hermes_version": "0.22.2",
@@ -7729,7 +8614,7 @@
     },
     "meta": {
       "server_version": "0.1.0",
-      "api_revision": 35,
+      "api_revision": 39,
       "revision": "eb4045ed6a94",
       "python": "3.14.8",
       "hermes_expected_version": "0.22.2",
@@ -7739,7 +8624,7 @@
     },
     "status": {
       "server_version": "0.1.0",
-      "api_revision": 35,
+      "api_revision": 39,
       "revision": null,
       "hermes": null,
       "hermes_version": null,

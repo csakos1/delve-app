@@ -1,5 +1,5 @@
 {
-  "api_revision": 35,
+  "api_revision": 39,
   "rest": [
     {
       "method": "GET",
@@ -77,7 +77,8 @@
       "query": [
         "archived",
         "cursor",
-        "limit"
+        "limit",
+        "project_id"
       ]
     },
     {
@@ -89,6 +90,18 @@
       "method": "PATCH",
       "path": "/api/v1/conversations/{conversation_id}",
       "query": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/conversations/{conversation_id}/handoff",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/conversations/{conversation_id}/handoff/plan",
+      "query": [
+        "depth"
+      ]
     },
     {
       "method": "GET",
@@ -145,6 +158,37 @@
     {
       "method": "POST",
       "path": "/api/v1/devices/register",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/handoff/template",
+      "query": [
+        "decision_from",
+        "depth",
+        "language",
+        "mode",
+        "open_from",
+        "project"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/handoffs",
+      "query": [
+        "conversation_id",
+        "limit",
+        "project_id"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/handoffs/{handoff_id}",
+      "query": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/handoffs/{handoff_id}/cancel",
       "query": []
     },
     {
@@ -351,6 +395,119 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/projects",
+      "query": [
+        "archived"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/projects/{project_id}",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}",
+      "query": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/projects/{project_id}",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}/block",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}/context",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}/files",
+      "query": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/{project_id}/files",
+      "query": [
+        "always",
+        "cloud",
+        "filename"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/{project_id}/files/link",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/projects/{project_id}/files/{file_id}",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}/files/{file_id}",
+      "query": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/projects/{project_id}/files/{file_id}",
+      "query": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/projects/{project_id}/files/{file_id}/content",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}/files/{file_id}/text",
+      "query": [
+        "limit",
+        "offset"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}/memory",
+      "query": [
+        "state"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/projects/{project_id}/memory",
+      "query": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/projects/{project_id}/memory/{memory_id}",
+      "query": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/projects/{project_id}/memory/{memory_id}",
+      "query": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects/{project_id}/search",
+      "query": [
+        "q"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/runs/open",
       "query": []
     },
@@ -486,10 +643,12 @@
         "warn": true
       },
       "created_at": true,
+      "handoff_id": true,
       "id": true,
       "last_run_id": true,
       "origin": true,
       "preview": true,
+      "project_id": true,
       "thinking": true,
       "title": true,
       "totals": {
@@ -549,6 +708,8 @@
       "model": true,
       "origin": true,
       "perf": true,
+      "preset": true,
+      "project_delta": true,
       "queued_at": true,
       "run_id": true,
       "started_at": true,
@@ -564,6 +725,8 @@
       "origin": true,
       "perf": true,
       "position": true,
+      "preset": true,
+      "project_delta": true,
       "queued_at": true,
       "run_id": true,
       "started_at": true,
@@ -718,6 +881,8 @@
       "model": true,
       "origin": true,
       "perf": true,
+      "preset": true,
+      "project_delta": true,
       "queued_at": true,
       "run_id": true,
       "started_at": true,
@@ -1459,6 +1624,318 @@
       "id": true,
       "title": true
     },
+    "projects": {
+      "data": "project[]",
+      "updated_at": true
+    },
+    "project": {
+      "archived": true,
+      "archived_at": true,
+      "auto_accept_handoffs": true,
+      "bytes": true,
+      "chats": true,
+      "color": true,
+      "created_at": true,
+      "default_general_model": true,
+      "default_kind": true,
+      "default_preset": true,
+      "description": true,
+      "files": true,
+      "icon": true,
+      "id": true,
+      "instructions": true,
+      "instructions_cloud": true,
+      "last_active_at": true,
+      "local_only": true,
+      "machine_path": true,
+      "memory": true,
+      "name": true,
+      "notes_folder_id": true,
+      "position": true,
+      "proposals": true,
+      "updated_at": true
+    },
+    "project_detail": {
+      "project": "project",
+      "memory": "project_memory[]",
+      "files": "project_file[]",
+      "chats": "conversation[]",
+      "block": "project_block_size"
+    },
+    "project_block": {
+      "always_chars": true,
+      "block": true,
+      "chars": true,
+      "memory_budget_chars": true,
+      "memory_in": true,
+      "memory_more": true,
+      "tokens": true,
+      "warn": true
+    },
+    "project_block_size": {
+      "always_chars": true,
+      "chars": true,
+      "memory_budget_chars": true,
+      "memory_in": true,
+      "memory_more": true,
+      "tokens": true,
+      "warn": true
+    },
+    "project_context": {
+      "chars": true,
+      "files": "project_context_file[]",
+      "instructions": true,
+      "memory": "project_context_memory[]",
+      "name": true,
+      "project_id": true,
+      "revision": true,
+      "text": true
+    },
+    "project_context_memory": {
+      "kind": true,
+      "no": true,
+      "text": true
+    },
+    "project_context_file": {
+      "available": true,
+      "id": true,
+      "inline": true,
+      "kind": true,
+      "mime": true,
+      "name": true,
+      "summary": true
+    },
+    "project_search": {
+      "query": true,
+      "memory": "project_memory[]",
+      "files": "project_search_file[]",
+      "chats": "project_search_chat[]"
+    },
+    "project_search_file": {
+      "file_id": true,
+      "line": true,
+      "name": true
+    },
+    "project_search_chat": {
+      "conversation_id": true,
+      "created_at": true,
+      "line": true,
+      "message_id": true,
+      "role": true,
+      "title": true
+    },
+    "project_deleted": {
+      "deleted": true,
+      "chats": true
+    },
+    "project_memory": {
+      "by": true,
+      "closed_at": true,
+      "closed_note": true,
+      "closes_id": true,
+      "closes_no": true,
+      "cloud": true,
+      "conversation_id": true,
+      "created_at": true,
+      "decided_at": true,
+      "id": true,
+      "kind": true,
+      "no": true,
+      "project_id": true,
+      "source": true,
+      "state": true,
+      "text": true,
+      "updated_at": true
+    },
+    "project_file": {
+      "always": true,
+      "available": true,
+      "by": true,
+      "cloud": true,
+      "created_at": true,
+      "id": true,
+      "link_path": true,
+      "mime": true,
+      "name": true,
+      "project_id": true,
+      "sha256": true,
+      "size_bytes": true,
+      "snapshot_at": true,
+      "source": true,
+      "summary": true,
+      "superseded": true,
+      "text_chars": true,
+      "text_state": true,
+      "updated_at": true
+    },
+    "project_file_text": {
+      "chars": true,
+      "more": true,
+      "offset": true,
+      "text": true
+    },
+    "project_in": {
+      "archived": true,
+      "auto_accept_handoffs": true,
+      "color": true,
+      "default_general_model": true,
+      "default_kind": true,
+      "default_preset": true,
+      "description": true,
+      "icon": true,
+      "id": true,
+      "instructions": true,
+      "instructions_cloud": true,
+      "local_only": true,
+      "machine_path": true,
+      "name": true,
+      "notes_folder_id": true,
+      "position": true
+    },
+    "project_memory_in": {
+      "closes_id": true,
+      "cloud": true,
+      "conversation_id": true,
+      "kind": true,
+      "state": true,
+      "text": true
+    },
+    "project_memory_patch": {
+      "closed_note": true,
+      "cloud": true,
+      "kind": true,
+      "state": true,
+      "text": true
+    },
+    "project_link_in": {
+      "always": true,
+      "cloud": true,
+      "name": true,
+      "path": true
+    },
+    "project_file_patch": {
+      "always": true,
+      "cloud": true,
+      "link_path": true,
+      "name": true,
+      "summary": true,
+      "superseded": true
+    },
+    "handoffs": {
+      "data": "handoff[]",
+      "updated_at": true
+    },
+    "handoff": {
+      "chars": true,
+      "check": {
+        "count": true,
+        "kinds": "object"
+      },
+      "continued_in": true,
+      "conversation_id": true,
+      "created_at": true,
+      "created_by": true,
+      "decision_from": true,
+      "decision_to": true,
+      "depth": true,
+      "error": true,
+      "file_id": true,
+      "finished_at": true,
+      "fixed": {
+        "after": true,
+        "before": true,
+        "kept": true
+      },
+      "id": true,
+      "language": true,
+      "mode": true,
+      "note_id": true,
+      "open_from": true,
+      "open_to": true,
+      "parts": true,
+      "presets": true,
+      "previous_id": true,
+      "project_id": true,
+      "proposals": {
+        "accepted": true,
+        "proposed": true,
+        "skipped": true
+      },
+      "redacted": true,
+      "restored": true,
+      "started_at": true,
+      "status": true,
+      "step": true,
+      "steps": true,
+      "total_s": true,
+      "transcript_tokens": true,
+      "updated_at": true
+    },
+    "handoff_detail": {
+      "handoff": "handoff",
+      "text": true,
+      "facts": true,
+      "issues": "handoff_issue[]",
+      "times": "handoff_time[]"
+    },
+    "handoff_issue": {
+      "closest": true,
+      "kind": true,
+      "value": true
+    },
+    "handoff_time": {
+      "completion_tokens": true,
+      "preset": true,
+      "prompt_tokens": true,
+      "s": true,
+      "step": true
+    },
+    "handoff_in": {
+      "depth": true,
+      "language": true,
+      "memory": true,
+      "mode": true
+    },
+    "handoff_plan": {
+      "conversation_id": true,
+      "depth": true,
+      "loaded": true,
+      "mode": true,
+      "previous_id": true,
+      "project_id": true,
+      "running": true,
+      "suggest": true,
+      "tokens": true,
+      "writers": "handoff_writer[]"
+    },
+    "handoff_writer": {
+      "active": true,
+      "ctx": true,
+      "est_max_s": true,
+      "est_s": true,
+      "measured": true,
+      "model": true,
+      "parts": true,
+      "preset": true,
+      "recommended": true,
+      "usable": true
+    },
+    "handoff_template": {
+      "chars_per_token": true,
+      "depth": true,
+      "fix": true,
+      "language": true,
+      "map": true,
+      "map_max_tokens": true,
+      "max_tokens": true,
+      "mode": true,
+      "part_tokens": true,
+      "restored_mark": true,
+      "sections": "string[]",
+      "system": true,
+      "user": true,
+      "version": true
+    },
     "stats_gpu": {
       "index": true,
       "name": true,
@@ -1484,6 +1961,8 @@
           "attachment_ids",
           "context",
           "conversation_id",
+          "handoff_id",
+          "project_id",
           "thinking"
         ]
       },
@@ -1595,10 +2074,12 @@
         "archived",
         "context",
         "created_at",
+        "handoff_id",
         "id",
         "last_run_id",
         "origin",
         "preview",
+        "project_id",
         "thinking",
         "title",
         "totals",
@@ -1608,10 +2089,12 @@
         "archived",
         "context",
         "created_at",
+        "handoff_id",
         "id",
         "last_run_id",
         "origin",
         "preview",
+        "project_id",
         "thinking",
         "title",
         "totals",
@@ -1621,6 +2104,15 @@
         "code",
         "message",
         "ref_id"
+      ],
+      "handoffs.updated": [
+        "conversation_id",
+        "id",
+        "project_id",
+        "status",
+        "step",
+        "steps",
+        "updated_at"
       ],
       "health.status": [
         "hermes",
@@ -1667,6 +2159,12 @@
         "by",
         "seq",
         "updated_at"
+      ],
+      "projects.updated": [
+        "by",
+        "project_id",
+        "updated_at",
+        "what"
       ],
       "reasoning.final": [
         "conversation_id",

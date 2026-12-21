@@ -219,6 +219,28 @@ class $ConversationsTable extends Conversations
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _handoffIdMeta = const VerificationMeta(
+    'handoffId',
+  );
+  @override
+  late final GeneratedColumn<String> handoffId = GeneratedColumn<String>(
+    'handoff_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -239,6 +261,8 @@ class $ConversationsTable extends Conversations
     tokensOut,
     tokensCacheRead,
     tokensTotal,
+    projectId,
+    handoffId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -378,6 +402,18 @@ class $ConversationsTable extends Conversations
         ),
       );
     }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    }
+    if (data.containsKey('handoff_id')) {
+      context.handle(
+        _handoffIdMeta,
+        handoffId.isAcceptableOrUnknown(data['handoff_id']!, _handoffIdMeta),
+      );
+    }
     return context;
   }
 
@@ -459,6 +495,14 @@ class $ConversationsTable extends Conversations
         DriftSqlType.int,
         data['${effectivePrefix}tokens_total'],
       )!,
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      ),
+      handoffId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}handoff_id'],
+      ),
     );
   }
 
@@ -490,6 +534,12 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
   final int tokensOut;
   final int tokensCacheRead;
   final int tokensTotal;
+
+  /// The project the chat is in (schema 7, PR2a); null: in none.
+  final String? projectId;
+
+  /// The handoff the chat was started from (schema 7).
+  final String? handoffId;
   const ConversationRow({
     required this.id,
     this.title,
@@ -509,6 +559,8 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     required this.tokensOut,
     required this.tokensCacheRead,
     required this.tokensTotal,
+    this.projectId,
+    this.handoffId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -545,6 +597,12 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     map['tokens_out'] = Variable<int>(tokensOut);
     map['tokens_cache_read'] = Variable<int>(tokensCacheRead);
     map['tokens_total'] = Variable<int>(tokensTotal);
+    if (!nullToAbsent || projectId != null) {
+      map['project_id'] = Variable<String>(projectId);
+    }
+    if (!nullToAbsent || handoffId != null) {
+      map['handoff_id'] = Variable<String>(handoffId);
+    }
     return map;
   }
 
@@ -582,6 +640,12 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       tokensOut: Value(tokensOut),
       tokensCacheRead: Value(tokensCacheRead),
       tokensTotal: Value(tokensTotal),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
+      handoffId: handoffId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(handoffId),
     );
   }
 
@@ -611,6 +675,8 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       tokensOut: serializer.fromJson<int>(json['tokensOut']),
       tokensCacheRead: serializer.fromJson<int>(json['tokensCacheRead']),
       tokensTotal: serializer.fromJson<int>(json['tokensTotal']),
+      projectId: serializer.fromJson<String?>(json['projectId']),
+      handoffId: serializer.fromJson<String?>(json['handoffId']),
     );
   }
   @override
@@ -635,6 +701,8 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       'tokensOut': serializer.toJson<int>(tokensOut),
       'tokensCacheRead': serializer.toJson<int>(tokensCacheRead),
       'tokensTotal': serializer.toJson<int>(tokensTotal),
+      'projectId': serializer.toJson<String?>(projectId),
+      'handoffId': serializer.toJson<String?>(handoffId),
     };
   }
 
@@ -657,6 +725,8 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     int? tokensOut,
     int? tokensCacheRead,
     int? tokensTotal,
+    Value<String?> projectId = const Value.absent(),
+    Value<String?> handoffId = const Value.absent(),
   }) => ConversationRow(
     id: id ?? this.id,
     title: title.present ? title.value : this.title,
@@ -680,6 +750,8 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     tokensOut: tokensOut ?? this.tokensOut,
     tokensCacheRead: tokensCacheRead ?? this.tokensCacheRead,
     tokensTotal: tokensTotal ?? this.tokensTotal,
+    projectId: projectId.present ? projectId.value : this.projectId,
+    handoffId: handoffId.present ? handoffId.value : this.handoffId,
   );
   ConversationRow copyWithCompanion(ConversationsCompanion data) {
     return ConversationRow(
@@ -715,6 +787,8 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
       tokensTotal: data.tokensTotal.present
           ? data.tokensTotal.value
           : this.tokensTotal,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      handoffId: data.handoffId.present ? data.handoffId.value : this.handoffId,
     );
   }
 
@@ -738,7 +812,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
           ..write('tokensIn: $tokensIn, ')
           ..write('tokensOut: $tokensOut, ')
           ..write('tokensCacheRead: $tokensCacheRead, ')
-          ..write('tokensTotal: $tokensTotal')
+          ..write('tokensTotal: $tokensTotal, ')
+          ..write('projectId: $projectId, ')
+          ..write('handoffId: $handoffId')
           ..write(')'))
         .toString();
   }
@@ -763,6 +839,8 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
     tokensOut,
     tokensCacheRead,
     tokensTotal,
+    projectId,
+    handoffId,
   );
   @override
   bool operator ==(Object other) =>
@@ -785,7 +863,9 @@ class ConversationRow extends DataClass implements Insertable<ConversationRow> {
           other.tokensIn == this.tokensIn &&
           other.tokensOut == this.tokensOut &&
           other.tokensCacheRead == this.tokensCacheRead &&
-          other.tokensTotal == this.tokensTotal);
+          other.tokensTotal == this.tokensTotal &&
+          other.projectId == this.projectId &&
+          other.handoffId == this.handoffId);
 }
 
 class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
@@ -807,6 +887,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
   final Value<int> tokensOut;
   final Value<int> tokensCacheRead;
   final Value<int> tokensTotal;
+  final Value<String?> projectId;
+  final Value<String?> handoffId;
   final Value<int> rowid;
   const ConversationsCompanion({
     this.id = const Value.absent(),
@@ -827,6 +909,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     this.tokensOut = const Value.absent(),
     this.tokensCacheRead = const Value.absent(),
     this.tokensTotal = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.handoffId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ConversationsCompanion.insert({
@@ -848,6 +932,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     this.tokensOut = const Value.absent(),
     this.tokensCacheRead = const Value.absent(),
     this.tokensTotal = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.handoffId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -871,6 +957,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     Expression<int>? tokensOut,
     Expression<int>? tokensCacheRead,
     Expression<int>? tokensTotal,
+    Expression<String>? projectId,
+    Expression<String>? handoffId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -892,6 +980,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
       if (tokensOut != null) 'tokens_out': tokensOut,
       if (tokensCacheRead != null) 'tokens_cache_read': tokensCacheRead,
       if (tokensTotal != null) 'tokens_total': tokensTotal,
+      if (projectId != null) 'project_id': projectId,
+      if (handoffId != null) 'handoff_id': handoffId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -915,6 +1005,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     Value<int>? tokensOut,
     Value<int>? tokensCacheRead,
     Value<int>? tokensTotal,
+    Value<String?>? projectId,
+    Value<String?>? handoffId,
     Value<int>? rowid,
   }) {
     return ConversationsCompanion(
@@ -936,6 +1028,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
       tokensOut: tokensOut ?? this.tokensOut,
       tokensCacheRead: tokensCacheRead ?? this.tokensCacheRead,
       tokensTotal: tokensTotal ?? this.tokensTotal,
+      projectId: projectId ?? this.projectId,
+      handoffId: handoffId ?? this.handoffId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -997,6 +1091,12 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
     if (tokensTotal.present) {
       map['tokens_total'] = Variable<int>(tokensTotal.value);
     }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (handoffId.present) {
+      map['handoff_id'] = Variable<String>(handoffId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1024,6 +1124,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationRow> {
           ..write('tokensOut: $tokensOut, ')
           ..write('tokensCacheRead: $tokensCacheRead, ')
           ..write('tokensTotal: $tokensTotal, ')
+          ..write('projectId: $projectId, ')
+          ..write('handoffId: $handoffId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4254,6 +4356,28 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<MessageContext?>($OutboxTable.$convertercontextn);
+  static const VerificationMeta _projectIdMeta = const VerificationMeta(
+    'projectId',
+  );
+  @override
+  late final GeneratedColumn<String> projectId = GeneratedColumn<String>(
+    'project_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _handoffIdMeta = const VerificationMeta(
+    'handoffId',
+  );
+  @override
+  late final GeneratedColumn<String> handoffId = GeneratedColumn<String>(
+    'handoff_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     clientMsgId,
@@ -4266,6 +4390,8 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     lastError,
     attachments,
     context,
+    projectId,
+    handoffId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4339,6 +4465,18 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
         lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
       );
     }
+    if (data.containsKey('project_id')) {
+      context.handle(
+        _projectIdMeta,
+        projectId.isAcceptableOrUnknown(data['project_id']!, _projectIdMeta),
+      );
+    }
+    if (data.containsKey('handoff_id')) {
+      context.handle(
+        _handoffIdMeta,
+        handoffId.isAcceptableOrUnknown(data['handoff_id']!, _handoffIdMeta),
+      );
+    }
     return context;
   }
 
@@ -4392,6 +4530,14 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
           data['${effectivePrefix}context'],
         ),
       ),
+      projectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_id'],
+      ),
+      handoffId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}handoff_id'],
+      ),
     );
   }
 
@@ -4426,6 +4572,11 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
 
   /// The phone screen sent with it (schema 6, V2b).
   final MessageContext? context;
+
+  /// A new chat's project and the handoff it starts from (schema 7, PR2a):
+  /// they go with the message that makes the chat.
+  final String? projectId;
+  final String? handoffId;
   const OutboxRow({
     required this.clientMsgId,
     this.conversationId,
@@ -4437,6 +4588,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     this.lastError,
     required this.attachments,
     this.context,
+    this.projectId,
+    this.handoffId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4465,6 +4618,12 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
         $OutboxTable.$convertercontextn.toSql(context),
       );
     }
+    if (!nullToAbsent || projectId != null) {
+      map['project_id'] = Variable<String>(projectId);
+    }
+    if (!nullToAbsent || handoffId != null) {
+      map['handoff_id'] = Variable<String>(handoffId);
+    }
     return map;
   }
 
@@ -4488,6 +4647,12 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       context: context == null && nullToAbsent
           ? const Value.absent()
           : Value(context),
+      projectId: projectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(projectId),
+      handoffId: handoffId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(handoffId),
     );
   }
 
@@ -4507,6 +4672,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       lastError: serializer.fromJson<String?>(json['lastError']),
       attachments: serializer.fromJson<List<Attachment>>(json['attachments']),
       context: serializer.fromJson<MessageContext?>(json['context']),
+      projectId: serializer.fromJson<String?>(json['projectId']),
+      handoffId: serializer.fromJson<String?>(json['handoffId']),
     );
   }
   @override
@@ -4523,6 +4690,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       'lastError': serializer.toJson<String?>(lastError),
       'attachments': serializer.toJson<List<Attachment>>(attachments),
       'context': serializer.toJson<MessageContext?>(context),
+      'projectId': serializer.toJson<String?>(projectId),
+      'handoffId': serializer.toJson<String?>(handoffId),
     };
   }
 
@@ -4537,6 +4706,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     Value<String?> lastError = const Value.absent(),
     List<Attachment>? attachments,
     Value<MessageContext?> context = const Value.absent(),
+    Value<String?> projectId = const Value.absent(),
+    Value<String?> handoffId = const Value.absent(),
   }) => OutboxRow(
     clientMsgId: clientMsgId ?? this.clientMsgId,
     conversationId: conversationId.present
@@ -4550,6 +4721,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     lastError: lastError.present ? lastError.value : this.lastError,
     attachments: attachments ?? this.attachments,
     context: context.present ? context.value : this.context,
+    projectId: projectId.present ? projectId.value : this.projectId,
+    handoffId: handoffId.present ? handoffId.value : this.handoffId,
   );
   OutboxRow copyWithCompanion(OutboxCompanion data) {
     return OutboxRow(
@@ -4569,6 +4742,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ? data.attachments.value
           : this.attachments,
       context: data.context.present ? data.context.value : this.context,
+      projectId: data.projectId.present ? data.projectId.value : this.projectId,
+      handoffId: data.handoffId.present ? data.handoffId.value : this.handoffId,
     );
   }
 
@@ -4584,7 +4759,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
           ..write('attachments: $attachments, ')
-          ..write('context: $context')
+          ..write('context: $context, ')
+          ..write('projectId: $projectId, ')
+          ..write('handoffId: $handoffId')
           ..write(')'))
         .toString();
   }
@@ -4601,6 +4778,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     lastError,
     attachments,
     context,
+    projectId,
+    handoffId,
   );
   @override
   bool operator ==(Object other) =>
@@ -4615,7 +4794,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           other.attempts == this.attempts &&
           other.lastError == this.lastError &&
           other.attachments == this.attachments &&
-          other.context == this.context);
+          other.context == this.context &&
+          other.projectId == this.projectId &&
+          other.handoffId == this.handoffId);
 }
 
 class OutboxCompanion extends UpdateCompanion<OutboxRow> {
@@ -4629,6 +4810,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   final Value<String?> lastError;
   final Value<List<Attachment>> attachments;
   final Value<MessageContext?> context;
+  final Value<String?> projectId;
+  final Value<String?> handoffId;
   final Value<int> rowid;
   const OutboxCompanion({
     this.clientMsgId = const Value.absent(),
@@ -4641,6 +4824,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     this.lastError = const Value.absent(),
     this.attachments = const Value.absent(),
     this.context = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.handoffId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OutboxCompanion.insert({
@@ -4654,6 +4839,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     this.lastError = const Value.absent(),
     this.attachments = const Value.absent(),
     this.context = const Value.absent(),
+    this.projectId = const Value.absent(),
+    this.handoffId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : clientMsgId = Value(clientMsgId),
        body = Value(body),
@@ -4669,6 +4856,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Expression<String>? lastError,
     Expression<String>? attachments,
     Expression<String>? context,
+    Expression<String>? projectId,
+    Expression<String>? handoffId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4682,6 +4871,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
       if (lastError != null) 'last_error': lastError,
       if (attachments != null) 'attachments': attachments,
       if (context != null) 'context': context,
+      if (projectId != null) 'project_id': projectId,
+      if (handoffId != null) 'handoff_id': handoffId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4697,6 +4888,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Value<String?>? lastError,
     Value<List<Attachment>>? attachments,
     Value<MessageContext?>? context,
+    Value<String?>? projectId,
+    Value<String?>? handoffId,
     Value<int>? rowid,
   }) {
     return OutboxCompanion(
@@ -4710,6 +4903,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
       lastError: lastError ?? this.lastError,
       attachments: attachments ?? this.attachments,
       context: context ?? this.context,
+      projectId: projectId ?? this.projectId,
+      handoffId: handoffId ?? this.handoffId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4751,6 +4946,12 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
         $OutboxTable.$convertercontextn.toSql(context.value),
       );
     }
+    if (projectId.present) {
+      map['project_id'] = Variable<String>(projectId.value);
+    }
+    if (handoffId.present) {
+      map['handoff_id'] = Variable<String>(handoffId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4770,6 +4971,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
           ..write('lastError: $lastError, ')
           ..write('attachments: $attachments, ')
           ..write('context: $context, ')
+          ..write('projectId: $projectId, ')
+          ..write('handoffId: $handoffId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5894,6 +6097,8 @@ typedef $$ConversationsTableCreateCompanionBuilder =
       Value<int> tokensOut,
       Value<int> tokensCacheRead,
       Value<int> tokensTotal,
+      Value<String?> projectId,
+      Value<String?> handoffId,
       Value<int> rowid,
     });
 typedef $$ConversationsTableUpdateCompanionBuilder =
@@ -5916,6 +6121,8 @@ typedef $$ConversationsTableUpdateCompanionBuilder =
       Value<int> tokensOut,
       Value<int> tokensCacheRead,
       Value<int> tokensTotal,
+      Value<String?> projectId,
+      Value<String?> handoffId,
       Value<int> rowid,
     });
 
@@ -6015,6 +6222,16 @@ class $$ConversationsTableFilterComposer
 
   ColumnFilters<int> get tokensTotal => $composableBuilder(
     column: $table.tokensTotal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get handoffId => $composableBuilder(
+    column: $table.handoffId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6117,6 +6334,16 @@ class $$ConversationsTableOrderingComposer
     column: $table.tokensTotal,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get handoffId => $composableBuilder(
+    column: $table.handoffId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ConversationsTableAnnotationComposer
@@ -6195,6 +6422,12 @@ class $$ConversationsTableAnnotationComposer
     column: $table.tokensTotal,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get handoffId =>
+      $composableBuilder(column: $table.handoffId, builder: (column) => column);
 }
 
 class $$ConversationsTableTableManager
@@ -6246,6 +6479,8 @@ class $$ConversationsTableTableManager
                 Value<int> tokensOut = const Value.absent(),
                 Value<int> tokensCacheRead = const Value.absent(),
                 Value<int> tokensTotal = const Value.absent(),
+                Value<String?> projectId = const Value.absent(),
+                Value<String?> handoffId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ConversationsCompanion(
                 id: id,
@@ -6266,6 +6501,8 @@ class $$ConversationsTableTableManager
                 tokensOut: tokensOut,
                 tokensCacheRead: tokensCacheRead,
                 tokensTotal: tokensTotal,
+                projectId: projectId,
+                handoffId: handoffId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6288,6 +6525,8 @@ class $$ConversationsTableTableManager
                 Value<int> tokensOut = const Value.absent(),
                 Value<int> tokensCacheRead = const Value.absent(),
                 Value<int> tokensTotal = const Value.absent(),
+                Value<String?> projectId = const Value.absent(),
+                Value<String?> handoffId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ConversationsCompanion.insert(
                 id: id,
@@ -6308,6 +6547,8 @@ class $$ConversationsTableTableManager
                 tokensOut: tokensOut,
                 tokensCacheRead: tokensCacheRead,
                 tokensTotal: tokensTotal,
+                projectId: projectId,
+                handoffId: handoffId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7800,6 +8041,8 @@ typedef $$OutboxTableCreateCompanionBuilder =
       Value<String?> lastError,
       Value<List<Attachment>> attachments,
       Value<MessageContext?> context,
+      Value<String?> projectId,
+      Value<String?> handoffId,
       Value<int> rowid,
     });
 typedef $$OutboxTableUpdateCompanionBuilder =
@@ -7814,6 +8057,8 @@ typedef $$OutboxTableUpdateCompanionBuilder =
       Value<String?> lastError,
       Value<List<Attachment>> attachments,
       Value<MessageContext?> context,
+      Value<String?> projectId,
+      Value<String?> handoffId,
       Value<int> rowid,
     });
 
@@ -7877,6 +8122,16 @@ class $$OutboxTableFilterComposer
     column: $table.context,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnFilters<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get handoffId => $composableBuilder(
+    column: $table.handoffId,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$OutboxTableOrderingComposer
@@ -7937,6 +8192,16 @@ class $$OutboxTableOrderingComposer
     column: $table.context,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get projectId => $composableBuilder(
+    column: $table.projectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get handoffId => $composableBuilder(
+    column: $table.handoffId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutboxTableAnnotationComposer
@@ -7984,6 +8249,12 @@ class $$OutboxTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<MessageContext?, String> get context =>
       $composableBuilder(column: $table.context, builder: (column) => column);
+
+  GeneratedColumn<String> get projectId =>
+      $composableBuilder(column: $table.projectId, builder: (column) => column);
+
+  GeneratedColumn<String> get handoffId =>
+      $composableBuilder(column: $table.handoffId, builder: (column) => column);
 }
 
 class $$OutboxTableTableManager
@@ -8024,6 +8295,8 @@ class $$OutboxTableTableManager
                 Value<String?> lastError = const Value.absent(),
                 Value<List<Attachment>> attachments = const Value.absent(),
                 Value<MessageContext?> context = const Value.absent(),
+                Value<String?> projectId = const Value.absent(),
+                Value<String?> handoffId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutboxCompanion(
                 clientMsgId: clientMsgId,
@@ -8036,6 +8309,8 @@ class $$OutboxTableTableManager
                 lastError: lastError,
                 attachments: attachments,
                 context: context,
+                projectId: projectId,
+                handoffId: handoffId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8050,6 +8325,8 @@ class $$OutboxTableTableManager
                 Value<String?> lastError = const Value.absent(),
                 Value<List<Attachment>> attachments = const Value.absent(),
                 Value<MessageContext?> context = const Value.absent(),
+                Value<String?> projectId = const Value.absent(),
+                Value<String?> handoffId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutboxCompanion.insert(
                 clientMsgId: clientMsgId,
@@ -8062,6 +8339,8 @@ class $$OutboxTableTableManager
                 lastError: lastError,
                 attachments: attachments,
                 context: context,
+                projectId: projectId,
+                handoffId: handoffId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

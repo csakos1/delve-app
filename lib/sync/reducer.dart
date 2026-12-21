@@ -43,6 +43,12 @@ class ReduceOutcome {
 
   /// `notes.updated` in order (the notes have their own database and sync).
   final List<NotesUpdated> notes = [];
+
+  /// `projects.updated` in order (nothing stored: the server has them).
+  final List<ProjectsUpdated> projects = [];
+
+  /// `handoffs.updated` in order (nothing stored).
+  final List<HandoffsUpdated> handoffs = [];
   final List<ServerError> errors = [];
   final List<UnknownEvent> unknown = [];
 }
@@ -302,6 +308,10 @@ class EventReducer {
         outcome.actions.add(actions);
       case final NotesUpdated notes:
         outcome.notes.add(notes);
+      case final ProjectsUpdated projects:
+        outcome.projects.add(projects);
+      case final HandoffsUpdated handoffs:
+        outcome.handoffs.add(handoffs);
 
       case final ServerError error:
         outcome.errors.add(error);

@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   /// 5: attachments of messages and outbox rows (B6). 6: the phone screen
   /// that went with a message (V2b).
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// Entries the connection log keeps.
   static const int connectionLogLimit = 500;
@@ -59,6 +59,12 @@ class AppDatabase extends _$AppDatabase {
       if (from < 6) {
         await m.addColumn(messages, messages.context);
         await m.addColumn(outbox, outbox.context);
+      }
+      if (from < 7) {
+        await m.addColumn(conversations, conversations.projectId);
+        await m.addColumn(conversations, conversations.handoffId);
+        await m.addColumn(outbox, outbox.projectId);
+        await m.addColumn(outbox, outbox.handoffId);
       }
     },
   );

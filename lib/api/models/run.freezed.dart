@@ -16,7 +16,10 @@ T _$identity<T>(T value) => value;
 mixin _$Run {
 
  String get runId; String get conversationId; String get status; bool get thinking; String get origin; DateTime get queuedAt; DateTime? get startedAt; DateTime? get endedAt; Map<String, Object?>? get usage; Map<String, Object?>? get perf; String? get error;/// The local model that ran it ("Qwen3.8-27B · IQ4_XS"); null on old runs.
- String? get model;
+ String? get model;/// That model's preset (API 36) – what a chat's model is told by.
+ String? get preset;/// What changed in the chat's project since its last run, as the run
+/// was told (API 36); null without a change.
+ String? get projectDelta;
 /// Create a copy of Run
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +32,16 @@ $RunCopyWith<Run> get copyWith => _$RunCopyWithImpl<Run>(this as Run, _$identity
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Run&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other.usage, usage)&&const DeepCollectionEquality().equals(other.perf, perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Run&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other.usage, usage)&&const DeepCollectionEquality().equals(other.perf, perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.preset, preset) || other.preset == preset)&&(identical(other.projectDelta, projectDelta) || other.projectDelta == projectDelta));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(usage),const DeepCollectionEquality().hash(perf),error,model);
+int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(usage),const DeepCollectionEquality().hash(perf),error,model,preset,projectDelta);
 
 @override
 String toString() {
-  return 'Run(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model)';
+  return 'Run(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, preset: $preset, projectDelta: $projectDelta)';
 }
 
 
@@ -49,7 +52,7 @@ abstract mixin class $RunCopyWith<$Res>  {
   factory $RunCopyWith(Run value, $Res Function(Run) _then) = _$RunCopyWithImpl;
 @useResult
 $Res call({
- String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model
+ String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? preset, String? projectDelta
 });
 
 
@@ -66,7 +69,7 @@ class _$RunCopyWithImpl<$Res>
 
 /// Create a copy of Run
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? preset = freezed,Object? projectDelta = freezed,}) {
   return _then(_self.copyWith(
 runId: null == runId ? _self.runId : runId // ignore: cast_nullable_to_non_nullable
 as String,conversationId: null == conversationId ? _self.conversationId : conversationId // ignore: cast_nullable_to_non_nullable
@@ -80,6 +83,8 @@ as DateTime?,usage: freezed == usage ? _self.usage : usage // ignore: cast_nulla
 as Map<String, Object?>?,perf: freezed == perf ? _self.perf : perf // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as String?,preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
+as String?,projectDelta: freezed == projectDelta ? _self.projectDelta : projectDelta // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -165,10 +170,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Run() when $default != null:
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta);case _:
   return orElse();
 
 }
@@ -186,10 +191,10 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta)  $default,) {final _that = this;
 switch (_that) {
 case _Run():
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +211,10 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta)?  $default,) {final _that = this;
 switch (_that) {
 case _Run() when $default != null:
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta);case _:
   return null;
 
 }
@@ -221,7 +226,7 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 @JsonSerializable()
 
 class _Run implements Run {
-  const _Run({required this.runId, required this.conversationId, required this.status, required this.thinking, required this.origin, required this.queuedAt, this.startedAt, this.endedAt, final  Map<String, Object?>? usage, final  Map<String, Object?>? perf, this.error, this.model}): _usage = usage,_perf = perf;
+  const _Run({required this.runId, required this.conversationId, required this.status, required this.thinking, required this.origin, required this.queuedAt, this.startedAt, this.endedAt, final  Map<String, Object?>? usage, final  Map<String, Object?>? perf, this.error, this.model, this.preset, this.projectDelta}): _usage = usage,_perf = perf;
   factory _Run.fromJson(Map<String, dynamic> json) => _$RunFromJson(json);
 
 @override final  String runId;
@@ -253,6 +258,11 @@ class _Run implements Run {
 @override final  String? error;
 /// The local model that ran it ("Qwen3.8-27B · IQ4_XS"); null on old runs.
 @override final  String? model;
+/// That model's preset (API 36) – what a chat's model is told by.
+@override final  String? preset;
+/// What changed in the chat's project since its last run, as the run
+/// was told (API 36); null without a change.
+@override final  String? projectDelta;
 
 /// Create a copy of Run
 /// with the given fields replaced by the non-null parameter values.
@@ -267,16 +277,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Run&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other._usage, _usage)&&const DeepCollectionEquality().equals(other._perf, _perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Run&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other._usage, _usage)&&const DeepCollectionEquality().equals(other._perf, _perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.preset, preset) || other.preset == preset)&&(identical(other.projectDelta, projectDelta) || other.projectDelta == projectDelta));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(_usage),const DeepCollectionEquality().hash(_perf),error,model);
+int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(_usage),const DeepCollectionEquality().hash(_perf),error,model,preset,projectDelta);
 
 @override
 String toString() {
-  return 'Run(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model)';
+  return 'Run(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, preset: $preset, projectDelta: $projectDelta)';
 }
 
 
@@ -287,7 +297,7 @@ abstract mixin class _$RunCopyWith<$Res> implements $RunCopyWith<$Res> {
   factory _$RunCopyWith(_Run value, $Res Function(_Run) _then) = __$RunCopyWithImpl;
 @override @useResult
 $Res call({
- String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model
+ String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? preset, String? projectDelta
 });
 
 
@@ -304,7 +314,7 @@ class __$RunCopyWithImpl<$Res>
 
 /// Create a copy of Run
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? preset = freezed,Object? projectDelta = freezed,}) {
   return _then(_Run(
 runId: null == runId ? _self.runId : runId // ignore: cast_nullable_to_non_nullable
 as String,conversationId: null == conversationId ? _self.conversationId : conversationId // ignore: cast_nullable_to_non_nullable
@@ -318,6 +328,8 @@ as DateTime?,usage: freezed == usage ? _self._usage : usage // ignore: cast_null
 as Map<String, Object?>?,perf: freezed == perf ? _self._perf : perf // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as String?,preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
+as String?,projectDelta: freezed == projectDelta ? _self.projectDelta : projectDelta // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -329,7 +341,7 @@ as String?,
 /// @nodoc
 mixin _$OpenRun {
 
- String get runId; String get conversationId; String get status; bool get thinking; String get origin; DateTime get queuedAt; DateTime? get startedAt; DateTime? get endedAt; Map<String, Object?>? get usage; Map<String, Object?>? get perf; String? get error; String? get model; int get position;
+ String get runId; String get conversationId; String get status; bool get thinking; String get origin; DateTime get queuedAt; DateTime? get startedAt; DateTime? get endedAt; Map<String, Object?>? get usage; Map<String, Object?>? get perf; String? get error; String? get model; String? get preset; String? get projectDelta; int get position;
 /// Create a copy of OpenRun
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -342,16 +354,16 @@ $OpenRunCopyWith<OpenRun> get copyWith => _$OpenRunCopyWithImpl<OpenRun>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpenRun&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other.usage, usage)&&const DeepCollectionEquality().equals(other.perf, perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.position, position) || other.position == position));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpenRun&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other.usage, usage)&&const DeepCollectionEquality().equals(other.perf, perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.preset, preset) || other.preset == preset)&&(identical(other.projectDelta, projectDelta) || other.projectDelta == projectDelta)&&(identical(other.position, position) || other.position == position));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(usage),const DeepCollectionEquality().hash(perf),error,model,position);
+int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(usage),const DeepCollectionEquality().hash(perf),error,model,preset,projectDelta,position);
 
 @override
 String toString() {
-  return 'OpenRun(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, position: $position)';
+  return 'OpenRun(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, preset: $preset, projectDelta: $projectDelta, position: $position)';
 }
 
 
@@ -362,7 +374,7 @@ abstract mixin class $OpenRunCopyWith<$Res>  {
   factory $OpenRunCopyWith(OpenRun value, $Res Function(OpenRun) _then) = _$OpenRunCopyWithImpl;
 @useResult
 $Res call({
- String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, int position
+ String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? preset, String? projectDelta, int position
 });
 
 
@@ -379,7 +391,7 @@ class _$OpenRunCopyWithImpl<$Res>
 
 /// Create a copy of OpenRun
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? position = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? preset = freezed,Object? projectDelta = freezed,Object? position = null,}) {
   return _then(_self.copyWith(
 runId: null == runId ? _self.runId : runId // ignore: cast_nullable_to_non_nullable
 as String,conversationId: null == conversationId ? _self.conversationId : conversationId // ignore: cast_nullable_to_non_nullable
@@ -393,6 +405,8 @@ as DateTime?,usage: freezed == usage ? _self.usage : usage // ignore: cast_nulla
 as Map<String, Object?>?,perf: freezed == perf ? _self.perf : perf // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as String?,preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
+as String?,projectDelta: freezed == projectDelta ? _self.projectDelta : projectDelta // ignore: cast_nullable_to_non_nullable
 as String?,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -479,10 +493,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  int position)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta,  int position)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OpenRun() when $default != null:
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.position);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta,_that.position);case _:
   return orElse();
 
 }
@@ -500,10 +514,10 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  int position)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta,  int position)  $default,) {final _that = this;
 switch (_that) {
 case _OpenRun():
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.position);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta,_that.position);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -520,10 +534,10 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  int position)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta,  int position)?  $default,) {final _that = this;
 switch (_that) {
 case _OpenRun() when $default != null:
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.position);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta,_that.position);case _:
   return null;
 
 }
@@ -535,7 +549,7 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 @JsonSerializable()
 
 class _OpenRun implements OpenRun {
-  const _OpenRun({required this.runId, required this.conversationId, required this.status, required this.thinking, required this.origin, required this.queuedAt, this.startedAt, this.endedAt, final  Map<String, Object?>? usage, final  Map<String, Object?>? perf, this.error, this.model, required this.position}): _usage = usage,_perf = perf;
+  const _OpenRun({required this.runId, required this.conversationId, required this.status, required this.thinking, required this.origin, required this.queuedAt, this.startedAt, this.endedAt, final  Map<String, Object?>? usage, final  Map<String, Object?>? perf, this.error, this.model, this.preset, this.projectDelta, required this.position}): _usage = usage,_perf = perf;
   factory _OpenRun.fromJson(Map<String, dynamic> json) => _$OpenRunFromJson(json);
 
 @override final  String runId;
@@ -566,6 +580,8 @@ class _OpenRun implements OpenRun {
 
 @override final  String? error;
 @override final  String? model;
+@override final  String? preset;
+@override final  String? projectDelta;
 @override final  int position;
 
 /// Create a copy of OpenRun
@@ -581,16 +597,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OpenRun&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other._usage, _usage)&&const DeepCollectionEquality().equals(other._perf, _perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.position, position) || other.position == position));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OpenRun&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other._usage, _usage)&&const DeepCollectionEquality().equals(other._perf, _perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.preset, preset) || other.preset == preset)&&(identical(other.projectDelta, projectDelta) || other.projectDelta == projectDelta)&&(identical(other.position, position) || other.position == position));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(_usage),const DeepCollectionEquality().hash(_perf),error,model,position);
+int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(_usage),const DeepCollectionEquality().hash(_perf),error,model,preset,projectDelta,position);
 
 @override
 String toString() {
-  return 'OpenRun(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, position: $position)';
+  return 'OpenRun(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, preset: $preset, projectDelta: $projectDelta, position: $position)';
 }
 
 
@@ -601,7 +617,7 @@ abstract mixin class _$OpenRunCopyWith<$Res> implements $OpenRunCopyWith<$Res> {
   factory _$OpenRunCopyWith(_OpenRun value, $Res Function(_OpenRun) _then) = __$OpenRunCopyWithImpl;
 @override @useResult
 $Res call({
- String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, int position
+ String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? preset, String? projectDelta, int position
 });
 
 
@@ -618,7 +634,7 @@ class __$OpenRunCopyWithImpl<$Res>
 
 /// Create a copy of OpenRun
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? position = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? preset = freezed,Object? projectDelta = freezed,Object? position = null,}) {
   return _then(_OpenRun(
 runId: null == runId ? _self.runId : runId // ignore: cast_nullable_to_non_nullable
 as String,conversationId: null == conversationId ? _self.conversationId : conversationId // ignore: cast_nullable_to_non_nullable
@@ -632,6 +648,8 @@ as DateTime?,usage: freezed == usage ? _self._usage : usage // ignore: cast_null
 as Map<String, Object?>?,perf: freezed == perf ? _self._perf : perf // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as String?,preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
+as String?,projectDelta: freezed == projectDelta ? _self.projectDelta : projectDelta // ignore: cast_nullable_to_non_nullable
 as String?,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
 as int,
   ));
@@ -644,7 +662,7 @@ as int,
 /// @nodoc
 mixin _$ScheduleRunEntry {
 
- String get runId; String get conversationId; String get status; bool get thinking; String get origin; DateTime get queuedAt; DateTime? get startedAt; DateTime? get endedAt; Map<String, Object?>? get usage; Map<String, Object?>? get perf; String? get error; String? get model; String? get conversationTitle;
+ String get runId; String get conversationId; String get status; bool get thinking; String get origin; DateTime get queuedAt; DateTime? get startedAt; DateTime? get endedAt; Map<String, Object?>? get usage; Map<String, Object?>? get perf; String? get error; String? get model; String? get preset; String? get projectDelta; String? get conversationTitle;
 /// Create a copy of ScheduleRunEntry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -657,16 +675,16 @@ $ScheduleRunEntryCopyWith<ScheduleRunEntry> get copyWith => _$ScheduleRunEntryCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScheduleRunEntry&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other.usage, usage)&&const DeepCollectionEquality().equals(other.perf, perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.conversationTitle, conversationTitle) || other.conversationTitle == conversationTitle));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScheduleRunEntry&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other.usage, usage)&&const DeepCollectionEquality().equals(other.perf, perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.preset, preset) || other.preset == preset)&&(identical(other.projectDelta, projectDelta) || other.projectDelta == projectDelta)&&(identical(other.conversationTitle, conversationTitle) || other.conversationTitle == conversationTitle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(usage),const DeepCollectionEquality().hash(perf),error,model,conversationTitle);
+int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(usage),const DeepCollectionEquality().hash(perf),error,model,preset,projectDelta,conversationTitle);
 
 @override
 String toString() {
-  return 'ScheduleRunEntry(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, conversationTitle: $conversationTitle)';
+  return 'ScheduleRunEntry(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, preset: $preset, projectDelta: $projectDelta, conversationTitle: $conversationTitle)';
 }
 
 
@@ -677,7 +695,7 @@ abstract mixin class $ScheduleRunEntryCopyWith<$Res>  {
   factory $ScheduleRunEntryCopyWith(ScheduleRunEntry value, $Res Function(ScheduleRunEntry) _then) = _$ScheduleRunEntryCopyWithImpl;
 @useResult
 $Res call({
- String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? conversationTitle
+ String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? preset, String? projectDelta, String? conversationTitle
 });
 
 
@@ -694,7 +712,7 @@ class _$ScheduleRunEntryCopyWithImpl<$Res>
 
 /// Create a copy of ScheduleRunEntry
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? conversationTitle = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? preset = freezed,Object? projectDelta = freezed,Object? conversationTitle = freezed,}) {
   return _then(_self.copyWith(
 runId: null == runId ? _self.runId : runId // ignore: cast_nullable_to_non_nullable
 as String,conversationId: null == conversationId ? _self.conversationId : conversationId // ignore: cast_nullable_to_non_nullable
@@ -708,6 +726,8 @@ as DateTime?,usage: freezed == usage ? _self.usage : usage // ignore: cast_nulla
 as Map<String, Object?>?,perf: freezed == perf ? _self.perf : perf // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as String?,preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
+as String?,projectDelta: freezed == projectDelta ? _self.projectDelta : projectDelta // ignore: cast_nullable_to_non_nullable
 as String?,conversationTitle: freezed == conversationTitle ? _self.conversationTitle : conversationTitle // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
@@ -794,10 +814,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? conversationTitle)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta,  String? conversationTitle)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ScheduleRunEntry() when $default != null:
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.conversationTitle);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta,_that.conversationTitle);case _:
   return orElse();
 
 }
@@ -815,10 +835,10 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? conversationTitle)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta,  String? conversationTitle)  $default,) {final _that = this;
 switch (_that) {
 case _ScheduleRunEntry():
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.conversationTitle);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta,_that.conversationTitle);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -835,10 +855,10 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? conversationTitle)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String runId,  String conversationId,  String status,  bool thinking,  String origin,  DateTime queuedAt,  DateTime? startedAt,  DateTime? endedAt,  Map<String, Object?>? usage,  Map<String, Object?>? perf,  String? error,  String? model,  String? preset,  String? projectDelta,  String? conversationTitle)?  $default,) {final _that = this;
 switch (_that) {
 case _ScheduleRunEntry() when $default != null:
-return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.conversationTitle);case _:
+return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_that.origin,_that.queuedAt,_that.startedAt,_that.endedAt,_that.usage,_that.perf,_that.error,_that.model,_that.preset,_that.projectDelta,_that.conversationTitle);case _:
   return null;
 
 }
@@ -850,7 +870,7 @@ return $default(_that.runId,_that.conversationId,_that.status,_that.thinking,_th
 @JsonSerializable()
 
 class _ScheduleRunEntry implements ScheduleRunEntry {
-  const _ScheduleRunEntry({required this.runId, required this.conversationId, required this.status, required this.thinking, required this.origin, required this.queuedAt, this.startedAt, this.endedAt, final  Map<String, Object?>? usage, final  Map<String, Object?>? perf, this.error, this.model, this.conversationTitle}): _usage = usage,_perf = perf;
+  const _ScheduleRunEntry({required this.runId, required this.conversationId, required this.status, required this.thinking, required this.origin, required this.queuedAt, this.startedAt, this.endedAt, final  Map<String, Object?>? usage, final  Map<String, Object?>? perf, this.error, this.model, this.preset, this.projectDelta, this.conversationTitle}): _usage = usage,_perf = perf;
   factory _ScheduleRunEntry.fromJson(Map<String, dynamic> json) => _$ScheduleRunEntryFromJson(json);
 
 @override final  String runId;
@@ -881,6 +901,8 @@ class _ScheduleRunEntry implements ScheduleRunEntry {
 
 @override final  String? error;
 @override final  String? model;
+@override final  String? preset;
+@override final  String? projectDelta;
 @override final  String? conversationTitle;
 
 /// Create a copy of ScheduleRunEntry
@@ -896,16 +918,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ScheduleRunEntry&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other._usage, _usage)&&const DeepCollectionEquality().equals(other._perf, _perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.conversationTitle, conversationTitle) || other.conversationTitle == conversationTitle));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ScheduleRunEntry&&(identical(other.runId, runId) || other.runId == runId)&&(identical(other.conversationId, conversationId) || other.conversationId == conversationId)&&(identical(other.status, status) || other.status == status)&&(identical(other.thinking, thinking) || other.thinking == thinking)&&(identical(other.origin, origin) || other.origin == origin)&&(identical(other.queuedAt, queuedAt) || other.queuedAt == queuedAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&const DeepCollectionEquality().equals(other._usage, _usage)&&const DeepCollectionEquality().equals(other._perf, _perf)&&(identical(other.error, error) || other.error == error)&&(identical(other.model, model) || other.model == model)&&(identical(other.preset, preset) || other.preset == preset)&&(identical(other.projectDelta, projectDelta) || other.projectDelta == projectDelta)&&(identical(other.conversationTitle, conversationTitle) || other.conversationTitle == conversationTitle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(_usage),const DeepCollectionEquality().hash(_perf),error,model,conversationTitle);
+int get hashCode => Object.hash(runtimeType,runId,conversationId,status,thinking,origin,queuedAt,startedAt,endedAt,const DeepCollectionEquality().hash(_usage),const DeepCollectionEquality().hash(_perf),error,model,preset,projectDelta,conversationTitle);
 
 @override
 String toString() {
-  return 'ScheduleRunEntry(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, conversationTitle: $conversationTitle)';
+  return 'ScheduleRunEntry(runId: $runId, conversationId: $conversationId, status: $status, thinking: $thinking, origin: $origin, queuedAt: $queuedAt, startedAt: $startedAt, endedAt: $endedAt, usage: $usage, perf: $perf, error: $error, model: $model, preset: $preset, projectDelta: $projectDelta, conversationTitle: $conversationTitle)';
 }
 
 
@@ -916,7 +938,7 @@ abstract mixin class _$ScheduleRunEntryCopyWith<$Res> implements $ScheduleRunEnt
   factory _$ScheduleRunEntryCopyWith(_ScheduleRunEntry value, $Res Function(_ScheduleRunEntry) _then) = __$ScheduleRunEntryCopyWithImpl;
 @override @useResult
 $Res call({
- String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? conversationTitle
+ String runId, String conversationId, String status, bool thinking, String origin, DateTime queuedAt, DateTime? startedAt, DateTime? endedAt, Map<String, Object?>? usage, Map<String, Object?>? perf, String? error, String? model, String? preset, String? projectDelta, String? conversationTitle
 });
 
 
@@ -933,7 +955,7 @@ class __$ScheduleRunEntryCopyWithImpl<$Res>
 
 /// Create a copy of ScheduleRunEntry
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? conversationTitle = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? runId = null,Object? conversationId = null,Object? status = null,Object? thinking = null,Object? origin = null,Object? queuedAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? usage = freezed,Object? perf = freezed,Object? error = freezed,Object? model = freezed,Object? preset = freezed,Object? projectDelta = freezed,Object? conversationTitle = freezed,}) {
   return _then(_ScheduleRunEntry(
 runId: null == runId ? _self.runId : runId // ignore: cast_nullable_to_non_nullable
 as String,conversationId: null == conversationId ? _self.conversationId : conversationId // ignore: cast_nullable_to_non_nullable
@@ -947,6 +969,8 @@ as DateTime?,usage: freezed == usage ? _self._usage : usage // ignore: cast_null
 as Map<String, Object?>?,perf: freezed == perf ? _self._perf : perf // ignore: cast_nullable_to_non_nullable
 as Map<String, Object?>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,model: freezed == model ? _self.model : model // ignore: cast_nullable_to_non_nullable
+as String?,preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
+as String?,projectDelta: freezed == projectDelta ? _self.projectDelta : projectDelta // ignore: cast_nullable_to_non_nullable
 as String?,conversationTitle: freezed == conversationTitle ? _self.conversationTitle : conversationTitle // ignore: cast_nullable_to_non_nullable
 as String?,
   ));

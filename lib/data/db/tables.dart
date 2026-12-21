@@ -30,6 +30,12 @@ class Conversations extends Table {
   IntColumn get tokensCacheRead => integer().withDefault(const Constant(0))();
   IntColumn get tokensTotal => integer().withDefault(const Constant(0))();
 
+  /// The project the chat is in (schema 7, PR2a); null: in none.
+  TextColumn get projectId => text().nullable()();
+
+  /// The handoff the chat was started from (schema 7).
+  TextColumn get handoffId => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -152,6 +158,11 @@ class Outbox extends Table {
   /// The phone screen sent with it (schema 6, V2b).
   TextColumn get context =>
       text().map(const MessageContextConverter()).nullable()();
+
+  /// A new chat's project and the handoff it starts from (schema 7, PR2a):
+  /// they go with the message that makes the chat.
+  TextColumn get projectId => text().nullable()();
+  TextColumn get handoffId => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {clientMsgId};

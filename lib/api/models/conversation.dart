@@ -18,6 +18,12 @@ abstract class Conversation with _$Conversation {
     required bool thinking,
     required String origin,
     String? lastRunId,
+
+    /// The project the chat is in (API 36); null: in none.
+    String? projectId,
+
+    /// The handoff the chat was started from (API 38).
+    String? handoffId,
     required ContextFill context,
     required TokenTotals totals,
   }) = _Conversation;

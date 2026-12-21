@@ -903,6 +903,329 @@ class DelveApi {
   Future<NotesFolders> noteFolders() async =>
       _parse(await _json(ApiRoutes.noteFolders), NotesFolders.fromJson);
 
+  // --- projects (PR1, API 36) ---------------------------------------------
+
+  /// The projects in their order, each with its counts; [archived]: only
+  /// the archived ones.
+  Future<ProjectList> projects({bool archived = false}) async => _parse(
+    await _json(ApiRoutes.projects, query: {if (archived) 'archived': 'true'}),
+    ProjectList.fromJson,
+  );
+
+  /// A project with its memory, its files, its newest chats and its
+  /// context's size. 404 `not_found`.
+  Future<ProjectDetail> project(String id) async => _parse(
+    await _json(ApiRoutes.project, params: {'project_id': id}),
+    ProjectDetail.fromJson,
+  );
+
+  /// A new project ([ProjectIn.name] is needed); with the client's own
+  /// [ProjectIn.id] a second try gives the same project.
+  Future<Project> createProject(ProjectIn project) async => _parse(
+    await _json(ApiRoutes.createProject, body: project.body()),
+    Project.fromJson,
+  );
+
+  /// A change of a project: what is set in [changes], and its
+  /// [ProjectIn.clear] as nulls; `archived` hides or restores it.
+  Future<Project> patchProject(String id, ProjectIn changes) async => _parse(
+    await _json(
+      ApiRoutes.patchProject,
+      params: {'project_id': id},
+      body: changes.body(),
+    ),
+    Project.fromJson,
+  );
+
+  /// The project's end: its memory and files go, its chats stay without a
+  /// project.
+  Future<ProjectDeleted> deleteProject(String id) async => _parse(
+    await _json(ApiRoutes.deleteProject, params: {'project_id': id}),
+    ProjectDeleted.fromJson,
+  );
+
+  /// What a new agent chat of the project starts with, and its size.
+  Future<ProjectBlock> projectBlock(String id) async => _parse(
+    await _json(ApiRoutes.projectBlock, params: {'project_id': id}),
+    ProjectBlock.fromJson,
+  );
+
+  /// What a cloud chat of the project may send: only the Cloud-marked
+  /// parts. 403 `project_local_only`.
+  Future<ProjectContext> projectContext(String id) async => _parse(
+    await _json(ApiRoutes.projectContext, params: {'project_id': id}),
+    ProjectContext.fromJson,
+  );
+
+  /// The project's memory, files and chats that have every word of [query].
+  Future<ProjectSearch> searchProject(String id, String query) async => _parse(
+    await _json(
+      ApiRoutes.projectSearch,
+      params: {'project_id': id},
+      query: {'q': query},
+    ),
+    ProjectSearch.fromJson,
+  );
+
+  /// The project's memory by number; [states]: only these.
+  Future<List<ProjectMemory>> projectMemory(
+    String id, {
+    Set<MemoryState> states = const {},
+  }) async {
+    final json = await _json(
+      ApiRoutes.projectMemory,
+      params: {'project_id': id},
+      query: {
+        if (states.isNotEmpty) 'state': states.map((s) => s.wire).join(','),
+      },
+    );
+    return _parse(
+      json,
+      (j) => [
+        for (final m in (j['data'] as List<Object?>?) ?? const <Object?>[])
+          ProjectMemory.fromJson(m! as Map<String, Object?>),
+      ],
+    );
+  }
+
+  /// A new entry – the user's own, or a proposal. 409 `too_many_proposals`.
+  Future<ProjectMemory> createProjectMemory(
+    String id,
+    ProjectMemoryIn entry,
+  ) async => _parse(
+    await _json(
+      ApiRoutes.createProjectMemory,
+      params: {'project_id': id},
+      body: entry.toJson(),
+    ),
+    ProjectMemory.fromJson,
+  );
+
+  /// A change of an entry; its state moves along the allowed ways (409
+  /// `invalid_transition` otherwise).
+  Future<ProjectMemory> patchProjectMemory(
+    String id,
+    String memoryId,
+    ProjectMemoryPatch changes,
+  ) async => _parse(
+    await _json(
+      ApiRoutes.patchProjectMemory,
+      params: {'project_id': id, 'memory_id': memoryId},
+      body: changes.body(),
+    ),
+    ProjectMemory.fromJson,
+  );
+
+  Future<void> deleteProjectMemory(String id, String memoryId) async {
+    await _json(
+      ApiRoutes.deleteProjectMemory,
+      params: {'project_id': id, 'memory_id': memoryId},
+    );
+  }
+
+  /// The project's files.
+  Future<List<ProjectFile>> projectFiles(String id) async {
+    final json = await _json(
+      ApiRoutes.projectFiles,
+      params: {'project_id': id},
+    );
+    return _parse(
+      json,
+      (j) => [
+        for (final f in (j['data'] as List<Object?>?) ?? const <Object?>[])
+          ProjectFile.fromJson(f! as Map<String, Object?>),
+      ],
+    );
+  }
+
+  /// An upload: [bytes] as the raw body. 413 `too_large` (20 MB) /
+  /// `project_full` (1 GB), 503 `projects_no_store`.
+  Future<ProjectFile> uploadProjectFile(
+    String id, {
+    required String filename,
+    required String mime,
+    required Uint8List bytes,
+    bool cloud = false,
+    bool always = false,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.uploadProjectFile,
+      params: {'project_id': id},
+      query: {
+        'filename': filename,
+        if (cloud) 'cloud': 'true',
+        if (always) 'always': 'true',
+      },
+      body: bytes,
+      contentType: mime,
+      sendTimeout: const Duration(seconds: 120),
+      receiveTimeout: const Duration(seconds: 60),
+    ),
+    ProjectFile.fromJson,
+  );
+
+  /// A link to a path on the computer; not available until its copy comes
+  /// ([putProjectFileContent]). 400 `invalid_path`.
+  Future<ProjectFile> linkProjectFile(String id, ProjectLinkIn link) async =>
+      _parse(
+        await _json(
+          ApiRoutes.linkProjectFile,
+          params: {'project_id': id},
+          body: link.toJson(),
+        ),
+        ProjectFile.fromJson,
+      );
+
+  /// A link's fresh copy: [bytes] as the raw body.
+  Future<ProjectFile> putProjectFileContent(
+    String id,
+    String fileId, {
+    required String mime,
+    required Uint8List bytes,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.putProjectFileContent,
+      params: {'project_id': id, 'file_id': fileId},
+      body: bytes,
+      contentType: mime,
+      sendTimeout: const Duration(seconds: 120),
+      receiveTimeout: const Duration(seconds: 60),
+    ),
+    ProjectFile.fromJson,
+  );
+
+  /// A stretch of a file's extracted text. 409 `no_text`.
+  Future<ProjectFileText> projectFileText(
+    String id,
+    String fileId, {
+    int? offset,
+    int? limit,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.projectFileText,
+      params: {'project_id': id, 'file_id': fileId},
+      query: {'offset': offset, 'limit': limit},
+    ),
+    ProjectFileText.fromJson,
+  );
+
+  /// A change of a file. `always`: 409 `too_large_for_always` over 8000
+  /// characters, `no_text`.
+  Future<ProjectFile> patchProjectFile(
+    String id,
+    String fileId,
+    ProjectFilePatch changes,
+  ) async => _parse(
+    await _json(
+      ApiRoutes.patchProjectFile,
+      params: {'project_id': id, 'file_id': fileId},
+      body: changes.body(),
+    ),
+    ProjectFile.fromJson,
+  );
+
+  Future<void> deleteProjectFile(String id, String fileId) async {
+    await _json(
+      ApiRoutes.deleteProjectFile,
+      params: {'project_id': id, 'file_id': fileId},
+    );
+  }
+
+  /// Puts a chat into a project, or – [projectId] null – out of any.
+  Future<Conversation> moveConversation(
+    String id, {
+    required String? projectId,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.patchConversation,
+      params: {'conversation_id': id},
+      body: {'project_id': projectId},
+    ),
+    Conversation.fromJson,
+  );
+
+  // --- handoffs (AT1, API 37 – 39) ----------------------------------------
+
+  /// Asks for a handoff of the chat as it is now: it is written between the
+  /// chat's messages. 409 `handoff_running` / `empty_chat` / `no_previous`.
+  Future<Handoff> requestHandoff(
+    String conversationId, [
+    HandoffIn request = const HandoffIn(),
+  ]) async => _parse(
+    await _json(
+      ApiRoutes.requestHandoff,
+      params: {'conversation_id': conversationId},
+      body: request.body(),
+    ),
+    Handoff.fromJson,
+  );
+
+  /// What a handoff of the chat would be now: its mode, the recommended
+  /// writers, about how long. 409 `empty_chat`.
+  Future<HandoffPlan> handoffPlan(
+    String conversationId, {
+    HandoffDepth? depth,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.handoffPlan,
+      params: {'conversation_id': conversationId},
+      query: {'depth': depth?.wire},
+    ),
+    HandoffPlan.fromJson,
+  );
+
+  /// A chat's or a project's handoffs, newest first.
+  Future<HandoffList> handoffs({
+    String? conversationId,
+    String? projectId,
+    int? limit,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.handoffs,
+      query: {
+        'conversation_id': conversationId,
+        'project_id': projectId,
+        'limit': limit,
+      },
+    ),
+    HandoffList.fromJson,
+  );
+
+  /// A handoff with its text, the check's findings and the machine facts.
+  Future<HandoffDetail> handoff(String id) async => _parse(
+    await _json(ApiRoutes.handoff, params: {'handoff_id': id}),
+    HandoffDetail.fromJson,
+  );
+
+  /// Stops a handoff that is queued or being written.
+  Future<Handoff> cancelHandoff(String id) async => _parse(
+    await _json(ApiRoutes.cancelHandoff, params: {'handoff_id': id}),
+    Handoff.fromJson,
+  );
+
+  /// The prompts for writing a handoff on the phone (a General chat's).
+  Future<HandoffTemplate> handoffTemplate({
+    HandoffDepth depth = HandoffDepth.detailed,
+    HandoffMode mode = HandoffMode.fresh,
+    String? language,
+    bool project = false,
+    int? decisionFrom,
+    int? openFrom,
+  }) async => _parse(
+    await _json(
+      ApiRoutes.handoffTemplate,
+      query: {
+        'depth': depth.wire,
+        'mode': mode.wire,
+        'language': language,
+        if (project) 'project': 'true',
+        'decision_from': decisionFrom,
+        'open_from': openFrom,
+      },
+    ),
+    HandoffTemplate.fromJson,
+  );
+
   /// The device that wakes the computer (W1, API 33), for the app to keep;
   /// 404 `not_configured` when the server has none.
   Future<WakeTarget> wake() async =>

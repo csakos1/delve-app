@@ -135,6 +135,8 @@ sealed class ServerEvent extends IncomingFrame {
     'alerts.updated',
     'actions.updated',
     'notes.updated',
+    'projects.updated',
+    'handoffs.updated',
     'error',
   };
 
@@ -271,6 +273,21 @@ sealed class ServerEvent extends IncomingFrame {
       seq,
       cursor: _int(d, 'seq'),
       by: _str(d, 'by'),
+    ),
+    'projects.updated' => ProjectsUpdated(
+      seq,
+      projectId: _strOrNull(d, 'project_id'),
+      what: _str(d, 'what'),
+      by: _str(d, 'by'),
+    ),
+    'handoffs.updated' => HandoffsUpdated(
+      seq,
+      id: _str(d, 'id'),
+      conversationId: _str(d, 'conversation_id'),
+      projectId: _strOrNull(d, 'project_id'),
+      status: _str(d, 'status'),
+      step: _int(d, 'step'),
+      steps: _int(d, 'steps'),
     ),
     'error' => ServerError(
       seq,
@@ -604,6 +621,42 @@ final class NotesUpdated extends ServerEvent {
   const NotesUpdated(super.seq, {required this.cursor, required this.by});
   final int cursor;
   final String by;
+}
+
+/// A project changed (PR1, API 36), on any device, by the agent or by a
+/// handoff ([by]): [what] is `project`, `memory` or `files`; [projectId] is
+/// null when it is not about one project (the order). The rows themselves
+/// are read again (`GET /projects…`).
+final class ProjectsUpdated extends ServerEvent {
+  const ProjectsUpdated(
+    super.seq, {
+    required this.projectId,
+    required this.what,
+    required this.by,
+  });
+  final String? projectId;
+  final String what;
+  final String by;
+}
+
+/// A handoff moved on (AT1, API 37): queued, a step further, done, failed
+/// or cancelled. The handoff itself is read again (`GET /handoffs/{id}`).
+final class HandoffsUpdated extends ServerEvent {
+  const HandoffsUpdated(
+    super.seq, {
+    required this.id,
+    required this.conversationId,
+    required this.projectId,
+    required this.status,
+    required this.step,
+    required this.steps,
+  });
+  final String id;
+  final String conversationId;
+  final String? projectId;
+  final String status;
+  final int step;
+  final int steps;
 }
 
 final class UnknownEvent extends ServerEvent {

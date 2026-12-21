@@ -23,6 +23,8 @@ _Run _$RunFromJson(Map<String, dynamic> json) => _Run(
   perf: json['perf'] as Map<String, dynamic>?,
   error: json['error'] as String?,
   model: json['model'] as String?,
+  preset: json['preset'] as String?,
+  projectDelta: json['project_delta'] as String?,
 );
 
 Map<String, dynamic> _$RunToJson(_Run instance) => <String, dynamic>{
@@ -38,6 +40,8 @@ Map<String, dynamic> _$RunToJson(_Run instance) => <String, dynamic>{
   'perf': instance.perf,
   'error': instance.error,
   'model': instance.model,
+  'preset': instance.preset,
+  'project_delta': instance.projectDelta,
 };
 
 _OpenRun _$OpenRunFromJson(Map<String, dynamic> json) => _OpenRun(
@@ -57,6 +61,8 @@ _OpenRun _$OpenRunFromJson(Map<String, dynamic> json) => _OpenRun(
   perf: json['perf'] as Map<String, dynamic>?,
   error: json['error'] as String?,
   model: json['model'] as String?,
+  preset: json['preset'] as String?,
+  projectDelta: json['project_delta'] as String?,
   position: (json['position'] as num).toInt(),
 );
 
@@ -73,6 +79,8 @@ Map<String, dynamic> _$OpenRunToJson(_OpenRun instance) => <String, dynamic>{
   'perf': instance.perf,
   'error': instance.error,
   'model': instance.model,
+  'preset': instance.preset,
+  'project_delta': instance.projectDelta,
   'position': instance.position,
 };
 
@@ -94,6 +102,8 @@ _ScheduleRunEntry _$ScheduleRunEntryFromJson(Map<String, dynamic> json) =>
       perf: json['perf'] as Map<String, dynamic>?,
       error: json['error'] as String?,
       model: json['model'] as String?,
+      preset: json['preset'] as String?,
+      projectDelta: json['project_delta'] as String?,
       conversationTitle: json['conversation_title'] as String?,
     );
 
@@ -111,5 +121,7 @@ Map<String, dynamic> _$ScheduleRunEntryToJson(_ScheduleRunEntry instance) =>
       'perf': instance.perf,
       'error': instance.error,
       'model': instance.model,
+      'preset': instance.preset,
+      'project_delta': instance.projectDelta,
       'conversation_title': instance.conversationTitle,
     };

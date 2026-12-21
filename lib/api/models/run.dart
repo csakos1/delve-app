@@ -22,6 +22,13 @@ abstract class Run with _$Run {
 
     /// The local model that ran it ("Qwen3.8-27B · IQ4_XS"); null on old runs.
     String? model,
+
+    /// That model's preset (API 36) – what a chat's model is told by.
+    String? preset,
+
+    /// What changed in the chat's project since its last run, as the run
+    /// was told (API 36); null without a change.
+    String? projectDelta,
   }) = _Run;
 
   factory Run.fromJson(Map<String, Object?> json) => _$RunFromJson(json);
@@ -44,6 +51,8 @@ abstract class OpenRun with _$OpenRun {
     Map<String, Object?>? perf,
     String? error,
     String? model,
+    String? preset,
+    String? projectDelta,
     required int position,
   }) = _OpenRun;
 
@@ -68,6 +77,8 @@ abstract class ScheduleRunEntry with _$ScheduleRunEntry {
     Map<String, Object?>? perf,
     String? error,
     String? model,
+    String? preset,
+    String? projectDelta,
     String? conversationTitle,
   }) = _ScheduleRunEntry;
 

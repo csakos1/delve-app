@@ -146,6 +146,38 @@ void main() {
           'note_folder_in': (j) => NoteFolderIn.fromJson(j).toJson(),
           'note_in': (j) => NoteIn.fromJson(j).toJson(),
           'note_new': (j) => NoteNew.fromJson(j).toJson(),
+          'projects': (j) => ProjectList.fromJson(j).toJson(),
+          'project': (j) => Project.fromJson(j).toJson(),
+          'project_detail': (j) => ProjectDetail.fromJson(j).toJson(),
+          'project_block': (j) => ProjectBlock.fromJson(j).toJson(),
+          'project_block_size': (j) => ProjectBlockSize.fromJson(j).toJson(),
+          'project_context': (j) => ProjectContext.fromJson(j).toJson(),
+          'project_context_memory': (j) =>
+              ProjectContextMemory.fromJson(j).toJson(),
+          'project_context_file': (j) =>
+              ProjectContextFile.fromJson(j).toJson(),
+          'project_search': (j) => ProjectSearch.fromJson(j).toJson(),
+          'project_search_file': (j) => ProjectSearchFile.fromJson(j).toJson(),
+          'project_search_chat': (j) => ProjectSearchChat.fromJson(j).toJson(),
+          'project_deleted': (j) => ProjectDeleted.fromJson(j).toJson(),
+          'project_memory': (j) => ProjectMemory.fromJson(j).toJson(),
+          'project_file': (j) => ProjectFile.fromJson(j).toJson(),
+          'project_file_text': (j) => ProjectFileText.fromJson(j).toJson(),
+          'project_in': (j) => ProjectIn.fromJson(j).toJson(),
+          'project_memory_in': (j) => ProjectMemoryIn.fromJson(j).toJson(),
+          'project_memory_patch': (j) =>
+              ProjectMemoryPatch.fromJson(j).toJson(),
+          'project_link_in': (j) => ProjectLinkIn.fromJson(j).toJson(),
+          'project_file_patch': (j) => ProjectFilePatch.fromJson(j).toJson(),
+          'handoffs': (j) => HandoffList.fromJson(j).toJson(),
+          'handoff': (j) => Handoff.fromJson(j).toJson(),
+          'handoff_detail': (j) => HandoffDetail.fromJson(j).toJson(),
+          'handoff_issue': (j) => HandoffIssue.fromJson(j).toJson(),
+          'handoff_time': (j) => HandoffTime.fromJson(j).toJson(),
+          'handoff_in': (j) => HandoffIn.fromJson(j).toJson(),
+          'handoff_plan': (j) => HandoffPlan.fromJson(j).toJson(),
+          'handoff_writer': (j) => HandoffWriter.fromJson(j).toJson(),
+          'handoff_template': (j) => HandoffTemplate.fromJson(j).toJson(),
         };
 
     test('every contract shape has a model', () {
@@ -162,6 +194,171 @@ void main() {
         expect(jsonTree(json, want), want);
       });
     }
+
+    test('projects keep their values', () {
+      final p = Project.fromJson(obj(sampleShapes['project']));
+      expect(
+        (p.name, p.defaultKind, p.localOnly),
+        ('Delve', ProjectChatKind.agent, false),
+      );
+      expect((p.chats, p.memory, p.proposals, p.files), (12, 14, 3, 8));
+      expect(p.bytes, 3565158);
+      expect(p.lastActiveAt!.isUtc, isTrue);
+      expect(p.activeAt, p.lastActiveAt);
+      expect((p.machinePath, p.archived, p.icon), ('~/delve-app', false, null));
+      final list = ProjectList.fromJson(obj(sampleShapes['projects']));
+      expect(list.projects.single, p);
+
+      final detail = ProjectDetail.fromJson(
+        obj(sampleShapes['project_detail']),
+      );
+      expect(detail.memory.map((m) => m.no), [7, 12, 14, 16]);
+      expect(detail.block.tokens, 6200);
+      final closing = ProjectMemory.fromJson(
+        obj(sampleShapes['project_memory_closing']),
+      );
+      expect(
+        (closing.state, closing.kind, closing.source, closing.closesNo),
+        (MemoryState.proposed, MemoryKind.open, 'handoff', 14),
+      );
+      final closed = ProjectMemory.fromJson(
+        obj(sampleShapes['project_memory_closed']),
+      );
+      expect(
+        (closed.state, closed.closedNote, closed.closedAt!.isUtc),
+        (MemoryState.closed, 'Nem kell szín.', true),
+      );
+      final file = ProjectFile.fromJson(obj(sampleShapes['project_file']));
+      expect(
+        (file.name, file.always, file.cloud, file.textChars, file.isLink),
+        ('README.md', true, true, 4180, false),
+      );
+      final link = ProjectFile.fromJson(obj(sampleShapes['project_file_link']));
+      expect(
+        (link.isLink, link.available, link.linkPath),
+        (true, false, '~/delve-app/pubspec.yaml'),
+      );
+      expect(detail.files.last.superseded, isTrue);
+      final ctx = ProjectContext.fromJson(obj(sampleShapes['project_context']));
+      expect((ctx.memory.single.no, ctx.files.single.kind), (12, 'text'));
+      expect(ctx.text, startsWith('## Project: Delve'));
+
+      // a change sends only what is set, and what is cleared as null
+      const change = ProjectIn(
+        name: 'Delve 2',
+        localOnly: true,
+        clear: {'machine_path'},
+      );
+      expect(change.body(), {
+        'name': 'Delve 2',
+        'local_only': true,
+        'machine_path': null,
+      });
+      expect(
+        const ProjectMemoryPatch(
+          state: MemoryState.closed,
+          closedNote: 'x',
+        ).body(),
+        {'state': 'closed', 'closed_note': 'x'},
+      );
+      expect(const ProjectFilePatch(always: false).body(), {'always': false});
+      // what the app does not know reads as the safe value
+      expect(MemoryState.of('later'), MemoryState.proposed);
+      expect(ProjectChatKind.of('later'), ProjectChatKind.agent);
+
+      final ev = ServerEvent.fromData(
+        'projects.updated',
+        1,
+        obj(sampleEvents['projects.updated']),
+      );
+      expect(
+        ((ev as ProjectsUpdated).projectId, ev.what, ev.by),
+        (p.id, 'memory', 'handoff'),
+      );
+    });
+
+    test('handoffs keep their values', () {
+      final h = Handoff.fromJson(obj(sampleShapes['handoff']));
+      expect(
+        (h.status, h.depth, h.mode, h.step, h.steps),
+        (HandoffStatus.done, HandoffDepth.thorough, HandoffMode.fresh, 3, 3),
+      );
+      expect(h.check!.count, 1);
+      expect(h.check!.kinds, {'path_unverified': 1});
+      expect((h.fixed!.kept, h.fixed!.before, h.fixed!.after), (true, 2, 1));
+      expect(
+        (h.proposals!.proposed, h.proposals!.accepted, h.proposals!.skipped),
+        (3, 0, 1),
+      );
+      expect((h.redacted, h.restored, h.totalS), (1, 0, 137.6));
+      expect(h.presets, ['qwen4-35b-a3b-q6-256k']);
+      expect(h.continuedIn, 'c_acdc36fe03ca446b95eb448bd965a828');
+      expect(h.status.open, isFalse);
+      final running = Handoff.fromJson(obj(sampleShapes['handoff_running']));
+      expect(
+        (running.status.open, running.mode, running.previousId),
+        (true, HandoffMode.consolidated, h.id),
+      );
+      expect(
+        (running.check, running.fixed, running.proposals, running.totalS),
+        (null, null, null, null),
+      );
+      expect(running.toJson()['mode'], 'consolidated');
+      expect(HandoffStatus.of('later'), HandoffStatus.failed);
+
+      final detail = HandoffDetail.fromJson(
+        obj(sampleShapes['handoff_detail']),
+      );
+      expect(detail.text, startsWith('## 1. Cél'));
+      expect(detail.issues.single.kind, 'path_unverified');
+      expect(detail.times.map((t) => t.step), ['map 1', 'write']);
+      final issue = HandoffIssue.fromJson(obj(sampleShapes['handoff_issue']));
+      expect((issue.value, issue.closest), ('a91d3b8', 'a91d3b7'));
+
+      final plan = HandoffPlan.fromJson(obj(sampleShapes['handoff_plan']));
+      expect(
+        (plan.mode, plan.tokens, plan.suggest, plan.running),
+        (HandoffMode.consolidated, 61240, 'flashnext-strata-128k', null),
+      );
+      expect(plan.writers.map((w) => w.recommended), [false, true]);
+      final w = plan.writers.last;
+      expect((w.parts, w.estS, w.measured, w.active), (2, 70, true, false));
+      final t = HandoffTemplate.fromJson(obj(sampleShapes['handoff_template']));
+      expect(
+        (t.version, t.sections.length, t.charsPerToken),
+        ('v2.3', 10, 2.4),
+      );
+      expect(t.user, contains('{facts}'));
+      // a request says only what the user chose
+      expect(const HandoffIn().body(), isEmpty);
+      expect(const HandoffIn(depth: HandoffDepth.brief, memory: false).body(), {
+        'depth': 'brief',
+        'memory': false,
+      });
+
+      final ev = ServerEvent.fromData(
+        'handoffs.updated',
+        1,
+        obj(sampleEvents['handoffs.updated']),
+      );
+      expect(
+        ((ev as HandoffsUpdated).id, ev.status, ev.step, ev.steps),
+        (running.id, 'running', 1, 2),
+      );
+    });
+
+    test('a chat carries its project and the handoff it started from', () {
+      final c = Conversation.fromJson(obj(sampleShapes['conversation']));
+      expect((c.projectId, c.handoffId), (null, null));
+      final moved = Conversation.fromJson({
+        ...obj(sampleShapes['conversation']),
+        'project_id': 'p',
+        'handoff_id': 'h',
+      });
+      expect((moved.projectId, moved.handoffId), ('p', 'h'));
+      final run = Run.fromJson(obj(sampleShapes['run']));
+      expect((run.preset, run.projectDelta), (null, null));
+    });
 
     test('news shapes keep their values', () {
       final story = NewsStory.fromJson(obj(sampleShapes['news_story']));
@@ -1003,6 +1200,8 @@ void main() {
           thinking: true,
           attachmentIds: ['a'],
           context: const MessageContext(text: 't').toJson(),
+          projectId: 'p',
+          handoffId: 'h',
         ),
         'conversation.set': ClientFrames.conversationSet(
           id: '3',

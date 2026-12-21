@@ -196,6 +196,17 @@ class SyncEngine {
   /// `notes.updated` events (J1): notes changed somewhere; download them.
   Stream<NotesUpdated> get notesUpdates => _notesController.stream;
 
+  final _projectsController = StreamController<ProjectsUpdated>.broadcast();
+
+  /// `projects.updated` events (PR1): a project, its memory or its files
+  /// changed; read them again.
+  Stream<ProjectsUpdated> get projectsUpdates => _projectsController.stream;
+
+  final _handoffsController = StreamController<HandoffsUpdated>.broadcast();
+
+  /// `handoffs.updated` events (AT1): a handoff moved on.
+  Stream<HandoffsUpdated> get handoffsUpdates => _handoffsController.stream;
+
   final _pushController = StreamController<Map<String, Object?>>.broadcast();
 
   /// `push` frames: a push's data on this socket (the desktop app, L3).
@@ -336,6 +347,8 @@ class SyncEngine {
     await _alertsController.close();
     await _actionsController.close();
     await _notesController.close();
+    await _projectsController.close();
+    await _handoffsController.close();
     await _pushController.close();
   }
 
@@ -704,6 +717,12 @@ class SyncEngine {
           }
           for (final notes in outcome.notes) {
             _notesController.add(notes);
+          }
+          for (final projects in outcome.projects) {
+            _projectsController.add(projects);
+          }
+          for (final handoffs in outcome.handoffs) {
+            _handoffsController.add(handoffs);
           }
         }
         for (final err in outcome.errors) {

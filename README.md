@@ -416,6 +416,16 @@ reached over Tailscale only.
   desktop the status bar has a segment while alerts nobody acknowledged fire (“2 alerts”
   in the colour of the worst; it opens the Machine screen; in a compact window it gives
   way to the approvals).
+- Projects and handoffs, the data (PR2a-1a, backend API 36 – 39 – `kProjectsRevision`,
+  `kHandoffsRevision`; the pages come with PR2a-1b and after): the wire shapes
+  (`lib/api/models/projects.dart`, `handoffs.dart`), every route of `/projects…` and
+  `/handoffs…` in `DelveApi`, the events `projects.updated` and `handoffs.updated`
+  (`SyncEngine.projectsUpdates`, `handoffsUpdates` – nothing of them is stored: the
+  server has the projects), a chat's `projectId` and `handoffId` (kept with the chat,
+  schema 7: `conversations.project_id`, `handoff_id`; the same two on `outbox`, for the
+  message that makes a chat in a project or from a handoff), and `chat.send`'s
+  `project_id` and `handoff_id`. A change sends only what is set (`ProjectIn.body()`,
+  with `clear` for what goes as null).
 - Notes, the data (J3, backend API 35 – `kNotesRevision`; the pages come with J4–J6):
   the notes live in a database of their own (`lib/notes/`, `delve_notes`), so the phone
   works with them without the computer, and unpairing leaves them alone. The default

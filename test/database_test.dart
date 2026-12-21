@@ -13,10 +13,19 @@ AppDatabase memoryDb() => AppDatabase(
   DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true),
 );
 
-/// What a database before schema 5 lacks.
+/// What schema 7 added (PR2a): a chat's project and the handoff it started
+/// from, on the chat and on the outbox row that makes it.
+Future<void> dropProject(AppDatabase db) async {
+  for (final table in ['conversations', 'outbox']) {
+    await db.customStatement('ALTER TABLE $table DROP COLUMN project_id');
+    await db.customStatement('ALTER TABLE $table DROP COLUMN handoff_id');
+  }
+}
+
 /// What schema 6 added (V2b): the phone screen of a message and of an
-/// outbox row.
+/// outbox row – and everything after it.
 Future<void> dropContext(AppDatabase db) async {
+  await dropProject(db);
   await db.customStatement('ALTER TABLE messages DROP COLUMN context');
   await db.customStatement('ALTER TABLE outbox DROP COLUMN context');
 }
@@ -279,6 +288,42 @@ void main() {
     );
     final updated = await v5.select(v5.messages).getSingle();
     expect(updated.attachments.single.filename, 'screen.jpg');
+  });
+
+  test('a version 6 database gets the project columns on upgrade', () async {
+    final dir = await Directory.systemTemp.createTemp('delve-db');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/delve.sqlite');
+    final v6 = AppDatabase(NativeDatabase(file));
+    await dropProject(v6);
+    await v6.customStatement(
+      "INSERT INTO conversations (id, created_at, updated_at) VALUES ('c_old', 0, 0)",
+    );
+    await v6.customStatement('PRAGMA user_version = 6');
+    await v6.close();
+
+    final v7 = AppDatabase(NativeDatabase(file));
+    addTearDown(v7.close);
+    final row = await v7.select(v7.conversations).getSingle();
+    expect((row.id, row.projectId, row.handoffId), ('c_old', null, null));
+    // the server's chat brings its project
+    await v7.putConversation(
+      Conversation.fromJson(
+        FakeServer.sample('conversation')
+          ..['id'] = 'c_old'
+          ..['project_id'] = '0193c0a0-1111-7a00-8000-000000000001'
+          ..['handoff_id'] = '0193c0a3-4444-7a00-8000-000000000001',
+      ),
+    );
+    final updated = await v7.select(v7.conversations).getSingle();
+    expect(
+      (updated.projectId, updated.handoffId),
+      (
+        '0193c0a0-1111-7a00-8000-000000000001',
+        '0193c0a3-4444-7a00-8000-000000000001',
+      ),
+    );
+    expect(await v7.select(v7.outbox).get(), isEmpty);
   });
 
   test('a version 5 database gets the context columns on upgrade', () async {

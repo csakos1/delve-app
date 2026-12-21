@@ -29,6 +29,8 @@ extension Store on AppDatabase {
           tokensOut: Value(c.totals.outputTokens),
           tokensCacheRead: Value(c.totals.cacheReadTokens),
           tokensTotal: Value(c.totals.totalTokens),
+          projectId: Value(c.projectId),
+          handoffId: Value(c.handoffId),
         ),
       );
 

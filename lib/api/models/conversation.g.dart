@@ -17,6 +17,8 @@ _Conversation _$ConversationFromJson(Map<String, dynamic> json) =>
       thinking: json['thinking'] as bool,
       origin: json['origin'] as String,
       lastRunId: json['last_run_id'] as String?,
+      projectId: json['project_id'] as String?,
+      handoffId: json['handoff_id'] as String?,
       context: ContextFill.fromJson(json['context'] as Map<String, dynamic>),
       totals: TokenTotals.fromJson(json['totals'] as Map<String, dynamic>),
     );
@@ -32,6 +34,8 @@ Map<String, dynamic> _$ConversationToJson(_Conversation instance) =>
       'thinking': instance.thinking,
       'origin': instance.origin,
       'last_run_id': instance.lastRunId,
+      'project_id': instance.projectId,
+      'handoff_id': instance.handoffId,
       'context': instance.context.toJson(),
       'totals': instance.totals.toJson(),
     };

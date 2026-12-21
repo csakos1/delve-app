@@ -410,7 +410,147 @@ note_copy = Note(id=uuid.UUID("0193b5a4-5e6f-7071-9c83-94a5b6c7d8e9"), folder_id
     done=False, pinned=False, position=0, rev=1, body_rev=1, seq=9, created_at=t0, updated_at=t0,
     updated_by="pixel", trashed_at=None, purged=False)
 
+# PR1 / AT1 (API 36 - 39): projects and handoffs
+from delve.db.models import Handoff, Project, ProjectFile, ProjectMemory
+from delve.handoffs import handoff_out
+from delve.handoffs import text as hx
+from delve.projects.core import file_out, memory_out, project_out
+from delve.projects.block import general_context
+pj = Project(id=uuid.UUID("0193c0a0-1111-7a00-8000-000000000001"), name="Delve",
+    description="Mobil + desktop app a lokális agenthez", icon=None, color=None,
+    instructions="Válaszolj tömören, a parancsokat bash blokkban add.", instructions_cloud=True,
+    default_kind="agent", default_preset="qwen4-35b-a3b-q6-256k", default_general_model=None,
+    local_only=False, auto_accept_handoffs=False, notes_folder_id=nf_shop.id, machine_path="~/delve-app",
+    position=0, memory_no=15, next_decision_no=2804, next_open_no=1202, archived_at=None,
+    created_at=t0 - timedelta(days=9), updated_at=t0 - timedelta(minutes=5))
+pj_counts = {"chats": 12, "memory": 14, "proposals": 3, "files": 8, "bytes": 3565158,
+    "last_active_at": t0 - timedelta(minutes=4)}
+pm_decision = ProjectMemory(id=uuid.UUID("0193c0a1-2222-7a00-8000-000000000012"), project_id=pj.id, no=12,
+    kind="decision", text="A sorrend: A (PR0 → PR1 → AT1 → …)", state="accepted", cloud=True, source="user",
+    conversation_id=conv.id, closes_id=None, closed_note=None, created_by="pixel",
+    created_at=t0 - timedelta(days=1), updated_at=t0 - timedelta(days=1), decided_at=t0 - timedelta(days=1),
+    closed_at=None)
+pm_open = ProjectMemory(id=uuid.UUID("0193c0a1-2222-7a00-8000-000000000014"), project_id=pj.id, no=14,
+    kind="open", text="N1195: a következő lépések elvesztését gép nem ellenőrzi", state="accepted",
+    cloud=False, source="handoff", conversation_id=conv.id, closes_id=None, closed_note=None,
+    created_by="handoff", created_at=t0 - timedelta(hours=5), updated_at=t0 - timedelta(hours=4),
+    decided_at=t0 - timedelta(hours=4), closed_at=None)
+pm_closing = ProjectMemory(id=uuid.UUID("0193c0a1-2222-7a00-8000-000000000016"), project_id=pj.id, no=16,
+    kind="open", text="N1195: lezárva – a lépések számot kaptak", state="proposed", cloud=False,
+    source="handoff", conversation_id=conv.id, closes_id=pm_open.id, closed_note=None, created_by="handoff",
+    created_at=t0 - timedelta(minutes=30), updated_at=t0 - timedelta(minutes=30), decided_at=None,
+    closed_at=None)
+pm_closed = ProjectMemory(id=uuid.UUID("0193c0a1-2222-7a00-8000-000000000007"), project_id=pj.id, no=7,
+    kind="open", text="Kell-e szín a projekthez?", state="closed", cloud=False, source="agent",
+    conversation_id=conv.id, closes_id=None, closed_note="Nem kell szín.", created_by="agent",
+    created_at=t0 - timedelta(days=2), updated_at=t0 - timedelta(hours=1), decided_at=t0 - timedelta(days=2),
+    closed_at=t0 - timedelta(hours=1))
+pf_readme = ProjectFile(id=uuid.UUID("0193c0a2-3333-7a00-8000-000000000001"), project_id=pj.id,
+    name="README.md", source="upload", link_path=None, disk_name="0193c0a2-README.md", mime="text/markdown",
+    size_bytes=4263, sha256="e3687095acdd97a06dc19f85bb3fbb22",
+    text_state="ok", text_chars=4180, summary="A Delve app áttekintése és a build lépései.", cloud=True,
+    always=True, superseded=False, snapshot_at=None, created_by="pixel", created_at=t0 - timedelta(days=8),
+    updated_at=t0 - timedelta(days=8))
+pf_link = ProjectFile(id=uuid.UUID("0193c0a2-3333-7a00-8000-000000000002"), project_id=pj.id,
+    name="pubspec.yaml", source="link", link_path="~/delve-app/pubspec.yaml", disk_name=None,
+    mime="application/yaml", size_bytes=0, sha256=None, text_state="none", text_chars=None, summary=None,
+    cloud=False, always=False, superseded=False, snapshot_at=None, created_by="pixel",
+    created_at=t0 - timedelta(hours=2), updated_at=t0 - timedelta(hours=2))
+pf_old = ProjectFile(id=uuid.UUID("0193c0a2-3333-7a00-8000-000000000003"), project_id=pj.id,
+    name="Átadó – J8b-3 terv – 2026-12-12 1810.md", source="upload", link_path=None,
+    disk_name="0193c0a2-atado.md", mime="text/markdown", size_bytes=9120, sha256="ab" * 16,
+    text_state="ok", text_chars=8800, summary=None, cloud=False, always=False, superseded=True,
+    snapshot_at=None, created_by="handoff", created_at=t0 - timedelta(days=9),
+    updated_at=t0 - timedelta(days=1))
+pj_out = project_out(pj, pj_counts)
+pj_block_size = {"chars": 14880, "tokens": 6200, "memory_in": 14, "memory_more": 0,
+    "memory_budget_chars": 7200, "always_chars": 4180, "warn": False}
+pj_memory = [memory_out(pm_closed), memory_out(pm_decision), memory_out(pm_open),
+    memory_out(pm_closing, closes_no=14)]
+pj_files = [file_out(pf_readme), file_out(pf_link), file_out(pf_old)]
+pj_context = general_context(pj, [pm_decision, pm_open], [pf_readme, pf_link], {pf_readme.id: "# Delve\n"})
+ho_first = Handoff(id=uuid.UUID("0193c0a3-4444-7a00-8000-000000000001"), conversation_id=conv.id,
+    project_id=pj.id, status="done", depth="thorough", mode="new", language="Hungarian", upto_message_id=412,
+    step=3, steps=3, failures=0, text="## 1. Cél\nA Projects a telefonon.\n",
+    facts="- chat: Kernel and CPU count", check={"count": 1, "kinds": {"path_unverified": 1},
+        "issues": [{"kind": "path_unverified", "value": "~/delve-app/lib/app/projects.dart", "closest": None}]},
+    work={"parts": 2, "fixed": {"kept": True, "before": 2, "after": 1}, "redacted": 1,
+        "proposals": {"proposed": 3, "accepted": 0, "skipped": 1}},
+    times=[{"step": "map 1", "s": 41.2, "preset": "qwen4-35b-a3b-q6-256k", "prompt_tokens": 30110,
+        "completion_tokens": 612}, {"step": "write", "s": 96.4, "preset": "qwen4-35b-a3b-q6-256k",
+        "prompt_tokens": 31880, "completion_tokens": 1710}],
+    file_id=pf_old.id, note_id=None, previous_id=None,
+    continued_in="c_acdc36fe03ca446b95eb448bd965a828", decision_from=2796, decision_to=2803, open_from=1198,
+    open_to=1201, error=None, created_by="pixel", created_at=t0 - timedelta(days=9),
+    updated_at=t0 - timedelta(days=9), started_at=t0 - timedelta(days=9),
+    finished_at=t0 - timedelta(days=9) + timedelta(minutes=3))
+ho_next = Handoff(id=uuid.UUID("0193c0a3-4444-7a00-8000-000000000002"), conversation_id=conv.id,
+    project_id=pj.id, status="running", depth="detailed", mode="consolidated", language="Hungarian",
+    upto_message_id=430, step=1, steps=2, failures=0, text=None, facts=None, check=None,
+    work={"wait_runs": []}, times=[], file_id=None, note_id=None, previous_id=ho_first.id,
+    continued_in=None, decision_from=None, decision_to=None, open_from=None, open_to=None, error=None,
+    created_by="pixel", created_at=t0, updated_at=t0, started_at=t0, finished_at=None)
+ho_out = handoff_out(ho_first)
+ho_plan = {"conversation_id": conv.id, "project_id": str(pj.id), "depth": "detailed", "mode": "consolidated",
+    "previous_id": str(ho_first.id), "running": None, "tokens": 61240, "loaded": "ornith15-35b-a3b-apex-256k",
+    "suggest": "flashnext-strata-128k",
+    "writers": [
+        {"preset": "ornith15-35b-a3b-apex-256k", "model": "Ornith-1.5-35B-A3B (MTP)", "active": True,
+         "usable": True, "recommended": False, "ctx": 262144, "parts": 1, "est_s": 65, "est_max_s": 65,
+         "measured": False},
+        {"preset": "flashnext-strata-128k", "model": "Qwen3.8-Flash-Next", "active": False, "usable": True,
+         "recommended": True, "ctx": 131072, "parts": 2, "est_s": 70, "est_max_s": 70, "measured": True}]}
+
 shapes = {
+    # PR1 (API 36): projects
+    "projects": {"data": [pj_out], "updated_at": t0.isoformat()},
+    "project": pj_out,
+    "project_detail": {"project": pj_out, "memory": pj_memory, "files": pj_files, "chats": [],
+        "block": pj_block_size},
+    "project_block": {**pj_block_size, "block": "## Project: Delve\n(This chat is part of the user's project.)"},
+    "project_block_size": pj_block_size,
+    "project_context": pj_context,
+    "project_context_memory": pj_context["memory"][0],
+    "project_context_file": pj_context["files"][0],
+    "project_search": {"query": "handoff",
+        "memory": [memory_out(pm_open)],
+        "files": [{"file_id": str(pf_readme.id), "name": pf_readme.name, "line": "…the handoff button…"}],
+        "chats": [{"conversation_id": conv.id, "title": "Kernel and CPU count", "message_id": 412,
+            "role": "assistant", "line": "…a handoff of the chat…", "created_at": t0.isoformat()}]},
+    "project_search_file": {"file_id": str(pf_readme.id), "name": pf_readme.name, "line": "…the handoff button…"},
+    "project_search_chat": {"conversation_id": conv.id, "title": "Kernel and CPU count", "message_id": 412,
+        "role": "assistant", "line": "…a handoff of the chat…", "created_at": t0.isoformat()},
+    "project_deleted": {"deleted": str(pj.id), "chats": 12},
+    "project_memory": memory_out(pm_decision),
+    "project_memory_closing": memory_out(pm_closing, closes_no=14),
+    "project_memory_closed": memory_out(pm_closed),
+    "project_file": file_out(pf_readme),
+    "project_file_link": file_out(pf_link),
+    "project_file_text": {"text": "# Delve\n", "chars": 4180, "offset": 0, "more": True},
+    "project_in": {"id": str(pj.id), "name": "Delve", "description": "", "icon": None, "color": None,
+        "instructions": "", "instructions_cloud": False, "default_kind": "agent", "default_preset": None,
+        "default_general_model": None, "local_only": False, "auto_accept_handoffs": False,
+        "notes_folder_id": None, "machine_path": "~/delve-app", "position": 0, "archived": False},
+    "project_memory_in": {"kind": "decision", "text": "Nem lesz Dashboard-kártya.", "cloud": False,
+        "state": "accepted", "conversation_id": conv.id, "closes_id": None},
+    "project_memory_patch": {"text": None, "kind": None, "cloud": None, "state": "closed",
+        "closed_note": "Nem kell szín."},
+    "project_link_in": {"path": "~/delve-app/pubspec.yaml", "name": None, "cloud": False, "always": False},
+    "project_file_patch": {"name": None, "cloud": True, "always": None, "superseded": None, "summary": None,
+        "link_path": None},
+    # AT1 (API 37 - 39): handoffs
+    "handoffs": {"data": [ho_out, handoff_out(ho_next)], "updated_at": t0.isoformat()},
+    "handoff": ho_out,
+    "handoff_running": handoff_out(ho_next),
+    "handoff_detail": {"handoff": ho_out, "text": ho_first.text, "facts": ho_first.facts,
+        "issues": ho_first.check["issues"], "times": ho_first.times},
+    "handoff_issue": {"kind": "identifier", "value": "a91d3b8", "closest": "a91d3b7"},
+    "handoff_time": ho_first.times[1],
+    "handoff_in": {"depth": "thorough", "mode": "consolidated", "language": "Hungarian", "memory": True},
+    "handoff_plan": ho_plan,
+    "handoff_writer": ho_plan["writers"][1],
+    "handoff_template": hx.template("detailed", "Hungarian", mode="consolidated", with_project=True,
+        decision_from=2804, open_from=1202),
     "timeline": timeline_page,
     "timeline_event": timeline_packages_row,
     "timeline_boot": tl_by_kind["boot"].detail,
@@ -594,6 +734,8 @@ events = {
     "alerts.updated": {"firing": 3, "unacked": 2, "severity": "alert", "updated_at": t0.isoformat()},
     "actions.updated": {"name": "pacman_cache", "updated_at": t0.isoformat()},
     "notes.updated": {"seq": 7, "by": "agent", "updated_at": t0.isoformat()},
+    "projects.updated": {"project_id": str(pj.id), "what": "memory", "by": "handoff", "updated_at": t0.isoformat()},
+    "handoffs.updated": {"id": str(ho_next.id), "conversation_id": conv.id, "project_id": str(pj.id), "status": "running", "step": 1, "steps": 2, "updated_at": t0.isoformat()},
     "error": {"code": "thinking_route_not_applied", "ref_id": run.run_id, "message": "The thinking run did not use the thinking provider."},
 }
 for k, v in events.items():
@@ -615,6 +757,15 @@ connection = {
                   "last_seen_at": (t0 + timedelta(minutes=1)).isoformat(), "fcm": True, "push": True,
                   "notify": {"approvals": True, "run_done": False, "water": False, "brief": False, "watches": True, "system": True, "news": False, "terminal": True, "alerts": True}},
 }
+# the hand-made samples above keep the contract's keys
+from delve.contract import contract as _contract
+_shapes = _contract()["shapes"]
+def _tree(v, like):
+    return {k: _tree(x, like.get(k)) for k, x in v.items()} if isinstance(v, dict) and isinstance(like, dict) else True
+def _like(v):
+    return {k: _like(x) for k, x in v.items()} if isinstance(v, dict) else True
+for _name in [k for k in _shapes if k.startswith(("project", "handoff"))]:
+    assert _tree(shapes[_name], _shapes[_name]) == _like(_shapes[_name]), _name
 out = {"_note": "Generated from delve-backend serializers (decision 176); keys must equal contract.json.",
        "shapes": shapes, "events": events, "connection": connection}
 json.dump(out, sys.stdout, indent=2, ensure_ascii=False, default=str); print()
