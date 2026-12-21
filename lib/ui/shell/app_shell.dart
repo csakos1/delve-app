@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../haptics/probe.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/delve_projects.dart';
 import '../../theme/delve_theme.dart';
 import '../widgets/files_ui.dart' show FileIcons;
 import '../widgets/page_scaffolds.dart';
@@ -37,7 +38,7 @@ List<int> visibleBranches({required bool desktopTools}) => [
 /// 13e): Chats · Terminal · Files · Dashboard · More (Terminal and Files only
 /// with the desktop tools). Chats carries a warn dot while an approval waits
 /// (its count is in the Chats header). Chats and Files have their action
-/// beside the bar (New chat, Upload).
+/// beside the bar (New chat – New project with Projects on –, Upload).
 ///
 /// The pages fill the screen to its bottom and the bar lies over them: a
 /// page sees the bar's room as its bottom padding ([MediaQuery.padding],
@@ -103,6 +104,14 @@ class AppShell extends ConsumerWidget {
     NavAction? action(int branch) {
       if (!actions.offers(branch)) return null;
       return switch (branch) {
+        // round 20: with Projects on it adds a project; the icon rolls
+        kChatsBranch when actions.newProject != null => NavAction(
+          icon: DelveIcons.add,
+          iconSize: DelveProjects.inkIconAdd,
+          label: l.projectNew,
+          key: const Key('nav.newProject'),
+          onPressed: () => actions.newProject?.call(),
+        ),
         kChatsBranch => NavAction(
           icon: DelveIcons.edit,
           label: l.newChat,

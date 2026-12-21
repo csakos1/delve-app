@@ -416,6 +416,19 @@ reached over Tailscale only.
   desktop the status bar has a segment while alerts nobody acknowledged fire (“2 alerts”
   in the colour of the worst; it opens the Machine screen; in a compact window it gives
   way to the approvals).
+- Projects in Chats (PR2a-1b; round 20, C1; the phone): the kind switch's third segment,
+  Agent · General · Projects (324 × 40; Agent · Projects without a General key), lists
+  the projects in place of the chats (`lib/ui/widgets/projects_ui.dart`), the last active
+  one first, with the chats that are live now counted from the app's own list; the
+  Archived button then lists the archived projects. The bar's button makes a project
+  there (`add`; the icon rolls): New project (`projects_sheets.dart`) with a name, one
+  line, a template and Local only. The templates are the app's (`ProjectTemplate` in
+  `lib/app/projects.dart`): the kind its chats start as and an instruction; Research
+  starts General chats, so its instruction is marked Cloud. The projects are kept in
+  memory only (`projectsProvider`), read again on `projects.updated`, when the socket is
+  back and when a chat of one goes live or ends. That the server has projects is
+  remembered (`GeneralMetaKeys.projects`), so the segment is there before it answers. A
+  project's page comes with PR2a-2; until then a row does not open.
 - Projects and handoffs, the data (PR2a-1a, backend API 36 – 39 – `kProjectsRevision`,
   `kHandoffsRevision`; the pages come with PR2a-1b and after): the wire shapes
   (`lib/api/models/projects.dart`, `handoffs.dart`), every route of `/projects…` and

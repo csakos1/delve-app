@@ -47,11 +47,24 @@ class NavBarInsets extends InheritedWidget {
 class NavActions extends ChangeNotifier {
   final _off = <int>{};
   final _handlers = <int, VoidCallback>{};
+  VoidCallback? _newProject;
   bool _disposed = false;
 
   bool offers(int branch) => !_off.contains(branch);
 
   VoidCallback? handler(int branch) => _handlers[branch];
+
+  /// Chats with Projects on: its button makes a project, not a chat (round
+  /// 20, 2805); null: New chat.
+  VoidCallback? get newProject => _newProject;
+
+  /// Chats lists the projects ([onPressed] makes one) or the chats (null).
+  void offerNewProject(VoidCallback? onPressed) {
+    if (_disposed) return;
+    final changed = (_newProject == null) != (onPressed == null);
+    _newProject = onPressed;
+    if (changed) notifyListeners();
+  }
 
   /// Branch [branch] offers the action ([on]); [onPressed] runs it.
   void set(int branch, {required bool on, VoidCallback? onPressed}) {
@@ -112,7 +125,8 @@ class NavItem {
 /// the new chat grows out of it, as New watch's).
 const navNewChatSource = 'nav.newChat';
 
-/// The button's action beside the bar: Chats New chat, Files Upload.
+/// The button's action beside the bar: Chats New chat – or New project with
+/// Projects on –, Files Upload.
 @immutable
 class NavAction {
   const NavAction({
@@ -121,9 +135,11 @@ class NavAction {
     required this.key,
     required this.onPressed,
     this.source,
+    this.iconSize = DelveNavBar.buttonIcon,
   });
 
   final IconData icon;
+  final double iconSize;
   final String label;
 
   /// The button's key while it is out (a leaving button has none).
@@ -179,6 +195,7 @@ class _FloatingNavBarState extends State<FloatingNavBar>
 
   /// The icon that leaves while the new one comes in (with → with).
   IconData? _oldIcon;
+  double _oldIconSize = DelveNavBar.buttonIcon;
 
   int? _pressed;
   bool _buttonPressed = false;
@@ -276,7 +293,10 @@ class _FloatingNavBarState extends State<FloatingNavBar>
       return;
     }
     final e = _edges(width, button);
-    if (swap) _oldIcon = old.icon;
+    if (swap) {
+      _oldIcon = old.icon;
+      _oldIconSize = old.iconSize;
+    }
     motion.go(
       _now,
       index,
@@ -458,9 +478,9 @@ class _FloatingNavBarState extends State<FloatingNavBar>
     }
     final shadow = 0.35 * ((e - 0.3) / 0.5).clamp(0.0, 1.0);
     final live = !pose.leaving && e > DelveNavBar.buttonHitFrom;
-    Widget icon(IconData data) =>
-        SymbolIcon(data, size: DelveNavBar.buttonIcon, color: cs.onPrimary);
-    Widget face = Center(child: icon(shown.icon));
+    Widget icon(IconData data, double size) =>
+        SymbolIcon(data, size: size, color: cs.onPrimary);
+    Widget face = Center(child: icon(shown.icon, shown.iconSize));
     final swap = pose.swap;
     final old = _oldIcon;
     if (swap != null && old != null) {
@@ -476,7 +496,10 @@ class _FloatingNavBarState extends State<FloatingNavBar>
             opacity: o1,
             child: Transform.rotate(
               angle: -40 * (1 - o1) * math.pi / 180,
-              child: Transform.scale(scale: 0.6 + 0.4 * o1, child: icon(old)),
+              child: Transform.scale(
+                scale: 0.6 + 0.4 * o1,
+                child: icon(old, _oldIconSize),
+              ),
             ),
           ),
           Opacity(
@@ -485,7 +508,7 @@ class _FloatingNavBarState extends State<FloatingNavBar>
               angle: 40 * (1 - r) * math.pi / 180,
               child: Transform.scale(
                 scale: 0.6 + 0.4 * r,
-                child: icon(shown.icon),
+                child: icon(shown.icon, shown.iconSize),
               ),
             ),
           ),

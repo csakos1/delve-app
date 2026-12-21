@@ -520,7 +520,7 @@ shapes = {
     "project_search_file": {"file_id": str(pf_readme.id), "name": pf_readme.name, "line": "…the handoff button…"},
     "project_search_chat": {"conversation_id": conv.id, "title": "Kernel and CPU count", "message_id": 412,
         "role": "assistant", "line": "…a handoff of the chat…", "created_at": t0.isoformat()},
-    "project_deleted": {"deleted": str(pj.id), "chats": 12},
+    "project_deleted": {"deleted": True, "chats": 12},
     "project_memory": memory_out(pm_decision),
     "project_memory_closing": memory_out(pm_closing, closes_no=14),
     "project_memory_closed": memory_out(pm_closed),

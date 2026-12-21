@@ -340,12 +340,12 @@ class ProjectIn {
 /// `project_deleted`: the project is gone; [chats] chats are now without one.
 @immutable
 class ProjectDeleted {
-  const ProjectDeleted({required this.deleted, this.chats = 0});
+  const ProjectDeleted({this.deleted = true, this.chats = 0});
 
   factory ProjectDeleted.fromJson(Map<String, Object?> j) =>
-      ProjectDeleted(deleted: _str(j, 'deleted'), chats: _int(j, 'chats'));
+      ProjectDeleted(deleted: _bool(j, 'deleted'), chats: _int(j, 'chats'));
 
-  final String deleted;
+  final bool deleted;
   final int chats;
 
   Map<String, Object?> toJson() => {'deleted': deleted, 'chats': chats};

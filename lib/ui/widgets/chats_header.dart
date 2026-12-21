@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../haptics/haptics.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/delve_projects.dart';
 import '../../theme/delve_theme.dart';
 import '../general/general_widgets.dart' show ChatsFilter;
 import 'page_scaffolds.dart';
@@ -24,17 +25,25 @@ abstract final class ChatsHeaderTokens {
   static const double search = 48;
 }
 
-/// The kind switch: Agent · General, at most one on; a tap on the active
-/// one turns it off (neither = all chats). No “All”.
+/// The kind switch: Agent · General · Projects (round 20, C1), at most one
+/// on; a tap on the active one turns it off (none = all chats). No “All”.
 class ChatsKindSwitch extends StatelessWidget {
   const ChatsKindSwitch({
     super.key,
     required this.value,
     required this.onChanged,
+    this.general = true,
+    this.projects = false,
   });
 
   final ChatsFilter value;
   final ValueChanged<ChatsFilter> onChanged;
+
+  /// A General key is saved.
+  final bool general;
+
+  /// The server has projects.
+  final bool projects;
 
   @override
   Widget build(BuildContext context) {
@@ -42,12 +51,32 @@ class ChatsKindSwitch extends StatelessWidget {
     final cs = context.colors;
     const t = ChatsHeaderTokens.switchInset;
     final segments = [
-      (ChatsFilter.agent, DelveIcons.computer, l.chatsFilterAgent),
-      (ChatsFilter.general, DelveIcons.cloud, l.chatsFilterGeneral),
+      (
+        ChatsFilter.agent,
+        DelveIcons.computer,
+        l.chatsFilterAgent,
+        l.chatsFilterLabel(l.chatsFilterAgent),
+      ),
+      if (general)
+        (
+          ChatsFilter.general,
+          DelveIcons.cloud,
+          l.chatsFilterGeneral,
+          l.chatsFilterLabel(l.chatsFilterGeneral),
+        ),
+      if (projects)
+        (
+          ChatsFilter.projects,
+          DelveIcons.files,
+          l.chatsFilterProjects,
+          l.chatsFilterProjectsLabel,
+        ),
     ];
     return Container(
       key: const Key('chats.filters'),
-      width: ChatsHeaderTokens.switchWidth,
+      width: segments.length > 2
+          ? DelveProjects.kindSwitchWidth
+          : ChatsHeaderTokens.switchWidth,
       height: ChatsHeaderTokens.control,
       padding: const EdgeInsets.all(t),
       decoration: BoxDecoration(
@@ -56,7 +85,8 @@ class ChatsKindSwitch extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (i, (kind, icon, label)) in segments.indexed) ...[
+          for (final (i, (kind, icon, label, semantics))
+              in segments.indexed) ...[
             if (i > 0) const SizedBox(width: t),
             Expanded(
               child: _Segment(
@@ -64,7 +94,7 @@ class ChatsKindSwitch extends StatelessWidget {
                 on: value == kind,
                 icon: icon,
                 label: label,
-                semantics: l.chatsFilterLabel(label),
+                semantics: semantics,
                 onTap: () {
                   context.haptic(HapticRecipe.segment);
                   onChanged(value == kind ? ChatsFilter.all : kind);
@@ -210,7 +240,9 @@ class ChatsArchivedButton extends StatelessWidget {
 }
 
 /// The control row under the Chats title: the kind switch (with a General
-/// key) and the Archived button at the right end.
+/// key or a server that has projects) and the Archived button at the right
+/// end. On a phone narrower than the switch needs (393 dp) its segments give
+/// way.
 class ChatsControlRow extends StatelessWidget {
   const ChatsControlRow({
     super.key,
@@ -218,7 +250,7 @@ class ChatsControlRow extends StatelessWidget {
     required this.archived,
   });
 
-  /// Null: General is not set up (no switch).
+  /// Null: General is not set up and there are no projects (no switch).
   final Widget? kind;
   final Widget archived;
 
@@ -237,12 +269,12 @@ class ChatsControlRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (kind case final k?)
-            Padding(
+          Expanded(
+            child: Padding(
               padding: const EdgeInsets.only(top: ChatsHeaderTokens.rowTop),
-              child: k,
+              child: Align(alignment: Alignment.topLeft, child: kind),
             ),
-          const Spacer(),
+          ),
           archived,
         ],
       ),
@@ -251,11 +283,17 @@ class ChatsControlRow extends StatelessWidget {
 }
 
 /// The Archived mode's strip under the header: “Archived · 14 chats” and,
-/// while there is room, “Swipe right to restore”.
+/// while there is room, “Swipe right to restore”. With [projects] it counts
+/// projects, which are restored from their page's menu (2824): no hint.
 class ChatsArchivedStrip extends StatelessWidget {
-  const ChatsArchivedStrip({super.key, required this.count});
+  const ChatsArchivedStrip({
+    super.key,
+    required this.count,
+    this.projects = false,
+  });
 
   final int count;
+  final bool projects;
 
   @override
   Widget build(BuildContext context) {
@@ -276,23 +314,27 @@ class ChatsArchivedStrip extends StatelessWidget {
           ),
           const SizedBox(width: DelveTokens.space2),
           Text(
-            l.chatsArchivedStrip(count),
+            projects
+                ? l.projectsArchivedStrip(count)
+                : l.chatsArchivedStrip(count),
             style: context.text.labelMedium!.copyWith(color: cs.onSurface),
           ),
-          const SizedBox(width: DelveTokens.space3),
-          // it drops first when the strip runs out of room
-          Expanded(
-            child: Text(
-              l.chatsArchivedHint,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.fade,
-              textAlign: TextAlign.end,
-              style: context.text.bodySmall!.copyWith(
-                color: context.delve.textMuted,
+          if (!projects) ...[
+            const SizedBox(width: DelveTokens.space3),
+            // it drops first when the strip runs out of room
+            Expanded(
+              child: Text(
+                l.chatsArchivedHint,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                textAlign: TextAlign.end,
+                style: context.text.bodySmall!.copyWith(
+                  color: context.delve.textMuted,
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -325,7 +367,8 @@ class ChatsArchiveEmpty extends StatelessWidget {
               switch (kind) {
                 ChatsFilter.agent => l.chatsArchivedEmptyAgent,
                 ChatsFilter.general => l.chatsArchivedEmptyGeneral,
-                ChatsFilter.all => l.chatsArchivedEmpty,
+                // the projects' archive has its own page (ProjectsEmpty)
+                ChatsFilter.all || ChatsFilter.projects => l.chatsArchivedEmpty,
               },
               textAlign: TextAlign.center,
               style: context.text.titleLarge,
@@ -353,11 +396,15 @@ class ChatsSearchField extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     required this.onClose,
+    this.hint,
   });
 
   final TextEditingController controller;
   final VoidCallback onChanged;
   final VoidCallback onClose;
+
+  /// What it searches; null: titles and messages.
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -388,7 +435,7 @@ class ChatsSearchField extends StatelessWidget {
                 textInputAction: TextInputAction.search,
                 style: context.text.bodyLarge,
                 decoration: InputDecoration(
-                  hintText: l.chatsSearchHint,
+                  hintText: hint ?? l.chatsSearchHint,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,

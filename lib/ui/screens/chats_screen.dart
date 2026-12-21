@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/chat_list.dart';
 import '../../app/layout.dart';
 import '../../app/platform.dart';
+import '../../app/projects.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../data/db/database.dart';
@@ -34,6 +35,8 @@ import '../widgets/chats_header.dart';
 import '../widgets/connection_ui.dart';
 import '../widgets/delve_refresh.dart';
 import '../widgets/page_scaffolds.dart';
+import '../widgets/projects_sheets.dart';
+import '../widgets/projects_ui.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/status_ui.dart';
 import '../widgets/swipe_reveal.dart';
@@ -45,7 +48,9 @@ import '../widgets/swipe_reveal.dart';
 /// (its strip, a swipe to the right restores; Back or a tap on the open
 /// Chats tab ends it). Its rows are R6 · Live first (round 14): the chats
 /// that need an approval, run or wait as cards under Now, the rest as quiet
-/// rows under Recent, each with its context level.
+/// rows under Recent, each with its context level. The switch's third
+/// segment, Projects (round 20, C1), shows the projects in place of the
+/// chats ([ProjectsBody]); the bar's button then makes a project.
 ///
 /// In the desktop layout it is the Chats list column (L2a): the open chat's
 /// row is selected, New chat is a header button (no FAB), Approvals has its
@@ -587,6 +592,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     }
   }
 
+  /// The bar's + with Projects on: a new project, which is then in sight.
+  Future<void> _newProject() async {
+    if (!mounted) return;
+    final made = await showNewProject(context);
+    if (made != null && mounted && _archived) {
+      setState(() => _archived = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -615,24 +629,34 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       syncStateProvider.select((s) => s.value?.lastSeq == null),
     );
     final paging = ref.watch(chatListPagerProvider(archive));
+    final pending = ref.watch(answerableApprovalCountProvider).value ?? 0;
+    // General (24): its chats live on this phone; the filter chips show
+    // once a key is saved
+    final hasKey = ref.watch(generalKeyProvider).value != null;
+    // Projects (PR2a): the phone's third segment, with or without a key
+    final hasProjects = !desktop && ref.watch(projectsSupportedProvider);
+    final filter = chatsFilterShown(
+      chatsFilterOf(
+        ref.watch(generalMetaProvider(GeneralMetaKeys.chatsFilter)).value,
+      ),
+      general: hasKey,
+      projects: hasProjects,
+    );
+    final projectsOn = filter == ChatsFilter.projects;
+    final projectsView = projectsOn ? ref.watch(projectsProvider) : null;
+    final projects = projectsView?.list(archived: archive);
     // nothing archived at all (known once the archive was fetched): the
     // phone's Archived button stays in place, disabled
     final archivePaging = ref.watch(chatListPagerProvider(true));
     final nothingArchived =
         !archive &&
-        archivePaging.fetched &&
-        !archivePaging.loading &&
-        (ref.watch(chatListProvider(true)).value?.isEmpty ?? false) &&
-        (ref.watch(generalChatsProvider(true)).value?.isEmpty ?? true);
-    final pending = ref.watch(answerableApprovalCountProvider).value ?? 0;
-    // General (24): its chats live on this phone; the filter chips show
-    // once a key is saved
-    final hasKey = ref.watch(generalKeyProvider).value != null;
-    final filter = hasKey
-        ? chatsFilterOf(
-            ref.watch(generalMetaProvider(GeneralMetaKeys.chatsFilter)).value,
-          )
-        : ChatsFilter.all;
+        (projectsOn
+            ? projectsView?.archived?.isEmpty ?? false
+            : archivePaging.fetched &&
+                  !archivePaging.loading &&
+                  (ref.watch(chatListProvider(true)).value?.isEmpty ?? false) &&
+                  (ref.watch(generalChatsProvider(true)).value?.isEmpty ??
+                      true));
     final general =
         ref.watch(generalChatsProvider(archive)).value ??
         const <GeneralChatRow>[];
@@ -647,20 +671,23 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       ConnectionPhase.live => status.resyncing,
       _ => false,
     };
-    final agentItems = filter == ChatsFilter.general
+    final agentItems = filter == ChatsFilter.general || projectsOn
         ? const <ChatListItem>[]
         : items ?? const <ChatListItem>[];
-    final generalItems = filter == ChatsFilter.agent
+    final generalItems = filter == ChatsFilter.agent || projectsOn
         ? const <GeneralChatRow>[]
         : general;
     final agentMore =
         !paging.exhausted && agentItems.length >= ChatListPager.pageSize;
     final skeleton =
         !archive &&
+        !projectsOn &&
         filter != ChatsFilter.general &&
         generalItems.isEmpty &&
         (items == null || (items.isEmpty && neverLoaded && connecting));
-    final empty = !skeleton && agentItems.isEmpty && generalItems.isEmpty;
+    final empty = projectsOn
+        ? projects?.isEmpty ?? true
+        : !skeleton && agentItems.isEmpty && generalItems.isEmpty;
     final retrying =
         status.phase == ConnectionPhase.backoff ||
         ((status.phase == ConnectionPhase.connecting ||
@@ -694,7 +721,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     final draft = desktop && !archive && widget.selected == 'new';
 
     final Widget body;
-    if (skeleton) {
+    if (projectsOn) {
+      // the chats are out of sight: none of them moves when they are back
+      _forgetSections();
+      body = ProjectsBody(archived: archive, query: _search.text);
+    } else if (skeleton) {
       body = const _SkeletonList();
     } else if (archive && items == null) {
       // the archive's first page is on its way
@@ -817,9 +848,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     }
 
     // the bar's New chat gives way only to the empty page's own button (02c);
-    // it stays with General on and none of them, and in the archive
-    final ownNewChat = empty && !archive && filter != ChatsFilter.general;
-    if (!desktop) _offerNewChat(!ownNewChat);
+    // it stays with General on and none of them, and in the archive; with
+    // Projects on it is New project
+    final ownNewChat =
+        empty && !archive && !projectsOn && filter != ChatsFilter.general;
+    if (!desktop) _offerAction(newChat: !ownNewChat, projects: projectsOn);
     final phoneSearch = _searching && !desktop;
     final page = Scaffold(
       backgroundColor: desktop ? cs.surfaceContainerLow : null,
@@ -834,13 +867,18 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 controller: _search,
                 onChanged: () => setState(() {}),
                 onClose: _toggleSearch,
+                hint: projectsOn ? l.projectsSearchHint : null,
               )
             : null,
         actions: [
           if (!phoneSearch)
             IconButton(
               key: const Key('chats.search'),
-              tooltip: _searching ? l.chatsSearchClose : l.chatsSearch,
+              tooltip: _searching
+                  ? l.chatsSearchClose
+                  : projectsOn
+                  ? l.projectsSearch
+                  : l.chatsSearch,
               onPressed: (empty && !desktop) || skeleton ? null : _toggleSearch,
               icon: SymbolIcon(
                 _searching ? DelveIcons.close : DelveIcons.search,
@@ -862,7 +900,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (skeleton || (status.resyncing && !retrying))
+            if (skeleton ||
+                (projectsOn &&
+                    !(projectsView?.asked(archived: archive) ?? false)) ||
+                (status.resyncing && !retrying))
               const LinearProgressIndicator(key: Key('chats.progress'))
             else
               const SizedBox(height: 2),
@@ -876,12 +917,17 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               ),
             if (desktop && hasKey)
               ChatsFilterChips(value: filter, onChanged: _setFilter),
-            // H2: the kind switch (with a General key) and the Archived
-            // button; in the archive its strip
+            // H2: the kind switch (with a General key or projects) and the
+            // Archived button; in the archive its strip
             if (!desktop)
               ChatsControlRow(
-                kind: hasKey
-                    ? ChatsKindSwitch(value: filter, onChanged: _setFilter)
+                kind: hasKey || hasProjects
+                    ? ChatsKindSwitch(
+                        value: filter,
+                        onChanged: _setFilter,
+                        general: hasKey,
+                        projects: hasProjects,
+                      )
                     : null,
                 archived: ChatsArchivedButton(
                   key: const Key('chats.archive.toggle'),
@@ -891,7 +937,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               ),
             if (!desktop && archive)
               ChatsArchivedStrip(
-                count: agentItems.length + generalItems.length,
+                count: projectsOn
+                    ? projects?.length ?? 0
+                    : agentItems.length + generalItems.length,
+                projects: projectsOn,
               ),
             if (retrying && filter != ChatsFilter.general)
               _RetryBanner(status: status, generalWorks: hasKey),
@@ -1011,11 +1060,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     );
   }
 
-  /// The bar's New chat button: not while the page shows its own (02c).
-  void _offerNewChat(bool on) {
+  /// The bar's button: New chat ([newChat]: not while the page shows its
+  /// own, 02c), or New project while the [projects] are listed.
+  void _offerAction({required bool newChat, required bool projects}) {
     final actions = ref.read(navActionsProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) actions.set(kChatsBranch, on: on);
+      if (!mounted) return;
+      actions
+        ..offerNewProject(projects ? _newProject : null)
+        ..set(kChatsBranch, on: newChat);
     });
   }
 

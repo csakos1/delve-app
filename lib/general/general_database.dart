@@ -280,8 +280,12 @@ abstract final class GeneralMetaKeys {
   static const systemPrompt = 'system_prompt';
   static const modelsFetchedAt = 'models_fetched_at';
 
-  /// The Chats filter: `all`, `agent` or `general`.
+  /// The Chats filter: `all`, `agent`, `general` or `projects`.
   static const chatsFilter = 'chats_filter';
+
+  /// `1`: the server had projects when it last answered (PR2a-1b) – the
+  /// Chats header shows its Projects segment before it answers again.
+  static const projects = 'projects';
 
   /// The last kind chosen for a new chat: `agent` or `general`.
   static const newChatKind = 'new_chat_kind';

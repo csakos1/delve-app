@@ -6279,5 +6279,92 @@
     }
   },
   "notesBarItem": "Checklist item",
-  "notesBarHide": "Hide the keyboard"
+  "notesBarHide": "Hide the keyboard",
+  "chatsFilterProjects": "Projects",
+  "chatsFilterProjectsLabel": "Show projects",
+  "projectsSearch": "Search projects",
+  "projectsSearchHint": "Search names and descriptions",
+  "projectsNoMatch": "No projects match “{query}”",
+  "@projectsNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "projectsLoadFailed": "Couldn't load the projects: {reason}",
+  "@projectsLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "projectsEmpty": "No projects yet",
+  "projectsEmptyBody": "A project keeps chats that belong together, with a shared memory, files and an instruction. Tap + to make the first one.",
+  "projectsArchivedEmpty": "No archived projects",
+  "projectsArchivedEmptyBody": "Archive a project from its page's menu. It keeps its chats, memory and files, and can be restored.",
+  "projectsArchivedStrip": "{count, plural, =1{Archived · 1 project} other{Archived · {count} projects}}",
+  "@projectsArchivedStrip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectChats": "{count, plural, =0{No chats} =1{1 chat} other{{count} chats}}",
+  "@projectChats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectLive": "{count} live",
+  "@projectLive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectSuggestions": "{count, plural, =1{1 suggestion} other{{count} suggestions}}",
+  "@projectSuggestions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectLocalOnly": "Local only",
+  "projectLocalOnlySub": "No General chat can start here",
+  "projectNew": "New project",
+  "projectName": "Name",
+  "projectDescription": "Description",
+  "projectDescriptionHint": "Optional, one line",
+  "projectTemplate": "Template",
+  "projectTemplateLabel": "{template} template",
+  "@projectTemplateLabel": {
+    "placeholders": {
+      "template": {
+        "type": "String"
+      }
+    }
+  },
+  "projectTemplateNone": "None",
+  "projectTemplateCoding": "Coding",
+  "projectTemplateResearch": "Research",
+  "projectTemplateMachine": "Machine",
+  "projectTemplateNoneBody": "Chats start as Agent, without an instruction.",
+  "projectTemplateAgentBody": "Chats start as Agent, with this instruction:",
+  "projectTemplateGeneralBody": "Chats start as General, with this instruction. It goes to the cloud model too:",
+  "projectCreate": "Create",
+  "projectCreateFailed": "Couldn't make the project: {reason}",
+  "@projectCreateFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

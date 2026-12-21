@@ -1284,13 +1284,28 @@ class GeneralListRow extends StatelessWidget {
   }
 }
 
-/// Which chats the Chats list shows.
-enum ChatsFilter { all, agent, general }
+/// Which chats the Chats list shows; [projects] (the phone, PR2a): the
+/// projects in place of the chats.
+enum ChatsFilter { all, agent, general, projects }
 
 ChatsFilter chatsFilterOf(String? raw) => ChatsFilter.values.firstWhere(
   (f) => f.name == raw,
   orElse: () => ChatsFilter.all,
 );
+
+/// The stored filter as far as this list has it: [general] – a General key
+/// is saved, [projects] – the Projects segment is there (the phone, with a
+/// server that has projects). What it has no control for shows all chats.
+ChatsFilter chatsFilterShown(
+  ChatsFilter stored, {
+  required bool general,
+  required bool projects,
+}) => switch (stored) {
+  ChatsFilter.all => ChatsFilter.all,
+  ChatsFilter.agent => general || projects ? stored : ChatsFilter.all,
+  ChatsFilter.general => general ? stored : ChatsFilter.all,
+  ChatsFilter.projects => projects ? stored : ChatsFilter.all,
+};
 
 /// All · Agent · General under the Chats header (once a key is saved).
 class ChatsFilterChips extends StatelessWidget {

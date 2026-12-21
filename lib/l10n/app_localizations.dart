@@ -13262,6 +13262,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide the keyboard'**
   String get notesBarHide;
+
+  /// No description provided for @chatsFilterProjects.
+  ///
+  /// In en, this message translates to:
+  /// **'Projects'**
+  String get chatsFilterProjects;
+
+  /// No description provided for @chatsFilterProjectsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show projects'**
+  String get chatsFilterProjectsLabel;
+
+  /// No description provided for @projectsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search projects'**
+  String get projectsSearch;
+
+  /// No description provided for @projectsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search names and descriptions'**
+  String get projectsSearchHint;
+
+  /// No description provided for @projectsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No projects match “{query}”'**
+  String projectsNoMatch(String query);
+
+  /// No description provided for @projectsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the projects: {reason}'**
+  String projectsLoadFailed(String reason);
+
+  /// No description provided for @projectsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No projects yet'**
+  String get projectsEmpty;
+
+  /// No description provided for @projectsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A project keeps chats that belong together, with a shared memory, files and an instruction. Tap + to make the first one.'**
+  String get projectsEmptyBody;
+
+  /// No description provided for @projectsArchivedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived projects'**
+  String get projectsArchivedEmpty;
+
+  /// No description provided for @projectsArchivedEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive a project from its page\'s menu. It keeps its chats, memory and files, and can be restored.'**
+  String get projectsArchivedEmptyBody;
+
+  /// No description provided for @projectsArchivedStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Archived · 1 project} other{Archived · {count} projects}}'**
+  String projectsArchivedStrip(int count);
+
+  /// No description provided for @projectChats.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No chats} =1{1 chat} other{{count} chats}}'**
+  String projectChats(int count);
+
+  /// No description provided for @projectLive.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} live'**
+  String projectLive(int count);
+
+  /// No description provided for @projectSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 suggestion} other{{count} suggestions}}'**
+  String projectSuggestions(int count);
+
+  /// No description provided for @projectLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Local only'**
+  String get projectLocalOnly;
+
+  /// No description provided for @projectLocalOnlySub.
+  ///
+  /// In en, this message translates to:
+  /// **'No General chat can start here'**
+  String get projectLocalOnlySub;
+
+  /// No description provided for @projectNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New project'**
+  String get projectNew;
+
+  /// No description provided for @projectName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get projectName;
+
+  /// No description provided for @projectDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get projectDescription;
+
+  /// No description provided for @projectDescriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional, one line'**
+  String get projectDescriptionHint;
+
+  /// No description provided for @projectTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get projectTemplate;
+
+  /// No description provided for @projectTemplateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{template} template'**
+  String projectTemplateLabel(String template);
+
+  /// No description provided for @projectTemplateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get projectTemplateNone;
+
+  /// No description provided for @projectTemplateCoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Coding'**
+  String get projectTemplateCoding;
+
+  /// No description provided for @projectTemplateResearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Research'**
+  String get projectTemplateResearch;
+
+  /// No description provided for @projectTemplateMachine.
+  ///
+  /// In en, this message translates to:
+  /// **'Machine'**
+  String get projectTemplateMachine;
+
+  /// No description provided for @projectTemplateNoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats start as Agent, without an instruction.'**
+  String get projectTemplateNoneBody;
+
+  /// No description provided for @projectTemplateAgentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats start as Agent, with this instruction:'**
+  String get projectTemplateAgentBody;
+
+  /// No description provided for @projectTemplateGeneralBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats start as General, with this instruction. It goes to the cloud model too:'**
+  String get projectTemplateGeneralBody;
+
+  /// No description provided for @projectCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get projectCreate;
+
+  /// No description provided for @projectCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make the project: {reason}'**
+  String projectCreateFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

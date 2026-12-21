@@ -8577,4 +8577,137 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notesBarHide => 'Hide the keyboard';
+
+  @override
+  String get chatsFilterProjects => 'Projects';
+
+  @override
+  String get chatsFilterProjectsLabel => 'Show projects';
+
+  @override
+  String get projectsSearch => 'Search projects';
+
+  @override
+  String get projectsSearchHint => 'Search names and descriptions';
+
+  @override
+  String projectsNoMatch(String query) {
+    return 'No projects match “$query”';
+  }
+
+  @override
+  String projectsLoadFailed(String reason) {
+    return 'Couldn\'t load the projects: $reason';
+  }
+
+  @override
+  String get projectsEmpty => 'No projects yet';
+
+  @override
+  String get projectsEmptyBody =>
+      'A project keeps chats that belong together, with a shared memory, files and an instruction. Tap + to make the first one.';
+
+  @override
+  String get projectsArchivedEmpty => 'No archived projects';
+
+  @override
+  String get projectsArchivedEmptyBody =>
+      'Archive a project from its page\'s menu. It keeps its chats, memory and files, and can be restored.';
+
+  @override
+  String projectsArchivedStrip(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Archived · $count projects',
+      one: 'Archived · 1 project',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chats',
+      one: '1 chat',
+      zero: 'No chats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectLive(int count) {
+    return '$count live';
+  }
+
+  @override
+  String projectSuggestions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count suggestions',
+      one: '1 suggestion',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get projectLocalOnly => 'Local only';
+
+  @override
+  String get projectLocalOnlySub => 'No General chat can start here';
+
+  @override
+  String get projectNew => 'New project';
+
+  @override
+  String get projectName => 'Name';
+
+  @override
+  String get projectDescription => 'Description';
+
+  @override
+  String get projectDescriptionHint => 'Optional, one line';
+
+  @override
+  String get projectTemplate => 'Template';
+
+  @override
+  String projectTemplateLabel(String template) {
+    return '$template template';
+  }
+
+  @override
+  String get projectTemplateNone => 'None';
+
+  @override
+  String get projectTemplateCoding => 'Coding';
+
+  @override
+  String get projectTemplateResearch => 'Research';
+
+  @override
+  String get projectTemplateMachine => 'Machine';
+
+  @override
+  String get projectTemplateNoneBody =>
+      'Chats start as Agent, without an instruction.';
+
+  @override
+  String get projectTemplateAgentBody =>
+      'Chats start as Agent, with this instruction:';
+
+  @override
+  String get projectTemplateGeneralBody =>
+      'Chats start as General, with this instruction. It goes to the cloud model too:';
+
+  @override
+  String get projectCreate => 'Create';
+
+  @override
+  String projectCreateFailed(String reason) {
+    return 'Couldn\'t make the project: $reason';
+  }
 }
